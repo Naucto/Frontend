@@ -15,6 +15,7 @@ import {
   addTrack,
   defaultSong,
   maxSfxVoices,
+  type MidiSong,
   notesAtOnce,
   type Pattern,
   patternBars,
@@ -52,6 +53,7 @@ import { SoundHelpComponent } from '../controls/sound-help.component';
 import { type PickerItem, SoundPickerComponent } from '../controls/sound-picker.component';
 import { SoundUndoComponent } from '../controls/sound-undo.component';
 import { SoundZoomComponent } from '../controls/sound-zoom.component';
+import { MidiImportDialog, type MidiImportDialogData } from '../midi-import.dialog';
 import { OscilloscopeComponent } from '../oscilloscope.component';
 import { BAR_DIVISIONS, MAX_BAR_ZOOM, MIN_BAR_ZOOM } from '../sound.store';
 import { SoundDeck } from '../sound-deck';
@@ -498,6 +500,23 @@ export class TimelineEditorComponent {
 
   protected pickSong(key: string): void {
     this.selectSong(Number(key));
+  }
+
+  /** A MIDI file as a new music, opened once it is in. */
+  protected importMidi(): void {
+    this.deck.dialogs
+      .open<MidiImportDialog, MidiImportDialogData, MidiSong | undefined>(MidiImportDialog, {
+        data: { firstSlot: this.library.patternSlotAfterAll() },
+        ariaLabel: this.deck.transloco.translate('editor.sound.midi.title'),
+      })
+      .closed.subscribe((music) => {
+        if (!music) {
+          return;
+        }
+        const slot = this.library.nextSongSlot();
+        this.library.importMusic(slot, music);
+        this.selectSong(slot);
+      });
   }
 
   protected duplicateSong(key: string): void {
