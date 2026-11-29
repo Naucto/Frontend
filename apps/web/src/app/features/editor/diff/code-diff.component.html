@@ -46,37 +46,44 @@
   </div>
   <div class="flex min-h-0 flex-1">
     <div class="min-w-0 flex-1 overflow-auto bg-inset py-0.5 font-mono text-[13px] leading-[22px]">
-      @for (line of lines(); track $index) {
-        <div
-          class="relative flex min-w-max"
-          [class]="rowClass(line)"
-          [attr.tabindex]="review() && line.first && line.decision === 'pending' ? 0 : -1"
-          (click)="line.decision === 'pending' && decide(line.item, 'ok')"
-          (keydown.enter)="line.decision === 'pending' && decide(line.item, 'ok')">
-          <span class="w-[4px] shrink-0" [class]="barOf(line)"></span>
-          <span
-            class="w-[6ch] shrink-0 pr-[1ch] text-right text-ink-4 select-none"
-            [textContent]="line.number ?? ''"></span>
-          <span
-            class="w-[3ch] shrink-0 text-center select-none"
-            [class]="glyphInk[line.kind]"
-            [textContent]="glyph[line.kind]"></span>
-          <span class="pr-2 whitespace-pre text-ink">
-            @for (segment of line.segments; track $index) {
-              <span [class]="segment.cls" [textContent]="segment.text"></span>
-            }
-          </span>
-          @if (review() && line.first && line.item && !whole()) {
+      <!-- As wide as the longest line, so that a block is one ground from end to end. -->
+      <div class="w-max min-w-full">
+        @for (line of lines(); track $index) {
+          <div
+            class="relative flex"
+            [attr.data-line]="line.kind"
+            [class]="rowClass(line)"
+            [attr.tabindex]="review() && line.first && line.decision === 'pending' ? 0 : -1"
+            (click)="line.decision === 'pending' && decide(line.item, 'ok')"
+            (keydown.enter)="line.decision === 'pending' && decide(line.item, 'ok')">
+            <span class="w-[4px] shrink-0" [class]="barOf(line)"></span>
             <span
-              class="sticky right-0 z-1 ml-auto flex h-[22px] items-center overflow-visible px-0.5">
-              <nc-hunk-actions
-                iconOnly
-                [decision]="line.decision"
-                (decided)="decide(line.item, $event)" />
+              class="w-[5ch] shrink-0 pr-[1ch] text-right text-ink-4 select-none"
+              [textContent]="line.left ?? ''"></span>
+            <span
+              class="w-[5ch] shrink-0 pr-[1ch] text-right text-ink-4 select-none"
+              [textContent]="line.right ?? ''"></span>
+            <span
+              class="w-[3ch] shrink-0 text-center select-none"
+              [class]="glyphInk[line.kind]"
+              [textContent]="glyph[line.kind]"></span>
+            <span class="pr-2 whitespace-pre text-ink">
+              @for (segment of line.segments; track $index) {
+                <span [class]="segment.cls" [textContent]="segment.text"></span>
+              }
             </span>
-          }
-        </div>
-      }
+            @if (review() && line.first && line.item && !whole()) {
+              <span
+                class="sticky right-0 z-1 ml-auto flex h-[22px] items-center overflow-visible px-0.5">
+                <nc-hunk-actions
+                  iconOnly
+                  [decision]="line.decision"
+                  (decided)="decide(line.item, $event)" />
+              </span>
+            }
+          </div>
+        }
+      </div>
     </div>
     <div class="relative w-[12px] shrink-0 border-l-3 border-line bg-panel" aria-hidden="true">
       @for (tick of ticks(); track tick.key) {
