@@ -12,8 +12,10 @@ import {
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { FIRST_MAP_ID, MAX_MAP_SIZE, SPRITE_SIZE } from '@naucto/engine';
 import { type Transform } from '@naucto/engine';
+import { type GridSizeChange } from '@naucto/engine';
 import {
   ButtonDirective,
+  ChangeChipComponent,
   type ChangeKind,
   DialogService,
   IconComponent,
@@ -40,7 +42,11 @@ import { SheetViewComponent } from '../art/sheet-view.component';
 import { injectCollectionActions } from '../collection-actions';
 import { DiffStore } from '../diff/diff.store';
 import { DiffChangeComponent } from '../diff/diff-change.component';
+import { DiffValueComponent } from '../diff/diff-value.component';
+import { fieldsOf } from '../diff/grid-fields';
 import { MapDiffLayerComponent } from '../diff/map-diff-layer.component';
+import { SizeMarkComponent } from '../diff/size-mark.component';
+import { WholeMarkComponent } from '../diff/whole-mark.component';
 import { logZoomScale } from '../log-zoom-scale';
 import { SizeDialog, type SizeDialogData, type SizeDialogResult } from '../size.dialog';
 import { ClipboardStore } from '../state/clipboard.store';
@@ -75,7 +81,11 @@ const ZOOM_SCALE = logZoomScale(MAP_MIN_ZOOM, MAP_MAX_ZOOM);
     MapCanvasComponent,
     TransformBarComponent,
     MinimapComponent,
+    ChangeChipComponent,
     DiffChangeComponent,
+    DiffValueComponent,
+    SizeMarkComponent,
+    WholeMarkComponent,
     MapDiffLayerComponent,
   ],
   templateUrl: './map-tab.page.html',
@@ -100,6 +110,15 @@ export default class MapTabPage {
    * of them at once, so it cannot be served by the same buffer.
    */
   protected readonly atlas = new SheetAtlas(this.session.game);
+  /** The same, drawn from what diff mode shows: a new tile is drawn from its new sprite. */
+  private readonly viewPainter = new SheetPainter(this.diff.viewGame);
+  private readonly viewAtlas = new SheetAtlas(this.diff.viewGame);
+  protected readonly shownPainter = computed(() =>
+    this.diff.shown() === this.diff.viewGame ? this.viewPainter : this.painter,
+  );
+  protected readonly shownAtlas = computed(() =>
+    this.diff.shown() === this.diff.viewGame ? this.viewAtlas : this.atlas,
+  );
   /** The collection map: every map keeps its tiles nested under its entry, and adding, naming or
    * dropping a map is an edit worth taking back too. */
   protected readonly undo = injectUndo([this.session.game.mapsMap, this.session.game.meta]);
@@ -191,14 +210,46 @@ export default class MapTabPage {
     }));
   });
 
-  /** What changes of the map in hand as a whole; its areas are decided on the canvas. */
-  protected readonly mapChanges = computed(() =>
-    this.diff
-      .itemsOf('map')
-      .filter(
-        (change) => change.container === `map:${this.map.mapId()}` && change.type !== 'map-area',
-      ),
+  private readonly ownChanges = computed(() =>
+    this.diff.itemsOf('map').filter((change) => change.container === `map:${this.map.mapId()}`),
   );
+  /** The map in hand, where it is added or removed whole. */
+  protected readonly whole = computed(() => this.diff.gridWhole(`map:${this.map.mapId()}`));
+  protected readonly wholeKind = computed(() => {
+    const whole = this.whole();
+    return whole && this.diff.isOpen(whole) ? whole.kind : null;
+  });
+  protected readonly sizeChange = computed(() =>
+    this.ownChanges().find(
+      (change): change is GridSizeChange => change.type === 'map-size' && this.diff.isOpen(change),
+    ),
+  );
+  /** The size and the name of the map in hand, where they change. */
+  protected readonly mapFields = computed(() => fieldsOf(this.ownChanges()));
+  /** The areas still to decide, as shares of the whole map. */
+  protected readonly areaBoxes = computed(() =>
+    this.ownChanges().flatMap((change) =>
+      change.type === 'map-area' && this.diff.isOpen(change)
+        ? [
+            {
+              key: change.key,
+              left: (change.bounds.x / this.mapW()) * 100,
+              top: (change.bounds.y / this.mapH()) * 100,
+              width: (change.bounds.w / this.mapW()) * 100,
+              height: (change.bounds.h / this.mapH()) * 100,
+            },
+          ]
+        : [],
+    ),
+  );
+  protected readonly legend = [
+    { key: 'editor.diff.tile.added', mark: 'shadow-[inset_0_0_0_2px_var(--nc-jade)]' },
+    { key: 'editor.diff.tile.changed', mark: 'shadow-[inset_0_0_0_2px_var(--nc-orange)]' },
+    {
+      key: 'editor.diff.tile.removed',
+      mark: 'bg-hot/35 shadow-[inset_0_0_0_2px_var(--nc-hot)]',
+    },
+  ];
   protected readonly mapW = computed(() => this.gameMap()?.width ?? 0);
   protected readonly mapH = computed(() => this.gameMap()?.height ?? 0);
   protected readonly zoomAt = computed(() => ZOOM_SCALE.positionOf(this.map.zoom()));
@@ -266,6 +317,8 @@ export default class MapTabPage {
         this.map.setSheetSize(sheet.width / SPRITE_SIZE, sheet.height / SPRITE_SIZE);
         this.painter.sheetId.set(sheet.id);
         this.painter.follow();
+        this.viewPainter.sheetId.set(sheet.id);
+        this.viewPainter.follow();
       });
     });
     // A change stepped to is shown where it is.
@@ -286,6 +339,9 @@ export default class MapTabPage {
     inject(DestroyRef).onDestroy(() => {
       this.painter.destroy();
       this.atlas.destroy();
+      this.viewPainter.destroy();
+      this.viewAtlas.destroy();
+      this.diff.lens.set('diff');
       this.presence.setCursor(null);
     });
   }

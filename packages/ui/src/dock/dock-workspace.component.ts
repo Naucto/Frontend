@@ -50,6 +50,8 @@ export interface DockWindow {
   title: string;
   icon: IconName;
   peers?: readonly PresenceDot[];
+  /** How many changes of diff mode it holds, counted as the rail counts them. */
+  count?: number;
 }
 
 export interface DockLabels {

@@ -11,6 +11,7 @@
   [emptyTitle]="t('editor.sound.emptySfx')"
   emptyIcon="zap"
   (loopChange)="store.setSfxLoop($event)"
+  [changes]="diff.soundItems('sfx', currentItem().key)"
   (cleared)="clear()">
   <nc-sound-picker
     menu
@@ -25,7 +26,4 @@
     (duplicated)="duplicate($event)"
     (removed)="remove($event)"
     (renamed)="rename($event)" />
-  @if (diff.soundItem('sfx', currentItem().key); as change) {
-    <nc-diff-change menu [item]="change" />
-  }
 </nc-note-sheet-editor>

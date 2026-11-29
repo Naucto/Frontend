@@ -14,10 +14,10 @@
       {{ current().name }}
     </span>
     <nc-presence-dots [peers]="peersOf()(current().key)" />
-    @if (changed()) {
+    @if (current().changes) {
       <span
         class="pixel-cut flex h-[15px] min-w-[18px] items-center justify-center bg-sky px-[3px] font-mono text-micro text-on-accent"
-        [textContent]="changed()"></span>
+        [textContent]="current().changes"></span>
     }
     <nc-mark name="chevron-down" />
   </button>
@@ -71,7 +71,11 @@
                   <span class="size-1.5 shrink-0" [style.background]="swatch"></span>
                 }
                 <span class="font-mono text-gold-ink">{{ item.number }}</span>
-                <span class="min-w-0 flex-1 truncate" [class.text-ink-4]="item.free">
+                <span
+                  class="min-w-0 flex-1 truncate"
+                  [class.text-ink-4]="item.free"
+                  [class.line-through]="item.gone || item.change === 'DELETED'"
+                  [class.opacity-50]="item.gone">
                   {{ item.name }}
                 </span>
                 <nc-presence-dots

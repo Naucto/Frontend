@@ -78,7 +78,7 @@
             @let change = diff.on() ? netChanges().get(row.path) : undefined;
             <tr
               class="h-(--nc-h-lg) border-b-3 border-line-faint hover:bg-sunken"
-              [class]="change ? wash[change.kind] : ''">
+              [class]="change && diff.isOpen(change) ? wash[change.kind] : ''">
               <td
                 class="truncate pr-2 font-mono"
                 [attr.title]="row.path || row.key"
@@ -113,31 +113,16 @@
                     </nc-chip>
                   }
                 }
-                @if (change) {
-                  <span class="float-right flex items-center gap-0.5 pl-1">
-                    @if (diff.conflicts().has(change.key)) {
-                      <span
-                        class="text-micro text-hot-ink"
-                        [attr.title]="t('editor.diff.conflict')">
-                        {{ t('editor.diff.conflictShort') }}
-                      </span>
-                    }
-                    @if (change.kind === 'EDIT') {
-                      <span
-                        class="font-mono text-micro text-ink-4 line-through decoration-2"
-                        [textContent]="wasRule(change)"></span>
-                    }
-                    @if (diff.mode() === 'review') {
-                      <nc-hunk-actions
-                        iconOnly
-                        [decision]="diff.decisionOf(change.key)"
-                        (decided)="diff.decide([change.key], $event)" />
-                    }
-                    <nc-change-chip [kind]="change.kind" />
-                  </span>
+                @if (change && diff.isOpen(change)) {
+                  <nc-change-chip class="ml-1 align-middle" [kind]="change.kind" />
                 }
               </td>
               <td class="hidden truncate @min-[720px]/centre:table-cell">
+                @if (change?.kind === 'EDIT' && diff.isOpen(change)) {
+                  <del class="mr-0.5 font-mono text-micro text-ink-4 decoration-2">
+                    {{ wasRule(change) }}
+                  </del>
+                }
                 @if (row.rule === 'own') {
                   <nc-chip tone="jade" wash>{{ t('editor.net.own') }}</nc-chip>
                 } @else if (row.rule === 'inherited') {
@@ -153,12 +138,14 @@
               </td>
               <td>
                 <nc-checkbox
+                  [class]="change && ruleChanged(change, 'read') ? CHANGED_RULE : ''"
                   [label]="t('editor.net.readHelp')"
                   [checked]="row.read"
                   (checkedChange)="setRule(row, 'read', $event)" />
               </td>
               <td>
                 <nc-checkbox
+                  [class]="change && ruleChanged(change, 'write') ? CHANGED_RULE : ''"
                   [label]="t('editor.net.writeHelp')"
                   [checked]="row.write"
                   (checkedChange)="setRule(row, 'write', $event)" />
@@ -178,56 +165,60 @@
               }
               <td class="pr-[12px]">
                 <span class="flex items-center justify-end gap-0.5">
-                  @if (row.rule === 'own' && row.path) {
-                    <button
-                      type="button"
-                      ncButton
-                      variant="ghost"
-                      size="sm"
-                      iconOnly
-                      [attr.aria-label]="t('editor.net.inherit')"
-                      [attr.title]="t('editor.net.inherit')"
-                      (click)="inherit(row)">
-                      <nc-mark name="undo" />
-                    </button>
-                  }
-                  <button
-                    type="button"
-                    ncButton
-                    variant="ghost"
-                    size="sm"
-                    iconOnly
-                    [attr.aria-label]="t('editor.net.addChild')"
-                    [attr.title]="t('editor.net.addChild')"
-                    (click)="startAdd(row.path)">
-                    <nc-mark name="plus" />
-                  </button>
-                  @if (row.path && row.declared) {
-                    <button
-                      type="button"
-                      ncButton
-                      variant="ghost"
-                      size="sm"
-                      iconOnly
-                      [attr.aria-label]="t('editor.net.renameNode')"
-                      [attr.title]="t('editor.net.renameNode')"
-                      (click)="startRename(row)">
-                      <nc-mark name="edit" />
-                    </button>
-                    <button
-                      type="button"
-                      ncButton
-                      variant="ghost"
-                      size="sm"
-                      iconOnly
-                      [attr.aria-label]="t('editor.net.deleteNode')"
-                      [attr.title]="t('editor.net.deleteNode')"
-                      (click)="remove(row)">
-                      <nc-mark name="trash" />
-                    </button>
+                  @if (change) {
+                    <nc-diff-change [items]="[change]" />
                   } @else {
-                    <span class="w-(--nc-h-sm)"></span>
-                    <span class="w-(--nc-h-sm)"></span>
+                    @if (row.rule === 'own' && row.path) {
+                      <button
+                        type="button"
+                        ncButton
+                        variant="ghost"
+                        size="sm"
+                        iconOnly
+                        [attr.aria-label]="t('editor.net.inherit')"
+                        [attr.title]="t('editor.net.inherit')"
+                        (click)="inherit(row)">
+                        <nc-mark name="undo" />
+                      </button>
+                    }
+                    <button
+                      type="button"
+                      ncButton
+                      variant="ghost"
+                      size="sm"
+                      iconOnly
+                      [attr.aria-label]="t('editor.net.addChild')"
+                      [attr.title]="t('editor.net.addChild')"
+                      (click)="startAdd(row.path)">
+                      <nc-mark name="plus" />
+                    </button>
+                    @if (row.path && row.declared) {
+                      <button
+                        type="button"
+                        ncButton
+                        variant="ghost"
+                        size="sm"
+                        iconOnly
+                        [attr.aria-label]="t('editor.net.renameNode')"
+                        [attr.title]="t('editor.net.renameNode')"
+                        (click)="startRename(row)">
+                        <nc-mark name="edit" />
+                      </button>
+                      <button
+                        type="button"
+                        ncButton
+                        variant="ghost"
+                        size="sm"
+                        iconOnly
+                        [attr.aria-label]="t('editor.net.deleteNode')"
+                        [attr.title]="t('editor.net.deleteNode')"
+                        (click)="remove(row)">
+                        <nc-mark name="trash" />
+                      </button>
+                    } @else {
+                      <span class="w-(--nc-h-sm)"></span>
+                      <span class="w-(--nc-h-sm)"></span>
+                    }
                   }
                 </span>
               </td>

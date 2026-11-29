@@ -22,7 +22,8 @@
         role="listitem"
         tabindex="0"
         [attr.aria-current]="instrument.id === selectedId()"
-        class="group flex cursor-pointer items-center gap-1 border-l-3 border-transparent px-[14px] py-[9px] hover:bg-raised aria-[current=true]:border-gold aria-[current=true]:bg-raised"
+        class="group flex cursor-pointer items-center gap-1 border-l-3 px-[14px] py-[9px] hover:bg-raised aria-[current=true]:border-gold aria-[current=true]:bg-raised"
+        [class]="rowClass(instrument.id)"
         [style.color]="palette()[instrument.colour]"
         (mousedown)="$event.preventDefault()"
         (click)="selected.emit(instrument.id)"
@@ -30,9 +31,7 @@
         (keydown.space)="$event.preventDefault(); selected.emit(instrument.id)">
         <!-- Inherits the row's colour, which is the instrument's own. -->
         <nc-wave-glyph [type]="instrument.osc" class="mr-1" />
-        <div
-          class="min-w-0 flex-1 truncate text-body text-ink"
-          [class.line-through]="diff.soundKind('instruments', instrument.id) === 'DELETED'">
+        <div class="min-w-0 flex-1 truncate text-body" [class]="nameClass(instrument.id)">
           {{ instrument.name }}
         </div>
         @if (diff.soundKind('instruments', instrument.id); as kind) {
@@ -41,7 +40,9 @@
         <nc-presence-dots
           class="group-focus-within:hidden group-hover:hidden"
           [peers]="peersOf()(instrument.id)" />
-        <span class="hidden shrink-0 group-focus-within:flex group-hover:flex">
+        <span
+          class="hidden shrink-0"
+          [class]="diff.on() ? '' : 'group-focus-within:flex group-hover:flex'">
           <button
             ncButton
             variant="ghost"

@@ -110,7 +110,11 @@
                   (keydown)="onRowKey($event, action, i)">
                   <nc-mark [name]="on ? 'caret-down' : 'caret-right'" />
                   <span class="min-w-0">
-                    <span class="block truncate">{{ action.label || action.name }}</span>
+                    <span
+                      class="block truncate"
+                      [class.line-through]="diff.isGone(changed().get(action.id))">
+                      {{ action.label || action.name }}
+                    </span>
                     <small class="truncate font-mono">{{ action.name }}</small>
                   </span>
                 </button>
@@ -127,8 +131,10 @@
                     </nc-chip>
                   }
                   @if (changed().get(action.id); as change) {
-                    <nc-change-chip class="ml-auto" [kind]="change.kind" />
-                    <nc-diff-change [item]="change" />
+                    @if (diff.isOpen(change)) {
+                      <nc-change-chip class="ml-auto" [kind]="change.kind" />
+                    }
+                    <nc-diff-change [items]="[change]" />
                   }
                 </span>
               </td>

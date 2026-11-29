@@ -19,11 +19,14 @@ import {
   EditableGame,
   type FileDiff,
   fileDiffs,
+  type GridEntryChange,
   isFromFutureSchema,
   keepLive,
   mergeAccepted,
   migrateGame,
+  type SoundChange,
   type SoundPart,
+  unitOf,
 } from '@naucto/engine';
 import * as Y from 'yjs';
 
@@ -88,7 +91,7 @@ const CATEGORY: Record<Exclude<DiffEditor, 'sound'>, AiCategory> = {
 function categoriesOf(kept: readonly ChangeItem[]): AiCategory[] {
   const out = new Set<AiCategory>();
   for (const item of kept) {
-    if (item.type === 'sound') {
+    if ('part' in item) {
       out.add(item.part === 'sfx' ? 'SFX' : 'MUSIC');
     } else if (item.editor !== 'sound') {
       out.add(CATEGORY[item.editor]);
@@ -96,6 +99,12 @@ function categoriesOf(kept: readonly ChangeItem[]): AiCategory[] {
   }
   return [...out];
 }
+
+/** What the editors draw in diff mode: the changes as they land, or one side by itself. */
+export type DiffLens = 'diff' | 'before' | 'after';
+
+/** What the play buttons play in diff mode; `picks` is what was not refused. */
+export type DiffListen = 'current' | 'incoming' | 'picks';
 
 /** How long the live document is left to settle before the changes are worked out again. */
 const RECOMPUTE_MS = 300;
@@ -228,8 +237,22 @@ export class DiffStore {
 
   readonly currentKey = signal<string | null>(null);
 
-  readonly total = computed(() => this.items().length);
-  readonly reviewed = computed(() => this.decisions().size);
+  /** The changes as they are counted and stepped through, each by its first one. */
+  private readonly units = computed(() => {
+    const units = new Map<string, ChangeItem[]>();
+    for (const item of this.items()) {
+      const unit = unitOf(item);
+      units.set(unit, [...(units.get(unit) ?? []), item]);
+    }
+    return units;
+  });
+  readonly total = computed(() => this.units().size);
+  readonly reviewed = computed(
+    () =>
+      [...this.units().values()].filter((unit) =>
+        unit.every((item) => this.decisions().has(item.key)),
+      ).length,
+  );
   readonly pending = computed(() => this.items().filter((item) => !this.decisions().has(item.key)));
 
   /** What each rail tab shows: changes still to decide, or every change when only comparing. */
@@ -243,11 +266,19 @@ export class DiffStore {
       net: 0,
     };
     const shown = this.mode() === 'review' ? this.pending() : this.items();
-    for (const item of shown) {
+    for (const [, item] of new Map(shown.map((each) => [unitOf(each), each]))) {
       counts[item.editor] += 1;
     }
     return counts;
   });
+
+  /** One side alone, or the changes; an editor that offers the choice puts it back on leaving. */
+  readonly lens = signal<DiffLens>('diff');
+  /** The changed colours shown as they were, so the rest can be judged without them. */
+  readonly colourBefore = signal<ReadonlySet<number>>(new Set());
+  readonly listen = signal<DiffListen>('picks');
+  /** Whether a mark over the editor says the changes: nothing is marked on one side alone. */
+  readonly marks = computed(() => this.on() && this.lens() === 'diff');
 
   constructor() {
     effect(() => {
@@ -268,7 +299,22 @@ export class DiffStore {
         this.viewReady.set(false);
         return;
       }
-      this.viewGame.restoreFrom(displayState(from, after, items, decisions));
+      const lens = this.lens();
+      const before = this.colourBefore();
+      const shown = items.filter(
+        (item) =>
+          item.type !== 'palette' || decisions.get(item.key) === 'ok' || !before.has(item.index),
+      );
+      this.viewGame.restoreFrom(
+        lens === 'diff'
+          ? displayState(from, after, shown, decisions)
+          : mergeAccepted(
+              from,
+              after,
+              items,
+              new Set(lens === 'after' ? items.map((item) => item.key) : []),
+            ),
+      );
       this.viewReady.set(true);
     });
     effect((onCleanup) => {
@@ -332,6 +378,8 @@ export class DiffStore {
   private forget(): void {
     this.taken.set(new Map());
     this.faced.clear();
+    this.lens.set('diff');
+    this.colourBefore.set(new Set());
     this.currentKey.set(null);
   }
 
@@ -455,14 +503,81 @@ export class DiffStore {
     );
   }
 
-  /** How a sound entry differs, while diff mode is on: what its list row and picker show. */
-  soundKind(part: SoundPart, id: string): DiffKind | undefined {
-    return this.soundItem(part, id)?.kind;
+  /** Whether a change is still marked: not decided yet, or only compared. */
+  isOpen(item: ChangeItem): boolean {
+    return this.mode() === 'compare' || !this.decisions().has(item.key);
   }
 
-  /** The change of a sound entry, decided beside the entry. */
-  soundItem(part: SoundPart, id: string): ChangeItem | undefined {
-    return this.on() ? this.items().find((item) => item.key === `sound:${part}:${id}`) : undefined;
+  /** Where a person stands on several changes decided together. */
+  groupDecision(items: readonly ChangeItem[]): Decision {
+    const decisions = new Set(items.map((item) => this.decisionOf(item.key)));
+    return decisions.size === 1 ? ([...decisions][0] ?? 'pending') : 'pending';
+  }
+
+  /** How many changes still marked there are among `items`, as they are counted. */
+  countOf(items: readonly ChangeItem[]): number {
+    return new Set(items.filter((item) => this.isOpen(item)).map(unitOf)).size;
+  }
+
+  private readonly byContainer = computed(() => {
+    const out = new Map<string, ChangeItem[]>();
+    for (const item of this.items()) {
+      out.set(item.container, [...(out.get(item.container) ?? []), item]);
+    }
+    return out;
+  });
+
+  /** Every change of one sound entry, while diff mode is on. */
+  soundItems(part: SoundPart, id: string): readonly ChangeItem[] {
+    return this.on() ? (this.byContainer().get(`sound:${part}:${id}`) ?? []) : [];
+  }
+
+  /** A sound entry added or removed whole, decided beside its name. */
+  soundWhole(part: SoundPart, id: string): SoundChange | undefined {
+    return this.soundItems(part, id).find((item): item is SoundChange => item.type === 'sound');
+  }
+
+  /** How a sound entry differs, as its list row and picker mark it. */
+  soundKind(part: SoundPart, id: string): DiffKind | undefined {
+    const open = this.soundItems(part, id).filter((item) => this.isOpen(item));
+    return open.find((item) => item.type === 'sound')?.kind ?? (open.length ? 'EDIT' : undefined);
+  }
+
+  /** Whether an entry is only listed for its decision to be taken back. */
+  isGone(whole: ChangeItem | undefined): boolean {
+    const decision = whole && this.decisions().get(whole.key);
+    return whole?.kind === 'NEW'
+      ? decision === 'no'
+      : whole?.kind === 'DELETED' && decision === 'ok';
+  }
+
+  /** A sheet or a map added or removed whole. */
+  gridWhole(container: string): GridEntryChange | undefined {
+    return this.on()
+      ? this.byContainer()
+          .get(container)
+          ?.find((item): item is GridEntryChange => item.type === 'sheet' || item.type === 'map')
+      : undefined;
+  }
+
+  /** The game the play buttons play from while diff mode is on, put into `target`. */
+  listenInto(target: EditableGame): void {
+    const after = this.after();
+    const from = this.from() === 'current' ? this.session.doc : this.docs.get(this.from());
+    if (!after || !from) {
+      return;
+    }
+    const listen = this.listen();
+    const decisions = this.decisions();
+    const taken = this.items().filter((item) => {
+      const decision = decisions.get(item.key);
+      return (
+        listen === 'incoming' || (listen === 'current' ? decision === 'ok' : decision !== 'no')
+      );
+    });
+    target.restoreFrom(
+      mergeAccepted(from, after, this.items(), new Set(taken.map((item) => item.key))),
+    );
   }
 
   /** The change `currentKey` names, which the tab that holds it shows. */
@@ -483,12 +598,10 @@ export class DiffStore {
 
   /** The next change (or the previous one), across every editor, wrapping round. */
   step(by: 1 | -1): void {
-    const items = this.items();
-    if (!items.length) {
-      return;
-    }
-    const at = items.findIndex((item) => item.key === this.currentKey());
-    const next = items[(at + by + items.length) % items.length] ?? items[0];
+    const units = [...this.units().values()];
+    const at = units.findIndex((unit) => unit.some((item) => item.key === this.currentKey()));
+    const start = at < 0 && by < 0 ? 0 : at;
+    const next = units[(start + by + units.length) % units.length]?.[0];
     if (next) {
       this.focus(next);
     }

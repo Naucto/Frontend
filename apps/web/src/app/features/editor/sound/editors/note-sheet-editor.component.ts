@@ -6,12 +6,23 @@ import {
   inject,
   input,
   output,
+  signal,
   untracked,
 } from '@angular/core';
 import { TranslocoDirective } from '@jsverse/transloco';
-import { type Note, type Pattern } from '@naucto/engine';
+import {
+  type ChangeItem,
+  type DiffKind,
+  midiToNoteName,
+  type Note,
+  type Pattern,
+  type SoundChange,
+  type SoundFieldChange,
+  type SoundNoteChange,
+} from '@naucto/engine';
 import {
   ButtonDirective,
+  ChangeChipComponent,
   EdgeHandleComponent,
   EmptyStateComponent,
   IconComponent,
@@ -24,12 +35,17 @@ import {
   TransportComponent,
 } from '@naucto/ui';
 
+import { DiffStore } from '../../diff/diff.store';
+import { DiffChangeComponent } from '../../diff/diff-change.component';
+import { DiffValueComponent } from '../../diff/diff-value.component';
+import { fieldText } from '../../diff/grid-fields';
+import { ListenChoiceComponent } from '../controls/listen-choice.component';
 import { MetronomeButtonComponent } from '../controls/metronome-button.component';
 import { SoundHelpComponent } from '../controls/sound-help.component';
 import { SoundZoomComponent } from '../controls/sound-zoom.component';
 import { InstrumentListComponent } from '../instrument-list.component';
 import { OscilloscopeComponent } from '../oscilloscope.component';
-import { PianoRollComponent } from '../piano-roll.component';
+import { type NoteMark, type NotePick, PianoRollComponent } from '../piano-roll.component';
 import { MAX_ZOOM, MIN_ZOOM, SNAP_DIVISIONS, type SnapDivision } from '../sound.store';
 import { SoundDeck } from '../sound-deck';
 import { SoundPeersComponent } from '../sound-peers.component';
@@ -38,11 +54,24 @@ import { VoicesLaneComponent } from '../voices-lane.component';
 export const BPM_MIN = 40;
 export const BPM_MAX = 240;
 
+interface Voice {
+  id: string;
+  name: string;
+  colour: string;
+  items: SoundNoteChange[];
+  summary: string;
+  look: string;
+}
+
 @Component({
   selector: 'nc-note-sheet-editor',
   imports: [
     TranslocoDirective,
     ButtonDirective,
+    ChangeChipComponent,
+    DiffChangeComponent,
+    DiffValueComponent,
+    ListenChoiceComponent,
     EdgeHandleComponent,
     EmptyStateComponent,
     IconComponent,
@@ -73,6 +102,8 @@ export class NoteSheetEditorComponent {
   readonly emptyTitle = input.required<string>();
   readonly emptyIcon = input.required<IconName>();
   readonly showVoices = input(true);
+  /** What diff mode found changed in the sheet. */
+  readonly changes = input<readonly ChangeItem[]>([]);
   readonly notesChange = output<Note[]>();
   readonly bpmChange = output<number>();
   readonly stepsChange = output<number>();
@@ -80,6 +111,7 @@ export class NoteSheetEditorComponent {
   readonly cleared = output();
 
   protected readonly deck = inject(SoundDeck);
+  protected readonly diff = inject(DiffStore);
   protected readonly store = this.deck.store;
   protected readonly BPM_MIN = BPM_MIN;
   protected readonly BPM_MAX = BPM_MAX;
@@ -92,6 +124,94 @@ export class NoteSheetEditorComponent {
   );
   protected readonly MIN_ZOOM = MIN_ZOOM;
   protected readonly MAX_ZOOM = MAX_ZOOM;
+
+  protected readonly whole = computed(() =>
+    this.changes().find((item): item is SoundChange => item.type === 'sound'),
+  );
+  private readonly fields = computed(() =>
+    this.changes().filter((item): item is SoundFieldChange => item.type === 'sound-field'),
+  );
+  protected readonly bpm = computed(() => this.fields().find((change) => change.field === 'bpm'));
+  protected readonly bpmWas = computed(() => {
+    const change = this.bpm();
+    return change && this.diff.isOpen(change) ? Number(change.before) : null;
+  });
+  /** The settings with no control of their own on the sheet: its name, its length. */
+  protected readonly headFields = computed(() =>
+    this.fields().filter((change) => change.field !== 'bpm'),
+  );
+  protected readonly notes = computed(() =>
+    this.changes().filter((item): item is SoundNoteChange => item.type === 'sound-note'),
+  );
+
+  /** The changed notes, an instrument at a time. */
+  protected readonly voices = computed<Voice[]>(() => {
+    const byInstrument = new Map<string, SoundNoteChange[]>();
+    for (const item of this.notes()) {
+      const id = (item.before ?? item.after)?.instrument ?? '';
+      byInstrument.set(id, [...(byInstrument.get(id) ?? []), item]);
+    }
+    return [...byInstrument].map(([id, items]) => {
+      const open = items.some((item) => this.diff.isOpen(item));
+      const fresh = items.every((item) => item.kind === 'NEW');
+      return {
+        id,
+        items,
+        ...this.instrumentOf(id),
+        summary: this.summaryOf(items),
+        look: !open
+          ? 'bg-raised shadow-[inset_0_0_0_2px_var(--nc-line-strong)]'
+          : fresh
+            ? 'bg-jade-wash shadow-[inset_0_0_0_2px_var(--nc-jade)]'
+            : 'bg-wash-orange shadow-[inset_0_0_0_2px_var(--nc-orange)]',
+      };
+    });
+  });
+
+  /** What the roll marks: the notes still to decide. */
+  protected readonly noteMarks = computed<NoteMark[]>(() =>
+    this.notes()
+      .filter((item) => this.diff.isOpen(item))
+      .map((item) => ({ key: item.key, before: item.before, after: item.after })),
+  );
+  protected readonly picked = signal<NotePick | null>(null);
+  protected readonly pickedNote = computed(() => {
+    const pick = this.picked();
+    const item = pick && this.notes().find((each) => each.key === pick.key);
+    const note = item && (item.after ?? item.before);
+    if (!pick || !item || !note) {
+      return null;
+    }
+    const names = [item.before, item.after].flatMap((each) =>
+      each ? [midiToNoteName(each.pitch)] : [],
+    );
+    return {
+      ...pick,
+      item,
+      ...this.instrumentOf(note.instrument),
+      step: note.step + 1,
+      text: [...new Set(names)].join(' → '),
+    };
+  });
+
+  /** How many notes change, come and go. */
+  protected summaryOf(items: readonly SoundNoteChange[]): string {
+    const count = (kind: DiffKind, sign: string): string[] => {
+      const held = items.filter((item) => item.kind === kind).length;
+      return held ? [`${sign}${String(held)}`] : [];
+    };
+    return [...count('EDIT', '~'), ...count('NEW', '+'), ...count('DELETED', '\u2212')].join(' ');
+  }
+
+  private instrumentOf(id: string): { name: string; colour: string } {
+    const instrument = this.deck.library.instruments().get(id);
+    return {
+      name: instrument?.name ?? id,
+      colour: this.deck.palette()[instrument?.colour ?? 4] ?? '',
+    };
+  }
+
+  protected readonly fieldText = fieldText;
 
   constructor() {
     effect(() => {

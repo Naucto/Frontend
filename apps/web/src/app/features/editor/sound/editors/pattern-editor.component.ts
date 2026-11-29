@@ -4,7 +4,6 @@ import { type Note, type Pattern, stepsAfterEdit } from '@naucto/engine';
 import { type PresenceDot } from '@naucto/ui';
 
 import { DiffStore } from '../../diff/diff.store';
-import { DiffChangeComponent } from '../../diff/diff-change.component';
 import { type PickerItem, SoundPickerComponent } from '../controls/sound-picker.component';
 import { SoundDeck } from '../sound-deck';
 import { blankPattern, pad2, patternLabel, patternTint } from '../sound-library';
@@ -12,12 +11,7 @@ import { NoteSheetEditorComponent } from './note-sheet-editor.component';
 
 @Component({
   selector: 'nc-pattern-editor',
-  imports: [
-    TranslocoDirective,
-    DiffChangeComponent,
-    NoteSheetEditorComponent,
-    SoundPickerComponent,
-  ],
+  imports: [TranslocoDirective, NoteSheetEditorComponent, SoundPickerComponent],
   templateUrl: './pattern-editor.component.html',
   host: { class: 'block h-full' },
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -127,6 +121,8 @@ export class PatternEditorComponent {
       canDuplicate: removable,
       canRemove: removable,
       change: this.diff.soundKind('patterns', pattern.id),
+      changes: this.diff.countOf(this.diff.soundItems('patterns', pattern.id)),
+      gone: this.diff.isGone(this.diff.soundWhole('patterns', pattern.id)),
     };
   }
 

@@ -22,13 +22,17 @@ import {
   renameTrack,
   setSfxVoices,
   type Song,
+  type SongBlock,
   songEnd,
   songLoopEnd,
+  type SoundBlockChange,
+  type SoundFieldChange,
   voicePlan,
   VOICES,
 } from '@naucto/engine';
 import {
   ButtonDirective,
+  ChangeChipComponent,
   ChipComponent,
   EdgeHandleComponent,
   focus,
@@ -50,6 +54,9 @@ import {
 
 import { DiffStore } from '../../diff/diff.store';
 import { DiffChangeComponent } from '../../diff/diff-change.component';
+import { DiffValueComponent } from '../../diff/diff-value.component';
+import { fieldText } from '../../diff/grid-fields';
+import { ListenChoiceComponent } from '../controls/listen-choice.component';
 import { MetronomeButtonComponent } from '../controls/metronome-button.component';
 import { SoundHelpComponent } from '../controls/sound-help.component';
 import { type PickerItem, SoundPickerComponent } from '../controls/sound-picker.component';
@@ -81,13 +88,30 @@ interface Mini {
   path: string;
 }
 
+/** The height of a block on its track. */
+const BLOCK_H = 60;
+
+interface BlockMark {
+  item: SoundBlockChange;
+  top: number;
+  left: number;
+  width: number;
+  hatched: boolean;
+  look: string;
+  tagLook: string;
+  tag: string;
+}
+
 @Component({
   selector: 'nc-timeline-editor',
   imports: [
     TranslocoDirective,
     ButtonDirective,
+    ChangeChipComponent,
     ChipComponent,
     DiffChangeComponent,
+    DiffValueComponent,
+    ListenChoiceComponent,
     EdgeHandleComponent,
     HelpDotComponent,
     JoinedDirective,
@@ -413,8 +437,83 @@ export class TimelineEditorComponent {
       canDuplicate: !!song,
       canRemove: !!song,
       change: this.diff.soundKind('songs', String(slot)),
+      changes: this.diff.countOf(this.diff.soundItems('songs', String(slot))),
+      gone: this.diff.isGone(this.diff.soundWhole('songs', String(slot))),
     };
   }
+
+  private readonly songChanges = computed(() =>
+    this.diff.soundItems('songs', String(this.store.songSlot())),
+  );
+  private readonly songFields = computed(() =>
+    this.songChanges().filter((item): item is SoundFieldChange => item.type === 'sound-field'),
+  );
+  protected readonly bpmChange = computed(() =>
+    this.songFields().find((change) => change.field === 'bpm'),
+  );
+  protected readonly bpmWas = computed(() => {
+    const change = this.bpmChange();
+    return change && this.diff.isOpen(change) ? Number(change.before) : null;
+  });
+  /** The settings the bar has no field for: the music's name, its tracks, its loop. */
+  protected readonly headFields = computed(() =>
+    this.songFields().filter((change) => change.field !== 'bpm'),
+  );
+
+  /** The changed blocks of the music, marked over the lane where they are. */
+  protected readonly blockMarks = computed<BlockMark[]>(() =>
+    this.songChanges().flatMap((item): BlockMark[] => {
+      if (item.type !== 'sound-block' || !this.diff.isOpen(item)) {
+        return [];
+      }
+      const { before, after } = item;
+      const held = after ?? before;
+      if (!held) {
+        return [];
+      }
+      const span = (block: SongBlock, reps: number): number => {
+        const pattern = this.library.patterns().get(block.pattern);
+        return (pattern ? patternBars(pattern) : 1) * reps * this.barWidth();
+      };
+      const slot = (block: SongBlock): string =>
+        pad2(this.library.patterns().get(block.pattern)?.slot ?? 0);
+      const longer = after !== null && before?.pattern === after.pattern;
+      // Only what a longer repeat adds is a ghost; the rest of the block was there.
+      const grown = longer ? Math.max(0, after.repeat - (before?.repeat ?? 0)) : 0;
+      return [
+        {
+          item,
+          top: held.track * ROW_H + (ROW_H - BLOCK_H) / 2,
+          left: held.start * this.barWidth() + (grown && before ? span(held, before.repeat) : 0),
+          width: Math.max(90, span(held, grown || held.repeat)),
+          hatched: !after,
+          look: !after
+            ? 'shadow-[inset_0_0_0_3px_var(--nc-hot)]'
+            : !before || grown
+              ? 'outline-3 -outline-offset-3 outline-dashed outline-jade'
+              : 'shadow-[inset_0_0_0_3px_var(--nc-orange)]',
+          tagLook: !after
+            ? 'bg-hot text-on-hot'
+            : !before || grown
+              ? 'bg-page text-jade-ink'
+              : 'bg-orange text-on-accent',
+          tag: !after
+            ? this.deck.transloco.translate('editor.diff.block.deleted')
+            : !before
+              ? this.deck.transloco.translate('editor.diff.block.added')
+              : longer
+                ? `×${String(before.repeat)} → ×${String(after.repeat)}`
+                : `${slot(before)} → ${slot(after)}`,
+        },
+      ];
+    }),
+  );
+
+  protected isNew(pattern: Pattern): boolean {
+    return this.diff.soundKind('patterns', pattern.id) === 'NEW';
+  }
+
+  protected readonly fieldText = fieldText;
 
   protected songName(slot: number, song: Song): string {
     return (

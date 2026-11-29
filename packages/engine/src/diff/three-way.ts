@@ -1,7 +1,7 @@
 import type { EditableGame } from '../game/EditableGame';
 import { remapSprites } from '../game/renumber';
 import { openState } from '../game/state';
-import { soundEntries, soundNeeds } from '../sound/uses';
+import { soundEntries } from '../sound/uses';
 import {
   type ChangeItem,
   computeChanges,
@@ -10,7 +10,8 @@ import {
   type SoundChange,
 } from './changes';
 import { lineDiff, lineHunks } from './lines';
-import { applyChange, inStages } from './merge';
+import { applyChanges } from './merge';
+import { soundChangeNeeds } from './sound-changes';
 
 /** Which side a conflict is settled with: the draft being carried over, or the latest save. */
 export type MergeSide = 'draft' | 'latest';
@@ -144,7 +145,10 @@ function resultOf(item: ChangeItem, game: EditableGame): string {
 
 /** Changes of whole parts: one whose removal takes every change inside it along. */
 const isWhole = (item: ChangeItem): boolean =>
-  item.type === 'code-file' || item.type === 'sheet' || item.type === 'map';
+  item.type === 'code-file' ||
+  item.type === 'sheet' ||
+  item.type === 'map' ||
+  (item.type === 'sound' && item.kind !== 'EDIT');
 
 interface Draft {
   items: ChangeItem[];
@@ -313,9 +317,7 @@ export function mergeThreeWay(
       return { state: null, conflicts: unsettled };
     }
     // Not in one transaction: a sheet added inside one is not there yet to be drawn on.
-    for (const item of [...take].sort(inStages)) {
-      applyChange(result.game, draft, item);
-    }
+    applyChanges(result.game, draft, take);
     for (const [id, text] of texts) {
       result.game.setFileText(id, text);
     }
@@ -360,11 +362,7 @@ function soundReferences(
 ): void {
   const isSound = (item: ChangeItem): item is SoundChange => item.type === 'sound';
   const needs = (items: readonly ChangeItem[]): Set<string> =>
-    new Set(
-      items
-        .filter(isSound)
-        .flatMap((item) => (item.after === null ? [] : soundNeeds(item.part, item.after))),
-    );
+    new Set(items.flatMap(soundChangeNeeds));
   const wanted = needs(take);
   const entries = soundEntries(draft);
   for (const item of theirs.items.filter(isSound)) {

@@ -31,6 +31,9 @@
       (keydown.arrowUp)="nudge(1, $event)"
       (keydown.arrowDown)="nudge(-1, $event)"
       (blur)="commit($event)" />
+    @if (was() !== null) {
+      <del class="font-mono text-micro text-ink-3">{{ was() }}</del>
+    }
     @if (unit()) {
       <span aria-hidden="true" [class]="labelClass()">{{ unit() }}</span>
     }
