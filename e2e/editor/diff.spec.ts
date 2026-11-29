@@ -352,6 +352,51 @@ async function review(page: Page, editor: 'map' | 'art' | 'net' | 'sound'): Prom
   await expect(page.getByRole('list', { name: 'Changes' })).toHaveCount(0);
 }
 
+test('CODE draws what a change takes out and what it puts in as two blocks', async ({ page }) => {
+  const rewritten = [
+    'Terrain = { spans = {}, flags = { platform = 0 } }',
+    '',
+    'function Terrain.hasFlag(sprite, flag)',
+    '  -- Empty map cells are always air, even if the first sprite carries this flag.',
+    '  return sprite ~= 0 and map.flag(sprite, flag)',
+    'end',
+    '',
+    ...MAIN_NOW.split('\n').map((line) => line.replace('speed = 2', 'speed = 3')),
+  ].join('\n');
+  const old = [
+    'Terrain = { spans = {} }',
+    'function Terrain.isPlatform(tile, stageId)',
+    '  local first = Stages[stageId].firstSprite + 200',
+    '  return tile >= first and tile < first + 3',
+    'end',
+    '',
+    MAIN_NOW,
+  ].join('\n');
+  const extra = { id: 'player', name: 'player', text: 'player = {}' };
+  const base = savedGame(old, extra, 2);
+  await mockEditor(page, { content: base, checkpoints: [] });
+  await mockAssistant(page, { base, draft: savedGame(rewritten, extra, 2) });
+  await page.goto(editorUrl('code'));
+  await expect(page.getByRole('tab', { name: 'main', exact: true })).toBeVisible();
+  await page.getByRole('switch', { name: 'Diff' }).click();
+  await expect(page.locator('[data-line="removed"]').first()).toBeVisible();
+
+  const lines = await page
+    .locator('[data-line]')
+    .evaluateAll((rows) => rows.map((row) => row.getAttribute('data-line')));
+  // In every run of changed lines, nothing that goes comes after something that comes.
+  expect(lines.join(' ')).not.toContain('added removed');
+  const speed = page.locator('[data-line]').filter({ hasText: 'speed = ' });
+  await expect(speed).toHaveText([/speed = 2/, /speed = 3/]);
+  await expect(page.locator('nc-code-diff .line-through')).toHaveCount(0);
+  await page.screenshot({ path: 'test-results/diff-code-blocks.png' });
+
+  // Accepted, only the new line is left, and it is plain.
+  await speed.first().click();
+  await expect(speed).toHaveText([/speed = 3/]);
+  await expect(speed).toHaveAttribute('data-line', 'same');
+});
+
 test('MAP marks the changed areas and takes one back', async ({ page }) => {
   await rollback(page, 'map');
   const area = page.getByRole('button', { name: 'Area at 3, 3' });
