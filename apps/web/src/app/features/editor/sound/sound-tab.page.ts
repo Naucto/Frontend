@@ -8,7 +8,7 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
-import type { SoundChange } from '@naucto/engine';
+import type { SoundChange, SoundPart } from '@naucto/engine';
 import {
   ButtonDirective,
   type DockLabels,
@@ -37,6 +37,14 @@ const ICONS = {
 } as const satisfies Record<SoundWindow, DockWindow['icon']>;
 
 /** SOUND tab: the timeline, patterns, instruments and SFX editors, each a window of its own. */
+/** The part of the library each window edits. */
+const WINDOW_PART: Record<SoundWindow, SoundPart> = {
+  timeline: 'songs',
+  patterns: 'patterns',
+  instruments: 'instruments',
+  sfx: 'sfx',
+};
+
 @Component({
   selector: 'nc-sound-tab-page',
   imports: [
@@ -73,6 +81,7 @@ export default class SoundTabPage {
       id,
       icon: ICONS[id],
       title: this.windowTexts()?.[id] ?? id,
+      count: this.countOf(id),
       peers: this.deck.presence
         .peersIn('sound', id)
         .map((peer) => ({ id: peer.clientId, name: peer.name, colour: peer.colour })),
@@ -136,7 +145,7 @@ export default class SoundTabPage {
     effect(() => {
       const change = this.diff.current();
       untracked(() => {
-        if (change?.type === 'sound') {
+        if (change && 'part' in change) {
           this.reveal(change);
         }
       });
@@ -153,12 +162,28 @@ export default class SoundTabPage {
     });
   }
 
+  /** What each window holds still to decide, counted as the rail counts. */
+  private countOf(window: SoundWindow): number {
+    const part = WINDOW_PART[window];
+    return this.diff.on()
+      ? this.diff.countOf(
+          this.diff
+            .itemsOf('sound')
+            .filter(
+              (item) =>
+                'part' in item &&
+                (item.part === part || (item.part === 'samples' && part === 'instruments')),
+            ),
+        )
+      : 0;
+  }
+
   private open(window: SoundWindow): void {
     this.store.setLayout(focus(this.store.layout(), window));
     this.store.setFocus(window);
   }
 
-  private reveal({ part, id }: SoundChange): void {
+  private reveal({ part, id }: Pick<SoundChange, 'part' | 'id'>): void {
     switch (part) {
       case 'patterns': {
         const pattern = this.deck.library.patterns().get(id);

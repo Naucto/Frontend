@@ -24,6 +24,7 @@
             role="listitem"
             tabindex="0"
             class="group flex touch-none items-center gap-1 border-l-[3px] border-transparent px-1.5 py-[7px] select-none hover:bg-raised aria-[current=true]:border-gold aria-[current=true]:bg-raised"
+            [class.bg-jade-wash]="isNew(pattern)"
             [class.cursor-grab]="deck.mode.canWrite()"
             [attr.aria-current]="pattern.slot === store.patternSlot()"
             (pointerdown)="gestures.onListDown($event, pattern)"
@@ -31,11 +32,20 @@
             (keydown.enter)="store.selectPattern(pattern.slot)">
             <span class="size-1.5 shrink-0" [style.background]="tint(pattern)"></span>
             <span class="font-mono text-gold-ink">{{ pad(pattern.slot) }}</span>
-            <span class="min-w-0 flex-1 truncate text-body text-ink">{{ label(pattern) }}</span>
+            <span
+              class="min-w-0 flex-1 truncate text-body text-ink"
+              [class.line-through]="diff.soundKind('patterns', pattern.id) === 'DELETED'">
+              {{ label(pattern) }}
+            </span>
             <nc-presence-dots
               class="group-focus-within:hidden group-hover:hidden"
               [peers]="deck.patternPeers(pattern.slot)" />
-            <span class="hidden gap-0 group-focus-within:flex group-hover:flex">
+            @if (diff.soundKind('patterns', pattern.id); as kind) {
+              <nc-change-chip [kind]="kind" />
+            }
+            <span
+              class="hidden gap-0"
+              [class]="diff.on() ? '' : 'group-focus-within:flex group-hover:flex'">
               <button
                 ncButton
                 variant="ghost"
@@ -96,8 +106,20 @@
         (duplicated)="duplicateSong($event)"
         (removed)="removeSong($event)"
         (renamed)="renameSong($event)" />
-      @if (diff.soundItem('songs', songItem().key); as change) {
-        <nc-diff-change [item]="change" />
+      @if (diff.soundWhole('songs', songItem().key); as change) {
+        @if (diff.isOpen(change)) {
+          <nc-change-chip
+            word
+            [kind]="change.kind"
+            [label]="t('editor.diff.kind.' + change.kind)" />
+        }
+        <nc-diff-change words [items]="[change]" />
+      }
+      @for (change of headFields(); track change.key) {
+        @if (diff.isOpen(change)) {
+          <nc-diff-value [before]="fieldText(change.before)" [after]="fieldText(change.after)" />
+        }
+        <nc-diff-change [items]="[change]" />
       }
       <button
         ncButton
@@ -110,6 +132,7 @@
         <nc-mark name="upload" />
       </button>
       <span class="flex-1"></span>
+      <nc-listen-choice />
       <nc-transport
         [playing]="playing()"
         [rewind]="false"
@@ -140,7 +163,11 @@
         [value]="song().bpm"
         [min]="BPM_MIN"
         [max]="BPM_MAX"
+        [was]="bpmWas()"
         (requested)="setBpm($event)" />
+      @if (bpmChange(); as change) {
+        <nc-diff-change [items]="[change]" />
+      }
       <nc-toggle-button
         ncLooksOnly
         [controlled]="true"
@@ -423,6 +450,31 @@
                   [class.cursor-ew-resize]="deck.mode.canWrite()"
                   aria-hidden="true"
                   (pointerdown)="gestures.onGrowDown($event, item.block)"></span>
+              </div>
+            }
+            @for (mark of blockMarks(); track mark.item.key) {
+              <div
+                class="pointer-events-none absolute z-20 h-[60px] font-mono text-micro"
+                [class]="mark.look"
+                [style.top.px]="mark.top"
+                [style.left.px]="mark.left"
+                [style.width.px]="mark.width"
+                [attr.data-change]="mark.item.kind">
+                @if (mark.hatched) {
+                  <span class="pixel-hatch absolute inset-0"></span>
+                }
+                <span
+                  class="absolute flex h-[18px] items-center px-[5px] whitespace-nowrap"
+                  [class]="
+                    mark.tagLook +
+                    (mark.width < 180 ? ' top-[4px] right-[6px]' : ' bottom-[4px] left-[6px]')
+                  ">
+                  {{ mark.tag }}
+                </span>
+                <nc-diff-change
+                  class="pointer-events-auto absolute right-[5px] bottom-[5px]"
+                  (pointerdown)="$event.stopPropagation()"
+                  [items]="[mark.item]" />
               </div>
             }
             @if (placing(); as ghost) {

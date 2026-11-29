@@ -1,7 +1,6 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  computed,
   effect,
   type ElementRef,
   inject,
@@ -38,6 +37,10 @@ export interface PickerItem {
   canRemove?: boolean;
   /** How it differs in diff mode, drawn at the end of its row. */
   change?: ChangeKind;
+  /** How many changes it holds, which its button says once it is picked. */
+  changes?: number;
+  /** Listed for its decision to be taken back: refused, or gone. */
+  gone?: boolean;
 }
 
 @Component({
@@ -63,8 +66,6 @@ export class SoundPickerComponent {
   readonly title = input.required<string>();
   readonly addLabel = input.required<string>();
   readonly items = input.required<readonly PickerItem[]>();
-  /** How many of the items differ in diff mode, counted on the button as the rail counts. */
-  protected readonly changed = computed(() => this.items().filter((item) => item.change).length);
   readonly current = input.required<PickerItem>();
   readonly maxName = input(24);
   readonly peersOf = input<(key: string) => readonly PresenceDot[]>(() => []);

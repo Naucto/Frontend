@@ -3,7 +3,13 @@ import * as Y from 'yjs';
 
 import { EditableGame } from '../../packages/engine/src/game/EditableGame';
 import { FIRST_MAP_ID } from '../../packages/engine/src/game/keys';
-import { defaultInstrument } from '../../packages/engine/src/sound/model';
+import {
+  defaultInstrument,
+  defaultPattern,
+  defaultSfx,
+  defaultSong,
+  type Note,
+} from '../../packages/engine/src/sound/model';
 import { editorUrl, mockEditor, PROJECT_ID, projectRoute } from '../editor-mocks';
 import { expect, test } from '../fixtures';
 
@@ -232,19 +238,124 @@ test('a review refused by the server writes nothing and keeps the choices', asyn
   await expect(page.getByText('y = 80')).toHaveCount(0);
 });
 
-test('MAP marks the changed areas and takes one back', async ({ page }) => {
+/** Opens an editor on the saved version as what is proposed. */
+async function rollback(
+  page: Page,
+  editor: 'map' | 'art' | 'net' | 'sound' | 'game',
+): Promise<void> {
   await mockAssistant(page);
-  await page.goto(editorUrl('map'));
+  await page.goto(editorUrl(editor));
   await page.getByRole('switch', { name: 'Diff' }).click();
   await page.getByRole('button', { name: 'Compare to' }).click();
   await page.getByRole('button', { name: /first level/ }).click();
+}
 
-  const area = page.getByRole('button', { name: 'Area at 3, 3' });
-  await expect(area).toBeVisible();
+const note = (step: number, pitch: number, instrument: string, length = 2): Note => ({
+  step,
+  pitch,
+  instrument,
+  length,
+  volume: 1,
+});
+const LEAD = [note(0, 72, 'lead'), note(2, 74, 'lead'), note(4, 76, 'lead'), note(8, 71, 'lead')];
+
+/** A game with a sound of each kind, two sheets and two maps, edited further by `edit`. */
+function studio(edit: (game: EditableGame) => void = () => undefined): Buffer {
+  const doc = new Y.Doc();
+  const game = new EditableGame(doc);
+  game.seedDefaults();
+  game.setInstrument({ ...defaultInstrument('lead'), name: 'lead', duty: 0.25, colour: 4 });
+  game.setInstrument({ ...defaultInstrument('soft'), name: 'soft', osc: 'triangle', colour: 13 });
+  game.setPattern({ ...defaultPattern('melody', 0, 'melody'), steps: 32, notes: LEAD });
+  game.setPattern({
+    ...defaultPattern('beat', 1, 'beat'),
+    steps: 32,
+    notes: [note(0, 48, 'soft')],
+  });
+  game.setSfx(1, { ...defaultSfx('coin'), notes: [note(0, 72, 'lead'), note(4, 79, 'lead')] });
+  game.setSong(0, {
+    ...defaultSong(150),
+    name: 'theme',
+    blocks: [
+      { id: 'a', pattern: 'beat', start: 0, repeat: 1, track: 0 },
+      { id: 'b', pattern: 'melody', start: 4, repeat: 1, track: 0 },
+      { id: 'c', pattern: 'beat', start: 8, repeat: 1, track: 0 },
+      { id: 'd', pattern: 'melody', start: 12, repeat: 1, track: 0 },
+    ],
+  });
+  game.addSheet('old', 64, 64, 'old');
+  game.sheets[0]?.setFlag(1, 1);
+  game.setNetPermission('players.anim', 1);
+  edit(game);
+  return Buffer.from(Y.encodeStateAsUpdate(doc));
+}
+const STUDIO = studio();
+const PROPOSED = studio((game) => {
+  game.setInstrument({
+    ...defaultInstrument('lead'),
+    name: 'lead',
+    osc: 'triangle',
+    duty: 0.4,
+    colour: 4,
+    env: { ...defaultInstrument('lead').env, attack: 0.3 },
+    volume: 0.5,
+  });
+  game.setInstrument({ ...defaultInstrument('bell'), name: 'bell', colour: 8 });
+  game.removeSound('instruments', 'soft');
+  game.setPattern({
+    ...defaultPattern('melody', 0, 'melody'),
+    steps: 32,
+    bpm: 170,
+    notes: [
+      note(0, 72, 'lead'),
+      note(2, 77, 'lead'),
+      note(8, 71, 'lead'),
+      note(12, 69, 'lead'),
+      note(0, 60, 'bell', 4),
+    ],
+  });
+  game.setPattern({ ...defaultPattern('beat', 1, 'beat'), steps: 32, notes: [] });
+  game.setSfx(1, {
+    ...defaultSfx('coin'),
+    bpm: 200,
+    notes: [note(0, 72, 'lead'), note(4, 81, 'lead')],
+  });
+  game.setSong(0, {
+    ...defaultSong(160),
+    name: 'theme',
+    blocks: [
+      { id: 'b0', pattern: 'beat', start: 0, repeat: 2, track: 0 },
+      { id: 'b1', pattern: 'beat', start: 8, repeat: 1, track: 0 },
+      { id: 'b2', pattern: 'beat', start: 12, repeat: 1, track: 0 },
+      { id: 'b3', pattern: 'melody', start: 18, repeat: 1, track: 0 },
+    ],
+  });
+  game.sheets[0]?.setFlag(1, 6);
+  game.sheets[0]?.setPixel(9, 1, 8);
+  game.setPaletteColour(4, '#ff9a1f');
+  game.addSheet('bat', 64, 64, 'bat');
+  game.removeSheet('old');
+  game.maps[0]?.setTile(5, 4, 1);
+  game.maps[0]?.setTile(6, 4, 1);
+  game.resizeMap(FIRST_MAP_ID, 160, 32);
+  game.setNetPermission('players.anim', 3);
+  game.setNetPermission('players.score', 1);
+});
+
+/** Opens an editor on what the assistant made of the studio game. */
+async function review(page: Page, editor: 'map' | 'art' | 'net' | 'sound'): Promise<void> {
+  await mockEditor(page, { content: STUDIO, checkpoints: [] });
+  await mockAssistant(page, { base: STUDIO, draft: PROPOSED });
+  await page.goto(editorUrl(editor));
+  await page.getByRole('switch', { name: 'Diff' }).click();
+  await expect(page.getByText(/0 of \d+ reviewed/)).toBeVisible();
   await expect(page.getByRole('list', { name: 'Changes' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: '1 Map' })).toBeVisible();
+}
+
+test('MAP marks the changed areas and takes one back', async ({ page }) => {
+  await rollback(page, 'map');
+  const area = page.getByRole('button', { name: 'Area at 3, 3' });
   await area.click();
-  await page.screenshot({ path: 'test-results/diff-map.png' });
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(page.getByRole('button', { name: '1 Map' })).toHaveCount(0);
   // Decided, it can still be taken back.
@@ -252,93 +363,145 @@ test('MAP marks the changed areas and takes one back', async ({ page }) => {
   await expect(page.getByRole('button', { name: '1 Map' })).toBeVisible();
 });
 
-test('ART frames the sprites that changed and shows each before and after', async ({ page }) => {
-  await mockAssistant(page);
-  await page.goto(editorUrl('art'));
-  await page.getByRole('switch', { name: 'Diff' }).click();
-  await page.getByRole('button', { name: 'Compare to' }).click();
-  await page.getByRole('button', { name: /first level/ }).click();
+test('MAP says its new size in its header and draws its old and new bounds', async ({ page }) => {
+  await review(page, 'map');
+  await expect(page.getByText('160 × 32', { exact: true })).toBeVisible();
+  await expect(page.locator('del', { hasText: '128 × 32' })).toBeVisible();
+  await page.getByRole('button', { name: 'Area at 5, 4' }).click();
+  await expect(page.getByText('+2 tiles')).toBeVisible();
+  await page.screenshot({ path: 'test-results/diff-map.png' });
+  const hold = page.getByRole('button', { name: 'Hold for before' });
+  await hold.dispatchEvent('pointerdown');
+  await expect(page.getByRole('button', { name: 'Area at 5, 4' })).toHaveCount(0);
+  await hold.dispatchEvent('pointerup');
+  await expect(page.getByRole('button', { name: 'Area at 5, 4' })).toBeVisible();
+});
 
+test('ART shows a sprite before and after, and its flags in their own section', async ({
+  page,
+}) => {
+  await review(page, 'art');
   await page.getByRole('button', { name: 'Sprite 1' }).first().dispatchEvent('pointerdown');
-  await expect(page.getByText('Before', { exact: true })).toBeVisible();
+  await expect(page.getByText('Before', { exact: true }).last()).toBeVisible();
+  // The flags are in the panel: which came, which went, and one decision for them.
+  await expect(page.getByText('Flags, sprite 001')).toBeVisible();
+  for (const bit of ['Flag 0', 'Flag 1', 'Flag 2']) {
+    await expect(page.getByText(bit, { exact: true })).toBeVisible();
+  }
+  const flags = page.getByText('3 flag changes');
+  await expect(flags).toBeVisible();
   await page.screenshot({ path: 'test-results/diff-art.png' });
-  await page.getByRole('button', { name: 'Accept', exact: true }).last().click();
-  await expect(page.getByRole('button', { name: '1 Art' })).toHaveCount(0);
+  await flags.locator('..').getByRole('button', { name: 'Accept' }).click();
+  await expect(page.getByText(/1 of \d+ reviewed/)).toBeVisible();
+  // Pixels and flags of one sprite are two decisions.
+  await page.getByRole('button', { name: 'Sprite 1' }).first().dispatchEvent('pointerdown');
+  await page.getByRole('button', { name: 'Accept', exact: true }).first().click();
+  await expect(page.getByText(/2 of \d+ reviewed/)).toBeVisible();
+});
+
+test('ART shows one side alone, and a colour as it was', async ({ page }) => {
+  await review(page, 'art');
+  await expect(page.getByText('#ffd100')).toBeVisible();
+  await expect(page.getByText('#ff9a1f')).toBeVisible();
+  const sides = page.getByRole('radiogroup', { name: 'What the sheet shows' });
+  await sides.getByRole('radio', { name: 'Before' }).click();
+  await expect(page.getByRole('button', { name: 'Sprite 1' })).toHaveCount(0);
+  await sides.getByRole('radio', { name: 'Diff' }).click();
+  await expect(page.getByRole('button', { name: 'Sprite 1' }).first()).toBeVisible();
+  // A sheet that came, and one that goes, are decided over the sheet.
+  await page.getByRole('tab', { name: /bat/ }).click();
+  await expect(page.getByRole('button', { name: 'Create', exact: true })).toBeVisible();
+  await page.getByRole('tab', { name: /old/ }).click();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Undo' }).last()).toBeVisible();
 });
 
 test('NET washes the rules that changed and takes one back', async ({ page }) => {
-  await mockAssistant(page);
-  await page.goto(editorUrl('net'));
-  await page.getByRole('switch', { name: 'Diff' }).click();
-  await page.getByRole('button', { name: 'Compare to' }).click();
-  await page.getByRole('button', { name: /first level/ }).click();
-
+  await rollback(page, 'net');
   const row = page.getByRole('row', { name: /score/ });
   await expect(row).toBeVisible();
-  await page.screenshot({ path: 'test-results/diff-net.png' });
-  await row.getByRole('button', { name: 'Accept', exact: true }).click();
+  await row.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(page.getByRole('button', { name: '1 Net' })).toHaveCount(0);
 });
 
-test('SOUND marks the instrument that changed and takes it back', async ({ page }) => {
-  await mockAssistant(page);
-  await page.goto(editorUrl('sound'));
-  await page.getByRole('switch', { name: 'Diff' }).click();
-  await page.getByRole('button', { name: 'Compare to' }).click();
-  await page.getByRole('button', { name: /first level/ }).click();
-
-  const bell = page.getByRole('listitem').filter({ hasText: 'bell' }).first();
-  // From none, back past the one of NET.
-  await page.getByRole('button', { name: 'Previous change' }).click();
-  await expect(page.getByRole('tab', { name: 'Instruments' })).toHaveAttribute(
-    'aria-selected',
-    'true',
-  );
-  await expect(bell).toBeVisible();
-  await page.screenshot({ path: 'test-results/diff-sound.png' });
-  await page.getByRole('button', { name: 'Delete', exact: true }).click();
-  await expect(page.getByRole('button', { name: '1 Sound' })).toHaveCount(0);
+test('NET strikes the rule a path had', async ({ page }) => {
+  await review(page, 'net');
+  const row = page.getByRole('row', { name: /anim/ });
+  await expect(row.locator('del')).toHaveText('R-');
+  await page.screenshot({ path: 'test-results/diff-net.png' });
+  await row.getByRole('button', { name: 'Accept', exact: true }).click();
+  await expect(row.locator('del')).toHaveCount(0);
 });
 
-test('GAME lists the controls that changed and takes one back', async ({ page }) => {
-  await mockAssistant(page);
-  await page.goto(editorUrl('game'));
-  await page.getByRole('switch', { name: 'Diff' }).click();
-  await page.getByRole('button', { name: 'Compare to' }).click();
-  await page.getByRole('button', { name: /first level/ }).click();
-  await page.getByRole('tab', { name: /Inputs/ }).click();
+test('SOUND marks each setting of an instrument, with what it was', async ({ page }) => {
+  await review(page, 'sound');
+  await page.getByRole('tab', { name: /Instruments/ }).click();
+  await page.getByRole('listitem').filter({ hasText: 'lead' }).last().click();
+  await expect(page.locator('del', { hasText: 'Square' })).toBeVisible();
+  await expect(page.locator('del', { hasText: '25%' })).toBeVisible();
+  await expect(page.locator('del', { hasText: '10 ms' })).toBeVisible();
+  await expect(page.locator('del', { hasText: '-2 dB' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/diff-sound-instruments.png' });
+  const before = await page.getByText(/of \d+ reviewed/).textContent();
+  await page.getByRole('button', { name: 'Accept', exact: true }).first().click();
+  await expect(page.getByText(before ?? '')).toHaveCount(0);
+  await expect(page.locator('del', { hasText: 'Square' })).toHaveCount(0);
+  // The other settings are still to decide.
+  await expect(page.locator('del', { hasText: '10 ms' })).toBeVisible();
+  await page.getByRole('listitem').filter({ hasText: 'bell' }).last().click();
+  await expect(page.getByRole('button', { name: 'Create', exact: true })).toBeVisible();
+  await page.getByRole('listitem').filter({ hasText: 'soft' }).last().click();
+  await expect(page.getByRole('button', { name: 'Keep', exact: true })).toBeVisible();
+  await page.screenshot({ path: 'test-results/diff-sound-gone.png' });
+});
 
+test('SOUND marks the notes of a pattern, by instrument and one by one', async ({ page }) => {
+  await review(page, 'sound');
+  await expect(page.getByText('~1 +1 −1 notes')).toBeVisible();
+  await expect(page.getByText('+1 notes', { exact: true })).toBeVisible();
+  await expect(page.locator('del', { hasText: '124' })).toBeVisible();
+  await expect(page.getByRole('radio', { name: 'My picks' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/diff-sound-patterns.png' });
+  // The note that moved, pressed where it is now.
+  const roll = page.locator('nc-piano-roll canvas').first();
+  const pitch = 77;
+  await roll.click({ position: { x: 2 * 24 + 20, y: (95 - pitch) * 20 + 24 + 10 } });
+  await expect(page.getByText('D5 → F5')).toBeVisible();
+  await page.screenshot({ path: 'test-results/diff-sound-note.png' });
+  await page.getByRole('button', { name: 'Accept', exact: true }).last().click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByText('D5 → F5')).toBeVisible();
+});
+
+test('SOUND marks an effect and the blocks of a music', async ({ page }) => {
+  await review(page, 'sound');
+  await page.getByRole('tab', { name: /SFX/i }).click();
+  await page.getByRole('button', { name: 'SFX', exact: true }).click();
+  await page.getByRole('menuitem', { name: /coin/ }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('del', { hasText: '240' })).toBeVisible();
+  await expect(page.getByText('~1 notes')).toBeVisible();
+  await page.screenshot({ path: 'test-results/diff-sound-sfx.png' });
+  await page.getByRole('tab', { name: /Timeline/ }).click();
+  await expect(page.locator('[data-change]')).toHaveCount(4);
+  await expect(page.getByText('×1 → ×2')).toBeVisible();
+  await expect(page.getByText('new block')).toBeVisible();
+  await expect(page.locator('del', { hasText: '150' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/diff-sound-timeline.png' });
+  await page.locator('[data-change="DELETED"]').getByRole('button', { name: 'Delete' }).click();
+  await expect(page.locator('[data-change]')).toHaveCount(3);
+});
+
+test('GAME marks the controls that changed and takes one back', async ({ page }) => {
+  await rollback(page, 'game');
+  await page.getByRole('tab', { name: /Inputs/ }).click();
   const row = page.getByRole('row', { name: /Dash/ });
   await expect(row).toBeVisible();
   await expect(page.getByRole('button', { name: '1 Game' })).toBeVisible();
   await page.screenshot({ path: 'test-results/diff-game.png' });
   await row.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(page.getByRole('button', { name: '1 Game' })).toHaveCount(0);
-});
-
-test('what is new is seen and decided where it is, in every editor', async ({ page }) => {
-  const doc = new Y.Doc();
-  Y.applyUpdate(doc, NOW);
-  const game = new EditableGame(doc);
-  game.setInstrument({ ...defaultInstrument('harp'), name: 'harp' });
-  game.addSheet('extra', 64, 64, 'extra');
-  game.addMap('cave', 32, 32, 'cave');
-  game.setPaletteColour(4, '#00ff00');
-  game.resizeMap(FIRST_MAP_ID, 160, 32);
-  await mockAssistant(page, { base: NOW, draft: Buffer.from(Y.encodeStateAsUpdate(doc)) });
-  await page.goto(editorUrl('art'));
-  await page.getByRole('switch', { name: 'Diff' }).click();
-  await expect(page.getByText('0 of 5 reviewed')).toBeVisible();
-  const next = page.getByRole('button', { name: 'Next change' });
-  const add = page.getByRole('button', { name: 'Add', exact: true });
-  const accept = page.getByRole('button', { name: 'Accept', exact: true });
-
-  for (let i = 0; i < 5; i += 1) {
-    await next.click();
-    const decide = add.or(accept).first();
-    await expect(decide).toBeVisible();
-    await page.screenshot({ path: `test-results/diff-in-place-${String(i)}.png` });
-    await decide.click();
-    await expect(page.getByText(`${String(i + 1)} of 5 reviewed`)).toBeVisible();
-  }
+  // Struck and still listed, so that it can be taken back.
+  await row.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByRole('button', { name: '1 Game' })).toBeVisible();
 });

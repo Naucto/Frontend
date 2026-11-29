@@ -10,6 +10,7 @@
   [emptyTitle]="t('editor.sound.emptyPattern')"
   emptyIcon="grid"
   (loopChange)="setLoop($event)"
+  [changes]="diff.soundItems('patterns', currentItem().key)"
   (cleared)="clear()">
   <nc-sound-picker
     menu
@@ -23,7 +24,4 @@
     (duplicated)="deck.duplicatePattern($event)"
     (removed)="deck.removePattern($event)"
     (renamed)="rename($event)" />
-  @if (diff.soundItem('patterns', currentItem().key); as change) {
-    <nc-diff-change menu [item]="change" />
-  }
 </nc-note-sheet-editor>

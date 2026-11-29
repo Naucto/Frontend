@@ -5,6 +5,7 @@ import { SPRITE_SIZE } from '../game/keys';
 import type { Instrument, Pattern, Sfx, Song } from '../sound/model';
 import { type ChangeItem, fileDiffs, type SoundChange } from './changes';
 import { mergeLines } from './lines';
+import { applySoundEdits, isSoundEdit } from './sound-changes';
 
 /** The order a merge takes changes in: a grid exists and has its size before its cells are set. */
 const STAGE: Record<ChangeItem['type'], number> = {
@@ -21,6 +22,9 @@ const STAGE: Record<ChangeItem['type'], number> = {
   'code-hunk': 2,
   net: 2,
   sound: 2,
+  'sound-field': 3,
+  'sound-note': 3,
+  'sound-block': 3,
   'sheet-name': 1,
   'map-name': 1,
   // What goes leaves its name and its place to what comes.
@@ -28,7 +32,7 @@ const STAGE: Record<ChangeItem['type'], number> = {
 };
 
 /** Takes removed controls out before any is put in, whose name one of them may have had. */
-export const inStages = (a: ChangeItem, b: ChangeItem): number =>
+const inStages = (a: ChangeItem, b: ChangeItem): number =>
   STAGE[a.type] - STAGE[b.type] ||
   (a.type === 'action' && b.type === 'action'
     ? Number(a.kind !== 'DELETED') - Number(b.kind !== 'DELETED')
@@ -65,7 +69,7 @@ function writeSound(game: EditableGame, change: SoundChange): void {
  * Puts one change into `game`, as `proposed` has it. A hunk of code is not put in here: the hunks
  * of a file are merged together, since one moves the lines of the next.
  */
-export function applyChange(game: EditableGame, proposed: EditableGame, item: ChangeItem): void {
+function applyChange(game: EditableGame, proposed: EditableGame, item: ChangeItem): void {
   switch (item.type) {
     case 'code-file':
       if (item.kind === 'DELETED') {
@@ -200,7 +204,24 @@ export function applyChange(game: EditableGame, proposed: EditableGame, item: Ch
     case 'sound':
       writeSound(game, item);
       break;
+    case 'sound-field':
+    case 'sound-note':
+    case 'sound-block':
+      applySoundEdits(game, [item]);
+      break;
   }
+}
+
+/** Puts changes in, in the order they need. Code hunks are left out, as by `applyChange`. */
+export function applyChanges(
+  game: EditableGame,
+  proposed: EditableGame,
+  items: readonly ChangeItem[],
+): void {
+  for (const item of items.filter((each) => !isSoundEdit(each)).sort(inStages)) {
+    applyChange(game, proposed, item);
+  }
+  applySoundEdits(game, items.filter(isSoundEdit));
 }
 
 /**
@@ -219,17 +240,16 @@ export function mergeAccepted(
   Y.applyUpdate(doc, Y.encodeStateAsUpdate(current));
   const game = new EditableGame(doc);
   try {
-    const taken = items.filter((item) => accepted.has(item.key)).sort(inStages);
+    const taken = items.filter((item) => accepted.has(item.key));
     const hunksTaken = new Map<string, Set<number>>();
     for (const item of taken) {
       if (item.type === 'code-hunk') {
         const held = hunksTaken.get(item.fileId) ?? new Set<number>();
         held.add(item.index);
         hunksTaken.set(item.fileId, held);
-      } else {
-        applyChange(game, proposed, item);
       }
     }
+    applyChanges(game, proposed, taken);
     if (hunksTaken.size) {
       const diffs = fileDiffs(game, proposed);
       for (const [fileId, indexes] of hunksTaken) {
@@ -249,10 +269,16 @@ export function mergeAccepted(
   }
 }
 
+/** A thing added or removed whole, which keeps its place in a list whatever was decided. */
+const isListed = (item: ChangeItem): boolean =>
+  item.kind !== 'EDIT' &&
+  (item.type === 'sound' || item.type === 'sheet' || item.type === 'map' || item.type === 'action');
+
 /**
  * What the editors draw while diff mode is on: every change not refused, as it would be once
  * kept, so a change is seen where it lands. A removal still waiting is not taken: what it would
- * remove stays drawn, for the hatch over it to say it goes.
+ * remove stays drawn, for the hatch over it to say it goes. A sheet, a map, a sound or a control
+ * stays listed even once refused or gone, so that its decision can be taken back where it is.
  */
 export function displayState(
   current: Y.Doc,
@@ -261,6 +287,9 @@ export function displayState(
   decisions: ReadonlyMap<string, 'pending' | 'ok' | 'no'>,
 ): Uint8Array {
   const shown = items.filter((item) => {
+    if (isListed(item)) {
+      return item.kind === 'NEW';
+    }
     const decision = decisions.get(item.key) ?? 'pending';
     return decision === 'ok' || (decision === 'pending' && item.kind !== 'DELETED');
   });

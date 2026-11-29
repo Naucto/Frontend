@@ -1,64 +1,57 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import {
+  booleanAttribute,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+} from '@angular/core';
 import { TranslocoDirective } from '@jsverse/transloco';
 import type { ChangeItem, Decision } from '@naucto/engine';
 
 import { DiffStore } from './diff.store';
 import { HunkActionsComponent } from './hunk-actions.component';
 
+const ACCEPT = { NEW: 'editor.diff.create', DELETED: 'editor.diff.delete' } as const;
+const REJECT = { NEW: 'editor.diff.discard', DELETED: 'editor.diff.keep' } as const;
+
 /**
- * One change, decided where the thing it changes is: what it was struck beside what it becomes,
- * where that is a word or a number, and its accept and reject. Comparing decides nothing.
+ * The accept and reject of a change, or of several decided together, put beside what changes. A
+ * thing added or removed whole says so in its words. Comparing decides nothing.
  */
 @Component({
   selector: 'nc-diff-change',
   imports: [TranslocoDirective, HunkActionsComponent],
   templateUrl: './diff-change.component.html',
-  host: { class: 'flex min-w-0 flex-wrap items-center gap-1' },
+  host: { class: 'inline-flex shrink-0 items-center gap-1 empty:hidden' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DiffChangeComponent {
-  readonly item = input.required<ChangeItem>();
+  readonly items = input.required<readonly ChangeItem[]>();
+  readonly words = input(false, { transform: booleanAttribute });
   protected readonly diff = inject(DiffStore);
 
-  protected readonly decision = computed<Decision>(() => this.diff.decisionOf(this.item().key));
-
-  /** A field's old and new value; null for a change that is seen in the thing itself. */
-  protected readonly values = computed<{ before: string; after: string } | null>(() => {
-    const item = this.item();
-    switch (item.type) {
-      case 'sheet-size':
-      case 'map-size':
-        return {
-          before: `${String(item.before.width)} × ${String(item.before.height)}`,
-          after: `${String(item.after.width)} × ${String(item.after.height)}`,
-        };
-      case 'sheet-name':
-      case 'map-name':
-      case 'palette':
-        return { before: item.before, after: item.after };
-      default:
-        return null;
-    }
+  protected readonly decision = computed<Decision>(() => this.diff.groupDecision(this.items()));
+  protected readonly conflicted = computed(() =>
+    this.items().some((item) => this.diff.conflicts().has(item.key)),
+  );
+  private readonly whole = computed(() => {
+    const [item, ...more] = this.items();
+    return item && !more.length && item.kind !== 'EDIT' ? item.kind : null;
   });
-
   protected readonly acceptKey = computed(() => {
-    switch (this.item().kind) {
-      case 'NEW':
-        return 'editor.diff.add';
-      case 'DELETED':
-        return 'editor.diff.delete';
-      default:
-        return 'editor.diff.accept';
-    }
+    const whole = this.whole();
+    return whole ? ACCEPT[whole] : 'editor.diff.accept';
   });
   protected readonly rejectKey = computed(() => {
-    switch (this.item().kind) {
-      case 'NEW':
-        return 'editor.diff.discard';
-      case 'DELETED':
-        return 'editor.diff.keep';
-      default:
-        return 'editor.diff.reject';
-    }
+    const whole = this.whole();
+    return whole ? REJECT[whole] : 'editor.diff.reject';
   });
+
+  protected decide(decision: Decision): void {
+    this.diff.decide(
+      this.items().map((item) => item.key),
+      decision,
+    );
+  }
 }

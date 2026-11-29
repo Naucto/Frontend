@@ -43,7 +43,7 @@ import { RuntimeHostService } from '../../../shared/game-screen/runtime-host.ser
 import { UserAvatarComponent } from '../../../shared/user-avatar.component';
 import { yVersion } from '../../../shared/yjs/y-signal';
 import { DiffStore } from '../diff/diff.store';
-import { HunkActionsComponent } from '../diff/hunk-actions.component';
+import { DiffChangeComponent } from '../diff/diff-change.component';
 import { EditorModeService } from '../state/editor-mode.service';
 import { EditorRuntimeService } from '../state/editor-runtime.service';
 import { PANEL_WIDTH } from '../state/editor-ui.store';
@@ -80,7 +80,7 @@ interface RosterEntry {
   selector: 'nc-net-tab-page',
   imports: [
     ChangeChipComponent,
-    HunkActionsComponent,
+    DiffChangeComponent,
     NgTemplateOutlet,
     StatComponent,
     TranslocoDirective,
@@ -232,10 +232,25 @@ export default class NetTabPage {
       ),
   );
   protected readonly wash: Record<string, string> = {
-    NEW: 'bg-jade-wash',
-    EDIT: 'bg-wash-orange',
-    DELETED: 'bg-hot-wash line-through',
+    NEW: 'bg-jade-wash shadow-[inset_4px_0_0_var(--nc-jade)]',
+    EDIT: 'bg-wash-orange shadow-[inset_4px_0_0_var(--nc-orange)]',
+    DELETED: 'bg-hot-wash line-through shadow-[inset_4px_0_0_var(--nc-hot)]',
   };
+
+  protected readonly CHANGED_RULE = 'outline-3 outline-orange';
+
+  /** Whether a change of a path turns its reading or its writing on or off. */
+  protected ruleChanged(change: NetChange, right: 'read' | 'write'): boolean {
+    const bit = right === 'read' ? 1 : 2;
+    const was = change.before?.flags;
+    const now = change.after?.flags;
+    return (
+      this.diff.isOpen(change) &&
+      was !== undefined &&
+      now !== undefined &&
+      ((was ^ now) & bit) !== 0
+    );
+  }
 
   /** What a changed path's rule was, read as R and W, for the struck old value beside the new. */
   protected wasRule(change: NetChange): string {

@@ -15,9 +15,11 @@ import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { FIRST_SHEET_ID, MAX_SHEET_SIZE, type ResizePreview, SIZE_STEP } from '@naucto/engine';
 import { BUBBLEGUM_16, PICO8_PALETTE, SPRITE_SIZE } from '@naucto/engine';
 import { type Transform } from '@naucto/engine';
+import { type GridSizeChange, type PaletteChange, type SheetFlagsChange } from '@naucto/engine';
 import {
   BitFlagsComponent,
   ButtonDirective,
+  ChangeChipComponent,
   type ChangeKind,
   DialogService,
   HelpDotComponent,
@@ -28,6 +30,8 @@ import {
   PopoverDirective,
   PopoverPanelComponent,
   SectionComponent,
+  SegmentedComponent,
+  type SegmentOption,
   SliderComponent,
   SwatchPickerComponent,
   type TabItem,
@@ -43,9 +47,13 @@ import { type Pt } from '../../../shared/pixel/pixel-tools';
 import { SheetPainter } from '../../../shared/pixel/sheet-painter';
 import { TransformBarComponent } from '../../../shared/pixel/transform-bar.component';
 import { injectCollectionActions } from '../collection-actions';
-import { DiffStore } from '../diff/diff.store';
+import { type DiffLens, DiffStore } from '../diff/diff.store';
 import { DiffChangeComponent } from '../diff/diff-change.component';
+import { DiffValueComponent } from '../diff/diff-value.component';
+import { fieldsOf } from '../diff/grid-fields';
 import { SheetDiffLayerComponent } from '../diff/sheet-diff-layer.component';
+import { SizeMarkComponent } from '../diff/size-mark.component';
+import { WholeMarkComponent } from '../diff/whole-mark.component';
 import { logZoomScale } from '../log-zoom-scale';
 import {
   type SizeCost,
@@ -75,7 +83,12 @@ const PRESETS: { name: string; colours: readonly string[] }[] = [
 @Component({
   selector: 'nc-art-tab-page',
   imports: [
+    ChangeChipComponent,
     DiffChangeComponent,
+    DiffValueComponent,
+    SizeMarkComponent,
+    WholeMarkComponent,
+    SegmentedComponent,
     SheetDiffLayerComponent,
     UpperCasePipe,
     TranslocoDirective,
@@ -125,16 +138,74 @@ export default class ArtTabPage {
     const sheet = this.sheet();
     return { x: 0, y: 0, w: sheet?.width ?? 128, h: sheet?.height ?? 128 };
   });
-  /** What changes of the sheet in hand as a whole; its sprites are decided where they are drawn. */
-  protected readonly sheetChanges = computed(() =>
-    this.diff
-      .itemsOf('art')
-      .filter(
-        (change) =>
-          change.container === `art:${this.art.sheetId()}` &&
-          (change.type === 'sheet' || change.type === 'sheet-size' || change.type === 'sheet-name'),
-      ),
+  private readonly ownChanges = computed(() =>
+    this.diff.itemsOf('art').filter((change) => change.container === `art:${this.art.sheetId()}`),
   );
+  /** The sheet in hand, where it is added or removed whole. */
+  protected readonly whole = computed(() => this.diff.gridWhole(`art:${this.art.sheetId()}`));
+  protected readonly wholeKind = computed(() => {
+    const whole = this.whole();
+    return whole && this.diff.isOpen(whole) ? whole.kind : null;
+  });
+  protected readonly sizeChange = computed(() =>
+    this.ownChanges().find(
+      (change): change is GridSizeChange =>
+        change.type === 'sheet-size' && this.diff.isOpen(change),
+    ),
+  );
+  /** The size and the name of the sheet in hand, where they change. */
+  protected readonly sheetFields = computed(() => fieldsOf(this.ownChanges()));
+  /** The flags of the sprite in hand, where they change: shown in the panel, beside the sheet. */
+  protected readonly flagsChange = computed(() =>
+    this.ownChanges().find(
+      (change): change is SheetFlagsChange =>
+        change.type === 'sheet-flags' &&
+        change.col === this.art.region().x &&
+        change.row === this.art.region().y,
+    ),
+  );
+  protected readonly flagsWas = computed(() => {
+    const change = this.flagsChange();
+    return change && this.diff.isOpen(change) ? change.before : null;
+  });
+  protected readonly changedBits = computed(() => {
+    const change = this.flagsChange();
+    return change
+      ? [0, 1, 2, 3, 4, 5, 6, 7]
+          .filter((bit) => (change.before ^ change.after) & (1 << bit))
+          .map((bit) => ({ n: bit, on: (change.after & (1 << bit)) !== 0 }))
+      : [];
+  });
+  protected readonly lenses = computed<SegmentOption<DiffLens>[]>(() => [
+    { value: 'before', label: this.i18n.translate('editor.diff.before') },
+    { value: 'after', label: this.i18n.translate('editor.diff.after') },
+    { value: 'diff', label: this.i18n.translate('editor.diff.toggle') },
+  ]);
+  protected readonly colourSides = computed<SegmentOption<'before' | 'after'>[]>(() => [
+    { value: 'before', label: this.i18n.translate('editor.diff.before') },
+    { value: 'after', label: this.i18n.translate('editor.diff.after') },
+  ]);
+
+  protected colourSide(change: PaletteChange): 'before' | 'after' {
+    return this.diff.colourBefore().has(change.index) ? 'before' : 'after';
+  }
+
+  protected setColourSide(change: PaletteChange, side: 'before' | 'after' | undefined): void {
+    this.diff.colourBefore.update((held) => {
+      const next = new Set(held);
+      if (side === 'before') {
+        next.add(change.index);
+      } else {
+        next.delete(change.index);
+      }
+      return next;
+    });
+  }
+
+  protected pickCell(cell: { col: number; row: number }): void {
+    this.art.setRegion({ x: cell.col, y: cell.row, w: 1, h: 1 });
+  }
+
   private readonly paletteChanges = computed(
     () =>
       new Map(
@@ -346,6 +417,7 @@ export default class ArtTabPage {
         } else if (change?.editor === 'art') {
           this.art.setSheet(change.container.slice('art:'.length));
           if (change.type === 'sheet-cell' || change.type === 'sheet-flags') {
+            this.pickCell(change);
             canvas?.scrollToCell(change.col, change.row);
           }
         }
@@ -368,13 +440,14 @@ export default class ArtTabPage {
       this.flagsVersion.update((version) => version + 1);
     });
     inject(DestroyRef).onDestroy(() => {
+      this.diff.lens.set('diff');
       unsubFlags();
       this.painter.destroy();
       this.viewPainter.destroy();
       this.presence.setCursor(null);
     });
     effect(() => {
-      this.painter.version();
+      this.shownPainter().version();
       this.art.region();
       this.preview();
       untracked(() => {
@@ -589,7 +662,7 @@ export default class ArtTabPage {
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, region.w, region.h);
     ctx.drawImage(
-      this.painter.canvas,
+      this.shownPainter().canvas,
       region.x,
       region.y,
       region.w,

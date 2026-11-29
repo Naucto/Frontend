@@ -16,6 +16,8 @@ interface Area {
   decision: Decision;
   selected: boolean;
   tiles: Tile[];
+  /** How many tiles it adds, changes and removes. */
+  summary: string;
 }
 
 /**
@@ -60,6 +62,18 @@ export class MapDiffLayerComponent {
           decision: this.diff.decisions().get(item.key) ?? 'pending',
           selected: this.diff.currentKey() === item.key,
           tiles,
+          summary: (
+            [
+              ['added', '+'],
+              ['changed', '~'],
+              ['removed', '\u2212'],
+            ] as const
+          )
+            .flatMap(([look, sign]) => {
+              const held = tiles.filter((tile) => tile.look === look).length;
+              return held ? [`${sign}${String(held)}`] : [];
+            })
+            .join(' '),
         };
       }),
   );

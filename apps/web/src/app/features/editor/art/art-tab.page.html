@@ -117,10 +117,41 @@
         (pick)="art.setColour($event)"
         [undo]="undo.manager"
         (pasted)="art.setTool('move')">
+        @if (diff.marks()) {
+          @if (sizeChange(); as change) {
+            <nc-size-mark [change]="change" [unit]="8" />
+          }
+          @if (wholeKind(); as kind) {
+            <nc-whole-mark [kind]="kind" />
+          }
+        }
         @if (diff.on()) {
-          <nc-sheet-diff-layer [sheetId]="art.sheetId()" [frame]="canvas.frame()" />
+          <nc-sheet-diff-layer
+            [sheetId]="art.sheetId()"
+            [frame]="canvas.frame()"
+            (picked)="pickCell($event)" />
         }
       </nc-sprite-canvas>
+      @if (diff.on()) {
+        <div class="absolute top-1.5 left-1.5 flex items-center gap-1 bg-page/85 p-[4px]">
+          <nc-segmented
+            ncLooksOnly
+            size="sm"
+            [label]="t('editor.diff.lens.label')"
+            [options]="lenses()"
+            [value]="diff.lens()"
+            (valueChange)="diff.lens.set($event ?? 'diff')" />
+          @if (whole(); as change) {
+            @if (diff.isOpen(change)) {
+              <nc-change-chip
+                word
+                [kind]="change.kind"
+                [label]="t('editor.diff.kind.' + change.kind)" />
+            }
+            <nc-diff-change words [items]="[change]" />
+          }
+        </div>
+      }
       <!-- In the corner rather than beside the selection: at a zoom worth turning a sprite at,
            the selection's edge is as often as not scrolled out of view. -->
       @if (tool() === 'select' && art.selection()) {
@@ -222,6 +253,16 @@
     </div>
 
     <nc-section banded [title]="t('editor.art.sheet')">
+      @if (sheetFields().length) {
+        <span actions class="flex min-w-0 items-center gap-1">
+          @for (field of sheetFields(); track field.change.key) {
+            @if (diff.isOpen(field.change)) {
+              <nc-diff-value [before]="field.before" [after]="field.after" />
+            }
+            <nc-diff-change [items]="[field.change]" />
+          }
+        </span>
+      }
       <nc-tabs
         ncLooksOnly
         variant="small"
@@ -258,9 +299,6 @@
           </button>
         </span>
       </nc-tabs>
-      @for (change of sheetChanges(); track change.key) {
-        <nc-diff-change class="my-1" [item]="change" />
-      }
       <div class="relative">
         <nc-sheet-view
           [painter]="shownPainter()"
@@ -270,25 +308,63 @@
           (panTo)="canvas.scrollToCell($event.x, $event.y)"
           [label]="t('editor.art.pickSprite')" />
         @if (diff.on()) {
-          <nc-sheet-diff-layer [sheetId]="art.sheetId()" [frame]="sheetFrame()" [chips]="false" />
+          @if (diff.marks() && sizeChange(); as change) {
+            <nc-size-mark [change]="change" [unit]="8" [label]="false" />
+          }
+          <nc-sheet-diff-layer
+            [sheetId]="art.sheetId()"
+            [frame]="sheetFrame()"
+            [chips]="false"
+            (picked)="pickCell($event)" />
         }
       </div>
     </nc-section>
 
     <!-- Presence goes where the shared document is written; the sheet map and the zoom above are
          each person's own view. -->
-    <nc-section banded [title]="t('editor.art.flags')">
+    <nc-section
+      banded
+      [title]="
+        diff.on() ? t('editor.diff.flagsOf', { n: pad3(spriteNumber()) }) : t('editor.art.flags')
+      ">
       <nc-help-dot actions [title]="t('editor.art.flags')" [text]="t('editor.art.flagsHelp')" />
       <nc-presence-surface surface="art:flags" />
       <nc-bit-flags
         fill
         [value]="flags()"
+        [was]="flagsWas()"
         (valueChange)="setFlags($event)"
         [label]="t('editor.art.flags')" />
+      @if (flagsChange(); as change) {
+        @if (diff.isOpen(change)) {
+          <div class="mt-1 flex flex-wrap gap-1">
+            @for (bit of changedBits(); track bit.n) {
+              <span class="flex h-[26px] items-center gap-0.5 bg-inset pr-1 pl-[2px]">
+                <nc-change-chip [kind]="bit.on ? 'NEW' : 'DELETED'" />
+                <span class="font-mono text-micro text-ink">
+                  {{ t('editor.diff.flag', { n: bit.n }) }}
+                </span>
+              </span>
+            }
+          </div>
+        }
+        <div class="mt-1 flex items-center gap-1">
+          <nc-diff-change [items]="[change]" />
+          <span class="label text-ink-3">
+            {{ t('editor.diff.flagChanges', { n: changedBits().length }) }}
+          </span>
+        </div>
+      }
     </nc-section>
 
     <nc-section banded [title]="t('editor.art.palette')">
       <span actions class="flex items-center gap-1">
+        @if (paletteChanged().length) {
+          <span class="flex items-center gap-0.5 text-micro text-orange-ink">
+            <span class="size-[9px] bg-orange" aria-hidden="true"></span>
+            {{ paletteChanged().length }}
+          </span>
+        }
         <button
           type="button"
           ncButton
@@ -335,15 +411,46 @@
         (valueChange)="art.setColour($event ?? 0)"
         [slotLabel]="t('editor.art.slot')" />
       @if (paletteChange(); as change) {
-        <nc-diff-change class="mt-1" [item]="change" />
+        <div
+          class="mt-1 flex items-center gap-0.5 bg-raised p-[6px] shadow-[inset_0_0_0_3px_var(--nc-line-strong)]">
+          <span class="font-mono text-micro text-ink-3">#{{ pad2(change.index) }}</span>
+          @for (side of [change.before, change.after]; track $index) {
+            @if ($last) {
+              <nc-mark name="arrow-right" class="text-ink-3" />
+            }
+            <span class="flex flex-col items-center gap-[3px]">
+              <span
+                class="h-[26px] w-[32px] outline-offset-2 outline-gold"
+                [class.outline-2]="colourSide(change) === ($last ? 'after' : 'before')"
+                [style.background]="side"></span>
+              <span
+                class="font-mono text-micro uppercase"
+                [class]="$last ? 'text-orange-ink' : 'text-ink-3'">
+                {{ side }}
+              </span>
+            </span>
+          }
+          <span class="flex-1"></span>
+          @if (diff.isOpen(change)) {
+            <nc-segmented
+              ncLooksOnly
+              size="sm"
+              [label]="t('editor.art.palette')"
+              [options]="colourSides()"
+              [value]="colourSide(change)"
+              (valueChange)="setColourSide(change, $event)" />
+          }
+          <nc-diff-change [items]="[change]" />
+        </div>
+      } @else {
+        <nc-palette-editor
+          class="mt-1"
+          [colours]="palette()"
+          [slot]="art.colour()"
+          [slotLabel]="t('editor.art.slot') | uppercase"
+          [hexLabel]="t('editor.art.hex')"
+          (colourChange)="session.game.setPaletteColour($event.slot, $event.hex)" />
       }
-      <nc-palette-editor
-        class="mt-1"
-        [colours]="palette()"
-        [slot]="art.colour()"
-        [slotLabel]="t('editor.art.slot') | uppercase"
-        [hexLabel]="t('editor.art.hex')"
-        (colourChange)="session.game.setPaletteColour($event.slot, $event.hex)" />
     </nc-section>
   </nc-panel-column>
 </div>

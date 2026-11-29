@@ -5,8 +5,8 @@
 }
 <span class="min-w-0 flex-1" [class]="track">
   <span
-    class="absolute inset-y-0 left-0 group-has-[input:disabled]:bg-ink-4"
-    [class]="fillClass()"
+    class="absolute inset-y-0 left-0"
+    [class]="was() === null ? fillClass() + ' group-has-[input:disabled]:bg-ink-4' : 'bg-orange'"
     [style.width.%]="fill()"></span>
   <input
     type="range"
@@ -18,14 +18,26 @@
     [attr.aria-label]="label()"
     (input)="onInput($event)"
     [class]="range" />
+  @if (wasAt() !== null) {
+    <span
+      class="absolute -top-[5px] z-1 -ml-px h-[18px] w-[3px] bg-hot"
+      aria-hidden="true"
+      [style.left.%]="wasAt()"></span>
+  }
   <span [class]="thumbSlot" [style.left.%]="fill()">
     <span [class]="thumb"></span>
   </span>
 </span>
 @if (readout()) {
   <span
-    class="shrink-0 text-right text-meta text-ink-body"
-    [class]="compact() ? 'w-[30px]' : 'w-[52px]'">
+    class="shrink-0 text-right text-meta"
+    [class]="
+      was() === null ? 'text-ink-body ' + (compact() ? 'w-[30px]' : 'w-[52px]') : 'text-orange-ink'
+    ">
     {{ readout() }}
   </span>
 }
+@if (was() !== null) {
+  <del class="shrink-0 font-mono text-micro text-ink-4">{{ wasReadout() }}</del>
+}
+<ng-content />
