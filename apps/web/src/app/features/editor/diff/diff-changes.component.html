@@ -20,6 +20,11 @@
               <span
                 class="block truncate font-mono text-micro text-ink-3"
                 [textContent]="row.detail"></span>
+              @if (diff.conflicts().has(row.item.key)) {
+                <span class="block font-mono text-micro text-hot-ink">
+                  {{ t('editor.diff.conflict') }}
+                </span>
+              }
             </span>
             <nc-change-chip [kind]="row.item.kind" />
             @if (diff.mode() === 'review') {

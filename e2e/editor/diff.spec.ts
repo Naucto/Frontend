@@ -62,7 +62,8 @@ function savedGame(
 }
 
 const NOW = savedGame(MAIN_NOW, { id: 'player', name: 'player', text: 'player = {}' }, 2);
-const THEN = savedGame(MAIN_THEN, { id: 'enemy', name: 'enemy', text: 'enemy = {}\nhp = 3' }, 0);
+const ENEMY = { id: 'enemy', name: 'enemy', text: 'enemy = {}\nhp = 3' };
+const THEN = savedGame(MAIN_THEN, ENEMY, 0);
 
 test.beforeEach(async ({ page }) => {
   await mockEditor(page, {
@@ -75,26 +76,34 @@ test.beforeEach(async ({ page }) => {
 });
 
 /** Answers the assistant's working save with THEN as its draft, and keeps what a review sends. */
-async function mockAssistant(page: Page): Promise<{ reviews: unknown[] }> {
+async function mockAssistant(
+  page: Page,
+  save: { draft: Buffer; base: Buffer } = { draft: THEN, base: NOW },
+): Promise<{ reviews: unknown[]; refuse: { next: boolean } }> {
   const reviews: unknown[] = [];
+  const refuse = { next: false };
   await page.route(`**/ai/projects/${PROJECT_ID}/workspace`, (route) =>
     route.fulfill({
       json: {
         revision: 4,
-        draft: THEN.toString('base64'),
-        base: NOW.toString('base64'),
+        draft: save.draft.toString('base64'),
+        base: save.base.toString('base64'),
         updatedAt: '2026-11-27T10:00:00.000Z',
       },
     }),
   );
   await page.route(`**/ai/projects/${PROJECT_ID}/workspace/review`, (route) => {
+    if (refuse.next) {
+      refuse.next = false;
+      return route.fulfill({ status: 409, json: { message: 'The AI save changed' } });
+    }
     reviews.push(route.request().postDataJSON());
     return route.fulfill({
       status: 201,
-      json: { revision: 5, draft: null, base: null, updatedAt: null },
+      json: { revision: 4 + reviews.length, draft: null, base: null, updatedAt: null },
     });
   });
-  return { reviews };
+  return { reviews, refuse };
 }
 
 test('compares the project with a saved version, read only', async ({ page }) => {
@@ -157,12 +166,70 @@ test('reviews what the assistant made, and tells it what is left', async ({ page
   await page.getByRole('button', { name: 'Accept all' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Apply' }).click();
 
-  await expect.poll(() => reviews.length).toBe(1);
+  // Taken to the server before anything is written, then told what was written.
+  await expect.poll(() => reviews.length).toBe(2);
   expect(reviews[0]).toMatchObject({
     revision: 4,
     categories: expect.arrayContaining(['CODE', 'MAPS']),
   });
+  expect(reviews[1]).toMatchObject({ revision: 5, categories: [] });
   await expect(page.getByText('y = 80').first()).toBeVisible();
+});
+
+test('keeping what the assistant made leaves what someone did since', async ({ page }) => {
+  // The assistant started from THEN and only added a line; the project went on to NOW.
+  await mockAssistant(page, {
+    base: THEN,
+    draft: savedGame(`-- by the assistant\n${MAIN_THEN}`, ENEMY, 0),
+  });
+  await page.goto(editorUrl('code'));
+  await expect(page.getByRole('tab', { name: 'main', exact: true })).toBeVisible();
+  await page.getByRole('switch', { name: 'Diff' }).click();
+  await expect(page.getByText('0 of 1 reviewed')).toBeVisible();
+  await page.getByRole('button', { name: 'Accept all' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Apply' }).click();
+
+  await expect(page.getByRole('switch', { name: 'Diff' })).toHaveAttribute('aria-checked', 'false');
+  await expect(page.getByText('-- by the assistant').first()).toBeVisible();
+  await expect(page.getByText('speed = 2').first()).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'player' })).toBeVisible();
+});
+
+test('accepting all leaves a conflict to be decided by itself', async ({ page }) => {
+  await mockAssistant(page, {
+    base: THEN,
+    draft: savedGame(MAIN_THEN.replace('y = 80', 'y = 12'), ENEMY, 0),
+  });
+  await page.goto(editorUrl('code'));
+  await expect(page.getByRole('tab', { name: 'main', exact: true })).toBeVisible();
+  await page.getByRole('switch', { name: 'Diff' }).click();
+  await expect(page.getByText('0 of 1 reviewed')).toBeVisible();
+  await expect(page.getByText('Also changed in the project since')).toBeVisible();
+  await page.getByRole('button', { name: 'Accept all' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByText('0 of 1 reviewed')).toBeVisible();
+  await page.screenshot({ path: 'test-results/diff-conflict.png' });
+  await page.getByRole('button', { name: 'Accept', exact: true }).first().click();
+  await expect(page.getByText('1 of 1 reviewed')).toBeVisible();
+});
+
+test('a review refused by the server writes nothing and keeps the choices', async ({ page }) => {
+  const { reviews, refuse } = await mockAssistant(page);
+  refuse.next = true;
+  await page.goto(editorUrl('code'));
+  await expect(page.getByRole('tab', { name: 'main', exact: true })).toBeVisible();
+  await page.getByRole('switch', { name: 'Diff' }).click();
+  await page.getByRole('button', { name: 'Accept all' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Apply' }).click();
+
+  await expect(page.getByText('Nothing applied: the assistant wrote meanwhile')).toBeVisible();
+  await expect(page.getByRole('switch', { name: 'Diff' })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByText('10 of 10 reviewed')).toBeVisible();
+  expect(reviews).toHaveLength(0);
+  // Out of diff mode the project is as it was.
+  await page.getByRole('switch', { name: 'Diff' }).click();
+  await expect(page.getByText('speed = 2').first()).toBeVisible();
+  await expect(page.getByText('y = 80')).toHaveCount(0);
 });
 
 test('MAP marks the changed areas and takes one back', async ({ page }) => {

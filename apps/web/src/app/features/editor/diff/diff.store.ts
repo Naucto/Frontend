@@ -11,6 +11,7 @@ import {
   decide,
   type Decision,
   decisionOf,
+  decodeState,
   DIFF_EDITORS,
   type DiffEditor,
   type DiffKind,
@@ -18,6 +19,7 @@ import {
   EditableGame,
   type FileDiff,
   fileDiffs,
+  isFromFutureSchema,
   keepLive,
   mergeAccepted,
   migrateGame,
@@ -25,7 +27,7 @@ import {
 } from '@naucto/engine';
 import * as Y from 'yjs';
 
-import { unwrap } from '../../../core/api/api-errors';
+import { ApiError, unwrap } from '../../../core/api/api-errors';
 import {
   injectProjectCheckpoints,
   injectProjectVersions,
@@ -34,6 +36,7 @@ import { loadVersionDoc } from '../game/version-snapshot';
 import { historyOf, type HistoryRow } from '../game/versions-popover.component';
 import { EditorModeService } from '../state/editor-mode.service';
 import { WorkSessionService } from '../work-session/work-session.service';
+import { type AiProposal, type AiSave, isConflict, proposeOnto, signatureOf } from './ai-proposal';
 
 /**
  * One side of a comparison: `current`, the document open in the editor, or a saved version by its
@@ -57,6 +60,18 @@ const toBase64 = (bytes: Uint8Array): string => {
   }
   return btoa(binary);
 };
+
+/** What a review makes of the open document. */
+interface Merged {
+  kept: ChangeItem[];
+  /** With the kept changes in it. */
+  state: Uint8Array;
+  /** With the ones still waiting as well. */
+  draft: Uint8Array;
+}
+
+/** How a review ended: nothing is written into the project unless it is `applied`. */
+export type ApplyOutcome = 'applied' | 'closed' | 'stale';
 
 type AiCategory = AiWorkspaceReviewDto['categories'][number];
 
@@ -92,6 +107,9 @@ const RECOMPUTE_MS = 300;
  * Every change comes from a plain diff of the two snapshots, grouped here in the client. Nothing
  * is written while the mode is on (the editor mode is `diff`, which closes writing); `apply` is the
  * one step that writes, the kept changes merged into the open document at once.
+ *
+ * What the assistant made is the exception to the plain diff: it is first carried onto the open
+ * document, so that only what the assistant changed is offered.
  */
 @Injectable()
 export class DiffStore {
@@ -131,6 +149,10 @@ export class DiffStore {
   readonly aiEmpty = signal(false);
   /** The revision of the assistant's save that was read, which a review names. */
   private aiRevision = 0;
+  private readonly aiSave = signal<AiSave | null>(null);
+  /** A review is being sent: nothing of it may change until it was. */
+  readonly applying = signal(false);
+  private destroyed = false;
   /** Moves when the open document changes, which no signal reports by itself. */
   private readonly tick = signal(0);
 
@@ -143,7 +165,17 @@ export class DiffStore {
     return ref === 'current' ? this.session.game : (this.loaded().get(ref) ?? null);
   };
   readonly before = computed(() => (this.on() ? this.snapshot(this.from()) : null));
-  readonly after = computed(() => (this.on() ? this.snapshot(this.to()) : null));
+  /** What the assistant offers the open document, while that is what is reviewed. */
+  private readonly proposal = computed<AiProposal | null>(() => {
+    const save = this.aiSave();
+    this.tick();
+    return this.on() && save && this.from() === 'current' && this.to() === AI_REF
+      ? proposeOnto(save, this.session.doc)
+      : null;
+  });
+  readonly after = computed(() =>
+    this.on() ? (this.proposal()?.game ?? this.snapshot(this.to())) : null,
+  );
 
   /** Every change, in rail order. Empty while either side is still loading. */
   readonly items = computed<ChangeItem[]>(() => {
@@ -168,7 +200,31 @@ export class DiffStore {
 
   private readonly taken = signal<ReadonlyMap<string, Decision>>(new Map());
   /** What was decided, about the changes there still are. */
-  readonly decisions = computed(() => keepLive(this.items(), this.taken()));
+  readonly decisions = computed(() => {
+    const live = keepLive(this.items(), this.taken());
+    for (const item of this.items()) {
+      // Kept before someone changed the same part: to be decided again, with that in sight.
+      if (
+        live.get(item.key) === 'ok' &&
+        this.conflicts().has(item.key) &&
+        !this.faced.has(item.key)
+      ) {
+        live.delete(item.key);
+      }
+    }
+    return live;
+  });
+  /** The conflicts that were kept knowing they were. */
+  private readonly faced = new Set<string>();
+  /** The changes that would replace what someone did since the assistant started. */
+  readonly conflicts = computed<ReadonlySet<string>>(() => {
+    const proposal = this.proposal();
+    return new Set(
+      this.items()
+        .filter((item) => isConflict(proposal, item))
+        .map((item) => item.key),
+    );
+  });
 
   readonly currentKey = signal<string | null>(null);
 
@@ -215,6 +271,10 @@ export class DiffStore {
       this.viewGame.restoreFrom(displayState(from, after, items, decisions));
       this.viewReady.set(true);
     });
+    effect((onCleanup) => {
+      const proposal = this.proposal();
+      onCleanup(() => proposal?.close());
+    });
     let timer: ReturnType<typeof setTimeout> | null = null;
     const onUpdate = (): void => {
       if (!this.on() || timer) {
@@ -227,6 +287,7 @@ export class DiffStore {
     };
     this.session.doc.on('update', onUpdate);
     inject(DestroyRef).onDestroy(() => {
+      this.destroyed = true;
       this.session.doc.off('update', onUpdate);
       if (timer) {
         clearTimeout(timer);
@@ -243,21 +304,49 @@ export class DiffStore {
    * Turning it off drops every decision not applied.
    */
   setOn(on: boolean): void {
+    if (this.applying()) {
+      return;
+    }
+    if (on) {
+      // The assistant may have written since it was last looked at.
+      this.dropAi();
+    }
     if (on && this.from() === this.to()) {
       this.from.set('current');
       this.to.set(AI_REF);
     }
     if (!on) {
-      this.taken.set(new Map());
-      this.currentKey.set(null);
+      this.forget();
     }
     this.on.set(on);
   }
 
   choose(side: 'from' | 'to', ref: SnapshotRef): void {
+    if (this.applying()) {
+      return;
+    }
     this[side].set(ref);
+    this.forget();
+  }
+
+  private forget(): void {
     this.taken.set(new Map());
+    this.faced.clear();
     this.currentKey.set(null);
+  }
+
+  private dropAi(): void {
+    this.aiSave.set(null);
+    this.docs.delete(AI_REF);
+    if (!this.loaded().has(AI_REF)) {
+      return;
+    }
+    this.loaded.update((held) => {
+      const next = new Map(held);
+      next.get(AI_REF)?.destroy();
+      next.delete(AI_REF);
+      return next;
+    });
   }
 
   private async load(ref: SnapshotRef): Promise<void> {
@@ -271,11 +360,11 @@ export class DiffStore {
     this.loading.set(true);
     this.loadFailed.set(false);
     try {
-      const doc = row ? await loadVersionDoc(this.session.id, row) : await this.loadAiDraft();
-      if (!doc) {
-        this.aiEmpty.set(true);
+      if (!row) {
+        await this.loadAi();
         return;
       }
+      const doc = await loadVersionDoc(this.session.id, row);
       // Looked at only: nothing in a saved version is ever written from here.
       const game = new EditableGame(doc, () => false);
       this.docs.set(ref, doc);
@@ -287,23 +376,46 @@ export class DiffStore {
     }
   }
 
-  /** The assistant's draft, or null where it has not written one. */
-  private async loadAiDraft(): Promise<Y.Doc | null> {
+  /** Reads what the assistant wrote, in the place of what was read before. */
+  private async loadAi(): Promise<void> {
     const workspace = unwrap(
       await aiProjectControllerWorkspaceOf({ path: { id: this.session.id } }),
     );
-    this.aiRevision = workspace.revision;
-    this.aiEmpty.set(false);
-    if (!workspace.draft) {
-      return null;
+    if (this.destroyed) {
+      return;
     }
-    const doc = new Y.Doc();
-    Y.applyUpdate(
-      doc,
-      Uint8Array.from(atob(workspace.draft), (char) => char.charCodeAt(0)),
-    );
+    this.aiRevision = workspace.revision;
+    this.aiEmpty.set(!workspace.draft);
+    this.dropAi();
+    if (!workspace.draft) {
+      return;
+    }
+    const doc = decodeState(workspace.draft);
+    if (isFromFutureSchema(doc)) {
+      throw new Error('The draft was made by a newer version of Naucto');
+    }
     migrateGame(doc);
-    return doc;
+    const game = new EditableGame(doc, () => false);
+    this.docs.set(AI_REF, doc);
+    this.loaded.update((held) => new Map(held).set(AI_REF, game));
+    this.aiSave.set({ draft: workspace.draft, base: workspace.base ?? workspace.draft });
+  }
+
+  /** Reads it again, keeping what was decided about the changes that are still the same. */
+  private async reloadAi(): Promise<void> {
+    const taken = this.taken();
+    const said = this.signatures();
+    await this.loadAi();
+    const says = this.signatures();
+    this.taken.set(new Map([...taken].filter(([key]) => said.get(key) === says.get(key))));
+  }
+
+  private signatures(): Map<string, string> {
+    const after = this.after();
+    const files = this.files();
+    return new Map(
+      after ? this.items().map((item) => [item.key, signatureOf(item, files, after)]) : [],
+    );
   }
 
   decisionOf(key: string): Decision {
@@ -312,15 +424,33 @@ export class DiffStore {
 
   /** Decides `keys` and whatever they pull with them. Only a review decides anything. */
   decide(keys: readonly string[], decision: Decision): void {
-    if (this.mode() !== 'review') {
+    if (this.mode() !== 'review' || this.applying()) {
       return;
     }
-    this.taken.set(decide(this.items(), this.decisions(), keys, decision));
+    const taken = decide(this.items(), this.decisions(), keys, decision);
+    for (const [key, held] of taken) {
+      if (held === 'ok' && this.conflicts().has(key)) {
+        this.faced.add(key);
+      }
+    }
+    this.taken.set(taken);
   }
 
+  /**
+   * Decides everything left. Keeping it all leaves the conflicts, and what cannot go without one,
+   * to be kept one at a time: each replaces what someone else did.
+   */
   decideAll(decision: Exclude<Decision, 'pending'>): void {
+    const keys = this.pending().map((item) => item.key);
+    const conflicts = this.conflicts();
     this.decide(
-      this.pending().map((item) => item.key),
+      decision === 'no' || !conflicts.size
+        ? keys
+        : keys.filter((key) =>
+            [...decide(this.items(), new Map(), [key], 'ok').keys()].every(
+              (pulled) => !conflicts.has(pulled) || this.decisions().get(pulled) === 'ok',
+            ),
+          ),
       decision,
     );
   }
@@ -359,58 +489,103 @@ export class DiffStore {
    * Writes what was accepted into the open document and leaves diff mode: the one write diff mode
    * makes, merged against the document as it stands now and put back through the game's gate like
    * a restore, so it reaches every peer and the autosave.
+   *
+   * A review of the assistant's is taken to the server first. Refused there, because the assistant
+   * wrote meanwhile, nothing was written anywhere and what still stands of the choices is kept.
    */
-  async apply(): Promise<boolean> {
+  async apply(): Promise<ApplyOutcome> {
+    if (this.mode() !== 'review' || !this.after() || this.applying()) {
+      return 'closed';
+    }
+    this.applying.set(true);
+    let outcome: ApplyOutcome;
+    try {
+      outcome = await (this.to() === AI_REF
+        ? this.applyAi()
+        : Promise.resolve(this.write() ? 'applied' : 'closed'));
+    } finally {
+      this.applying.set(false);
+    }
+    if (outcome === 'applied') {
+      this.setOn(false);
+    }
+    return outcome;
+  }
+
+  private merged(): Merged | null {
+    this.tick.update((count) => count + 1);
     const after = this.after();
-    if (this.mode() !== 'review' || !after) {
-      return false;
+    if (!after) {
+      return null;
     }
     const items = this.items();
-    const kept = items.filter((item) => this.decisions().get(item.key) === 'ok');
-    const state = mergeAccepted(
-      this.session.doc,
-      after,
-      items,
-      new Set(kept.map((item) => item.key)),
-    );
-    // What the assistant still offers: the same document with every change not yet decided.
-    const waiting = items.filter((item) => !this.decisions().has(item.key));
-    const draft =
-      this.to() === AI_REF
-        ? mergeAccepted(
-            this.session.doc,
-            after,
-            items,
-            new Set([...kept, ...waiting].map((item) => item.key)),
-          )
-        : null;
+    const decisions = this.decisions();
+    const kept = items.filter((item) => decisions.get(item.key) === 'ok');
+    const merge = (taken: readonly ChangeItem[]): Uint8Array =>
+      mergeAccepted(this.session.doc, after, items, new Set(taken.map((item) => item.key)));
+    return {
+      kept,
+      state: merge(kept),
+      draft: merge(items.filter((item) => decisions.get(item.key) !== 'no')),
+    };
+  }
+
+  private write(): Merged | null {
+    const merged = this.merged();
     this.editorMode.choose('normal');
-    if (!this.editorMode.canWrite()) {
-      return false;
+    if (!merged || !this.editorMode.canWrite()) {
+      this.editorMode.choose('diff');
+      return null;
     }
-    this.session.game.restoreFrom(state);
-    this.setOn(false);
-    if (draft) {
-      // Read again next time: the review moved the assistant's base and draft on.
-      this.loaded.update((held) => {
-        const next = new Map(held);
-        next.get(AI_REF)?.destroy();
-        this.docs.delete(AI_REF);
-        next.delete(AI_REF);
-        return next;
-      });
-      unwrap(
-        await aiProjectControllerReview({
-          path: { id: this.session.id },
-          body: {
-            revision: this.aiRevision,
-            base: toBase64(state),
-            draft: toBase64(draft),
-            categories: categoriesOf(kept),
-          },
-        }),
+    this.session.game.restoreFrom(merged.state);
+    return merged;
+  }
+
+  private async applyAi(): Promise<ApplyOutcome> {
+    const review = this.merged();
+    if (!review) {
+      return 'closed';
+    }
+    try {
+      // The document is sent as it is, without the kept changes: were this page closed before they
+      // are written, they would still be offered.
+      this.aiRevision = await this.sendReview(
+        Y.encodeStateAsUpdate(this.session.doc),
+        review.draft,
+        categoriesOf(review.kept),
       );
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.status !== 409) {
+        throw error;
+      }
+      await this.reloadAi();
+      return 'stale';
     }
-    return true;
+    const written = this.destroyed ? null : this.write();
+    if (written?.kept.length) {
+      // Now that the kept changes are in the document they are no longer the assistant's. Where
+      // this is lost they are known to be in both, and are not offered again all the same.
+      await this.sendReview(written.state, written.draft, []).catch(() => undefined);
+    }
+    return written ? 'applied' : 'closed';
+  }
+
+  private async sendReview(
+    base: Uint8Array,
+    draft: Uint8Array,
+    categories: AiCategory[],
+  ): Promise<number> {
+    const answer = unwrap(
+      await aiProjectControllerReview({
+        path: { id: this.session.id },
+        body: {
+          revision: this.aiRevision,
+          base: toBase64(base),
+          draft: toBase64(draft),
+          categories,
+        },
+      }),
+    );
+    return answer.revision;
   }
 }
