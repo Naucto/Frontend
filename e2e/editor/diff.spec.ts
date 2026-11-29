@@ -239,13 +239,17 @@ test('MAP marks the changed areas and takes one back', async ({ page }) => {
   await page.getByRole('button', { name: 'Compare to' }).click();
   await page.getByRole('button', { name: /first level/ }).click();
 
-  const changes = page.getByRole('list', { name: 'Changes' });
-  await expect(changes.getByText('Area at 3, 3')).toBeVisible();
+  const area = page.getByRole('button', { name: 'Area at 3, 3' });
+  await expect(area).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Changes' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '1 Map' })).toBeVisible();
-  await changes.getByText('Area at 3, 3').click();
+  await area.click();
   await page.screenshot({ path: 'test-results/diff-map.png' });
-  await changes.getByRole('button', { name: 'Accept', exact: true }).click();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(page.getByRole('button', { name: '1 Map' })).toHaveCount(0);
+  // Decided, it can still be taken back.
+  await page.getByRole('button', { name: 'Undo' }).last().click();
+  await expect(page.getByRole('button', { name: '1 Map' })).toBeVisible();
 });
 
 test('ART frames the sprites that changed and shows each before and after', async ({ page }) => {
@@ -255,8 +259,6 @@ test('ART frames the sprites that changed and shows each before and after', asyn
   await page.getByRole('button', { name: 'Compare to' }).click();
   await page.getByRole('button', { name: /first level/ }).click();
 
-  const changes = page.getByRole('list', { name: 'Changes' });
-  await expect(changes.getByText('Sprite 001')).toBeVisible();
   await page.getByRole('button', { name: 'Sprite 1' }).first().dispatchEvent('pointerdown');
   await expect(page.getByText('Before', { exact: true })).toBeVisible();
   await page.screenshot({ path: 'test-results/diff-art.png' });
@@ -271,10 +273,10 @@ test('NET washes the rules that changed and takes one back', async ({ page }) =>
   await page.getByRole('button', { name: 'Compare to' }).click();
   await page.getByRole('button', { name: /first level/ }).click();
 
-  const changes = page.getByRole('list', { name: 'Changes' });
-  await expect(changes.getByText('players.score')).toBeVisible();
+  const row = page.getByRole('row', { name: /score/ });
+  await expect(row).toBeVisible();
   await page.screenshot({ path: 'test-results/diff-net.png' });
-  await changes.getByRole('button', { name: 'Accept', exact: true }).click();
+  await row.getByRole('button', { name: 'Accept', exact: true }).click();
   await expect(page.getByRole('button', { name: '1 Net' })).toHaveCount(0);
 });
 
@@ -285,10 +287,16 @@ test('SOUND marks the instrument that changed and takes it back', async ({ page 
   await page.getByRole('button', { name: 'Compare to' }).click();
   await page.getByRole('button', { name: /first level/ }).click();
 
-  const changes = page.getByRole('list', { name: 'Changes' });
-  await expect(changes.getByText('bell')).toBeVisible();
+  const bell = page.getByRole('listitem').filter({ hasText: 'bell' }).first();
+  // From none, back past the one of NET.
+  await page.getByRole('button', { name: 'Previous change' }).click();
+  await expect(page.getByRole('tab', { name: 'Instruments' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect(bell).toBeVisible();
   await page.screenshot({ path: 'test-results/diff-sound.png' });
-  await changes.getByRole('button', { name: 'Accept', exact: true }).click();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(page.getByRole('button', { name: '1 Sound' })).toHaveCount(0);
 });
 
@@ -300,10 +308,37 @@ test('GAME lists the controls that changed and takes one back', async ({ page })
   await page.getByRole('button', { name: /first level/ }).click();
   await page.getByRole('tab', { name: /Inputs/ }).click();
 
-  const changes = page.getByRole('list', { name: 'Changes' });
-  await expect(changes.getByText('Dash')).toBeVisible();
+  const row = page.getByRole('row', { name: /Dash/ });
+  await expect(row).toBeVisible();
   await expect(page.getByRole('button', { name: '1 Game' })).toBeVisible();
   await page.screenshot({ path: 'test-results/diff-game.png' });
-  await changes.getByRole('button', { name: 'Accept', exact: true }).click();
+  await row.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(page.getByRole('button', { name: '1 Game' })).toHaveCount(0);
+});
+
+test('what is new is seen and decided where it is, in every editor', async ({ page }) => {
+  const doc = new Y.Doc();
+  Y.applyUpdate(doc, NOW);
+  const game = new EditableGame(doc);
+  game.setInstrument({ ...defaultInstrument('harp'), name: 'harp' });
+  game.addSheet('extra', 64, 64, 'extra');
+  game.addMap('cave', 32, 32, 'cave');
+  game.setPaletteColour(4, '#00ff00');
+  game.resizeMap(FIRST_MAP_ID, 160, 32);
+  await mockAssistant(page, { base: NOW, draft: Buffer.from(Y.encodeStateAsUpdate(doc)) });
+  await page.goto(editorUrl('art'));
+  await page.getByRole('switch', { name: 'Diff' }).click();
+  await expect(page.getByText('0 of 5 reviewed')).toBeVisible();
+  const next = page.getByRole('button', { name: 'Next change' });
+  const add = page.getByRole('button', { name: 'Add', exact: true });
+  const accept = page.getByRole('button', { name: 'Accept', exact: true });
+
+  for (let i = 0; i < 5; i += 1) {
+    await next.click();
+    const decide = add.or(accept).first();
+    await expect(decide).toBeVisible();
+    await page.screenshot({ path: `test-results/diff-in-place-${String(i)}.png` });
+    await decide.click();
+    await expect(page.getByText(`${String(i + 1)} of 5 reviewed`)).toBeVisible();
+  }
 });

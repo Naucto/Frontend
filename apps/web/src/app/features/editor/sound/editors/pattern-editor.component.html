@@ -23,4 +23,7 @@
     (duplicated)="deck.duplicatePattern($event)"
     (removed)="deck.removePattern($event)"
     (renamed)="rename($event)" />
+  @if (diff.soundItem('patterns', currentItem().key); as change) {
+    <nc-diff-change menu [item]="change" />
+  }
 </nc-note-sheet-editor>

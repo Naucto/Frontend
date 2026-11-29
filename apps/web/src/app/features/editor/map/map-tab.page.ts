@@ -39,7 +39,7 @@ import { TransformBarComponent } from '../../../shared/pixel/transform-bar.compo
 import { SheetViewComponent } from '../art/sheet-view.component';
 import { injectCollectionActions } from '../collection-actions';
 import { DiffStore } from '../diff/diff.store';
-import { DiffChangesComponent } from '../diff/diff-changes.component';
+import { DiffChangeComponent } from '../diff/diff-change.component';
 import { MapDiffLayerComponent } from '../diff/map-diff-layer.component';
 import { logZoomScale } from '../log-zoom-scale';
 import { SizeDialog, type SizeDialogData, type SizeDialogResult } from '../size.dialog';
@@ -75,7 +75,7 @@ const ZOOM_SCALE = logZoomScale(MAP_MIN_ZOOM, MAP_MAX_ZOOM);
     MapCanvasComponent,
     TransformBarComponent,
     MinimapComponent,
-    DiffChangesComponent,
+    DiffChangeComponent,
     MapDiffLayerComponent,
   ],
   templateUrl: './map-tab.page.html',
@@ -191,9 +191,13 @@ export default class MapTabPage {
     }));
   });
 
-  /** The changes of the map in hand, which the panel lists and the canvas marks. */
+  /** What changes of the map in hand as a whole; its areas are decided on the canvas. */
   protected readonly mapChanges = computed(() =>
-    this.diff.itemsOf('map').filter((change) => change.container === `map:${this.map.mapId()}`),
+    this.diff
+      .itemsOf('map')
+      .filter(
+        (change) => change.container === `map:${this.map.mapId()}` && change.type !== 'map-area',
+      ),
   );
   protected readonly mapW = computed(() => this.gameMap()?.width ?? 0);
   protected readonly mapH = computed(() => this.gameMap()?.height ?? 0);
@@ -262,6 +266,21 @@ export default class MapTabPage {
         this.map.setSheetSize(sheet.width / SPRITE_SIZE, sheet.height / SPRITE_SIZE);
         this.painter.sheetId.set(sheet.id);
         this.painter.follow();
+      });
+    });
+    // A change stepped to is shown where it is.
+    effect(() => {
+      const change = this.diff.current();
+      const canvas = this.canvas();
+      untracked(() => {
+        if (change?.editor !== 'map') {
+          return;
+        }
+        this.map.setMap(change.container.slice('map:'.length));
+        if (change.type === 'map-area') {
+          const { x, y, w, h } = change.bounds;
+          canvas?.scrollToTile(x + w / 2, y + h / 2);
+        }
       });
     });
     inject(DestroyRef).onDestroy(() => {

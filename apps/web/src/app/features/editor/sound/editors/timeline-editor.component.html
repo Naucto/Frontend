@@ -96,6 +96,9 @@
         (duplicated)="duplicateSong($event)"
         (removed)="removeSong($event)"
         (renamed)="renameSong($event)" />
+      @if (diff.soundItem('songs', songItem().key); as change) {
+        <nc-diff-change [item]="change" />
+      }
       <button
         ncButton
         variant="ghost"

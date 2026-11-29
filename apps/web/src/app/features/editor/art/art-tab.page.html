@@ -221,9 +221,6 @@
       </button>
     </div>
 
-    @if (diff.on()) {
-      <nc-diff-changes [items]="sheetChanges()" />
-    }
     <nc-section banded [title]="t('editor.art.sheet')">
       <nc-tabs
         ncLooksOnly
@@ -261,6 +258,9 @@
           </button>
         </span>
       </nc-tabs>
+      @for (change of sheetChanges(); track change.key) {
+        <nc-diff-change class="my-1" [item]="change" />
+      }
       <div class="relative">
         <nc-sheet-view
           [painter]="shownPainter()"
@@ -330,9 +330,13 @@
         fill
         [colours]="palette()"
         [slots]="paletteSlots()"
+        [changed]="paletteChanged()"
         [value]="art.colour()"
         (valueChange)="art.setColour($event ?? 0)"
         [slotLabel]="t('editor.art.slot')" />
+      @if (paletteChange(); as change) {
+        <nc-diff-change class="mt-1" [item]="change" />
+      }
       <nc-palette-editor
         class="mt-1"
         [colours]="palette()"
