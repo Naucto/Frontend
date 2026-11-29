@@ -33,6 +33,15 @@ export class DiffReviewComponent {
   /** Accepts what is left, then writes every kept change: the review's last step. */
   protected async acceptAll(): Promise<void> {
     this.diff.decideAll('ok');
+    const left = this.diff.pending();
+    if (left[0]) {
+      this.diff.focus(left[0]);
+      this.toasts.show(
+        this.transloco.translate('editor.diff.conflictsLeft', { n: left.length }),
+        'info',
+      );
+      return;
+    }
     await this.apply();
   }
 
@@ -47,12 +56,14 @@ export class DiffReviewComponent {
       return;
     }
     try {
-      if (await this.diff.apply()) {
+      const outcome = await this.diff.apply();
+      if (outcome === 'applied') {
         this.toasts.show(this.transloco.translate('editor.diff.applied', { n: kept }), 'success');
+      } else if (outcome === 'stale') {
+        this.toasts.show(this.transloco.translate('editor.diff.reviewStale'), 'error');
       }
     } catch {
-      // The project holds the kept changes already; only the assistant's copy did not move on, and
-      // it offers them again until the next review.
+      // The project was not touched, and what was decided is still there to send again.
       this.toasts.show(this.transloco.translate('editor.diff.reviewNotSent'), 'error');
     }
   }

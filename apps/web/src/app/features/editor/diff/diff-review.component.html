@@ -37,16 +37,21 @@
       ncButton
       variant="danger"
       size="bar"
-      [disabled]="!diff.pending().length"
+      [disabled]="!diff.pending().length || diff.applying()"
       (click)="diff.decideAll('no')">
       {{ t('editor.diff.rejectAll') }}
     </button>
     @if (settled()) {
-      <button ncButton variant="jade" size="bar" (click)="apply()">
+      <button ncButton variant="jade" size="bar" [disabled]="diff.applying()" (click)="apply()">
         {{ t('editor.diff.apply') }}
       </button>
     } @else {
-      <button ncButton variant="jade" size="bar" [disabled]="!diff.total()" (click)="acceptAll()">
+      <button
+        ncButton
+        variant="jade"
+        size="bar"
+        [disabled]="!diff.total() || diff.applying()"
+        (click)="acceptAll()">
         {{ t('editor.diff.acceptAll') }}
       </button>
     }

@@ -82,6 +82,9 @@ export class CodeDiffComponent {
     this.diff.itemsOf('code').filter((item) => item.container === `code:${this.fileId()}`),
   );
   /** The file as a whole, where it is new or gone on one side. */
+  protected readonly conflicted = computed(() =>
+    this.items().some((item) => this.diff.conflicts().has(item.key)),
+  );
   protected readonly whole = computed(
     () => this.items().find((item): item is CodeFileChange => item.type === 'code-file') ?? null,
   );
