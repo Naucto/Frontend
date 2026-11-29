@@ -42,7 +42,7 @@ import { InputCapComponent } from '../../../shared/input/input-cap.component';
 import { legendOf } from '../../../shared/input/input-legend';
 import { ySignal } from '../../../shared/yjs/y-signal';
 import { DiffStore } from '../diff/diff.store';
-import { DiffChangesComponent } from '../diff/diff-changes.component';
+import { DiffChangeComponent } from '../diff/diff-change.component';
 import { WorkSessionService } from '../work-session/work-session.service';
 import type { ActionDialogData, ActionDialogResult } from './action.dialog';
 
@@ -77,7 +77,7 @@ const OPEN_ROW = 'bg-raised! shadow-[inset_3px_0_0_var(--color-primary)]';
     ButtonDirective,
     ChangeChipComponent,
     ChipComponent,
-    DiffChangesComponent,
+    DiffChangeComponent,
     HelpDotComponent,
     IconComponent,
     InputCapComponent,
@@ -122,14 +122,13 @@ export class InputsComponent {
     const shown = this.diff.shown();
     return shown === this.session.game ? held : shown.actions;
   });
-  protected readonly changeList = computed(() => this.diff.itemsOf('game'));
   /** How each action differs while diff mode is on. */
-  protected readonly kinds = computed(
+  protected readonly changed = computed(
     () =>
       new Map(
-        this.changeList().flatMap((item) =>
-          item.type === 'action' ? [[item.id, item.kind] as const] : [],
-        ),
+        this.diff
+          .itemsOf('game')
+          .flatMap((item) => (item.type === 'action' ? [[item.id, item] as const] : [])),
       ),
   );
   protected readonly pane = signal<Pane>('actions');

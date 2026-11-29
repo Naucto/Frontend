@@ -457,10 +457,19 @@ export class DiffStore {
 
   /** How a sound entry differs, while diff mode is on: what its list row and picker show. */
   soundKind(part: SoundPart, id: string): DiffKind | undefined {
-    return this.on()
-      ? this.items().find((item) => item.key === `sound:${part}:${id}`)?.kind
-      : undefined;
+    return this.soundItem(part, id)?.kind;
   }
+
+  /** The change of a sound entry, decided beside the entry. */
+  soundItem(part: SoundPart, id: string): ChangeItem | undefined {
+    return this.on() ? this.items().find((item) => item.key === `sound:${part}:${id}`) : undefined;
+  }
+
+  /** The change `currentKey` names, which the tab that holds it shows. */
+  readonly current = computed(() => {
+    const key = this.currentKey();
+    return this.on() ? this.items().find((item) => item.key === key) : undefined;
+  });
 
   itemsOf(editor: DiffEditor): ChangeItem[] {
     return this.items().filter((item) => item.editor === editor);

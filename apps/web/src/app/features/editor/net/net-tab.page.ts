@@ -43,7 +43,6 @@ import { RuntimeHostService } from '../../../shared/game-screen/runtime-host.ser
 import { UserAvatarComponent } from '../../../shared/user-avatar.component';
 import { yVersion } from '../../../shared/yjs/y-signal';
 import { DiffStore } from '../diff/diff.store';
-import { DiffChangesComponent } from '../diff/diff-changes.component';
 import { HunkActionsComponent } from '../diff/hunk-actions.component';
 import { EditorModeService } from '../state/editor-mode.service';
 import { EditorRuntimeService } from '../state/editor-runtime.service';
@@ -81,7 +80,6 @@ interface RosterEntry {
   selector: 'nc-net-tab-page',
   imports: [
     ChangeChipComponent,
-    DiffChangesComponent,
     HunkActionsComponent,
     NgTemplateOutlet,
     StatComponent,
@@ -233,7 +231,6 @@ export default class NetTabPage {
           .flatMap((change) => (change.type === 'net' ? [[change.path, change] as const] : [])),
       ),
   );
-  protected readonly changeList = computed(() => this.diff.itemsOf('net'));
   protected readonly wash: Record<string, string> = {
     NEW: 'bg-jade-wash',
     EDIT: 'bg-wash-orange',

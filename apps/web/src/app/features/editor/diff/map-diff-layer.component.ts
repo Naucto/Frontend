@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { TranslocoDirective } from '@jsverse/transloco';
 import type { Decision, MapAreaChange } from '@naucto/engine';
 
 import { DiffStore } from './diff.store';
-import { HunkActionsComponent } from './hunk-actions.component';
+import { DiffChangeComponent } from './diff-change.component';
 
 interface Tile {
   x: number;
@@ -21,11 +22,12 @@ interface Area {
  * The changes of one map, laid over its canvas at the canvas's scale: each area outlined, dashed
  * until it is selected; a tile added inset in jade, one changed inset in orange, one removed
  * hatched in hot over what it was. A click on an area selects it and opens its accept and reject
- * beside it; a decided area is drawn as it was decided, with no mark.
+ * beside it; a decided area is drawn as it was decided, with no mark,
+ * and a click on it offers to take the decision back.
  */
 @Component({
   selector: 'nc-map-diff-layer',
-  imports: [HunkActionsComponent],
+  imports: [TranslocoDirective, DiffChangeComponent],
   templateUrl: './map-diff-layer.component.html',
   host: { class: 'pointer-events-none absolute inset-0 z-10 block' },
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -62,9 +64,7 @@ export class MapDiffLayerComponent {
       }),
   );
 
-  protected readonly selected = computed(
-    () => this.areas().find((area) => area.selected && area.decision === 'pending') ?? null,
-  );
+  protected readonly selected = computed(() => this.areas().find((area) => area.selected) ?? null);
 
   protected readonly tileLook: Record<Tile['look'], string> = {
     added: 'shadow-[inset_0_0_0_2px_var(--nc-jade)]',

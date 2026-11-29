@@ -8,6 +8,8 @@ import {
   TooltipDirective,
 } from '@naucto/ui';
 
+import { DiffStore } from '../../diff/diff.store';
+import { DiffChangeComponent } from '../../diff/diff-change.component';
 import { SoundHelpComponent } from '../controls/sound-help.component';
 import { SoundUndoComponent } from '../controls/sound-undo.component';
 import { InstrumentInspectorComponent } from '../instrument-inspector.component';
@@ -22,6 +24,7 @@ import { WaveGlyphComponent } from '../wave-glyph.component';
   selector: 'nc-instrument-editor',
   imports: [
     TranslocoDirective,
+    DiffChangeComponent,
     ButtonDirective,
     EdgeHandleComponent,
     EmptyStateComponent,
@@ -42,6 +45,7 @@ import { WaveGlyphComponent } from '../wave-glyph.component';
 })
 export class InstrumentEditorComponent {
   protected readonly deck = inject(SoundDeck);
+  protected readonly diff = inject(DiffStore);
   protected readonly store = this.deck.store;
   protected readonly folded = computed(() => this.store.folded().includes('instruments'));
 

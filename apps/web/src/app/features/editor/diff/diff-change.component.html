@@ -1,0 +1,21 @@
+<ng-container *transloco="let t">
+  @if (values(); as value) {
+    <span class="min-w-0 truncate font-mono text-micro text-orange-ink">
+      {{ value.after || t('editor.diff.unnamed') }}
+      <del class="text-ink-3 decoration-2">{{ value.before || t('editor.diff.unnamed') }}</del>
+    </span>
+  }
+  @if (diff.conflicts().has(item().key)) {
+    <span class="font-mono text-micro text-hot-ink" [attr.title]="t('editor.diff.conflict')">
+      {{ t('editor.diff.conflictShort') }}
+    </span>
+  }
+  @if (diff.mode() === 'review') {
+    <nc-hunk-actions
+      iconOnly
+      [decision]="decision()"
+      [acceptKey]="acceptKey()"
+      [rejectKey]="rejectKey()"
+      (decided)="diff.decide([item().key], $event)" />
+  }
+</ng-container>

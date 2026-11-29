@@ -4,6 +4,7 @@ import { type Note, type Pattern, stepsAfterEdit } from '@naucto/engine';
 import { type PresenceDot } from '@naucto/ui';
 
 import { DiffStore } from '../../diff/diff.store';
+import { DiffChangeComponent } from '../../diff/diff-change.component';
 import { type PickerItem, SoundPickerComponent } from '../controls/sound-picker.component';
 import { SoundDeck } from '../sound-deck';
 import { blankPattern, pad2, patternLabel, patternTint } from '../sound-library';
@@ -11,14 +12,19 @@ import { NoteSheetEditorComponent } from './note-sheet-editor.component';
 
 @Component({
   selector: 'nc-pattern-editor',
-  imports: [TranslocoDirective, NoteSheetEditorComponent, SoundPickerComponent],
+  imports: [
+    TranslocoDirective,
+    DiffChangeComponent,
+    NoteSheetEditorComponent,
+    SoundPickerComponent,
+  ],
   templateUrl: './pattern-editor.component.html',
   host: { class: 'block h-full' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PatternEditorComponent {
   protected readonly deck = inject(SoundDeck);
-  private readonly diff = inject(DiffStore);
+  protected readonly diff = inject(DiffStore);
   protected readonly store = this.deck.store;
   private readonly library = this.deck.library;
   private readonly blanks = new Map<number, Pattern>();

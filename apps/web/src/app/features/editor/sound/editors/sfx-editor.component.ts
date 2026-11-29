@@ -3,6 +3,7 @@ import { TranslocoDirective } from '@jsverse/transloco';
 import { defaultSfx, type Note, type Pattern, type Sfx, stepsAfterEdit } from '@naucto/engine';
 
 import { DiffStore } from '../../diff/diff.store';
+import { DiffChangeComponent } from '../../diff/diff-change.component';
 import { type PickerItem, SoundPickerComponent } from '../controls/sound-picker.component';
 import { SoundDeck } from '../sound-deck';
 import { pad2 } from '../sound-library';
@@ -12,14 +13,19 @@ const SFX_NAME_MAX = 16;
 
 @Component({
   selector: 'nc-sfx-editor',
-  imports: [TranslocoDirective, NoteSheetEditorComponent, SoundPickerComponent],
+  imports: [
+    TranslocoDirective,
+    DiffChangeComponent,
+    NoteSheetEditorComponent,
+    SoundPickerComponent,
+  ],
   templateUrl: './sfx-editor.component.html',
   host: { class: 'block h-full' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SfxEditorComponent {
   protected readonly deck = inject(SoundDeck);
-  private readonly diff = inject(DiffStore);
+  protected readonly diff = inject(DiffStore);
   protected readonly store = this.deck.store;
   private readonly library = this.deck.library;
   protected readonly pad = pad2;
