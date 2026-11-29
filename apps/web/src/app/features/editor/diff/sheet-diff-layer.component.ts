@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+  untracked,
+} from '@angular/core';
 import { TranslocoDirective } from '@jsverse/transloco';
 import {
   type Decision,
@@ -126,6 +135,21 @@ export class SheetDiffLayerComponent {
     const key = this.pinned() ?? this.hovered();
     return this.cells().find((cell) => cell.key === key) ?? null;
   });
+
+  constructor() {
+    // Stepped to, a sprite opens its card, on the canvas alone.
+    effect(() => {
+      const key = this.diff.currentKey();
+      untracked(() => {
+        const cell = this.cells().find((each) => key !== null && this.keysOf(each).includes(key));
+        this.pinned.set(this.chips() && cell ? cell.key : null);
+      });
+    });
+  }
+
+  protected conflicted(cell: Cell): boolean {
+    return this.keysOf(cell).some((key) => this.diff.conflicts().has(key));
+  }
 
   protected keysOf(cell: Cell): string[] {
     return [cell.pixels?.key, cell.flags?.key].filter((key): key is string => !!key);

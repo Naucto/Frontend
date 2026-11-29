@@ -30,7 +30,7 @@ export class SoundLibrary {
   private readonly sfxSig = signal<Map<string, Sfx>>(new Map());
   private readonly songsSig = signal<Map<string, Song>>(new Map());
   private readonly samplesSig = signal<Map<string, string>>(new Map());
-  private readonly unsub: (() => void)[] = [];
+  private unsub: (() => void)[] = [];
 
   readonly instruments: Signal<Map<string, Instrument>> = this.instrumentsSig.asReadonly();
   readonly patterns: Signal<Map<string, Pattern>> = this.patternsSig.asReadonly();
@@ -42,54 +42,44 @@ export class SoundLibrary {
   readonly samples: Signal<Map<string, string>> = this.samplesSig.asReadonly();
 
   constructor(private readonly game: EditableGame) {
-    const refreshInstruments = (): void => {
-      this.instrumentsSig.set(game.getInstruments());
+    this.show(game);
+  }
+
+  /** Reads from `shown` from here on. Every edit is still made to the project. */
+  show(shown: EditableGame): void {
+    this.destroy();
+    const follow = (
+      root: { observe(read: () => void): void; unobserve(read: () => void): void },
+      read: () => void,
+    ): void => {
+      read();
+      root.observe(read);
+      this.unsub.push(() => {
+        root.unobserve(read);
+      });
     };
-    const refreshPatterns = (): void => {
-      this.patternsSig.set(game.getPatterns());
-    };
-    const refreshSfx = (): void => {
-      this.sfxSig.set(game.getSfx());
-    };
-    const refreshSongs = (): void => {
-      this.songsSig.set(game.getSongs());
-    };
-    const refreshSamples = (): void => {
-      this.samplesSig.set(new Map(game.samples.entries()));
-    };
-    refreshInstruments();
-    refreshPatterns();
-    refreshSfx();
-    refreshSongs();
-    refreshSamples();
-    game.instruments.observe(refreshInstruments);
-    game.patterns.observe(refreshPatterns);
-    game.sfx.observe(refreshSfx);
-    game.songs.observe(refreshSongs);
-    game.samples.observe(refreshSamples);
-    this.unsub.push(
-      () => {
-        game.instruments.unobserve(refreshInstruments);
-      },
-      () => {
-        game.patterns.unobserve(refreshPatterns);
-      },
-      () => {
-        game.sfx.unobserve(refreshSfx);
-      },
-      () => {
-        game.songs.unobserve(refreshSongs);
-      },
-      () => {
-        game.samples.unobserve(refreshSamples);
-      },
-    );
+    follow(shown.instruments, () => {
+      this.instrumentsSig.set(shown.getInstruments());
+    });
+    follow(shown.patterns, () => {
+      this.patternsSig.set(shown.getPatterns());
+    });
+    follow(shown.sfx, () => {
+      this.sfxSig.set(shown.getSfx());
+    });
+    follow(shown.songs, () => {
+      this.songsSig.set(shown.getSongs());
+    });
+    follow(shown.samples, () => {
+      this.samplesSig.set(new Map(shown.samples.entries()));
+    });
   }
 
   destroy(): void {
     for (const unsubscribe of this.unsub) {
       unsubscribe();
     }
+    this.unsub = [];
   }
 
   /**

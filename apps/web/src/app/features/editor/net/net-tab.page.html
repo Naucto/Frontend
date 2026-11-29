@@ -286,9 +286,6 @@
   <!-- Let through whole: the session, its players and the test rig are a game being played,
        and nothing of them is in the document. -->
   <nc-panel-column ncLooksOnly [width]="PANEL_WIDTH" [title]="t('editor.net.session')">
-    @if (diff.on()) {
-      <nc-diff-changes [items]="changeList()" />
-    }
     <span
       actions
       class="text-micro uppercase tracking-tag"
