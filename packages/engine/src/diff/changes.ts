@@ -2,8 +2,9 @@ import type { EditableGame } from '../game/EditableGame';
 import type { NetRule, SoundLibraryPart } from '../game/Game';
 import { SPRITE_SIZE } from '../game/keys';
 import { type GameAction, inputId } from '../input/actions';
-import { soundEntries, soundNeeds } from '../sound/uses';
+import type { Note, SongBlock } from '../sound/model';
 import { type DiffRow, lineDiff, type LineHunk, lineHunks } from './lines';
+import { soundChanges } from './sound-changes';
 
 /** The editor a change is reviewed in. */
 export type DiffEditor = 'game' | 'code' | 'art' | 'map' | 'sound' | 'net';
@@ -37,6 +38,8 @@ interface ChangeBase {
   kind: DiffKind;
   /** The file, sheet, map, sound entry or net path the change belongs to, for "whole file". */
   container: string;
+  /** The changes counted and stepped through as one, where each can still be decided by itself. */
+  group?: string;
   /**
    * What deciding this change decides with it. Read from references in the snapshots (a pattern
    * naming an instrument, a cell inside a grown sheet), never from whoever wrote the change.
@@ -140,14 +143,40 @@ export interface NetChange extends ChangeBase {
   after: NetRule | null;
 }
 
-export interface SoundChange extends ChangeBase {
-  type: 'sound';
+interface SoundChangeBase extends ChangeBase {
   part: SoundPart;
   id: string;
   name: string;
+}
+
+/** A whole entry of the sound library: one added, one removed, or a sample replaced. */
+export interface SoundChange extends SoundChangeBase {
+  type: 'sound';
   /** The stored entry on each side, decoded, or null where it is absent. */
   before: unknown;
   after: unknown;
+}
+
+/** One setting of an entry both sides have, by its path in it, e.g. `env.attack`. */
+export interface SoundFieldChange extends SoundChangeBase {
+  type: 'sound-field';
+  field: string;
+  before: unknown;
+  after: unknown;
+}
+
+/** A note of a pattern or a sound effect. The notes of one instrument are a group. */
+export interface SoundNoteChange extends SoundChangeBase {
+  type: 'sound-note';
+  before: Note | null;
+  after: Note | null;
+}
+
+/** A block of a music's timeline. */
+export interface SoundBlockChange extends SoundChangeBase {
+  type: 'sound-block';
+  before: SongBlock | null;
+  after: SongBlock | null;
 }
 
 export type ChangeItem =
@@ -163,6 +192,9 @@ export type ChangeItem =
   | MapAreaChange
   | NetChange
   | SoundChange
+  | SoundFieldChange
+  | SoundNoteChange
+  | SoundBlockChange
   | ActionChange;
 
 const kindOf = (had: boolean, has: boolean): DiffKind => {
@@ -587,65 +619,6 @@ function netChanges(before: EditableGame, after: EditableGame): ChangeItem[] {
   return out;
 }
 
-// ---- sound --------------------------------------------------------------------
-
-const nameOf = (entry: unknown, fallback: string): string => {
-  const name = (entry as { name?: unknown } | null)?.name;
-  return typeof name === 'string' && name ? name : fallback;
-};
-
-function soundChanges(before: EditableGame, after: EditableGame): ChangeItem[] {
-  const olds = soundEntries(before);
-  const news = soundEntries(after);
-  const out: SoundChange[] = [];
-  for (const part of Object.keys(news) as SoundPart[]) {
-    const old = olds[part];
-    const now = news[part];
-    for (const id of new Set([...now.keys(), ...old.keys()])) {
-      const was = old.get(id) ?? null;
-      const is = now.get(id) ?? null;
-      if (JSON.stringify(was) === JSON.stringify(is)) {
-        continue;
-      }
-      out.push({
-        key: `sound:${part}:${id}`,
-        editor: 'sound',
-        kind: kindOf(was !== null, is !== null),
-        container: `sound:${part}:${id}`,
-        type: 'sound',
-        part,
-        id,
-        name: nameOf(is ?? was, id),
-        before: was,
-        after: is,
-      });
-    }
-  }
-  // Something that plays a new entry needs it: keeping the user keeps the entry, and refusing the
-  // entry refuses every user of it.
-  const fresh = new Map(
-    out
-      .filter((change) => change.kind === 'NEW')
-      .map((change) => [`${change.part}:${change.id}`, change]),
-  );
-  const tie = (user: SoundChange, needed: string): void => {
-    const dep = fresh.get(needed);
-    if (!dep || dep === user) {
-      return;
-    }
-    user.deps ??= { onAccept: [], onReject: [] };
-    user.deps.onAccept.push(dep.key);
-    dep.deps ??= { onAccept: [], onReject: [] };
-    dep.deps.onReject.push(user.key);
-  };
-  for (const change of out) {
-    for (const needed of soundNeeds(change.part, change.after)) {
-      tie(change, needed);
-    }
-  }
-  return out;
-}
-
 // ---- controls -----------------------------------------------------------------
 
 const actionText = (action: GameAction | null): string =>
@@ -694,3 +667,6 @@ export function computeChanges(before: EditableGame, after: EditableGame): Chang
     ...netChanges(before, after),
   ];
 }
+
+/** What a change is counted as: itself, or the group it is one of. */
+export const unitOf = (item: ChangeItem): string => item.group ?? item.key;

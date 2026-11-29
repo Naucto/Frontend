@@ -5,21 +5,21 @@ import {
   effect,
   inject,
   input,
+  output,
   signal,
   untracked,
 } from '@angular/core';
 import { TranslocoDirective } from '@jsverse/transloco';
 import {
-  type Decision,
   type DiffKind,
   type SheetCellChange,
   type SheetFlagsChange,
   SPRITE_SIZE,
 } from '@naucto/engine';
-import { ChangeChipComponent } from '@naucto/ui';
+import { ChangeChipComponent, MarkComponent } from '@naucto/ui';
 
 import { DiffStore } from './diff.store';
-import { HunkActionsComponent } from './hunk-actions.component';
+import { DiffChangeComponent } from './diff-change.component';
 import { SpriteThumbComponent } from './sprite-thumb.component';
 
 /** The part of the sheet a surface shows, in sheet pixels. */
@@ -37,7 +37,9 @@ interface Cell {
   kind: DiffKind;
   pixels: SheetCellChange | null;
   flags: SheetFlagsChange | null;
-  decision: Decision;
+  /** Whether its pixels, or its flags, are still to decide. */
+  open: boolean;
+  flagsOpen: boolean;
   /** Where it sits on the surface, as shares of its width and height. */
   left: number;
   top: number;
@@ -51,6 +53,12 @@ const FRAME: Record<DiffKind, string> = {
   DELETED: 'shadow-[inset_0_0_0_3px_var(--nc-hot)]',
 };
 
+const EDGE: Record<DiffKind, string> = {
+  NEW: 'bevel-edge-jade',
+  EDIT: 'bevel-edge-orange',
+  DELETED: 'bevel-edge-hot',
+};
+
 /**
  * The changes of a sheet, over a surface that shows it: each changed sprite framed in the colour
  * of its kind with its chip on the corner, a removed one hatched, and an F inside where its flags
@@ -59,7 +67,13 @@ const FRAME: Record<DiffKind, string> = {
  */
 @Component({
   selector: 'nc-sheet-diff-layer',
-  imports: [TranslocoDirective, ChangeChipComponent, HunkActionsComponent, SpriteThumbComponent],
+  imports: [
+    TranslocoDirective,
+    ChangeChipComponent,
+    DiffChangeComponent,
+    MarkComponent,
+    SpriteThumbComponent,
+  ],
   templateUrl: './sheet-diff-layer.component.html',
   host: {
     class: 'pointer-events-none absolute inset-0 z-10 block',
@@ -72,8 +86,11 @@ export class SheetDiffLayerComponent {
   readonly frame = input.required<SheetFrame>();
   /** Chips on the corners: the canvas has room for them, the small sheet map does not. */
   readonly chips = input(true);
+  /** A sprite was pressed, for its tab to take it in hand. */
+  readonly picked = output<{ col: number; row: number }>();
   protected readonly diff = inject(DiffStore);
   protected readonly frameOf = FRAME;
+  protected readonly edgeOf = EDGE;
   protected readonly hovered = signal<string | null>(null);
   protected readonly pinned = signal<string | null>(null);
 
@@ -83,6 +100,9 @@ export class SheetDiffLayerComponent {
   });
 
   protected readonly cells = computed<Cell[]>(() => {
+    if (!this.diff.marks()) {
+      return [];
+    }
     const frame = this.frame();
     const byCell = new Map<string, Cell>();
     for (const item of this.diff.itemsOf('art')) {
@@ -100,7 +120,8 @@ export class SheetDiffLayerComponent {
         kind: 'EDIT' as DiffKind,
         pixels: null,
         flags: null,
-        decision: 'pending' as Decision,
+        open: false,
+        flagsOpen: false,
         left: ((item.col * SPRITE_SIZE - frame.x) / frame.w) * 100,
         top: ((item.row * SPRITE_SIZE - frame.y) / frame.h) * 100,
         width: (SPRITE_SIZE / frame.w) * 100,
@@ -115,11 +136,11 @@ export class SheetDiffLayerComponent {
       }
       byCell.set(at, cell);
     }
-    const decisions = this.diff.decisions();
     return [...byCell.values()]
       .map((cell) => ({
         ...cell,
-        decision: decisions.get(cell.pixels?.key ?? cell.flags?.key ?? '') ?? 'pending',
+        open: !!cell.pixels && this.diff.isOpen(cell.pixels),
+        flagsOpen: !!cell.flags && this.diff.isOpen(cell.flags),
       }))
       .filter(
         (cell) =>
@@ -133,7 +154,8 @@ export class SheetDiffLayerComponent {
   /** The card shown: the pinned sprite, or the one pointed at. */
   protected readonly card = computed(() => {
     const key = this.pinned() ?? this.hovered();
-    return this.cells().find((cell) => cell.key === key) ?? null;
+    // The flags of a sprite are shown and decided in the panel beside the sheet.
+    return this.cells().find((cell) => cell.key === key && cell.pixels) ?? null;
   });
 
   constructor() {
@@ -147,17 +169,14 @@ export class SheetDiffLayerComponent {
     });
   }
 
-  protected conflicted(cell: Cell): boolean {
-    return this.keysOf(cell).some((key) => this.diff.conflicts().has(key));
-  }
-
   protected keysOf(cell: Cell): string[] {
     return [cell.pixels?.key, cell.flags?.key].filter((key): key is string => !!key);
   }
 
   protected pin(cell: Cell, event: Event): void {
     event.stopPropagation();
-    this.pinned.set(cell.key);
+    this.pinned.set(cell.pixels ? cell.key : null);
+    this.picked.emit({ col: cell.col, row: cell.row });
     this.diff.currentKey.set(cell.key);
   }
 
