@@ -9,6 +9,7 @@ import {
   type DiffKind,
   type DiffRow,
   wordDiff,
+  type WordPart,
 } from '@naucto/engine';
 import { ChangeChipComponent } from '@naucto/ui';
 import { StyleModule } from 'style-mod';
@@ -18,11 +19,14 @@ import { highlightLines, type Segment, segmentsOf } from './code-highlight';
 import { DiffStore } from './diff.store';
 import { HunkActionsComponent } from './hunk-actions.component';
 
+type LineKind = 'same' | 'added' | 'removed';
+
 /** One drawn line of the unified view. */
 interface Line {
-  /** Its number in the file the change makes; a removed line has none. */
-  number?: number | undefined;
-  kind: DiffRow['kind'];
+  /** Its number in the old text and in the new one; a line of one side alone has one of them. */
+  left?: number | undefined;
+  right?: number | undefined;
+  kind: LineKind;
   /** Its text in runs drawn alike: the editor's colours, and the words a change touched. */
   segments: Segment[];
   /** The change the line belongs to, and whether it is the change's first line. */
@@ -31,22 +35,33 @@ interface Line {
   decision: Decision;
 }
 
-const GLYPH: Record<DiffRow['kind'], string> = {
-  same: '',
-  added: '+',
-  removed: '\u2212',
-  changed: '~',
-};
+const GLYPH: Record<LineKind, string> = { same: '', added: '+', removed: '\u2212' };
 
-/** How a removed line or word is drawn: struck, in hot, over whatever wash it stands on. */
-const GONE = 'text-hot-ink line-through';
+/** The words a line lost or gained, on a stronger ground than the rest of its line. */
+const WORDS = { removed: 'bg-hot/35', added: 'bg-jade/30' } as const;
 
 /**
- * The CODE tab's file while diff mode is on: a unified diff, as a code host draws one, with what
- * was added in jade, what was removed in hot and struck, and a changed line in orange with the
- * words that changed marked inside it. A click on a change waiting for a decision accepts it; the
- * pair on its first line rejects it or takes the decision back. Comparing two versions draws the
- * same diff and decides nothing.
+ * How much of two lines must be common for the words between them to be marked. Under it the one
+ * is not the other rewritten, and words marked all along it say nothing.
+ */
+const ALIKE = 0.5;
+
+/** How much of the longer of two lines is common to both, spaces aside. */
+function likeness(parts: readonly WordPart[]): number {
+  const count = (...kinds: WordPart['kind'][]): number =>
+    parts
+      .filter((part) => kinds.includes(part.kind))
+      .reduce((sum, part) => sum + part.text.replace(/\s/g, '').length, 0);
+  const longest = Math.max(count('same', 'removed'), count('same', 'added'));
+  return longest ? count('same') / longest : 0;
+}
+
+/**
+ * The CODE tab's file while diff mode is on: a unified diff, as a code host draws one. Each change
+ * is two blocks, the lines as they were in hot and under them the lines as they become in jade,
+ * with the words that differ marked where a line is the other rewritten. A click on a change
+ * waiting for a decision accepts it; the pair on its first line rejects it or takes the decision
+ * back. Comparing two versions draws the same diff and decides nothing.
  *
  * A decided change is drawn as what it decided: the new lines once accepted, the old ones once
  * rejected, with only the bar beside them still saying which.
@@ -62,11 +77,10 @@ export class CodeDiffComponent {
   readonly fileId = input.required<string>();
   protected readonly diff = inject(DiffStore);
   protected readonly glyph = GLYPH;
-  protected readonly glyphInk: Record<DiffRow['kind'], string> = {
+  protected readonly glyphInk: Record<LineKind, string> = {
     same: '',
     added: 'text-jade-ink',
     removed: 'text-hot-ink',
-    changed: 'text-orange-ink',
   };
 
   constructor() {
@@ -104,12 +118,9 @@ export class CodeDiffComponent {
       const text = whole.kind === 'NEW' ? whole.after : whole.before;
       const colours = highlightLines(text);
       return text.split('\n').map((line, i) => ({
-        number: i + 1,
+        ...(whole.kind === 'NEW' ? { right: i + 1 } : { left: i + 1 }),
         kind: whole.kind === 'NEW' ? 'added' : 'removed',
-        segments:
-          whole.kind === 'NEW'
-            ? segmentsOf(line, colours[i] ?? [], 0, '')
-            : segmentsOf(line, [], 0, GONE),
+        segments: segmentsOf(line, colours[i] ?? [], 0, ''),
         item: whole,
         first: i === 0,
         decision,
@@ -131,61 +142,97 @@ export class CodeDiffComponent {
       }
     }
     const out: Line[] = [];
-    rows.forEach((row, i) => {
+    const push = (
+      row: DiffRow,
+      line: Pick<Line, 'kind' | 'segments'>,
+      of: Pick<Line, 'item' | 'first' | 'decision'>,
+    ): void => {
+      out.push({
+        left: line.kind === 'added' ? undefined : row.left?.number,
+        right: line.kind === 'removed' ? undefined : row.right?.number,
+        ...line,
+        ...of,
+      });
+    };
+    for (let i = 0; i < rows.length;) {
       const item = owner.get(i) ?? null;
-      const decision = item ? (decisions.get(item.key) ?? 'pending') : 'pending';
-      const first = item?.hunk.start === i;
-      if (item && decision !== 'pending') {
+      const row = rows[i];
+      if (!item) {
+        if (row) {
+          push(
+            row,
+            {
+              kind: 'same',
+              segments: segmentsOf(row.right?.text ?? '', colourOf(row, 'right'), 0, ''),
+            },
+            { item: null, first: false, decision: 'pending' },
+          );
+        }
+        i += 1;
+        continue;
+      }
+      const held = rows.slice(item.hunk.start, item.hunk.end);
+      const decision = decisions.get(item.key) ?? 'pending';
+      let first = true;
+      const of = (): Pick<Line, 'item' | 'first' | 'decision'> => {
+        const said = { item, first, decision };
+        first = false;
+        return said;
+      };
+      if (decision === 'pending') {
+        // Two blocks: everything that goes, then everything that comes.
+        for (const side of ['left', 'right'] as const) {
+          for (const each of held.filter((other) => other[side])) {
+            const kind = side === 'left' ? 'removed' : 'added';
+            push(
+              each,
+              { kind, segments: this.segmentsOfSide(each, side, colourOf(each, side)) },
+              of(),
+            );
+          }
+        }
+      } else {
         // Decided: the side it chose, as plain lines under the bar of its decision.
         const side = decision === 'ok' ? 'right' : 'left';
-        const held = row[side];
-        if (held || first) {
-          out.push({
-            number: held?.number,
-            kind: 'same',
-            segments: held ? segmentsOf(held.text, colourOf(row, side), 0, '') : [],
-            item,
-            first,
-            decision,
-          });
+        for (const each of held.filter((other) => other[side])) {
+          push(
+            each,
+            {
+              kind: 'same',
+              segments: segmentsOf(each[side]?.text ?? '', colourOf(each, side), 0, ''),
+            },
+            of(),
+          );
         }
-        return;
+        if (first) {
+          out.push({ kind: 'same', segments: [], ...of() });
+        }
       }
-      out.push({
-        number: row.right?.number,
-        kind: row.kind,
-        segments: this.segmentsOfRow(row, colourOf(row, 'right')),
-        item,
-        first,
-        decision,
-      });
-    });
+      i = item.hunk.end;
+    }
     return out;
   });
 
-  /**
-   * A row as the editor would colour it. A changed one shows its words: those kept and those
-   * added in the new line's colours, the added ones on an orange wash, the removed ones struck in
-   * hot between them.
-   */
-  private segmentsOfRow(row: DiffRow, colours: readonly string[]): Segment[] {
-    if (row.kind === 'removed') {
-      return segmentsOf(row.left?.text ?? '', [], 0, GONE);
+  /** A line of one side as the editor colours it, its own words marked where it was rewritten. */
+  private segmentsOfSide(
+    row: DiffRow,
+    side: 'left' | 'right',
+    colours: readonly string[],
+  ): Segment[] {
+    const text = row[side]?.text ?? '';
+    const parts =
+      row.kind === 'changed' ? wordDiff(row.left?.text ?? '', row.right?.text ?? '') : [];
+    if (likeness(parts) < ALIKE) {
+      return segmentsOf(text, colours, 0, '');
     }
-    if (row.kind !== 'changed') {
-      return segmentsOf(row.right?.text ?? '', colours, 0, '');
-    }
+    const own = side === 'left' ? 'removed' : 'added';
     const out: Segment[] = [];
     let at = 0;
-    for (const part of wordDiff(row.left?.text ?? '', row.right?.text ?? '')) {
-      if (part.kind === 'removed') {
-        out.push(...segmentsOf(part.text, [], 0, `${GONE} mr-[1ch] bg-hot-wash`));
-        continue;
+    for (const part of parts) {
+      if (part.kind === 'same' || part.kind === own) {
+        out.push(...segmentsOf(part.text, colours, at, part.kind === own ? WORDS[own] : ''));
+        at += part.text.length;
       }
-      out.push(
-        ...segmentsOf(part.text, colours, at, part.kind === 'added' ? 'bg-wash-orange' : ''),
-      );
-      at += part.text.length;
     }
     return out;
   }
@@ -230,7 +277,6 @@ export class CodeDiffComponent {
       same: '',
       added: 'bg-jade-wash',
       removed: 'bg-hot-wash',
-      changed: 'bg-wash-orange',
     };
     const open = this.review() && line.item && line.decision === 'pending';
     return `${wash[line.kind]} ${open ? 'cursor-pointer hover:brightness-125' : ''}`;
