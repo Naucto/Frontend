@@ -115,6 +115,13 @@
                 }
                 @if (change) {
                   <span class="float-right flex items-center gap-0.5 pl-1">
+                    @if (diff.conflicts().has(change.key)) {
+                      <span
+                        class="text-micro text-hot-ink"
+                        [attr.title]="t('editor.diff.conflict')">
+                        {{ t('editor.diff.conflictShort') }}
+                      </span>
+                    }
                     @if (change.kind === 'EDIT') {
                       <span
                         class="font-mono text-micro text-ink-4 line-through decoration-2"

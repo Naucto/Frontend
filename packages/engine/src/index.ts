@@ -13,6 +13,13 @@ export * from './diff/changes';
 export * from './diff/decisions';
 export * from './diff/lines';
 export { displayState, mergeAccepted } from './diff/merge';
+export {
+  type MergeConflict,
+  type MergeSide,
+  mergeThreeWay,
+  SpritesRenumberedError,
+  type ThreeWayMerge,
+} from './diff/three-way';
 export * from './game/cells';
 export * from './game/defaults';
 export { EditableGame, type ResizePreview } from './game/EditableGame';
@@ -31,6 +38,7 @@ export * from './game/keys';
 export { openGame } from './game/open';
 export { Sheet, type SheetShape } from './game/Sheet';
 export { computeSizeReport, type SizeReport } from './game/size';
+export { decodeState, encodeState, type OpenState, openState } from './game/state';
 export { applyTutorialAssets, type TutorialAssets } from './game/tutorial-assets';
 export { buildFontAtlas, FONT_HEIGHT, FONT_WIDTH } from './gfx/Font';
 export { hexToRgb, rgbToHex, WebGlError } from './gfx/glUtils';

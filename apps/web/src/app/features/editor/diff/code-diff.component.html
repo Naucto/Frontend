@@ -15,6 +15,9 @@
           <span class="text-ink-4">{{ t('editor.diff.fileChangesHint') }}</span>
         }
       }
+      @if (conflicted()) {
+        <span class="ml-1 text-hot-ink">{{ t('editor.diff.conflict') }}</span>
+      }
       @if (renamed(); as change) {
         @if (change.type === 'code-name') {
           <span class="text-ink-4">{{ t('editor.diff.renamed', { name: change.before }) }}</span>

@@ -15,11 +15,14 @@ export function encodeState(doc: Y.Doc): string {
 
 /** A document from a base64 state; the caller destroys it. */
 export function decodeState(state: string): Y.Doc {
+  const binary = atob(state);
+  // By hand: `Uint8Array.from` walks a string as an iterable, ten times slower on a whole save.
+  const update = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    update[i] = binary.charCodeAt(i);
+  }
   const doc = new Y.Doc();
-  Y.applyUpdate(
-    doc,
-    Uint8Array.from(atob(state), (char) => char.charCodeAt(0)),
-  );
+  Y.applyUpdate(doc, update);
   return doc;
 }
 
