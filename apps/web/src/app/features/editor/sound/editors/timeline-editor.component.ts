@@ -445,7 +445,7 @@ export class TimelineEditorComponent {
     };
   }
 
-  private readonly songChanges = computed(() =>
+  protected readonly songChanges = computed(() =>
     this.diff.soundItems('songs', String(this.store.songSlot())),
   );
   private readonly songFields = computed(() =>

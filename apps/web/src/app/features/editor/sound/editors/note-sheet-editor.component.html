@@ -31,6 +31,11 @@
             [label]="t('editor.diff.kind.' + change.kind)" />
         }
         <nc-diff-change words [items]="[change]" />
+      } @else if (changes().length) {
+        <nc-diff-change
+          words
+          [entry]="source() === 'sfx' ? 'sfx' : 'pattern'"
+          [items]="changes()" />
       }
       @if (source() === 'sfx' && notes().length) {
         <!-- An effect is short: its notes are decided together, beside its name. -->
