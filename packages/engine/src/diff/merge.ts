@@ -2,31 +2,38 @@ import * as Y from 'yjs';
 
 import { EditableGame } from '../game/EditableGame';
 import { SPRITE_SIZE } from '../game/keys';
+import { heldShapes, type Renumbering, renumbering, rewriteSpriteNumbers } from '../game/renumber';
 import type { Instrument, Pattern, Sfx, Song } from '../sound/model';
 import { type ChangeItem, fileDiffs, type SoundChange } from './changes';
-import { mergeLines } from './lines';
+import { mergedRows } from './lines';
 import { applySoundEdits, isSoundEdit } from './sound-changes';
 
-/** The order a merge takes changes in: a grid exists and has its size before its cells are set. */
+/** The first stage at which the sheets are the ones the merge gives. */
+const FIRST_NUMBERED = 2;
+
+/**
+ * The order a merge takes changes in: a grid exists and has its size before its cells are set, and
+ * every sheet is there before what names a sprite by its number.
+ */
 const STAGE: Record<ChangeItem['type'], number> = {
   sheet: 0,
-  map: 0,
   'sheet-size': 1,
-  'map-size': 1,
+  map: FIRST_NUMBERED,
+  'map-size': 3,
   'sheet-cell': 2,
   'sheet-flags': 2,
-  'map-area': 2,
+  'map-area': 4,
   palette: 2,
-  'code-file': 0,
-  'code-name': 1,
-  'code-hunk': 2,
+  'code-file': FIRST_NUMBERED,
+  'code-name': 3,
+  'code-hunk': 3,
   net: 2,
   sound: 2,
   'sound-field': 3,
   'sound-note': 3,
   'sound-block': 3,
   'sheet-name': 1,
-  'map-name': 1,
+  'map-name': 3,
   // What goes leaves its name and its place to what comes.
   action: 2,
 };
@@ -66,16 +73,22 @@ function writeSound(game: EditableGame, change: SoundChange): void {
 }
 
 /**
- * Puts one change into `game`, as `proposed` has it. A hunk of code is not put in here: the hunks
+ * Puts one change into `game`, as `proposed` has it, the sprites it names read through `numbers`. A hunk of code is not put in here: the hunks
  * of a file are merged together, since one moves the lines of the next.
  */
-function applyChange(game: EditableGame, proposed: EditableGame, item: ChangeItem): void {
+function applyChange(
+  game: EditableGame,
+  proposed: EditableGame,
+  item: ChangeItem,
+  numbers: Renumbering | null,
+): void {
+  const tileOf = (sprite: number): number => numbers?.tile(sprite) ?? sprite;
   switch (item.type) {
     case 'code-file':
       if (item.kind === 'DELETED') {
         game.removeFile(item.fileId);
       } else {
-        game.addFile(item.name, item.after, item.fileId);
+        game.addFile(item.name, numbers?.text(item.after) ?? item.after, item.fileId);
       }
       break;
     case 'code-name':
@@ -128,7 +141,7 @@ function applyChange(game: EditableGame, proposed: EditableGame, item: ChangeIte
           for (let x = 0; x < source.width; x += 1) {
             const tile = source.getTile(x, y);
             if (tile) {
-              made?.setTile(x, y, tile);
+              made?.setTile(x, y, tileOf(tile));
             }
           }
         }
@@ -182,7 +195,7 @@ function applyChange(game: EditableGame, proposed: EditableGame, item: ChangeIte
       const map = game.maps.find((held) => held.id === item.mapId);
       game.transact(() => {
         for (let i = 0; i < item.cells.length; i += 4) {
-          map?.setTile(item.cells[i] ?? 0, item.cells[i + 1] ?? 0, item.cells[i + 3] ?? 0);
+          map?.setTile(item.cells[i] ?? 0, item.cells[i + 1] ?? 0, tileOf(item.cells[i + 3] ?? 0));
         }
       });
       break;
@@ -218,24 +231,68 @@ export function applyChanges(
   proposed: EditableGame,
   items: readonly ChangeItem[],
 ): void {
+  let numbers: Renumbering | null = null;
   for (const item of items.filter((each) => !isSoundEdit(each)).sort(inStages)) {
-    applyChange(game, proposed, item);
+    if (STAGE[item.type] >= FIRST_NUMBERED) {
+      numbers ??= renumbering(proposed.sheets, game.sheets);
+    }
+    applyChange(game, proposed, item, numbers);
   }
   applySoundEdits(game, items.filter(isSoundEdit));
 }
 
+/** A line of code whose sprite number the merge could not put right by itself. */
+export interface SpriteDoubt {
+  file: string;
+  /** 1-based, in the merged text. */
+  line: number;
+  /** `computed`: worked out when the game runs. `gone`: it names a sprite that is not kept. */
+  why: 'computed' | 'gone';
+}
+
+export interface MergeResult {
+  /** A full Yjs state. */
+  state: Uint8Array;
+  doubts: SpriteDoubt[];
+}
+
+/** One side's text of a file: its lines as merged, and what is doubtful in each. */
+interface SideText {
+  lines: string[];
+  doubts: Map<number, SpriteDoubt['why']>;
+}
+
+function sideText(source: string, numbers: Renumbering): SideText {
+  const read = rewriteSpriteNumbers(source, numbers.moves);
+  const lineOf = (at: number): number => source.slice(0, at).split('\n').length;
+  const doubts: SideText['doubts'] = new Map();
+  if (numbers.moves.size) {
+    for (const at of read.unsureAt) {
+      doubts.set(lineOf(at), 'computed');
+    }
+  }
+  for (const { at, number } of read.written) {
+    if (numbers.gone(number)) {
+      doubts.set(lineOf(at), 'gone');
+    }
+  }
+  return { lines: read.text.split('\n'), doubts };
+}
+
 /**
  * The document `current` becomes when the changes of `accepted` are taken from `proposed` and
- * everything else is left as `current` has it, as a full Yjs state. `current` itself is not
- * touched: the caller puts the result back through `EditableGame.restoreFrom`, the gate every
- * edit goes through.
+ * everything else is left as `current` has it. `current` itself is not touched: the caller puts the
+ * result back through `EditableGame.restoreFrom`, the gate every edit goes through.
+ *
+ * A sprite keeps the number its sheets give it, and those are neither side's once only some of the
+ * sheets are taken: what each side names by number is carried onto the numbers of the result.
  */
-export function mergeAccepted(
+export function mergeWithDoubts(
   current: Y.Doc,
   proposed: EditableGame,
   items: readonly ChangeItem[],
   accepted: ReadonlySet<string>,
-): Uint8Array {
+): MergeResult {
   const doc = new Y.Doc();
   Y.applyUpdate(doc, Y.encodeStateAsUpdate(current));
   const game = new EditableGame(doc);
@@ -249,25 +306,61 @@ export function mergeAccepted(
         hunksTaken.set(item.fileId, held);
       }
     }
+    const newFiles = new Set(
+      taken.flatMap((item) =>
+        item.type === 'code-file' && item.kind === 'NEW' ? [item.fileId] : [],
+      ),
+    );
+    const diffs = fileDiffs(game, proposed);
+    const sources = new Map(game.files.map((file) => [file.id, file.text.toString()]));
+    const sheets = heldShapes(game.sheets);
     applyChanges(game, proposed, taken);
-    if (hunksTaken.size) {
-      const diffs = fileDiffs(game, proposed);
-      for (const [fileId, indexes] of hunksTaken) {
-        const diff = diffs.get(fileId);
-        const file = game.files.find((held) => held.id === fileId);
-        if (!diff || !file) {
-          continue;
+
+    const ours = renumbering(sheets, game.sheets);
+    const theirs = renumbering(proposed.sheets, game.sheets);
+    const doubts: SpriteDoubt[] = [];
+    for (const file of game.files) {
+      const proposedText = (): string =>
+        proposed.files.find((held) => held.id === file.id)?.text.toString() ?? '';
+      const source = newFiles.has(file.id) ? null : (sources.get(file.id) ?? '');
+      const left = source === null ? sideText(proposedText(), theirs) : sideText(source, ours);
+      const indexes = hunksTaken.get(file.id);
+      const diff = indexes && diffs.get(file.id);
+      if (!diff) {
+        for (const [line, why] of left.doubts) {
+          doubts.push({ file: file.name, line, why });
         }
-        const text = mergeLines(diff.rows, diff.hunks, indexes);
-        game.setFileText(fileId, text);
+        continue;
       }
+      const right = sideText(proposedText(), theirs);
+      const rows = mergedRows(diff.rows, diff.hunks, indexes);
+      rows.forEach(({ side, number }, at) => {
+        const why = (side === 'left' ? left : right).doubts.get(number);
+        if (why) {
+          doubts.push({ file: file.name, line: at + 1, why });
+        }
+      });
+      game.setFileText(
+        file.id,
+        rows
+          .map(({ side, number }) => (side === 'left' ? left : right).lines[number - 1] ?? '')
+          .join('\n'),
+      );
     }
-    return Y.encodeStateAsUpdate(doc);
+    return { state: Y.encodeStateAsUpdate(doc), doubts };
   } finally {
     game.destroy();
     doc.destroy();
   }
 }
+
+/** The state `mergeWithDoubts` gives. */
+export const mergeAccepted = (
+  current: Y.Doc,
+  proposed: EditableGame,
+  items: readonly ChangeItem[],
+  accepted: ReadonlySet<string>,
+): Uint8Array => mergeWithDoubts(current, proposed, items, accepted).state;
 
 /** A thing added or removed whole, which keeps its place in a list whatever was decided. */
 const isListed = (item: ChangeItem): boolean =>

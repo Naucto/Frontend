@@ -8,7 +8,7 @@ import type { Instrument, Pattern } from '../sound/model';
 import { type ChangeItem, computeChanges, connectedAreas } from './changes';
 import { decide } from './decisions';
 import { lineDiff, lineHunks, mergeLines, wordDiff } from './lines';
-import { displayState, mergeAccepted } from './merge';
+import { displayState, mergeAccepted, mergeWithDoubts } from './merge';
 
 /** A copy of `game` as a second, unrelated document, the way a proposal or a version arrives. */
 function fork(doc: Y.Doc): { doc: Y.Doc; game: EditableGame } {
@@ -172,6 +172,92 @@ describe('merge', () => {
     expect(merged.maps.find((held) => held.id === FIRST_MAP_ID)?.getTile(2, 2)).toBe(7);
     // The current document is read, never written.
     expect(current.game.files.find((file) => file.id === 'player')).toBeUndefined();
+  });
+});
+
+describe('sprite numbers', () => {
+  const opened = (state: Uint8Array): EditableGame => {
+    const doc = new Y.Doc();
+    Y.applyUpdate(doc, state);
+    return new EditableGame(doc);
+  };
+  const tile = (game: EditableGame): number | undefined => game.maps[0]?.getTile(0, 0);
+  const text = (game: EditableGame): string | undefined =>
+    game.files.find((file) => file.id === 'main')?.text.toString();
+
+  it('carries what is kept onto the numbers of the sheets that are kept', () => {
+    const current = base();
+    const proposed = fork(current.doc);
+    proposed.game.addSheet('one', 64, 64, 's1');
+    proposed.game.addSheet('two', 64, 64, 's2');
+    proposed.game.maps[0]?.setTile(0, 0, 320);
+    proposed.game.setFileText(
+      'main',
+      'gfx.draw_sprite(320, 0, 0)\ngfx.draw_sprite(256, 0, 0)\ngfx.draw_sprite(320 + p, 0, 0)\ngfx.draw_sprite(gfx.sheet("two") + p, 0, 0)',
+    );
+    const items = computeChanges(current.game, proposed.game);
+    const merged = mergeWithDoubts(
+      current.doc,
+      proposed.game,
+      items,
+      new Set(keys(items).filter((key) => key !== 'art:s1')),
+    );
+    const game = opened(merged.state);
+    expect(game.sheets.map((sheet) => [sheet.id, sheet.base])).toEqual([
+      [FIRST_SHEET_ID, 0],
+      ['s2', 256],
+    ]);
+    expect(tile(game)).toBe(256);
+    expect(text(game)?.split('\n').slice(0, 1)).toEqual(['gfx.draw_sprite(256, 0, 0)']);
+    expect(merged.doubts).toEqual([
+      { file: 'main', line: 2, why: 'gone' },
+      { file: 'main', line: 3, why: 'computed' },
+    ]);
+  });
+
+  it('keeps a whole file and a whole map of the proposal on its sheets', () => {
+    const current = base();
+    const proposed = fork(current.doc);
+    proposed.game.addSheet('theirs', 64, 64, 's1');
+    proposed.game.addMap('cave', 8, 8, 'cave');
+    proposed.game.maps.find((map) => map.id === 'cave')?.setTile(1, 1, 257);
+    proposed.game.addFile('foe', 'gfx.draw_sprite(257, 0, 0)', 'foe');
+    current.game.addSheet('mine', 64, 64, 'u1');
+    current.game.maps[0]?.setTile(0, 0, 256);
+    const items = computeChanges(current.game, proposed.game);
+    const taken = keys(items).filter((key) => ['art:s1', 'map:cave', 'code:foe'].includes(key));
+    const game = opened(mergeAccepted(current.doc, proposed.game, items, new Set(taken)));
+    expect(tile(game)).toBe(256);
+    expect(game.maps.find((map) => map.id === 'cave')?.getTile(1, 1)).toBe(321);
+    expect(game.files.find((file) => file.id === 'foe')?.text.toString()).toBe(
+      'gfx.draw_sprite(321, 0, 0)',
+    );
+  });
+
+  it('lists no change for a number that only follows its sheet, resized or not', () => {
+    const current = base();
+    current.game.addSheet('second', 64, 64, 's2');
+    current.game.maps[0]?.setTile(0, 0, 256);
+    current.game.setFileText('main', 'gfx.draw_sprite(256, 0, 0)\nreturn 1');
+    const proposed = fork(current.doc);
+    proposed.game.resizeSheet(FIRST_SHEET_ID, 128, 192);
+    const moved = tile(proposed.game);
+    expect(moved).not.toBe(256);
+    // Where the second sheet was is now a cell of the first.
+    proposed.game.maps[0]?.setTile(1, 0, 256);
+    proposed.game.setFileText('main', `gfx.draw_sprite(${String(moved)}, 0, 0)\nreturn 2`);
+    const items = computeChanges(current.game, proposed.game);
+    expect(keys(items)).toEqual([
+      'code:main#h0',
+      `art:${FIRST_SHEET_ID}#size`,
+      `map:${FIRST_MAP_ID}#a0`,
+    ]);
+    const all = opened(mergeAccepted(current.doc, proposed.game, items, new Set(keys(items))));
+    expect([tile(all), text(all)]).toEqual([tile(proposed.game), text(proposed.game)]);
+    const codeOnly = opened(
+      mergeAccepted(current.doc, proposed.game, items, new Set(['code:main#h0'])),
+    );
+    expect([tile(codeOnly), text(codeOnly)]).toEqual([256, 'gfx.draw_sprite(256, 0, 0)\nreturn 2']);
   });
 });
 

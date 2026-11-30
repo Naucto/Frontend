@@ -595,6 +595,8 @@
       "apply": "Apply",
       "applyTitle": "Apply the kept changes?",
       "applyMessage": "{{n}} changes are written into the project, for everyone in the session.",
+      "spritesComputed": "Sheets move, and sprite numbers follow them. Lines that compute one cannot follow, check them yourself ({{n}}): {{at}}.",
+      "spritesGone": "Lines naming a sprite that is not kept ({{n}}): {{at}}.",
       "applied": "{{n}} changes applied",
       "readOnly": "Read only",
       "accept": "Accept",
