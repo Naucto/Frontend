@@ -41,6 +41,8 @@
               [label]="t('editor.diff.kind.' + whole.kind)" />
           }
           <nc-diff-change words [items]="[whole]" />
+        } @else if (allChanges().length) {
+          <nc-diff-change words entry="instrument" [items]="allChanges()" />
         }
         @for (change of headFields(); track change.key) {
           @if (diff.isOpen(change)) {

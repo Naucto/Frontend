@@ -13,11 +13,15 @@ import { DiffStore } from './diff.store';
 import { HunkActionsComponent } from './hunk-actions.component';
 
 const ACCEPT = { NEW: 'editor.diff.create', DELETED: 'editor.diff.delete' } as const;
+/** What all the changes of are decided at once, as a code file is. */
+export type DiffEntry = 'sheet' | 'map' | 'palette' | 'instrument' | 'pattern' | 'sfx' | 'music';
+
 const REJECT = { NEW: 'editor.diff.discard', DELETED: 'editor.diff.keep' } as const;
 
 /**
  * The accept and reject of a change, or of several decided together, put beside what changes. A
- * thing added or removed whole says so in its words. Comparing decides nothing.
+ * thing added or removed whole says so in its words, and so does an `entry` taken with every change
+ * in it. Comparing decides nothing.
  */
 @Component({
   selector: 'nc-diff-change',
@@ -29,6 +33,7 @@ const REJECT = { NEW: 'editor.diff.discard', DELETED: 'editor.diff.keep' } as co
 export class DiffChangeComponent {
   readonly items = input.required<readonly ChangeItem[]>();
   readonly words = input(false, { transform: booleanAttribute });
+  readonly entry = input<DiffEntry>();
   protected readonly diff = inject(DiffStore);
 
   protected readonly decision = computed<Decision>(() => this.diff.groupDecision(this.items()));
@@ -40,10 +45,18 @@ export class DiffChangeComponent {
     return item && !more.length && item.kind !== 'EDIT' ? item.kind : null;
   });
   protected readonly acceptKey = computed(() => {
+    const entry = this.entry();
+    if (entry) {
+      return `editor.diff.acceptAllOf.${entry}`;
+    }
     const whole = this.whole();
     return whole ? ACCEPT[whole] : 'editor.diff.accept';
   });
   protected readonly rejectKey = computed(() => {
+    const entry = this.entry();
+    if (entry) {
+      return `editor.diff.rejectAllOf.${entry}`;
+    }
     const whole = this.whole();
     return whole ? REJECT[whole] : 'editor.diff.reject';
   });

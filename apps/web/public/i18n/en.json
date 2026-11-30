@@ -606,6 +606,24 @@
       "undo": "Undo",
       "acceptFile": "Accept file",
       "rejectFile": "Reject file",
+      "acceptAllOf": {
+        "sheet": "Accept sheet",
+        "map": "Accept map",
+        "palette": "Accept palette",
+        "instrument": "Accept instrument",
+        "pattern": "Accept pattern",
+        "sfx": "Accept effect",
+        "music": "Accept music"
+      },
+      "rejectAllOf": {
+        "sheet": "Reject sheet",
+        "map": "Reject map",
+        "palette": "Reject palette",
+        "instrument": "Reject instrument",
+        "pattern": "Reject pattern",
+        "sfx": "Reject effect",
+        "music": "Reject music"
+      },
       "createFile": "Create file",
       "discard": "Discard",
       "deleteFile": "Delete file",

@@ -299,6 +299,14 @@
           </button>
         </span>
       </nc-tabs>
+      @if (entryChanges().length) {
+        <div class="my-1 flex flex-wrap items-center gap-1">
+          <span class="min-w-0 flex-1 font-mono text-micro whitespace-nowrap text-ink-3">
+            {{ t('editor.diff.fileChanges', { n: entryChanges().length }) }}
+          </span>
+          <nc-diff-change words entry="sheet" [items]="entryChanges()" />
+        </div>
+      }
       <div class="relative">
         <nc-sheet-view
           [painter]="shownPainter()"
@@ -410,6 +418,11 @@
         [value]="art.colour()"
         (valueChange)="art.setColour($event ?? 0)"
         [slotLabel]="t('editor.art.slot')" />
+      @if (allColours().length) {
+        <div class="mt-1 flex justify-end">
+          <nc-diff-change words entry="palette" [items]="allColours()" />
+        </div>
+      }
       @if (paletteChange(); as change) {
         <div
           class="mt-1 flex items-center gap-0.5 bg-raised p-[6px] shadow-[inset_0_0_0_3px_var(--nc-line-strong)]">

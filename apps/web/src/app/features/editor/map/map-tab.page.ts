@@ -215,6 +215,8 @@ export default class MapTabPage {
   );
   /** The map in hand, where it is added or removed whole. */
   protected readonly whole = computed(() => this.diff.gridWhole(`map:${this.map.mapId()}`));
+  /** Its changes, where it is on both sides: they are decided together in the panel. */
+  protected readonly entryChanges = computed(() => (this.whole() ? [] : this.ownChanges()));
   protected readonly wholeKind = computed(() => {
     const whole = this.whole();
     return whole && this.diff.isOpen(whole) ? whole.kind : null;

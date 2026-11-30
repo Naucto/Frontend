@@ -114,6 +114,8 @@
             [label]="t('editor.diff.kind.' + change.kind)" />
         }
         <nc-diff-change words [items]="[change]" />
+      } @else if (songChanges().length) {
+        <nc-diff-change words entry="music" [items]="songChanges()" />
       }
       @for (change of headFields(); track change.key) {
         @if (diff.isOpen(change)) {

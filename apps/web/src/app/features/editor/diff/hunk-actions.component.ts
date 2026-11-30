@@ -1,4 +1,14 @@
-import { booleanAttribute, ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import {
+  afterNextRender,
+  booleanAttribute,
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  output,
+} from '@angular/core';
 import { TranslocoDirective } from '@jsverse/transloco';
 import type { Decision } from '@naucto/engine';
 import { ButtonDirective, JoinedDirective, LooksOnlyDirective, MarkComponent } from '@naucto/ui';
@@ -31,4 +41,21 @@ export class HunkActionsComponent {
   readonly acceptKey = input('editor.diff.accept');
   readonly rejectKey = input('editor.diff.reject');
   readonly decided = output<Decision>();
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+
+  /** A decision takes away the button it was made on: the keyboard goes on from what replaces it. */
+  protected decide(decision: Decision, event: MouseEvent): void {
+    event.stopPropagation();
+    this.decided.emit(decision);
+    const byKeyboard = event.detail === 0;
+    if (byKeyboard) {
+      afterNextRender(
+        () => {
+          this.host.nativeElement.querySelector('button')?.focus();
+        },
+        { injector: this.injector },
+      );
+    }
+  }
 }

@@ -537,6 +537,83 @@ test('SOUND marks an effect and the blocks of a music', async ({ page }) => {
   await expect(page.locator('[data-change]')).toHaveCount(3);
 });
 
+test('a sheet, a map, a palette and each sound are decided whole', async ({ page }) => {
+  await review(page, 'map');
+  // By the keyboard, which goes on from the undo that takes the place of the two.
+  await page.getByRole('button', { name: 'Accept map' }).press('Enter');
+  await expect(
+    page.getByRole('button', { name: 'Undo' }).and(page.locator(':focus')),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: /Map$/ }).filter({ hasText: /\d/ })).toHaveCount(0);
+  await page.screenshot({ path: 'test-results/diff-entry-map.png' });
+  // Undone, its changes wait again, and one refused leaves the rest to be taken together.
+  await page.locator('nc-diff-change').getByRole('button', { name: 'Undo' }).first().click();
+  await expect(page.getByRole('button', { name: 'Accept map' })).toBeVisible();
+  await page.getByRole('button', { name: 'Reject map' }).click();
+  await expect(page.getByRole('button', { name: 'Accept map' })).toHaveCount(0);
+  await expect(page.getByText(/2 of \d+ reviewed/)).toBeVisible();
+
+  await page.getByRole('button', { name: /Art$/ }).first().click();
+  await expect(page.getByRole('button', { name: 'Accept sheet' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/diff-entry-art.png' });
+  await page.getByRole('button', { name: 'Accept sheet' }).click();
+  await expect(page.getByText(/4 of \d+ reviewed/)).toBeVisible();
+  await page.getByRole('button', { name: 'Reject palette' }).click();
+  await expect(page.getByText(/5 of \d+ reviewed/)).toBeVisible();
+  // One that comes or goes whole keeps its own words.
+  await page.getByRole('tab', { name: /bat/ }).click();
+  await expect(page.getByRole('button', { name: 'Create', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Accept sheet' })).toHaveCount(0);
+});
+
+test('SOUND decides an instrument, a pattern, an effect and a music whole', async ({ page }) => {
+  await review(page, 'sound');
+  await page.getByRole('button', { name: 'Accept pattern' }).click();
+  await expect(page.locator('nc-piano-roll')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Accept pattern' })).toHaveCount(0);
+  await expect(page.locator('del', { hasText: '124' })).toHaveCount(0);
+  await page.getByRole('tab', { name: /Instruments/ }).click();
+  await page.getByRole('listitem').filter({ hasText: 'lead' }).last().click();
+  await page.screenshot({ path: 'test-results/diff-entry-instrument.png' });
+  await page.getByRole('button', { name: 'Accept instrument' }).click();
+  await expect(page.locator('del')).toHaveCount(0);
+  await page.getByRole('tab', { name: /SFX/i }).click();
+  await page.getByRole('button', { name: 'SFX', exact: true }).click();
+  await page.getByRole('menuitem', { name: /coin/ }).click();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Reject effect' }).click();
+  await expect(page.locator('del', { hasText: '240' })).toHaveCount(0);
+  await page.getByRole('tab', { name: /Timeline/ }).click();
+  await page.screenshot({ path: 'test-results/diff-entry-music.png' });
+  await page.getByRole('button', { name: 'Accept music' }).click();
+  await expect(page.locator('[data-change]')).toHaveCount(0);
+});
+
+test('the confirmation lists the lines whose sprite number cannot follow', async ({ page }) => {
+  const game = (edit: (held: EditableGame) => void = () => undefined): Buffer => {
+    const doc = new Y.Doc();
+    const held = new EditableGame(doc);
+    held.seedDefaults();
+    edit(held);
+    return Buffer.from(Y.encodeStateAsUpdate(doc));
+  };
+  const base = game();
+  const draft = game((held) => {
+    held.addSheet('one', 64, 64, 's1');
+    held.addSheet('two', 64, 64, 's2');
+    held.setFileText(held.files[0]?.id ?? '', 'gfx.draw_sprite(320 + pose, 0, 0)');
+  });
+  await mockEditor(page, { content: base, checkpoints: [] });
+  await mockAssistant(page, { base, draft });
+  await page.goto(editorUrl('art'));
+  await page.getByRole('switch', { name: 'Diff' }).click();
+  await page.getByRole('tab', { name: /one/ }).click();
+  await page.getByRole('button', { name: 'Discard', exact: true }).click();
+  await page.getByRole('button', { name: 'Accept all' }).click();
+  await expect(page.getByRole('dialog')).toContainText('cannot follow');
+  await expect(page.getByRole('dialog')).toContainText(':1');
+});
+
 test('GAME marks the controls that changed and takes one back', async ({ page }) => {
   await rollback(page, 'game');
   await page.getByRole('tab', { name: /Inputs/ }).click();
