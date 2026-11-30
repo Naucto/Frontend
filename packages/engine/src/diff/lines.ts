@@ -138,16 +138,22 @@ export function lineHunks(rows: readonly DiffRow[]): LineHunk[] {
   return hunks;
 }
 
+/** A line of a merged text: the side it is taken from, and its 1-based number there. */
+export interface MergedRow {
+  side: 'left' | 'right';
+  number: number;
+  text: string;
+}
+
 /**
- * The text the rows give when the hunks in `taken` are taken from the new side and every other
+ * The lines the rows give when the hunks in `taken` are taken from the new side and every other
  * one is left as the old side had it.
  */
-export function mergeLines(
+export function mergedRows(
   rows: readonly DiffRow[],
   hunks: readonly LineHunk[],
   taken: ReadonlySet<number>,
-): string {
-  const out: string[] = [];
+): MergedRow[] {
   const takenRows = new Set<number>();
   hunks.forEach((hunk, index) => {
     if (taken.has(index)) {
@@ -156,14 +162,22 @@ export function mergeLines(
       }
     }
   });
-  rows.forEach((row, i) => {
-    const side = takenRows.has(i) ? row.right : row.left;
-    if (side) {
-      out.push(side.text);
-    }
+  return rows.flatMap((row, i): MergedRow[] => {
+    const side = takenRows.has(i) ? 'right' : 'left';
+    const line = row[side];
+    return line ? [{ side, ...line }] : [];
   });
-  return out.join('\n');
 }
+
+/** The text of `mergedRows`. */
+export const mergeLines = (
+  rows: readonly DiffRow[],
+  hunks: readonly LineHunk[],
+  taken: ReadonlySet<number>,
+): string =>
+  mergedRows(rows, hunks, taken)
+    .map((row) => row.text)
+    .join('\n');
 
 /** A piece of a changed line: kept, gone from the old one, or new in the new one. */
 export interface WordPart {

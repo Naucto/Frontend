@@ -1,5 +1,6 @@
 import type { EditableGame } from '../game/EditableGame';
-import { remapSprites } from '../game/renumber';
+import { SPRITE_SIZE } from '../game/keys';
+import { heldShapes, remapSprites, renumbering, type SpriteShape } from '../game/renumber';
 import { openState } from '../game/state';
 import { soundEntries } from '../sound/uses';
 import {
@@ -150,6 +151,23 @@ const isWhole = (item: ChangeItem): boolean =>
   item.type === 'map' ||
   (item.type === 'sound' && item.kind !== 'EDIT');
 
+const isSheetAt = (items: readonly ChangeItem[], kind: ChangeItem['kind']): boolean =>
+  items.some((item) => item.type === 'sheet' && item.kind === kind);
+
+/** The sheets there are, and after them the ones only the other side has. */
+function withAdded(held: readonly SpriteShape[], other: readonly SpriteShape[]): SpriteShape[] {
+  const out = heldShapes(held);
+  const ids = new Set(out.map((shape) => shape.id));
+  for (const shape of heldShapes(other)) {
+    if (!ids.has(shape.id)) {
+      const last = out.at(-1);
+      const base = last ? last.base + (last.width / SPRITE_SIZE) * (last.height / SPRITE_SIZE) : 0;
+      out.push({ ...shape, base });
+    }
+  }
+  return out;
+}
+
 interface Draft {
   items: ChangeItem[];
   byKey: Map<string, ChangeItem>;
@@ -199,9 +217,19 @@ export function mergeThreeWay(
     if (mine.items.length && theirs.items.length && (moved(draft) || moved(latest))) {
       throw new SpritesRenumberedError();
     }
+    // Numbered over again by what the other side adds in its place.
+    const drops = (items: readonly ChangeItem[]): boolean => isSheetAt(items, 'DELETED');
+    const adds = (items: readonly ChangeItem[]): boolean => isSheetAt(items, 'NEW');
+    if ((drops(mine.items) && adds(theirs.items)) || (drops(theirs.items) && adds(mine.items))) {
+      throw new SpritesRenumberedError();
+    }
     if (!theirs.items.length && moved(draft)) {
       return { state: states.draft, conflicts: [] };
     }
+
+    // A sheet the draft added comes after the ones the latest save has, so on other numbers.
+    const numbers = renumbering(draft.sheets, withAdded(latest.sheets, draft.sheets));
+    const draftText = (id: string): string => numbers.text(textOf(draft, id));
 
     const conflicts: MergeConflict[] = [];
     const take: ChangeItem[] = [];
@@ -255,7 +283,7 @@ export function mergeThreeWay(
             } else {
               take.push(...wholeFrom(draft, result.game, container));
               if (item.type === 'code-file') {
-                texts.set(item.fileId, textOf(draft, item.fileId));
+                texts.set(item.fileId, draftText(item.fileId));
               }
             }
           }
@@ -303,7 +331,7 @@ export function mergeThreeWay(
     }
 
     for (const id of files) {
-      const parts = [textOf(base, id), textOf(draft, id), textOf(latest, id)] as const;
+      const parts = [textOf(base, id), draftText(id), textOf(latest, id)] as const;
       const merged = mergeTexts(...parts);
       const side = merged.conflict ? settle(`code:${id}`, 'code', 'both-changed') : 'draft';
       texts.set(id, side === 'latest' ? mergeTexts(...parts, 'latest').text : merged.text);

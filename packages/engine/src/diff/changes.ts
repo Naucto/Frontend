@@ -1,6 +1,7 @@
 import type { EditableGame } from '../game/EditableGame';
 import type { NetRule, SoundLibraryPart } from '../game/Game';
 import { SPRITE_SIZE } from '../game/keys';
+import { renumbering } from '../game/renumber';
 import { type GameAction, inputId } from '../input/actions';
 import type { Note, SongBlock } from '../sound/model';
 import { type DiffRow, lineDiff, type LineHunk, lineHunks } from './lines';
@@ -213,16 +214,31 @@ export interface FileDiff {
   hunks: LineHunk[];
 }
 
+/**
+ * A sprite number that only follows its sheet is no change: it moves by itself where the sheet
+ * does. One that stayed while its sheet moved is.
+ */
 export function fileDiffs(before: EditableGame, after: EditableGame): Map<string, FileDiff> {
+  const renumbered = renumbering(before.sheets, after.sheets);
   const out = new Map<string, FileDiff>();
   const old = new Map(before.files.map((file) => [file.id, file.text.toString()]));
   for (const file of after.files) {
     const was = old.get(file.id);
     const now = file.text.toString();
-    if (was === undefined || was === now) {
+    if (was === undefined || (was === now && !renumbered.moves.size)) {
       continue;
     }
-    const rows = lineDiff(was, now);
+    const rows = lineDiff(renumbered.text(was), now);
+    if (rows.every((row) => row.kind === 'same')) {
+      continue;
+    }
+    // Compared by the sprites they name, and shown as they are written.
+    const lines = was.split('\n');
+    for (const { left } of rows) {
+      if (left) {
+        left.text = lines[left.number - 1] ?? left.text;
+      }
+    }
     out.set(file.id, { fileId: file.id, rows, hunks: lineHunks(rows) });
   }
   return out;
@@ -355,6 +371,9 @@ function mapChanges(before: EditableGame, after: EditableGame): ChangeItem[] {
   const out: ChangeItem[] = [];
   const old = new Map(before.maps.map((map) => [map.id, map]));
   const now = new Map(after.maps.map((map) => [map.id, map]));
+  const renumbered = renumbering(before.sheets, after.sheets);
+  const differs = (from: number, to: number): boolean =>
+    renumbered.tile(from) !== to && !(from === to && renumbered.gone(from));
   for (const id of new Set([...now.keys(), ...old.keys()])) {
     const was = old.get(id);
     const is = now.get(id);
@@ -402,7 +421,7 @@ function mapChanges(before: EditableGame, after: EditableGame): ChangeItem[] {
     const changed = new Uint8Array(width * height);
     for (let y = 0; y < height; y += 1) {
       for (let x = 0; x < width; x += 1) {
-        changed[y * width + x] = was.getTile(x, y) !== is.getTile(x, y) ? 1 : 0;
+        changed[y * width + x] = differs(was.getTile(x, y), is.getTile(x, y)) ? 1 : 0;
       }
     }
     const areas: MapAreaChange[] = connectedAreas(changed, width, height).map((area, index) => {

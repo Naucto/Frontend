@@ -12,7 +12,13 @@ export type {
 export * from './diff/changes';
 export * from './diff/decisions';
 export * from './diff/lines';
-export { displayState, mergeAccepted } from './diff/merge';
+export {
+  displayState,
+  mergeAccepted,
+  type MergeResult,
+  mergeWithDoubts,
+  type SpriteDoubt,
+} from './diff/merge';
 export {
   type MergeConflict,
   type MergeSide,

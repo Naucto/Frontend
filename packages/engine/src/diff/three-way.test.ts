@@ -214,6 +214,27 @@ describe('a draft carried onto a newer save', () => {
     }
   });
 
+  it('gives a sheet each side added its own numbers', () => {
+    const { game } = merge(
+      (draft) => {
+        draft.addSheet('theirs', 64, 64, 's1');
+        draft.maps[0]?.setTile(0, 0, 256);
+        draft.setFileText('shop', 'gfx.draw_sprite(256, 0, 0)');
+      },
+      (latest) => {
+        latest.addSheet('mine', 64, 64, 'u1');
+        latest.maps[0]?.setTile(1, 0, 256);
+      },
+    );
+    expect(game?.sheets.map((sheet) => [sheet.id, sheet.base]).slice(1)).toEqual([
+      ['u1', 256],
+      ['s1', 320],
+    ]);
+    expect(game?.maps[0]?.getTile(0, 0)).toBe(320);
+    expect(game?.maps[0]?.getTile(1, 0)).toBe(256);
+    expect(textOf(game!, 'shop')).toBe('gfx.draw_sprite(320, 0, 0)');
+  });
+
   it('refuses sides that number their sprites differently', () => {
     const base = start((game) => {
       game.addSheet('second', 64, 64, 'second');
