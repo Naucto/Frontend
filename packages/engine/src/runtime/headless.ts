@@ -36,7 +36,7 @@ const DRAWS_KEPT = 300;
 const FRAME_OPS = new Set(['begin', 'present']);
 
 /** Keeps the frame being drawn and nothing of those before it, so a long run stays small. */
-class FrameRecorder extends RecordingBackend {
+export class FrameRecorder extends RecordingBackend {
   readonly counts = new Map<string, number>();
   omitted = 0;
 
@@ -72,6 +72,22 @@ class FrameRecorder extends RecordingBackend {
   }
 }
 
+/** Presses what is held at the frame it is read on. */
+export const heldInput = (held: readonly HeldAction[], frame: () => number): InputSource => ({
+  attach: () => undefined,
+  detach: () => undefined,
+  poll: (state: InputState) => {
+    for (const each of held) {
+      state.press(each.player ?? 0, state.actions.bits.get(each.action) ?? 0, false);
+    }
+    for (const each of held) {
+      if (frame() >= each.from && frame() <= each.to) {
+        state.press(each.player ?? 0, state.actions.bits.get(each.action) ?? 0, true);
+      }
+    }
+  },
+});
+
 /**
  * Runs a game for a number of frames without a screen, a sound device or a session: what a tool
  * checks a game with. Nothing is drawn in pixels; what each call asked for is what is reported.
@@ -85,24 +101,10 @@ export function runHeadless(
 ): HeadlessRun {
   const gfx = new FrameRecorder(game.palette);
   let frame = 0;
-  const source: InputSource = {
-    attach: () => undefined,
-    detach: () => undefined,
-    poll: (state: InputState) => {
-      for (const each of held) {
-        state.press(each.player ?? 0, state.actions.bits.get(each.action) ?? 0, false);
-      }
-      for (const each of held) {
-        if (frame >= each.from && frame <= each.to) {
-          state.press(each.player ?? 0, state.actions.bits.get(each.action) ?? 0, true);
-        }
-      }
-    },
-  };
   const engine = new Engine({
     game,
     gfx,
-    inputs: [source],
+    inputs: [heldInput(held, () => frame)],
     driver: { request: () => 0, cancel: () => undefined },
     netPermissions: netPermissionsOf(game),
     consoleCapacity: 200,
