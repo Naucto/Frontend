@@ -12,7 +12,9 @@
       (duplicate)="deck.duplicateInstrument($event)"
       (edit)="deck.editInstrument($event)" />
   }
-  <section class="@container relative flex min-h-0 min-w-0 flex-1 flex-col">
+  <section
+    class="@container relative flex min-h-0 min-w-0 flex-1 flex-col"
+    (pointerdown)="picked.set(null)">
     <nc-edge-handle
       class="left-0! z-30!"
       [mark]="folded() ? 'chevron-right' : 'chevron-left'"
@@ -21,6 +23,36 @@
     <header
       class="flex shrink-0 flex-wrap items-center gap-1 border-b-3 border-line bg-panel px-2 py-[6px]">
       <ng-content select="[menu]" />
+      @if (whole(); as change) {
+        @if (diff.isOpen(change)) {
+          <nc-change-chip
+            word
+            [kind]="change.kind"
+            [label]="t('editor.diff.kind.' + change.kind)" />
+        }
+        <nc-diff-change words [items]="[change]" />
+      } @else if (changes().length) {
+        <nc-diff-change
+          words
+          [entry]="source() === 'sfx' ? 'sfx' : 'pattern'"
+          [items]="changes()" />
+      }
+      @if (source() === 'sfx' && notes().length) {
+        <!-- An effect is short: its notes are decided together, beside its name. -->
+        @if (noteMarks().length) {
+          <nc-change-chip word kind="EDIT" [label]="t('editor.diff.kind.EDIT')" />
+          <span class="font-mono text-micro text-orange-ink">
+            {{ t('editor.diff.notes', { n: summaryOf(notes()) }) }}
+          </span>
+        }
+        <nc-diff-change [items]="notes()" />
+      }
+      @for (change of headFields(); track change.key) {
+        @if (diff.isOpen(change)) {
+          <nc-diff-value [before]="fieldText(change.before)" [after]="fieldText(change.after)" />
+        }
+        <nc-diff-change [items]="[change]" />
+      }
       <button
         ncButton
         variant="ghost"
@@ -33,6 +65,7 @@
         <nc-mark name="trash" />
       </button>
       <span class="flex-1"></span>
+      <nc-listen-choice />
       <nc-transport
         [playing]="playing()"
         [rewind]="false"
@@ -53,6 +86,25 @@
         <span class="hidden @min-[900px]:inline">{{ t('editor.sound.loop') }}</span>
       </nc-toggle-button>
       <nc-metronome-button />
+      @if (source() === 'patterns' && voices().length) {
+        <div class="flex basis-full flex-wrap items-center gap-1">
+          @for (voice of voices(); track voice.id) {
+            <span
+              class="flex h-[48px] items-center gap-1 pr-[5px] pl-[10px] text-meta whitespace-nowrap text-ink"
+              [class]="voice.look">
+              <span class="size-[10px] shrink-0" [style.background]="voice.colour"></span>
+              {{ voice.name }}
+              <span class="font-mono text-micro text-ink-3">
+                {{ t('editor.diff.notes', { n: voice.summary }) }}
+              </span>
+              <nc-diff-change [items]="voice.items" />
+            </span>
+          }
+          @if (diff.mode() === 'review') {
+            <span class="text-micro text-ink-4">{{ t('editor.diff.noteHint') }}</span>
+          }
+        </div>
+      }
     </header>
     <div
       class="flex shrink-0 flex-wrap items-center gap-1 border-b-3 border-line bg-panel px-2 py-[6px]">
@@ -64,7 +116,11 @@
         [value]="sheet().bpm"
         [min]="BPM_MIN"
         [max]="BPM_MAX"
+        [was]="bpmWas()"
         (requested)="bpmChange.emit($event)" />
+      @if (bpm(); as change) {
+        <nc-diff-change [items]="[change]" />
+      }
       <nc-toggle-button
         ncLooksOnly
         [controlled]="true"
@@ -119,7 +175,9 @@
         [zoom]="zoom()"
         [playhead]="head()"
         [collaborators]="deck.presence.collaborators()"
-        [label]="t('editor.sound.pianoRoll')"
+        [label]="diff.on() ? t('editor.diff.notesClosed') : t('editor.sound.pianoRoll')"
+        [marks]="noteMarks()"
+        (markPicked)="picked.set($event)"
         (notesChange)="notesChange.emit($event)"
         (stepsChange)="stepsChange.emit($event)"
         (audition)="deck.audition($event)"
@@ -127,7 +185,25 @@
         (keyReleased)="deck.releaseKey()"
         (pointer)="onPointer($event)"
         (seek)="onSeek($event)" />
-      @if (!sheet().notes.length) {
+      @if (pickedNote(); as held) {
+        <div
+          class="absolute z-20 flex min-w-[210px] flex-col gap-1 flat-lg bevel-fill-panel p-1"
+          [style.left.px]="held.x"
+          [style.top.px]="held.y"
+          (pointerdown)="$event.stopPropagation()">
+          <span class="flex items-center gap-1 text-meta whitespace-nowrap text-ink">
+            <nc-change-chip [kind]="held.item.kind" />
+            <span class="size-[10px] shrink-0" [style.background]="held.colour"></span>
+            {{ held.name }}
+            <span class="font-mono text-micro text-ink-3">
+              {{ t('editor.diff.noteStep', { n: held.step }) }}
+            </span>
+          </span>
+          <span class="font-mono text-meta text-orange-ink">{{ held.text }}</span>
+          <nc-diff-change words [items]="[held.item]" />
+        </div>
+      }
+      @if (!sheet().notes.length && !noteMarks().length) {
         <div class="pointer-events-none absolute inset-0 flex items-center justify-center">
           <nc-empty-state
             [icon]="emptyIcon()"

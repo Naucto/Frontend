@@ -68,10 +68,10 @@
       <nc-map-canvas
         #canvas
         class="h-full bg-page"
-        [game]="session.game"
+        [game]="diff.shown()"
         [mapId]="map.mapId()"
-        [painter]="painter"
-        [atlas]="atlas"
+        [painter]="shownPainter()"
+        [atlas]="shownAtlas()"
         [tool]="tool()"
         [brush]="map.brush()"
         [grid]="map.grid()"
@@ -86,7 +86,49 @@
         (zoomBy)="map.zoomBy($event)"
         (viewport)="viewport.set($event)"
         [undo]="undo.manager"
-        (pasted)="map.setTool('move')" />
+        (pasted)="map.setTool('move')">
+        @if (diff.marks()) {
+          @if (sizeChange(); as change) {
+            <nc-size-mark [change]="change" />
+          }
+          @if (wholeKind(); as kind) {
+            <nc-whole-mark [kind]="kind" />
+          }
+          <nc-map-diff-layer [mapId]="map.mapId()" [tilePx]="8 * map.zoom()" />
+        }
+      </nc-map-canvas>
+      @if (diff.on()) {
+        <div class="absolute top-1.5 left-1.5 flex items-center gap-1 bg-page/85 p-[4px] pr-1">
+          <button
+            type="button"
+            ncButton
+            ncLooksOnly
+            size="sm"
+            (pointerdown)="diff.lens.set('before')"
+            (pointerup)="diff.lens.set('diff')"
+            (pointerleave)="diff.lens.set('diff')"
+            (keydown.space)="diff.lens.set('before')"
+            (keyup.space)="diff.lens.set('diff')"
+            (blur)="diff.lens.set('diff')">
+            {{ t('editor.diff.holdBefore') }}
+          </button>
+          @for (look of legend; track look.key) {
+            <span class="flex items-center gap-0.5 font-mono text-micro text-ink-3">
+              <span class="size-[12px]" [class]="look.mark" aria-hidden="true"></span>
+              {{ t(look.key) }}
+            </span>
+          }
+          @if (whole(); as change) {
+            @if (diff.isOpen(change)) {
+              <nc-change-chip
+                word
+                [kind]="change.kind"
+                [label]="t('editor.diff.kind.' + change.kind)" />
+            }
+            <nc-diff-change words [items]="[change]" />
+          }
+        </div>
+      }
       <!-- In the corner rather than beside the selection: the map is far wider than its well,
            so the selection's edge is as often as not scrolled out of view. -->
       @if (tool() === 'select' && map.selection()) {
@@ -180,13 +222,23 @@
         (valueChange)="chooseSheet($event)"
         [label]="t('editor.map.tilesets')" />
       <nc-sheet-view
-        [painter]="painter"
+        [painter]="shownPainter()"
         [region]="map.brush()"
         (regionChange)="map.setBrush($event)"
         [label]="t('editor.map.tilePicker')" />
     </nc-section>
 
     <nc-section banded [title]="t('editor.map.wholeMap')">
+      @if (mapFields().length) {
+        <span actions class="flex min-w-0 items-center gap-1">
+          @for (field of mapFields(); track field.change.key) {
+            @if (diff.isOpen(field.change)) {
+              <nc-diff-value [before]="field.before" [after]="field.after" />
+            }
+            <nc-diff-change [items]="[field.change]" />
+          }
+        </span>
+      }
       <nc-tabs
         ncLooksOnly
         variant="small"
@@ -223,13 +275,37 @@
           </button>
         </span>
       </nc-tabs>
-      <nc-minimap
-        [game]="session.game"
-        [mapId]="map.mapId()"
-        [atlas]="atlas"
-        [viewport]="viewport()"
-        [label]="t('editor.map.wholeMap')"
-        (jump)="canvas.scrollToTile($event.x, $event.y)" />
+      @if (entryChanges().length) {
+        <div class="my-1 flex flex-wrap items-center gap-1">
+          <span class="min-w-0 flex-1 font-mono text-micro whitespace-nowrap text-ink-3">
+            {{ t('editor.diff.fileChanges', { n: entryChanges().length }) }}
+          </span>
+          <nc-diff-change words entry="map" [items]="entryChanges()" />
+        </div>
+      }
+      <div class="relative">
+        <nc-minimap
+          [game]="diff.shown()"
+          [mapId]="map.mapId()"
+          [atlas]="shownAtlas()"
+          [viewport]="viewport()"
+          [label]="t('editor.map.wholeMap')"
+          (jump)="canvas.scrollToTile($event.x, $event.y)" />
+        @if (diff.marks()) {
+          @for (box of areaBoxes(); track box.key) {
+            <span
+              class="pointer-events-none absolute border-3 border-gold"
+              aria-hidden="true"
+              [style.left.%]="box.left"
+              [style.top.%]="box.top"
+              [style.width.%]="box.width"
+              [style.height.%]="box.height"></span>
+          }
+          @if (wholeKind(); as kind) {
+            <nc-whole-mark [kind]="kind" />
+          }
+        }
+      </div>
     </nc-section>
   </nc-panel-column>
 </div>

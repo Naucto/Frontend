@@ -13,6 +13,12 @@
       (edit)="deck.editInstrument($event)" />
   }
   <section class="relative flex min-h-0 min-w-0 flex-1 flex-col">
+    @if (leaving()) {
+      <!-- The whole instrument goes: its settings stay readable under the hatch. -->
+      <span
+        class="pixel-hatch pointer-events-none absolute inset-0 top-[44px] z-10 opacity-40 shadow-[inset_0_0_0_3px_var(--nc-hot)]"
+        aria-hidden="true"></span>
+    }
     <nc-edge-handle
       class="left-0! z-30!"
       [mark]="folded() ? 'chevron-right' : 'chevron-left'"
@@ -27,6 +33,23 @@
           <nc-wave-glyph [type]="inst.osc" [width]="30" />
           <span class="text-body text-ink">{{ inst.name }}</span>
         </span>
+        @if (diff.soundWhole('instruments', inst.id); as whole) {
+          @if (diff.isOpen(whole)) {
+            <nc-change-chip
+              word
+              [kind]="whole.kind"
+              [label]="t('editor.diff.kind.' + whole.kind)" />
+          }
+          <nc-diff-change words [items]="[whole]" />
+        } @else if (allChanges().length) {
+          <nc-diff-change words entry="instrument" [items]="allChanges()" />
+        }
+        @for (change of headFields(); track change.key) {
+          @if (diff.isOpen(change)) {
+            <nc-diff-value [before]="fieldText(change.before)" [after]="fieldText(change.after)" />
+          }
+          <nc-diff-change [items]="[change]" />
+        }
         <span class="flex-1"></span>
         <nc-oscilloscope
           class="h-(--nc-h-sm) w-[88px] shrink-0 border-3 border-line"
@@ -57,6 +80,8 @@
       <div class="min-h-0 flex-1 overflow-y-auto">
         <nc-instrument-inspector
           [inst]="inst"
+          [changes]="fields()"
+          [sample]="sampleChange()"
           [samples]="deck.library.samples()"
           (patched)="deck.library.updateInstrument(inst.id, $event)"
           (sampleChange)="deck.library.setInstrumentSample(inst.id, $event)" />

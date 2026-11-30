@@ -12,6 +12,8 @@ import {
 import { TranslocoDirective } from '@jsverse/transloco';
 import {
   ButtonDirective,
+  ChangeChipComponent,
+  type ChangeKind,
   LooksOnlyDirective,
   MarkComponent,
   OptionDirective,
@@ -32,6 +34,12 @@ export interface PickerItem {
   free?: boolean;
   canDuplicate?: boolean;
   canRemove?: boolean;
+  /** How it differs in diff mode, drawn at the end of its row. */
+  change?: ChangeKind;
+  /** How many changes it holds, which its button says once it is picked. */
+  changes?: number;
+  /** Listed for its decision to be taken back: refused, or gone. */
+  gone?: boolean;
 }
 
 @Component({
@@ -40,6 +48,7 @@ export interface PickerItem {
     TranslocoDirective,
     ButtonDirective,
     LooksOnlyDirective,
+    ChangeChipComponent,
     MarkComponent,
     OptionDirective,
     PopoverDirective,

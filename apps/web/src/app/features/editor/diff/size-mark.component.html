@@ -1,0 +1,31 @@
+@if (open()) {
+  <ng-container *transloco="let t">
+    @let held = box();
+    @if (held.oldW < 100) {
+      <span class="absolute top-0 right-0 bottom-0 bg-jade/10" [style.left.%]="held.oldW"></span>
+    }
+    @if (held.oldH < 100) {
+      <span
+        class="absolute bottom-0 left-0 bg-jade/10"
+        [style.top.%]="held.oldH"
+        [style.width.%]="held.oldW"></span>
+    }
+    <span
+      class="absolute top-0 left-0 border-3 border-dashed border-ink-3"
+      [style.width.%]="held.oldW"
+      [style.height.%]="held.oldH"></span>
+    <span class="absolute -inset-[3px] border-3 border-jade"></span>
+    @if (label()) {
+      <span
+        class="absolute -right-[3px] -bottom-[28px] flex h-[22px] items-center gap-1 bg-jade px-1 font-mono text-micro whitespace-nowrap text-on-accent">
+        {{ held.size }}
+        @if (held.columns) {
+          {{ t('editor.diff.columns', { n: signed(held.columns) }) }}
+        }
+        @if (held.rows) {
+          {{ t('editor.diff.rows', { n: signed(held.rows) }) }}
+        }
+      </span>
+    }
+  </ng-container>
+}

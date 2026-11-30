@@ -29,6 +29,11 @@
                 <nc-icon [name]="win.icon" />
                 <span>{{ win.title }}</span>
                 <nc-presence-dots [peers]="win.peers ?? []" />
+                @if (win.count) {
+                  <span
+                    class="flex h-[16px] min-w-[18px] items-center justify-center bg-sky px-[4px] font-mono text-micro text-on-accent"
+                    [textContent]="win.count"></span>
+                }
                 @if (isMarked(id)) {
                   <span class="size-[6px] bg-hot" aria-hidden="true"></span>
                 }
@@ -140,6 +145,11 @@
         <nc-icon [name]="win.icon" />
         <span>{{ win.title }}</span>
         <nc-presence-dots [peers]="win.peers ?? []" />
+        @if (win.count) {
+          <span
+            class="flex h-[16px] min-w-[18px] items-center justify-center bg-sky px-[4px] font-mono text-micro text-on-accent"
+            [textContent]="win.count"></span>
+        }
         @if (isMarked(entry.id)) {
           <span class="size-[6px] bg-hot" aria-hidden="true"></span>
         }

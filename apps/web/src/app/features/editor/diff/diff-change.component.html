@@ -1,0 +1,15 @@
+<ng-container *transloco="let t">
+  @if (conflicted()) {
+    <span class="font-mono text-micro text-hot-ink" [attr.title]="t('editor.diff.conflict')">
+      {{ t('editor.diff.conflictShort') }}
+    </span>
+  }
+  @if (diff.mode() === 'review' && items().length) {
+    <nc-hunk-actions
+      [iconOnly]="!words()"
+      [decision]="decision()"
+      [acceptKey]="acceptKey()"
+      [rejectKey]="rejectKey()"
+      (decided)="decide($event)" />
+  }
+</ng-container>
