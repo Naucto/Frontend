@@ -235,6 +235,28 @@ export class SharedTableSession implements Destroyable {
     return this.store.get(path)?.value;
   }
 
+  /** Every value held, locks and queues shown as what they are, by path. */
+  values(): Record<string, unknown> {
+    const out: Record<string, unknown> = {};
+    for (const [key, { value }] of this.store) {
+      if (!isReserved(key)) {
+        out[key] = value;
+      } else if (key.endsWith(TYPE_SUFFIX)) {
+        const path = ownerPathOf(key);
+        out[path] =
+          value === 'queue'
+            ? { queue: this.queueArray(path) }
+            : { lock: this.getValue(path + OWNER_SUFFIX) ?? null };
+      }
+    }
+    return out;
+  }
+
+  /** Whether a client may see what is at `path`. */
+  readableByClients(path: string): boolean {
+    return this.permissions.canClientRead(path);
+  }
+
   isContainer(path: string): boolean {
     const prefix = path === '' ? '' : path + '.';
 
