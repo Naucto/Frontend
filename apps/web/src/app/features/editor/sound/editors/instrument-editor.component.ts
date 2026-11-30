@@ -69,6 +69,11 @@ export class InstrumentEditorComponent {
     const sample = this.deck.instrument()?.sampleId;
     return sample === undefined ? undefined : this.diff.soundWhole('samples', sample);
   });
+  /** Its settings, and the sample it plays. */
+  protected readonly allChanges = computed(() => {
+    const sample = this.sampleChange();
+    return sample ? [...this.fields(), sample] : this.fields();
+  });
   protected readonly leaving = computed(() => {
     const inst = this.deck.instrument();
     return !!inst && this.diff.soundKind('instruments', inst.id) === 'DELETED';

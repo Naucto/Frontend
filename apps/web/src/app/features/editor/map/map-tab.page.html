@@ -275,6 +275,14 @@
           </button>
         </span>
       </nc-tabs>
+      @if (entryChanges().length) {
+        <div class="my-1 flex flex-wrap items-center gap-1">
+          <span class="min-w-0 flex-1 font-mono text-micro whitespace-nowrap text-ink-3">
+            {{ t('editor.diff.fileChanges', { n: entryChanges().length }) }}
+          </span>
+          <nc-diff-change words entry="map" [items]="entryChanges()" />
+        </div>
+      }
       <div class="relative">
         <nc-minimap
           [game]="diff.shown()"
