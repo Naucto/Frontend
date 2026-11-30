@@ -34,6 +34,7 @@ function setup(): {
       mapCount: () => 2,
       mapWidth: (map) => (map === 1 ? 16 : DEFAULT_GEOMETRY.mapWidth),
       mapHeight: (map) => (map === 1 ? 16 : DEFAULT_GEOMETRY.mapHeight),
+      sheetBases: (name) => ({ foe: [256], twin: [320, 384] })[name] ?? [],
       getFlag: (i) => (i === 3 ? 0b101 : 0),
       getFlagBit: (index, bit) => index === 3 && (bit === 0 || bit === 2),
       getTile: (x, y, map) => tiles.get(`${String(map)}:${String(x)},${String(y)}`) ?? 0,
@@ -70,6 +71,13 @@ describe('Lua API namespaces', () => {
     expect(gfx.ops('drawSprite')[0]?.args).toEqual([5, 10, 20, 1, 1, false, false, 1, 0]);
     expect(gfx.ops('line')[0]?.args).toEqual([0, 0, 10, 10, 7]);
     expect(gfx.ops('print')[0]?.args).toEqual(['hi', 1, 2, 5]);
+  });
+
+  it('gfx.sheet gives the first sprite of the sheet named, and says what is wrong with a name', () => {
+    const { lua } = setup();
+    expect(lua.evaluate('return gfx.sheet("foe") + 3')).toEqual([259]);
+    expect(() => lua.evaluate('gfx.sheet("boss")')).toThrow('no sheet is named "boss"');
+    expect(() => lua.evaluate('gfx.sheet("twin")')).toThrow('2 sheets are named "twin"');
   });
 
   it('takes calls from inside a coroutine, which runs on a stack of its own', () => {
