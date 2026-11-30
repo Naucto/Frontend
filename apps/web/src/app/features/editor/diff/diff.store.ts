@@ -23,9 +23,11 @@ import {
   isFromFutureSchema,
   keepLive,
   mergeAccepted,
+  mergeWithDoubts,
   migrateGame,
   type SoundChange,
   type SoundPart,
+  type SpriteDoubt,
   unitOf,
 } from '@naucto/engine';
 import * as Y from 'yjs';
@@ -578,6 +580,19 @@ export class DiffStore {
     target.restoreFrom(
       mergeAccepted(from, after, this.items(), new Set(taken.map((item) => item.key))),
     );
+  }
+
+  /** The lines that would name the wrong sprite once the kept changes are written. */
+  doubts(): SpriteDoubt[] {
+    const after = this.after();
+    if (this.mode() !== 'review' || !after) {
+      return [];
+    }
+    const items = this.items();
+    const decisions = this.decisions();
+    const kept = items.filter((item) => decisions.get(item.key) === 'ok');
+    return mergeWithDoubts(this.session.doc, after, items, new Set(kept.map((item) => item.key)))
+      .doubts;
   }
 
   /** The change `currentKey` names, which the tab that holds it shows. */
