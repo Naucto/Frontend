@@ -467,9 +467,9 @@ export class TimelineEditorComponent {
 
   protected onScroll(element: HTMLElement): void {
     this.viewport.set({
-      x: element.scrollLeft,
+      x: element.scrollLeft + HEAD_W,
       y: element.scrollTop,
-      w: element.clientWidth,
+      w: Math.max(0, element.clientWidth - HEAD_W),
       h: element.clientHeight,
     });
   }
