@@ -151,6 +151,10 @@ export function dock(
   index?: number,
   share = 0.5,
 ): DockLayout {
+  const own = leafOf(layout, window);
+  if (own?.id === targetId && own.tabs.length === 1) {
+    return layout;
+  }
   const next = withoutWindow(layout, window);
   const target = targetId === null ? null : findNode(next.root, targetId);
   const leaf: DockLeaf = {

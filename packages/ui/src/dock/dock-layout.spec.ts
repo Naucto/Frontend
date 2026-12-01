@@ -80,6 +80,13 @@ describe('dock layout', () => {
     expect(leaves(moved.root)).toHaveLength(1);
   });
 
+  it('leaves a lone tab dropped on its own bar where it was', () => {
+    const layout = baseLayout(ORDER);
+    const split = dock(layout, 'sfx', rootId(layout), 'right');
+    const nudged = dock(split, 'sfx', leafOf(split, 'sfx')?.id ?? null, 'tab', 0);
+    expect(nudged).toEqual(split);
+  });
+
   it('docks into an empty workspace when every window was out', () => {
     let layout = baseLayout(['timeline', 'patterns']);
     layout = popOut(layout, 'timeline', RECT);
