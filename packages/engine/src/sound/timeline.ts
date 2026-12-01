@@ -123,9 +123,13 @@ export function duplicateBlocks(
   const last = Math.max(...chosen.map((block) => block.start + blockBars(block, patterns)));
   const span = last - first;
   const created = chosen.map((block) => ({ ...block, id: newId(), start: block.start + span }));
-  const rows = new Set(chosen.map((block) => block.track));
+  const rowEnds = new Map<number, number>();
+  for (const block of chosen) {
+    const end = block.start + blockBars(block, patterns);
+    rowEnds.set(block.track, Math.max(end, rowEnds.get(block.track) ?? 0));
+  }
   const shifted = song.blocks.map((block) =>
-    !ids.has(block.id) && rows.has(block.track) && block.start >= last - EPSILON
+    !ids.has(block.id) && block.start >= (rowEnds.get(block.track) ?? Infinity) - EPSILON
       ? { ...block, start: block.start + span }
       : block,
   );

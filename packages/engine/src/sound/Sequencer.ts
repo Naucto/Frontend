@@ -65,7 +65,7 @@ export class Sequencer {
   private planVoices(song: Song): void {
     const plan = voicePlan(song, this.patterns, this.instruments);
     this.trackVoices = plan.tracks.map((own) => [...own, ...plan.free]);
-    this.sfxVoices = [...plan.sfx, ...plan.free];
+    this.sfxVoices = plan.sfx.length ? [...plan.sfx, ...plan.free] : [];
   }
 
   /** `from` is where to begin, in beats from the song's start; the clock rounds it onto its ticks. */
