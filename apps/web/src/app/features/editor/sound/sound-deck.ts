@@ -358,6 +358,10 @@ export class SoundDeck {
     this.engine.stopNote(HELD_CHANNEL);
   }
 
+  notify(message: string): void {
+    this.toasts.show(message);
+  }
+
   removeWithUndo(remove: () => void, message: string): void {
     const manager = this.undo.manager;
     manager.stopCapturing();
