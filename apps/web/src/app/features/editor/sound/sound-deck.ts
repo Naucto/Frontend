@@ -65,7 +65,7 @@ export class SoundDeck {
   readonly mode = inject(EditorModeService);
   readonly dialogs = inject(DialogService);
   readonly transloco = inject(TranslocoService);
-  readonly toasts = inject(ToastService);
+  private readonly toasts = inject(ToastService);
   private undoToast: { id: number; item: unknown } | null = null;
   readonly library = new SoundLibrary(this.session.game);
   readonly undo = injectUndo(
@@ -363,6 +363,10 @@ export class SoundDeck {
   releaseKey(): void {
     this.hold++;
     this.engine.stopNote(HELD_CHANNEL);
+  }
+
+  notify(message: string): void {
+    this.toasts.show(message);
   }
 
   removeWithUndo(remove: () => void, message: string): void {

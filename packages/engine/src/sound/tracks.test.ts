@@ -18,6 +18,7 @@ import {
   duplicateBlocks,
   moveBlocks,
   notesAtOnce,
+  pasteBlocks,
   placeBlocks,
   removeTrack,
   setSfxVoices,
@@ -138,6 +139,31 @@ describe('placing on tracks', () => {
       ['n1', 4],
       ['x', 7],
     ]);
+  });
+
+  it('pastes rows into a music with fewer tracks without stacking them, and counts those left out', () => {
+    const copied = [
+      { pattern: 'melody', offset: 0, repeat: 1, track: 0 },
+      { pattern: 'melody', offset: 0, repeat: 1, track: 1 },
+    ];
+    let next = 0;
+    const out = pasteBlocks(music(1), copied, 2, patterns, () => `n${String(next++)}`);
+    expect(out.song.blocks.map((each) => [each.track, each.start])).toEqual([[0, 2]]);
+    expect(out.leftOut).toBe(1);
+  });
+
+  it('moves pasted rows up only as far as the last track needs', () => {
+    const copied = [
+      { pattern: 'melody', offset: 0, repeat: 1, track: 2 },
+      { pattern: 'melody', offset: 1, repeat: 1, track: 3 },
+    ];
+    let next = 0;
+    const out = pasteBlocks(music(3), copied, 0, patterns, () => `n${String(next++)}`);
+    expect(out.created.map((each) => [each.track, each.start])).toEqual([
+      [1, 0],
+      [2, 1],
+    ]);
+    expect(out.leftOut).toBe(0);
   });
 
   it('pushes the blocks after a lengthened pattern on its own track only', () => {
