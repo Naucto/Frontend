@@ -133,15 +133,25 @@ export class TimelineEdits {
     const patterns = this.library.patterns();
     const at = this.snapDown(this.head());
     const nextId = blockIds(this.song());
-    const made: SongBlock[] = this.clipboard
-      .filter((item) => patterns.has(item.pattern))
-      .map((item) => ({
-        id: nextId(),
-        pattern: item.pattern,
-        start: at + item.offset,
-        repeat: item.repeat,
-        track: Math.min(item.track, this.song().tracks.length - 1),
-      }));
+    const lastTrack = this.song().tracks.length - 1;
+    const rows = this.clipboard.map((item) => item.track);
+    const up = Math.min(Math.min(...rows), Math.max(0, Math.max(...rows) - lastTrack));
+    const known = this.clipboard.filter((item) => patterns.has(item.pattern));
+    const fitting = known.filter((item) => item.track - up <= lastTrack);
+    if (fitting.length < known.length) {
+      this.deck.toasts.show(
+        this.deck.transloco.translate('editor.sound.toast.blocksLeftOut', {
+          n: known.length - fitting.length,
+        }),
+      );
+    }
+    const made: SongBlock[] = fitting.map((item) => ({
+      id: nextId(),
+      pattern: item.pattern,
+      start: at + item.offset,
+      repeat: item.repeat,
+      track: item.track - up,
+    }));
     if (!made.length) {
       return;
     }

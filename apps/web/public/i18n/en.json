@@ -1069,6 +1069,7 @@
         "sfxRemoved": "{{name}} was removed from slot {{n}}.",
         "musicRemoved": "{{name}} was removed. Its patterns are kept.",
         "trackRemoved": "{{name}} was removed, its blocks too.",
+        "blocksLeftOut": "{{n}} block(s) not pasted: this music has fewer tracks.",
         "notesCleared": "{{n}} note(s) cleared from {{what}}."
       },
       "musics": "Musics",
