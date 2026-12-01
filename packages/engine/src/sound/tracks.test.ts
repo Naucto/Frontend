@@ -15,6 +15,7 @@ import { decodeSong, encodeSong } from './storage';
 import { SynthCore } from './SynthCore';
 import {
   addTrack,
+  duplicateBlocks,
   moveBlocks,
   notesAtOnce,
   placeBlocks,
@@ -112,6 +113,30 @@ describe('placing on tracks', () => {
     expect(song.blocks.map((each) => [each.id, each.track])).toEqual([
       ['a', 1],
       ['b', 2],
+    ]);
+  });
+
+  it('pushes the blocks after each copy on its own track, so no copy lands inside another block', () => {
+    let next = 0;
+    const { song } = duplicateBlocks(
+      music(2, [
+        { ...block('a', 'melody', 0, 0), repeat: 4 },
+        block('b', 'melody', 0, 1),
+        { ...block('x', 'melody', 3, 1), repeat: 3 },
+      ]),
+      new Set(['a', 'b']),
+      patterns,
+      () => `n${String(next++)}`,
+    );
+    expect(
+      song.blocks
+        .filter((each) => each.track === 1)
+        .map((each) => [each.id, each.start])
+        .sort((a, b) => Number(a[1]) - Number(b[1])),
+    ).toEqual([
+      ['b', 0],
+      ['n1', 4],
+      ['x', 7],
     ]);
   });
 
@@ -221,6 +246,13 @@ describe('playing tracks', () => {
     seq.advance(1);
     expect(synth.voices[3]?.pitch).toBe(90);
     expect(busy(synth)).toEqual([0, 1, 2, 3]);
+  });
+
+  it('lets a sound effect take any voice when none is kept, as before tracks', () => {
+    const { synth, seq } = start(music(1, [block('a', 'chord', 0, 0)]));
+    seq.playSfx(sheet('fx', [note(0, 90, 1), note(0, 91, 1), note(0, 92, 1)]), 0, 1);
+    seq.advance(1);
+    expect(synth.voices.filter((voice) => voice.active && voice.pitch >= 90)).toHaveLength(3);
   });
 
   it('lets a music nobody split use every voice, as before tracks', () => {
