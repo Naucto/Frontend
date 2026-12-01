@@ -323,6 +323,19 @@ export class TimelineEditorComponent {
         this.deck.refreshSong(song);
       });
     });
+    effect((onCleanup) => {
+      const element = this.scroller()?.nativeElement;
+      if (!element) {
+        return;
+      }
+      const observer = new ResizeObserver(() => {
+        this.onScroll(element);
+      });
+      observer.observe(element);
+      onCleanup(() => {
+        observer.disconnect();
+      });
+    });
     inject(DestroyRef).onDestroy(() => {
       this.gestures.stop();
       this.deck.presence.setSelection(null);

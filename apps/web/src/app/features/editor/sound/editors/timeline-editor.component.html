@@ -200,7 +200,6 @@
       (pointermove)="onTrackMove($event)"
       (pointerleave)="onTrackLeave()">
       <div #content class="relative flex" [style.width.px]="HEAD_W + bars() * barWidth()">
-        <nc-presence-layer [marks]="peerMarks()" [viewport]="viewport()" />
         <div class="sticky left-0 z-20 w-[96px] shrink-0 border-r-3 border-line bg-panel">
           <div class="label flex h-[30px] items-center border-b-3 border-line px-1 text-ink-3">
             {{ t('editor.sound.bars') }}
@@ -340,6 +339,7 @@
             class="pointer-events-none absolute top-0 bottom-0 w-[3px] bg-hot"
             [style.left.px]="head() * barWidth()"></div>
         </div>
+        <nc-presence-layer [marks]="peerMarks()" [viewport]="viewport()" />
       </div>
     </div>
   </section>
