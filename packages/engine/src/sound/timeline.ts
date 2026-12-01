@@ -133,6 +133,49 @@ export function duplicateBlocks(
   return { song: { ...song, blocks: [...shifted, ...created] }, created };
 }
 
+/** A block as copied: its place counted from the first copied block, on the track it came from. */
+export interface CopiedBlock {
+  pattern: string;
+  offset: number;
+  repeat: number;
+  track: number;
+}
+
+/**
+ * Lays copied blocks at `at`, keeping their rows apart: they move up only as far as the music's
+ * last track needs, and a row that still has no track is left out and counted.
+ */
+export function pasteBlocks(
+  song: Song,
+  copied: readonly CopiedBlock[],
+  at: number,
+  patterns: ReadonlyMap<string, Pattern>,
+  newId: () => string,
+): { song: Song; created: SongBlock[]; leftOut: number } {
+  const known = copied.filter((item) => patterns.has(item.pattern));
+  if (known.length === 0) {
+    return { song, created: [], leftOut: 0 };
+  }
+  const lastTrack = song.tracks.length - 1;
+  const rows = known.map((item) => item.track);
+  const up = Math.min(Math.min(...rows), Math.max(0, Math.max(...rows) - lastTrack));
+  const created = known
+    .filter((item) => item.track - up <= lastTrack)
+    .map((item) => ({
+      id: newId(),
+      pattern: item.pattern,
+      start: at + item.offset,
+      repeat: item.repeat,
+      track: item.track - up,
+    }));
+
+  return {
+    song: created.length ? placeBlocks(song, created, patterns) : song,
+    created,
+    leftOut: known.length - created.length,
+  };
+}
+
 export function stretchPattern(song: Song, patternId: string, addedBars: number): Song {
   if (addedBars <= 0) {
     return song;
