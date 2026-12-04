@@ -1,0 +1,11 @@
+/* A part waits unseen until its section plays it in (`LandingSectionDirective`). It keeps its
+   room and its text meanwhile, so nothing moves when it arrives and a reader that does not look
+   at the screen is told all of it from the start. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-reveal]:not([data-shown]) {
+    opacity: 0;
+  }
+}
+:host-context([data-reduce-motion]) [data-reveal] {
+  opacity: 1;
+}

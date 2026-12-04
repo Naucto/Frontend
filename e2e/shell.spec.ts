@@ -68,8 +68,7 @@ async function mockSearch(page: Page): Promise<void> {
 
 test.describe('app shell', () => {
   test('hub renders with navigation and footer', async ({ page }) => {
-    await page.goto('/');
-    await expect(page).toHaveURL(/\/hub$/);
+    await page.goto('/hub');
     await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
     await expect(page.getByRole('contentinfo')).toContainText('Draw, code and play together');

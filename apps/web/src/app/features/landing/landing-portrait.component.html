@@ -1,0 +1,13 @@
+<img
+  alt=""
+  loading="lazy"
+  decoding="async"
+  class="block size-full object-cover"
+  [src]="src()"
+  (load)="pixelate($event)" />
+<!-- Its ground hides the photograph until the drawing is made, so the person never flashes. -->
+<canvas
+  #pixels
+  class="pixelated absolute inset-0 size-full bg-raised transition-opacity duration-300 group-hover:opacity-0 group-focus-visible:opacity-0"
+  [width]="side"
+  [height]="side"></canvas>

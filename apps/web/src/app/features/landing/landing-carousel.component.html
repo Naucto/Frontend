@@ -1,0 +1,101 @@
+<ng-container *transloco="let t">
+  <nc-media-frame
+    class="w-full"
+    aria-roledescription="carousel"
+    [empty]="false"
+    [attr.aria-label]="t('hub.pile.label')">
+    @if (slot(); as shown) {
+      <!-- Quiet while the screen turns on its own; it speaks again once someone holds it. -->
+      <span role="status" class="sr-only" [attr.aria-live]="held() || !turnMs() ? 'polite' : 'off'">
+        {{
+          t('hub.pile.status', {
+            index: current() + 1,
+            count: slots().length,
+            name: shown.game.name,
+            author: shown.game.creator.username,
+            plays: formatCompact(shown.game.viewCount),
+            description: shown.game.shortDesc,
+          })
+        }}
+      </span>
+      @for (slide of slides(); track slide.slot.game.id; let i = $index) {
+        <!-- The picture is a way in for the pointer only: the button over it is the link that
+             is announced and tabbed to. -->
+        <a
+          aria-hidden="true"
+          tabindex="-1"
+          class="absolute inset-0 block duration-[550ms] ease-[cubic-bezier(0.7,0,0.2,1)] motion-reduce:transition-none in-data-reduce-motion:transition-none"
+          [class]="slide.moves ? 'transition-[translate]' : 'transition-none'"
+          [routerLink]="['/play', slide.slot.game.id]"
+          [style.translate]="slide.translate"
+          (transitionend)="settle(i, $event)">
+          @if (slide.slot.game.coverUrl; as cover) {
+            <img
+              alt=""
+              decoding="async"
+              class="pixelated size-full object-cover"
+              [src]="cover"
+              [attr.loading]="i ? 'lazy' : 'eager'" />
+          } @else {
+            <span class="no-cover block size-full"></span>
+          }
+          @if (slide.front && !still()) {
+            @if (slide.slot.game.clipUrl; as clip) {
+              <video
+                autoplay
+                loop
+                playsinline
+                class="pixelated absolute inset-0 size-full object-cover"
+                [src]="clip"
+                [muted]="true"></video>
+            }
+          }
+        </a>
+      }
+      <div
+        class="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-between gap-[12px] bg-linear-to-t from-page/95 via-page/80 to-transparent px-[18px] pt-[48px] pb-[16px]">
+        <span class="grid min-w-0 gap-[6px]">
+          <span class="text-micro tracking-kicker text-gold-ink uppercase">
+            {{ t('hub.reason.' + shown.reason, { name: shown.reasonGame?.name ?? '' }) }}
+          </span>
+          <span
+            aria-hidden="true"
+            class="truncate font-display text-[clamp(24px,3.2vw,36px)] leading-none text-ink"
+            [ncScramble]="shown.game.name"></span>
+        </span>
+        <a
+          ncButton
+          size="lg"
+          class="pointer-events-auto"
+          [routerLink]="['/play', shown.game.id]"
+          [attr.aria-label]="t('hub.pile.play', { name: shown.game.name })">
+          <nc-icon name="play" />
+          {{ t('game.screen.play') }}
+        </a>
+      </div>
+    } @else if (feed().isError()) {
+      <nc-error-state
+        class="absolute inset-0"
+        [title]="t('hub.errorTitle')"
+        [hint]="t('hub.errorHint')"
+        [retryLabel]="t('game.retry')"
+        (retry)="feed().refetch()" />
+    } @else if (feed().isPending()) {
+      <nc-skeleton width="100%" height="100%" />
+    } @else {
+      <span class="no-cover block size-full"></span>
+    }
+  </nc-media-frame>
+  @if (slots().length > 1) {
+    <nc-pager
+      [count]="slots().length"
+      [value]="current()"
+      [labels]="names()"
+      [label]="t('hub.pile.label')"
+      [previousLabel]="t('landing.hero.previous')"
+      [nextLabel]="t('landing.hero.next')"
+      [autoplay]="turnMs()"
+      [paused]="held()"
+      (valueChange)="go($event)" />
+  }
+</ng-container>

@@ -50,7 +50,13 @@ export const routes: Routes = [
     path: '',
     loadComponent: () => import('./features/shell/app-shell.component'),
     children: [
-      { path: '', redirectTo: 'hub', pathMatch: 'full' },
+      {
+        path: '',
+        pathMatch: 'full',
+        loadComponent: () => import('./features/landing/landing.page'),
+        canActivate: [guestGuard],
+        title: 'Naucto',
+      },
       {
         path: 'hub',
         loadComponent: () => import('./features/hub/hub.page'),

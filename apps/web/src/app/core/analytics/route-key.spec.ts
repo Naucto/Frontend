@@ -16,6 +16,10 @@ describe('routeKey', () => {
     expect(routeKey(snapshot({ path: '' }, { path: 'play/:id' }))).toBe('play/:id');
   });
 
+  it('names the root, which has no path of its own', () => {
+    expect(routeKey(snapshot({ path: '' }, { path: '' }))).toBe('home');
+  });
+
   it('does not measure the OAuth callbacks', () => {
     expect(routeKey(snapshot({ path: 'oauth' }, { path: 'google/callback' }))).toBeNull();
   });

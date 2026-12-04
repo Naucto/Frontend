@@ -166,6 +166,61 @@
     "body": "That page does not exist — or it moved.",
     "back": "Back to the hub"
   },
+  "landing": {
+    "browse": "Browse the hub",
+    "nav": {
+      "label": "Sections of this page",
+      "hero": "Start",
+      "create": "Create",
+      "try": "Try it",
+      "watch": "Watch",
+      "team": "Team",
+      "about": "About",
+      "cta": "Make"
+    },
+    "hero": {
+      "title": "Build and play",
+      "accent": "in one click.",
+      "tour": "Watch the tour",
+      "previous": "Previous game",
+      "next": "Next game"
+    },
+    "create": {
+      "title": "Build it",
+      "accent": "together",
+      "pitch": "Invite your friends and build the same game, at the same time.",
+      "art": "Draw sprites together",
+      "code": "Write code together"
+    },
+    "try": {
+      "title": "Try it out",
+      "hint": "try changing these",
+      "colour": "Colour",
+      "screen": "What the program draws: balls circling on a dark screen, under the words hello naucto."
+    },
+    "watch": {
+      "title": "See it in action",
+      "play": "Play the tour of Naucto",
+      "press": "Press play",
+      "frame": "A tour of Naucto"
+    },
+    "team": {
+      "title": "The team"
+    },
+    "about": {
+      "title": "A passion project, built in the open",
+      "story": "Naucto started during game jams. We wanted to make games quickly, as a team, and every tool we tried meant installing something first. So we made our own. It's small on purpose: a simple retro editor where sprites, code, maps and sound all live in one place, right in your browser.",
+      "learnTitle": "New to code?",
+      "learnBody": "Learn walks you through Lua step by step, from your first line to your first game.",
+      "learnLink": "Open Learn",
+      "hubTitle": "Love retro games?",
+      "hubBody": "Play games made by the community, right in your browser."
+    },
+    "cta": {
+      "title": "What will you make",
+      "accent": "today?"
+    }
+  },
   "hub": {
     "by": "by {{name}}",
     "errorTitle": "Could not load the hub",

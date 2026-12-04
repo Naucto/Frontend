@@ -1,0 +1,258 @@
+<ng-container *transloco="let t">
+  <nc-dither-backdrop class="fixed inset-0 -z-[1]" seed="landing" [tints]="ground" />
+  <nc-landing-stars class="fixed inset-0 -z-[1] opacity-30" />
+
+  <!-- Each glyph fills from its foot with the share of the window its section takes, so one
+       section handing over to the next reads as one glyph draining into the other. -->
+  <nav
+    class="fixed top-1/2 right-[12px] z-20 hidden -translate-y-1/2 flex-col items-end gap-[6px] xl:flex"
+    [attr.aria-label]="t('landing.nav.label')">
+    @for (section of sections; track section.id; let i = $index) {
+      <a
+        class="group flex h-(--nc-h-sm) items-center gap-[12px]"
+        [href]="'#' + section.id"
+        [attr.aria-current]="current() === i ? 'location' : null"
+        (click)="jump($event, section.id)">
+        <span
+          class="translate-x-[6px] bg-primary px-[6px] py-[3px] text-micro tracking-label whitespace-nowrap text-on-primary uppercase opacity-0 transition-[opacity,translate] duration-150 group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100">
+          {{ t('landing.nav.' + section.id) }}
+        </span>
+        <span class="relative flex text-line-strong">
+          <nc-icon [name]="section.icon" />
+          <nc-icon
+            class="absolute inset-0 text-active-ink [transition:clip-path_120ms_steps(5,end)]"
+            [name]="section.icon"
+            [style.clip-path]="lit(i)" />
+        </span>
+      </a>
+    }
+  </nav>
+
+  <section
+    ncLandingSection
+    id="hero"
+    tabindex="-1"
+    class="min-h-[calc(100dvh-56px)]"
+    [class]="sectionClass">
+    <div class="flex flex-wrap items-center gap-6">
+      <div class="flex min-w-0 flex-[1_1_360px] flex-col gap-3">
+        <h1
+          data-reveal="text"
+          class="font-display text-[clamp(38px,4.6vw,60px)] leading-[1.05] text-pretty text-ink">
+          {{ t('landing.hero.title') }}
+          <span class="block text-gold-ink">{{ t('landing.hero.accent') }}</span>
+        </h1>
+        <p data-reveal="text" class="max-w-[44ch] text-ui leading-[1.6] text-pretty text-ink-body">
+          {{ t('footer.tagline') }}
+        </p>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <a data-reveal="block" ncButton variant="run" size="bar" routerLink="/hub">
+            {{ t('landing.browse') }}
+          </a>
+          <a data-reveal="block" ncButton size="bar" href="#watch" (click)="jump($event, 'watch')">
+            {{ t('landing.hero.tour') }}
+          </a>
+        </div>
+      </div>
+      <nc-landing-carousel data-reveal="block" class="min-w-0 flex-[1_1_560px]" [feed]="feed" />
+    </div>
+  </section>
+
+  <section
+    #create="ncLandingSection"
+    ncLandingSection
+    id="create"
+    tabindex="-1"
+    class="min-h-dvh snap-start"
+    [class]="sectionClass">
+    <div class="flex flex-wrap items-center gap-6">
+      <div data-reveal="block" class="flat-lg bevel-fill-raised min-w-0 flex-[1.4_1_480px] p-1">
+        <nc-media-frame ratio="4 / 3" [empty]="false">
+          <!-- A clip is asked for once its section is on screen, and only the one that shows. -->
+          @if (create.share() > 0) {
+            @for (clip of [studio()]; track clip) {
+              <video
+                loop
+                playsinline
+                class="dither-in absolute inset-0 size-full object-contain"
+                [src]="'/landing/studio-' + clip + '.mp4'"
+                [autoplay]="!still()"
+                [controls]="still()"
+                [muted]="true"
+                [attr.aria-label]="t('landing.create.' + clip)"></video>
+            }
+          }
+        </nc-media-frame>
+      </div>
+      <div class="flex min-w-0 flex-[1_1_320px] flex-col gap-[18px]">
+        <h2 data-reveal="text" [class]="headingClass">
+          {{ t('landing.create.title') }}
+          <span class="text-gold-ink">{{ t('landing.create.accent') }}</span>
+        </h2>
+        <p data-reveal="text" class="max-w-[42ch] text-ui leading-[1.6] text-pretty text-ink-body">
+          {{ t('landing.create.pitch') }}
+        </p>
+        <div data-reveal="block" class="grid max-w-[420px] gap-[6px]">
+          <button
+            ncButton
+            size="bar"
+            type="button"
+            [pressed]="studio() === 'art'"
+            [attr.aria-pressed]="studio() === 'art'"
+            (click)="studio.set('art')">
+            <nc-icon name="edit" />
+            {{ t('landing.create.art') }}
+          </button>
+          <button
+            ncButton
+            size="bar"
+            type="button"
+            [pressed]="studio() === 'code'"
+            [attr.aria-pressed]="studio() === 'code'"
+            (click)="studio.set('code')">
+            <nc-icon name="code" />
+            {{ t('landing.create.code') }}
+          </button>
+        </div>
+        <a
+          data-reveal="block"
+          ncButton
+          variant="primary"
+          size="bar"
+          routerLink="/games/new"
+          class="self-start">
+          {{ t('footer.makeGame') }}
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <section
+    ncLandingSection
+    id="try"
+    tabindex="-1"
+    class="min-h-dvh snap-start gap-[28px]"
+    [class]="sectionClass">
+    <h2 data-reveal="text" [class]="headingClass">{{ t('landing.try.title') }}</h2>
+    <nc-landing-playground data-reveal="block" />
+  </section>
+
+  <section
+    ncLandingSection
+    id="watch"
+    tabindex="-1"
+    class="min-h-dvh snap-start items-center gap-[28px]"
+    [class]="sectionClass">
+    <h2 data-reveal="text" [class]="headingClass">{{ t('landing.watch.title') }}</h2>
+    <nc-landing-tour data-reveal="block" class="w-full max-w-[920px]" />
+  </section>
+
+  <section
+    ncLandingSection
+    id="team"
+    tabindex="-1"
+    class="min-h-dvh snap-start gap-[28px]"
+    [class]="sectionClass">
+    <div class="relative">
+      <h2 data-reveal="text" [class]="headingClass">{{ t('landing.team.title') }}</h2>
+      <nc-landing-arcade
+        game="rally"
+        class="absolute right-0 bottom-0 -z-[1] h-[96px] w-[318px] opacity-30 max-lg:hidden" />
+    </div>
+    <ul class="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-[14px]">
+      @for (member of team; track member.name) {
+        <li data-reveal="block">
+          <a
+            target="_blank"
+            rel="noopener"
+            class="group raised-lg bevel-fill-panel flex flex-col gap-[12px] p-[12px] text-ink hover:bevel-lit active:bevel-down"
+            [href]="member.link">
+            <nc-landing-portrait [src]="'/landing/team/' + member.photo + '.jpg'" />
+            <span class="flex items-center justify-between gap-1 px-[3px] pb-[3px] text-ui">
+              {{ member.name }}
+              <nc-mark name="arrow-up-right" class="text-ink-3" />
+            </span>
+          </a>
+        </li>
+      }
+    </ul>
+  </section>
+
+  <section
+    ncLandingSection
+    id="about"
+    tabindex="-1"
+    class="min-h-dvh snap-start"
+    [class]="sectionClass">
+    <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,300px),1fr))] items-start gap-5">
+      <div class="grid gap-2">
+        <h2 data-reveal="text" [class]="headingClass">{{ t('landing.about.title') }}</h2>
+        <p data-reveal="text" class="text-ui leading-[1.6] text-pretty text-ink-body">
+          {{ t('landing.about.story') }}
+        </p>
+        <ul data-reveal="block" class="flex flex-wrap gap-x-3 gap-y-1.5">
+          @for (social of socials; track social.name) {
+            <li>
+              <a ncArrowLink target="_blank" rel="noopener" [href]="social.link">
+                {{ social.name }}
+              </a>
+            </li>
+          }
+        </ul>
+      </div>
+      <div class="grid gap-[14px]">
+        <div data-reveal="block" class="flat-lg bevel-fill-panel flex items-start gap-2 p-[18px]">
+          <span
+            class="flat-sm bevel-edge-jade bevel-fill-jade-wash flex size-(--nc-h-xl) flex-none items-center justify-center text-jade-ink">
+            <nc-icon name="book-open" [size]="24" />
+          </span>
+          <div class="grid gap-[6px]">
+            <h3 class="text-ui text-ink">{{ t('landing.about.learnTitle') }}</h3>
+            <p class="text-small text-ink-3">{{ t('landing.about.learnBody') }}</p>
+            <a ncArrowLink routerLink="/learn">{{ t('landing.about.learnLink') }}</a>
+          </div>
+        </div>
+        <div data-reveal="block" class="flat-lg bevel-fill-panel flex items-start gap-2 p-[18px]">
+          <span
+            class="flat-sm bevel-edge-hot bevel-fill-hot-wash flex size-(--nc-h-xl) flex-none items-center justify-center text-hot-ink">
+            <nc-icon name="gamepad" [size]="24" />
+          </span>
+          <div class="grid gap-[6px]">
+            <h3 class="text-ui text-ink">{{ t('landing.about.hubTitle') }}</h3>
+            <p class="text-small text-ink-3">{{ t('landing.about.hubBody') }}</p>
+            <a ncArrowLink routerLink="/hub">{{ t('landing.browse') }}</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section
+    ncLandingSection
+    id="cta"
+    tabindex="-1"
+    class="min-h-dvh snap-start gap-[6px]"
+    [class]="sectionClass">
+    <nc-landing-arcade game="snake" class="h-[48px] opacity-40" />
+    <div
+      data-reveal="block"
+      class="flat-lg bevel-fill-panel relative grid justify-items-center gap-[18px] overflow-hidden px-4 py-8 text-center">
+      <span
+        aria-hidden="true"
+        class="pointer-events-none absolute inset-0 bg-[repeating-linear-gradient(90deg,transparent_0_45px,var(--color-line-faint)_45px_48px),repeating-linear-gradient(0deg,transparent_0_45px,var(--color-line-faint)_45px_48px)]"></span>
+      <nc-logo variant="wordmark" class="relative" [size]="42" />
+      <h2 data-reveal="text" class="relative" [class]="headingClass">
+        {{ t('landing.cta.title') }}
+        <span class="text-gold-ink">{{ t('landing.cta.accent') }}</span>
+      </h2>
+      <div class="relative flex flex-wrap justify-center gap-1.5">
+        <a data-reveal="block" ncButton variant="run" size="bar" routerLink="/hub">
+          {{ t('landing.browse') }}
+        </a>
+        <a data-reveal="block" ncButton size="bar" routerLink="/games/new">
+          {{ t('footer.makeGame') }}
+        </a>
+      </div>
+    </div>
+  </section>
+</ng-container>

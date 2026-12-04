@@ -1,0 +1,61 @@
+<div
+  #panel
+  *transloco="let t"
+  class="flat-sm bevel-fill-panel relative grid grid-cols-[repeat(auto-fit,minmax(min(100%,300px),1fr))] gap-[18px] p-2">
+  @for (collaborator of collaborators; track collaborator.name) {
+    <nc-presence-flag
+      aria-hidden="true"
+      class="absolute top-0 left-0 z-10"
+      [name]="collaborator.name"
+      [colour]="collaborator.colour"
+      [style.translate]="collaborator.pointer().x + 'px ' + collaborator.pointer().y + 'px'"
+      [style.transition-duration.ms]="collaborator.pointer().travel"
+      [style.opacity]="collaborator.pointer().shown ? 1 : 0" />
+  }
+  <div
+    class="flat-sm bevel-fill-page min-w-0 overflow-x-auto p-2 font-mono text-meta leading-[1.75] text-ink-body"
+    (focusin)="dismiss()"
+    (pointerdown)="dismiss()">
+    <div class="whitespace-pre text-ink-4">-- {{ t('landing.try.hint') }}</div>
+    @for (knob of knobs; track knob.name) {
+      @let typist = knob.ring();
+      <div class="flex min-h-(--nc-h-lg) items-center gap-[1ch] whitespace-nowrap">
+        <span class="text-sky-ink">local</span>
+        <span>{{ knob.name }} =</span>
+        <nc-number-field
+          size="sm"
+          [class]="typist ? ring[typist] : ''"
+          [ariaLabel]="knob.name"
+          [value]="knob.value()"
+          [min]="knob.min"
+          [max]="knob.max"
+          [step]="knob.step"
+          (requested)="set(knob, $event)" />
+        <span class="text-ink-4">-- {{ knob.min }}..{{ knob.max }}</span>
+      </div>
+    }
+    <nc-swatch-picker
+      class="my-1"
+      [colours]="palette"
+      [slots]="slots"
+      [slotLabel]="t('landing.try.colour')"
+      [value]="colour()"
+      (valueChange)="paint($event)" />
+    @for (line of program; track $index) {
+      <div class="min-h-[1.75em] whitespace-pre">
+        @for (token of line; track $index) {
+          <span [class]="tone[token.tone]">{{ token.text }}</span>
+        }
+      </div>
+    }
+  </div>
+  <nc-media-frame class="self-center" [empty]="false">
+    <canvas
+      #canvas
+      role="img"
+      class="pixelated block size-full"
+      [width]="screen.width"
+      [height]="screen.height"
+      [attr.aria-label]="t('landing.try.screen')"></canvas>
+  </nc-media-frame>
+</div>

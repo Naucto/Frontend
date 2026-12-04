@@ -1,0 +1,31 @@
+<nc-media-frame *transloco="let t" [empty]="false">
+  @if (playing()) {
+    <iframe
+      allowfullscreen
+      allow="autoplay; encrypted-media; picture-in-picture"
+      referrerpolicy="strict-origin-when-cross-origin"
+      class="absolute inset-0 size-full"
+      [src]="tour"
+      [title]="t('landing.watch.frame')"></iframe>
+  } @else {
+    <button
+      type="button"
+      class="group absolute inset-0 flex cursor-pointer flex-col items-center justify-center gap-[14px]"
+      [attr.aria-label]="t('landing.watch.play')"
+      (click)="playing.set(true)">
+      <img
+        alt=""
+        loading="lazy"
+        decoding="async"
+        src="/landing/tour.jpg"
+        class="absolute inset-0 size-full object-cover opacity-55 saturate-[0.7]" />
+      <span
+        class="raised-lg bevel-hot relative flex h-(--nc-h-hero) w-[84px] items-center justify-center text-on-hot group-hover:bevel-fill-hot-hover group-active:bevel-down">
+        <nc-icon name="play" [size]="24" />
+      </span>
+      <span data-prompt class="relative text-label tracking-kicker text-ink uppercase">
+        {{ t('landing.watch.press') }}
+      </span>
+    </button>
+  }
+</nc-media-frame>

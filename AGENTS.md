@@ -182,6 +182,17 @@ in `.claude/skills/naucto-frontend-change/SKILL.md`.
   CLIENT_READ=1 / CLIENT_WRITE=2, allow-by-default). An entry with `flags` is a path's own rule; one
   without declares the path, which takes the rule of its nearest ancestor that has one. The NET
   tab declares paths before anything runs and adds the session's values beside them once one does.
+- **Landing** (`features/landing`): what a signed-out visitor gets at `/`. `guestGuard` sends a
+  signed-in reader to the hub, and the page is measured under the route key `home`. Its screen
+  shows the hero of the hub's own feed (`injectHubFeed`), so it features what the hub features
+  and asks the server for nothing more. Each `section[ncLandingSection]` plays its
+  `[data-reveal]` parts in when it arrives, a `text` printed on a copy laid over the real one
+  and a `block` through the dither, and gives the side navigation the share of the window it
+  fills. The page's stylesheet is what hides a part until then, so where motion is reduced
+  nothing is hidden. The program of "Try it" is drawn by the page with the console's palette
+  and font, not run by the engine: the page loads no virtual machine. The tour is a YouTube
+  frame asked for on the press and no earlier, from the one origin `frame-src` of
+  `nginx/security-headers.conf` names.
 - **Usage analytics** (`core/analytics`): nothing is collected while the backend's `analytics`
   feature flag is off. The banner in `shared/consent` asks once, and the answer lives six months in
   the `naucto_consent` cookie. With consent, page views (`analytics.service.ts`), beats
@@ -483,6 +494,16 @@ broken; an absence reads as not built.
   not a phrase, so a pattern is never cut there, and by-4 puts fifteen stops between the two lengths
   anybody uses. BPM keeps the sheet's `40-240, step 1`, which is a tempo and is asked for one at a
   time.
+
+- **The landing's background games.** The design plays three arcade classics behind the page and
+  lets a click take one over. The page keeps two games of its own drawing, a rally and a snake
+  (`features/landing/arcade.ts`): the others were another publisher's characters. Nothing there
+  is clickable, since a control nobody can find is not one.
+- **The landing's glare and brand glyphs.** The design sweeps a glare over every button and draws
+  each social network's mark. The kit keeps the glare for coloured calls to action and its icon
+  set holds no brand, so a neutral button stays still and the networks are named in words.
+- **The landing's program.** The design writes it with names the console does not have
+  (`sys.update`, `gfx.cls`, `gfx.circfill`). The page shows the program as Naucto runs it.
 
 ## Gotchas
 

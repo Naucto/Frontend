@@ -34,6 +34,7 @@ describe('app routes', () => {
       .map((chain) => routeKey(snapshot(chain)))
       .filter((key): key is string => key !== null);
 
+    expect(keys).toContain('home');
     expect(keys).toContain('play/:id');
     expect(keys).toContain('edit/:id/code');
     expect(keys).toContain('not-found');
