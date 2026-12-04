@@ -30,4 +30,10 @@ describe('a shelf key', () => {
     expect(shelfTitle('trending', transloco)).toBe('Trending this week');
     expect(shelfTitle('friends', transloco)).toBe('Your friends play');
   });
+
+  it('says the period of a shelf shown over one', () => {
+    expect(shelfTitle('popular', transloco)).toBe('Popular');
+    expect(shelfTitle('popular', transloco, '30d')).toBe('Popular this month');
+    expect(shelfTitle('popular', transloco, '7d')).toBe('Popular this week');
+  });
 });

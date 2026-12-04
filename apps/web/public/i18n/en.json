@@ -186,6 +186,12 @@
       "mine": "Your games",
       "sessions": "Open sessions",
       "popular": "Popular",
+      "popularOver": {
+        "7d": "Popular this week",
+        "30d": "Popular this month",
+        "90d": "Popular over 3 months",
+        "365d": "Popular this year"
+      },
       "friends": "Your friends play",
       "trending": "Trending this week",
       "collections": "Collections"
@@ -203,6 +209,11 @@
         "name": "Sort results",
         "own": "Best match",
         "shelf": "Hub order",
+        "7d": "This week",
+        "30d": "This month",
+        "90d": "3 months",
+        "365d": "This year",
+        "allTime": "All time",
         "played": "Most played",
         "newest": "Newest"
       },
