@@ -3336,10 +3336,20 @@
             "name": "sort",
             "required": false,
             "in": "query",
-            "description": "Defaults to the shelf's own order: the draw of the day, or the most played",
+            "description": "Defaults to the shelf's own order: its ranking or its draw of the day, or the most played. A sorted `popular` lists every game on the hub",
             "schema": {
               "type": "string",
               "enum": ["fresh", "popular", "liked", "discussed", "name"]
+            }
+          },
+          {
+            "name": "period",
+            "required": false,
+            "in": "query",
+            "description": "The span of days `popular` is ranked over, 30d when left out. Refused on another shelf, and with a sort",
+            "schema": {
+              "type": "string",
+              "enum": ["7d", "30d", "90d", "365d"]
             }
           }
         ],
@@ -3355,7 +3365,7 @@
             }
           },
           "400": {
-            "description": "The key names no shelf"
+            "description": "The key names no shelf, or a period is asked of a shelf that has none"
           }
         },
         "summary": "One page of everything a shelf lists",
@@ -11774,6 +11784,11 @@
             "description": "The tag of a TAG shelf",
             "example": "Platformer"
           },
+          "period": {
+            "type": "string",
+            "enum": ["7d", "30d", "90d", "365d"],
+            "description": "The span of days a POPULAR shelf is ranked over. Absent once it is sorted"
+          },
           "total": {
             "type": "number",
             "description": "Games, or collections, its \"see all\" lists",
@@ -11860,6 +11875,11 @@
             "type": "string",
             "description": "The tag of a TAG shelf",
             "example": "Platformer"
+          },
+          "period": {
+            "type": "string",
+            "enum": ["7d", "30d", "90d", "365d"],
+            "description": "The span of days a POPULAR shelf is ranked over. Absent once it is sorted"
           },
           "total": {
             "type": "number",

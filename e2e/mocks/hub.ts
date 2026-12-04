@@ -101,7 +101,7 @@ export const FEED = {
     },
   ],
   shelves: [
-    shelf('popular', 'POPULAR', POPULAR.length, POPULAR.slice(0, 24)),
+    { ...shelf('popular', 'POPULAR', POPULAR.length, POPULAR.slice(0, 24)), period: '30d' },
     shelf('trending', 'TRENDING', 6, games(6, 'Trending', 400)),
     {
       key: 'collections',
@@ -153,10 +153,14 @@ export interface HubMock {
   found?: Record<string, unknown>[];
 }
 
+/** Games the ranking of a week holds, out of the thirty the longer periods rank. */
+export const POPULAR_THIS_WEEK = 6;
+
 /**
  * The hub's routes over one catalogue: the feed, the shelves asked for by key, a shelf opened out
- * a page at a time, and the releases a search or a tag lists. Returns every `/hub/shelves?keys=`
- * that was asked, in order.
+ * a page at a time, and the releases a search or a tag lists. A shelf opened out without a sort is
+ * a ranking over the period asked, a month when none is, and says which. Returns every
+ * `/hub/shelves?keys=` that was asked, in order.
  */
 export async function mockHub(page: Page, mock: HubMock = {}): Promise<string[]> {
   const asked: string[] = [];
@@ -184,11 +188,19 @@ export async function mockHub(page: Page, mock: HubMock = {}): Promise<string[]>
     const url = new URL(route.request().url());
     const number = Number(url.searchParams.get('page') ?? 1);
     const limit = Number(url.searchParams.get('limit') ?? 24);
-    const sorted = url.searchParams.get('sort') === 'fresh' ? [...POPULAR].reverse() : POPULAR;
+    const sort = url.searchParams.get('sort');
+    const period = url.searchParams.get('period') ?? '30d';
+    const listed =
+      sort === 'fresh'
+        ? [...POPULAR].reverse()
+        : sort === null && period === '7d'
+          ? POPULAR.slice(0, POPULAR_THIS_WEEK)
+          : POPULAR;
     return route.fulfill({
       json: {
-        ...shelf('popular', 'POPULAR', POPULAR.length, []),
-        games: sorted.slice((number - 1) * limit, number * limit),
+        ...shelf('popular', 'POPULAR', listed.length, []),
+        ...(sort === null ? { period } : {}),
+        games: listed.slice((number - 1) * limit, number * limit),
         page: number,
         limit,
       },

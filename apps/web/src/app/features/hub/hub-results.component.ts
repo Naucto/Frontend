@@ -26,19 +26,31 @@ import { GameFlyoutComponent } from '../../shared/hub/game-flyout.component';
 import type { HubGame } from '../../shared/hub/hub-game';
 import { ShelfDiskComponent } from '../../shared/hub/shelf-disk.component';
 import { injectCollectionSearch } from '../../shared/queries/collections.queries';
-import { injectHubResults, type ResultsQuery } from '../../shared/queries/hub.queries';
+import {
+  type HubPeriod,
+  injectHubResults,
+  type ResultsQuery,
+} from '../../shared/queries/hub.queries';
 import { injectReleaseTags, type ReleaseSort } from '../../shared/queries/releases.queries';
 import { ShelfSkeletonComponent } from './shelf-skeleton.component';
 import { capitalised, shelfTag, shelfTitle } from './shelf-title';
 
-type Order = 'own' | 'played' | 'newest';
+type Sorted = 'played' | 'newest';
+/** `own` asks for nothing: a shelf's own order, a search's best match first. */
+type Order = 'own' | Sorted | HubPeriod;
 
-/** `own` asks for no sort: a shelf's own order, a search's best match first. */
-const SORTS: Record<Order, ReleaseSort | undefined> = {
-  own: undefined,
-  played: 'popular',
-  newest: 'fresh',
-};
+const SORTS: Record<Sorted, ReleaseSort> = { played: 'popular', newest: 'fresh' };
+const PERIODS = ['7d', '30d', '90d', '365d'] as const satisfies readonly HubPeriod[];
+/** The shelf ranked over a period, which takes the place of its one own order. */
+const RANKED_SHELF = 'popular';
+
+/** What an order asks the server for. */
+function asked(order: Order | undefined): Pick<ResultsQuery, 'sort' | 'period'> {
+  if (order === undefined || order === 'own') {
+    return {};
+  }
+  return order === 'played' || order === 'newest' ? { sort: SORTS[order] } : { period: order };
+}
 const TAGS_SUGGESTED = 6;
 const COLLECTIONS_SHOWN = 12;
 
@@ -96,26 +108,41 @@ export class HubResultsComponent {
       : { kicker: 'search', title: this.transloco.translate('hub.results.quoted', { q: search }) };
   });
 
-  /** A new search starts over in its own order. */
-  protected readonly order = linkedSignal<ResultsQuery, Order>({
+  private readonly ranked = computed(() => this.query().shelf === RANKED_SHELF);
+
+  /** The order the reader picked. A new view has none yet and opens in its own. */
+  protected readonly chosen = linkedSignal<ResultsQuery, Order | undefined>({
     source: this.query,
-    computation: () => 'own',
+    computation: () => undefined,
   });
-  protected readonly orders = computed(() =>
-    (Object.keys(SORTS) as Order[]).map((value) => ({
+  protected readonly orders = computed(() => {
+    const ranked = this.ranked();
+    const values: readonly Order[] = ranked
+      ? [...PERIODS, 'played', 'newest']
+      : ['own', 'played', 'newest'];
+    return values.map((value) => ({
       value,
       label: this.transloco.translate(
         value === 'own' && this.query().shelf
           ? 'hub.results.sort.shelf'
-          : `hub.results.sort.${value}`,
+          : value === 'played' && ranked
+            ? 'hub.results.sort.allTime'
+            : `hub.results.sort.${value}`,
       ),
-    })),
-  );
+    }));
+  });
 
   protected readonly pages = injectHubResults(() => ({
     ...this.query(),
-    sort: SORTS[this.order()],
+    ...asked(this.chosen()),
   }));
+  /**
+   * The order on screen: the one picked, else the view's own. The ranked shelf has a period for
+   * its own, which its answer names.
+   */
+  protected readonly order = computed<Order | undefined>(
+    () => this.chosen() ?? (this.ranked() ? this.pages.data()?.pages[0]?.period : 'own'),
+  );
   private readonly games = computed(
     () => this.pages.data()?.pages.flatMap((page) => page.games) ?? [],
   );
