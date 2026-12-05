@@ -13,6 +13,7 @@ import {
   TouchSource,
   WebAudioBackend,
   WebGL2Backend,
+  WebGl2UnavailableError,
 } from '@naucto/engine';
 
 import { CrashReporter } from '../../core/reports/crash-reporter.service';
@@ -43,6 +44,8 @@ export class RuntimeHostService {
   readonly state = signal<EngineState>('idle');
   readonly error = signal<EngineError | null>(null);
   readonly lines = signal<ConsoleEntry[]>([]);
+  /** The browser gives no WebGL2 context, so nothing can run here until the person changes that. */
+  readonly unsupported = signal(false);
   readonly fps = signal(0);
   readonly cpu = signal(0);
   readonly frame = signal(0);
@@ -82,15 +85,28 @@ export class RuntimeHostService {
     };
   }
 
-  /** Creates the runtime on a canvas. Safe to call again with a new game (tears the previous one down). */
+  /**
+   * Creates the runtime on a canvas. Safe to call again with a new game (tears the previous one
+   * down). Answers null, and sets `unsupported`, in a browser without WebGL2: that is the person's
+   * environment, not a crash, so it is shown rather than reported.
+   */
   mount(
     canvas: HTMLCanvasElement,
     game: Game,
     opts: Pick<EngineOptions, 'netUi' | 'netPermissions' | 'netInvite'> = {},
-  ): Engine {
+  ): Engine | null {
     this.destroy();
     this.canvas.set(canvas);
-    this.gfx = new WebGL2Backend(canvas, game);
+    try {
+      this.gfx = new WebGL2Backend(canvas, game);
+    } catch (error) {
+      if (error instanceof WebGl2UnavailableError) {
+        this.unsupported.set(true);
+        return null;
+      }
+      throw error;
+    }
+    this.unsupported.set(false);
     this.audio = new WebAudioBackend();
     this.sound = new SoundEngine(this.audio, game);
     const gamepad = new GamepadSource();
