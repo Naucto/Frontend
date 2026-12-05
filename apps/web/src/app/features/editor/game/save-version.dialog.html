@@ -7,7 +7,7 @@
     for="version-name"
     [hint]="
       maxVersions() !== undefined
-        ? t('editor.game.versionCount', { count: releases().length, max: maxVersions() })
+        ? t('editor.game.versionCount', { count: count(), max: maxVersions() })
         : undefined
     ">
     <!-- The name is the whole dialog, so the caret starts in it rather than on the close. -->
@@ -22,14 +22,14 @@
       (input)="name.set($any($event.target).value)"
       (keydown.enter)="submit()" />
   </nc-field>
-  <!-- Reusing a name rewrites that version, which the cap does not count. -->
   @if (overwriting()) {
     <nc-notice class="mt-1">
       {{ t('editor.game.versionOverwrites', { name: name().trim() }) }}
     </nc-notice>
-  } @else if (atCap()) {
+  }
+  @if (pushedOut(); as oldest) {
     <nc-notice class="mt-1">
-      {{ t('editor.game.versionLimit', { count: releases().length, max: maxVersions() }) }}
+      {{ t('editor.game.versionPushesOut', { name: oldest }) }}
     </nc-notice>
   }
   <ng-container footer>

@@ -16,15 +16,14 @@ import {
   MeterComponent,
   NoticeComponent,
 } from '@naucto/ui';
+import { QueryClient } from '@tanstack/angular-query-experimental';
 
 import { unwrap } from '../../../core/api/api-errors';
+import { invalidateProjectHistory } from '../../../shared/queries/projects.queries';
 import type { SessionSaveService } from '../work-session/session-save.service';
 import type { WorkSessionService } from '../work-session/work-session.service';
 
 export const PUBLISH_CEILING = 1024 * 1024;
-
-/** What the history calls the version that is on the hub. */
-const PUBLISHED_VERSION = 'published';
 
 export function sizeSegments(
   report: SizeReport,
@@ -58,6 +57,7 @@ export class PublishDialogComponent {
   }>(DIALOG_DATA);
   protected readonly ref = inject<DialogRef<boolean>>(DialogRef);
   private readonly transloco = inject(TranslocoService);
+  private readonly queries = inject(QueryClient);
   protected readonly ceiling = PUBLISH_CEILING;
   protected readonly lines: readonly { icon: IconName; key: string }[] = [
     { icon: 'play', key: 'play' },
@@ -81,10 +81,13 @@ export class PublishDialogComponent {
           ? await projectContentControllerUpdateRelease({ path: { id } })
           : await projectContentControllerPublish({ path: { id } }),
       );
-      // After the release, not before: a version named for something that did not happen is worse
-      // than no version at all.
-      await this.data.saves.saveCheckpoint(PUBLISHED_VERSION);
-      await this.data.saves.refreshProject();
+      // The server names the release it made (release N) in the history, and may have let an old
+      // version go to make room for it.
+      await Promise.all([
+        this.data.saves.refreshProject(),
+        invalidateProjectHistory(this.queries, id, 'checkpoints'),
+        invalidateProjectHistory(this.queries, id, 'versions'),
+      ]);
       this.ref.close(true);
     } catch (error) {
       this.error.set(

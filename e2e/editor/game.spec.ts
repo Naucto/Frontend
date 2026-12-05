@@ -785,27 +785,36 @@ test('a collaborator who is not the host may publish and name a version', async 
 });
 
 /**
- * The cap is said before the save is refused, and the way through it is said with it: a name the
- * list already holds rewrites that version and does not count.
+ * Autosaves and named versions share one cap, and a save is never refused for it: the older
+ * autosaves make room first, and a named version that may go instead is said before the save,
+ * rewritten name or not, since saving a version saves the game first.
  */
-test('the cap on named versions is explained before the save is refused', async ({ page }) => {
+test('at the cap, a save says which named version it lets go', async ({ page }) => {
   await mockEditor(page, {
-    maxCheckpoints: 1,
-    checkpoints: [{ name: 'v1', date: '2026-09-11T09:00:00.000Z' }],
+    maxVersions: 3,
+    versions: [{ name: 'save-1', date: '2026-09-11T10:00:00.000Z' }],
+    checkpoints: [
+      { name: 'v2', date: '2026-09-11T09:00:00.000Z' },
+      { name: 'v1', date: '2026-09-11T08:00:00.000Z' },
+    ],
   });
 
   await page.goto(editorUrl('game'));
   await versionsChip(page).click();
   await page.locator('nc-popover-panel').getByRole('button', { name: 'Save a version' }).click();
   const dialog = page.getByRole('dialog', { name: 'Save a version' });
-  await expect(dialog.getByText('1 of 1 named versions')).toBeVisible();
-  await expect(dialog.getByText('1 versions out of 1')).toBeVisible();
+  await expect(dialog.getByText('3 of 3 versions')).toBeVisible();
   const save = dialog.getByRole('button', { name: 'Save', exact: true });
 
   const name = dialog.getByRole('textbox', { name: 'Name' });
-  await name.fill('v2');
-  await expect(save).toBeDisabled();
-  await name.fill('v1');
-  await expect(dialog.getByText('Overwrites the version "v1"')).toBeVisible();
+  await name.fill('v3');
+  await expect(dialog.getByText('May make room by letting go of "v1"')).toBeVisible();
   await expect(save).toBeEnabled();
+  // Rewriting a name still saves the game first, which may open an autosave that needs room.
+  await name.fill('v2');
+  await expect(dialog.getByText('Overwrites the version "v2"')).toBeVisible();
+  await expect(dialog.getByText('May make room by letting go of "v1"')).toBeVisible();
+  // The version being rewritten is never the one said to go.
+  await name.fill('v1');
+  await expect(dialog.getByText('May make room by letting go of "v2"')).toBeVisible();
 });
