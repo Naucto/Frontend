@@ -33,6 +33,7 @@
     "pack:node": "node scripts/pack-node.mjs"
   },
   "dependencies": {
+    "diff": "^9.0.0",
     "fengari": "^0.1.5",
     "luaparse": "^0.3.1",
     "yjs": "^13.6.32"
