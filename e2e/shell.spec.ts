@@ -469,6 +469,45 @@ test.describe('app shell', () => {
     await expect(page).toHaveURL(/\/sign-in\?next=%2Fsettings/);
   });
 
+  test('Settings, Account changes the password, and says so when the current one is wrong', async ({
+    page,
+  }) => {
+    await mockSignedIn(page);
+    await page.route(
+      '**/users/me',
+      answer(200, { friendCode: 'ABC', sessionJoinPolicy: 'ANYONE', hasPassword: true }),
+    );
+    await page.route(
+      '**/auth/password-policy',
+      answer(200, { minLength: 8, minCharacterClasses: 2 }),
+    );
+    const sent: unknown[] = [];
+    await page.route('**/auth/password', async (route) => {
+      const body = route.request().postDataJSON() as { currentPassword?: string };
+      sent.push(body);
+      return body.currentPassword === 'right-one'
+        ? route.fulfill({ json: { success: true } })
+        : route.fulfill({
+            status: 401,
+            json: { statusCode: 401, message: 'Current password is incorrect' },
+          });
+    });
+    await page.goto('/settings');
+
+    await page.getByRole('button', { name: 'Change', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Change your password' });
+    await dialog.getByLabel('Current password').fill('wrong-one');
+    await dialog.getByLabel('New password').fill('correcthorse42');
+    await dialog.getByRole('button', { name: 'Change password' }).click();
+    await expect(dialog.getByText('That is not your current password.')).toBeVisible();
+
+    await dialog.getByLabel('Current password').fill('right-one');
+    await dialog.getByRole('button', { name: 'Change password' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByText('Password changed')).toBeVisible();
+    expect(sent).toHaveLength(2);
+  });
+
   test('Settings, Controls seats each gamepad as a player and trades two seats', async ({
     page,
   }) => {
