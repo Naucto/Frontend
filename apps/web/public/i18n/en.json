@@ -443,6 +443,8 @@
   "game": {
     "haltedTitle": "The game stopped on an error",
     "haltedRestart": "Restart",
+    "webglUnavailableTitle": "This browser cannot run games",
+    "webglUnavailable": "Naucto draws games with WebGL2, which this browser has turned off. Turn on hardware acceleration in its settings, or open the game in another browser.",
     "published": "published",
     "views": "views",
     "players": "players",

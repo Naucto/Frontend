@@ -21,7 +21,7 @@
         }
       </span>
     }
-    @if (host.state() === 'idle') {
+    @if (host.state() === 'idle' && !host.unsupported()) {
       <button
         type="button"
         class="@container absolute inset-0 flex items-center justify-center bg-page/60 text-ink hover:text-gold-ink"
@@ -35,6 +35,16 @@
           <nc-icon name="play" [size]="24" doubled />
         </span>
       </button>
+    }
+    @if (host.unsupported()) {
+      <div
+        *transloco="let t"
+        class="absolute inset-0 flex items-center justify-center overflow-hidden bg-page/80">
+        <nc-error-state
+          [title]="t('game.webglUnavailableTitle')"
+          [hint]="t('game.webglUnavailable')"
+          tone="neutral" />
+      </div>
     }
     <!-- A player has no console to read: outside the editor the screen says it stopped. -->
     @if (!debug() && host.state() === 'halted') {
@@ -94,8 +104,9 @@
             size="lg"
             iconOnly
             [attr.aria-label]="t('game.screen.play')"
+            [disabled]="host.unsupported()"
             (click)="host.state() === 'paused' ? resume() : play()">
-            <nc-icon name="play" class="text-hot-ink" />
+            <nc-icon name="play" [class.text-hot-ink]="!host.unsupported()" />
           </button>
         }
         <button
@@ -104,6 +115,7 @@
           size="lg"
           iconOnly
           [attr.aria-label]="t('game.screen.restart')"
+          [disabled]="host.unsupported()"
           (click)="restart()">
           <nc-icon name="reload" />
         </button>

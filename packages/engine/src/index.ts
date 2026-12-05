@@ -28,7 +28,7 @@ export { Sheet, type SheetShape } from './game/Sheet';
 export { computeSizeReport, type SizeReport } from './game/size';
 export { applyTutorialAssets, type TutorialAssets } from './game/tutorial-assets';
 export { buildFontAtlas, FONT_HEIGHT, FONT_WIDTH } from './gfx/Font';
-export { hexToRgb, rgbToHex, WebGlError } from './gfx/glUtils';
+export { hexToRgb, rgbToHex, WebGl2UnavailableError, WebGlError } from './gfx/glUtils';
 export { RecordingBackend } from './gfx/RecordingBackend';
 export { WebGL2Backend } from './gfx/WebGL2Backend';
 export {
