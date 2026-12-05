@@ -24,7 +24,6 @@ import {
   SearchComponent,
 } from '@naucto/ui';
 
-import { AuthStore } from '../../core/auth/auth.store';
 import { DocAnchorComponent } from '../../shared/docs/doc-anchor.component';
 import { DocArticleComponent } from '../../shared/docs/doc-article.component';
 import { DocTreeComponent } from '../../shared/docs/doc-tree.component';
@@ -35,6 +34,7 @@ import {
   type SearchHit,
 } from '../../shared/docs/docs.service';
 import { seedNewGame } from '../../shared/docs/seed-new-game';
+import { GoodStandingAction } from '../../shared/moderation/good-standing-action';
 
 /** /learn: the documentation, rendered in the app with the tree, search and "copy to new game". */
 @Component({
@@ -67,7 +67,7 @@ export default class LearnPage {
   });
   private readonly anchor = viewChild(DocAnchorComponent);
   protected readonly docs = inject(DocsService);
-  protected readonly auth = inject(AuthStore);
+  private readonly standing = inject(GoodStandingAction);
   private readonly router = inject(Router);
   private readonly location = inject(Location);
   /** The route's fragment, which the step bar moves ahead of the router. */
@@ -145,10 +145,15 @@ export default class LearnPage {
     this.location.replaceState(`${this.location.path()}#${fragment}`);
   }
 
-  /** Tutorials open as a fresh game with their main.lua already in place. */
+  /**
+   * Tutorials open as a fresh game with their main.lua already in place. A reader with no account
+   * is asked to sign in over the page, and the copy goes on once they have.
+   */
   protected copyToNewGame(page: DocPage): void {
-    seedNewGame(page);
-    void this.router.navigate(['/games/new']);
+    this.standing.run(() => {
+      seedNewGame(page);
+      void this.router.navigate(['/games/new']);
+    });
   }
 
   /** Ctrl/⌘-K rather than "/", which the top bar's search owns on every page. */
