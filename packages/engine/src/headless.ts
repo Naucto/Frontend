@@ -1,4 +1,4 @@
-/** Game documents for Node services such as the Naucto MCP: no renderer, no audio device. */
+/** Game documents for the Naucto MCP, the engine's only Node consumer: no renderer, no audio device. */
 export * from './diff/changes';
 export * from './diff/decisions';
 export * from './diff/lines';

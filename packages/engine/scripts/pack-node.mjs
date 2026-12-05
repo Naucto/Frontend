@@ -1,4 +1,5 @@
-// Build the existing engine as a self-contained npm dependency for Node consumers.
+// Build the engine as an npm archive for the Naucto MCP (Naucto/Naucto-AI), its only Node consumer:
+// the Backend never runs the engine, and keeps game documents as opaque blobs.
 // No registry credentials or frontend checkout are needed to install the resulting archive.
 import { build } from 'esbuild';
 import { execFileSync } from 'node:child_process';
@@ -119,6 +120,7 @@ manifest.dependencies = {
   yjs: manifest.dependencies.yjs,
   luaparse: manifest.dependencies.luaparse,
   fengari: manifest.dependencies.fengari,
+  diff: manifest.dependencies.diff,
 };
 manifest.devDependencies = {};
 writeFileSync(resolve(root, 'dist/package.json'), `${JSON.stringify(manifest, null, 2)}\n`);
