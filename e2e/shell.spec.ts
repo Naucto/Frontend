@@ -505,7 +505,13 @@ test.describe('app shell', () => {
     await dialog.getByRole('button', { name: 'Change password' }).click();
     await expect(dialog).toBeHidden();
     await expect(page.getByText('Password changed')).toBeVisible();
-    expect(sent).toHaveLength(2);
+    // A refused current password is sent again once, after the token is refreshed, so the refusal
+    // cannot be an expired session; the change then goes through with the right one.
+    expect(sent.map((body) => (body as { currentPassword: string }).currentPassword)).toEqual([
+      'wrong-one',
+      'wrong-one',
+      'right-one',
+    ]);
   });
 
   test('Settings, Controls seats each gamepad as a player and trades two seats', async ({
