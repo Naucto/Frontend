@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import {
   aiProjectControllerReview,
   aiProjectControllerWorkspaceOf,
+  aiProjectControllerWorkspacePart,
   type AiWorkspaceReviewDto,
 } from '@naucto/api-client';
 import {
@@ -78,7 +79,7 @@ interface Merged {
 /** How a review ended: nothing is written into the project unless it is `applied`. */
 export type ApplyOutcome = 'applied' | 'closed' | 'stale';
 
-type AiCategory = AiWorkspaceReviewDto['categories'][number];
+type AiCategory = NonNullable<AiWorkspaceReviewDto['categories']>[number];
 
 const CATEGORY: Record<Exclude<DiffEditor, 'sound'>, AiCategory> = {
   // The actions are what the code reads the player by; there is no category of their own.
@@ -435,12 +436,33 @@ export class DiffStore {
       return;
     }
     this.aiRevision = workspace.revision;
-    this.aiEmpty.set(!workspace.draft);
+    const written = workspace.revision > 0;
+    this.aiEmpty.set(!written);
     this.dropAi();
-    if (!workspace.draft) {
+    if (!written) {
       return;
     }
-    const doc = decodeState(workspace.draft);
+    // Two game documents as they are kept: blobs the server never read.
+    const [draft, base] = await Promise.all(
+      (['draft', 'base'] as const).map(async (part) =>
+        toBase64(
+          new Uint8Array(
+            await (
+              unwrap(
+                await aiProjectControllerWorkspacePart({
+                  path: { id: this.session.id, part },
+                  parseAs: 'blob',
+                }),
+              ) as Blob
+            ).arrayBuffer(),
+          ),
+        ),
+      ),
+    );
+    if (this.destroyed || draft === undefined || base === undefined) {
+      return;
+    }
+    const doc = decodeState(draft);
     if (isFromFutureSchema(doc)) {
       throw new Error('The draft was made by a newer version of Naucto');
     }
@@ -448,7 +470,7 @@ export class DiffStore {
     const game = new EditableGame(doc, () => false);
     this.docs.set(AI_REF, doc);
     this.loaded.update((held) => new Map(held).set(AI_REF, game));
-    this.aiSave.set({ draft: workspace.draft, base: workspace.base ?? workspace.draft });
+    this.aiSave.set({ draft, base });
   }
 
   /** Reads it again, keeping what was decided about the changes that are still the same. */
@@ -717,8 +739,8 @@ export class DiffStore {
         path: { id: this.session.id },
         body: {
           revision: this.aiRevision,
-          base: toBase64(base),
-          draft: toBase64(draft),
+          base: new Blob([new Uint8Array(base)]),
+          draft: new Blob([new Uint8Array(draft)]),
           categories,
         },
       }),
