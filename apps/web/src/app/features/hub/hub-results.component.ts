@@ -122,14 +122,23 @@ export class HubResultsComponent {
   protected readonly total = computed(() => this.pages.data()?.pages[0]?.total ?? 0);
   protected readonly left = computed(() => this.total() - this.games().length);
 
-  /** The games by their first tag, in the order each tag first shows up; the untagged come under none. */
+  /**
+   * The games by their first tag, in the order each tag first shows up; the untagged come under
+   * none. Tags are written freely, so 'Action' and 'action' are one group, under the first spelling.
+   */
   protected readonly groups = computed(() => {
-    const byTag = new Map<string, HubGame[]>();
+    const byTag = new Map<string, { tag: string; games: HubGame[] }>();
     for (const game of this.games()) {
       const tag = game.tags[0] ?? '';
-      byTag.set(tag, [...(byTag.get(tag) ?? []), game]);
+      const key = tag.toLowerCase();
+      const group = byTag.get(key);
+      if (group) {
+        group.games.push(game);
+      } else {
+        byTag.set(key, { tag, games: [game] });
+      }
     }
-    return [...byTag].map(([tag, games]) => ({
+    return [...byTag.values()].map(({ tag, games }) => ({
       tag,
       label: tag ? capitalised(tag) : this.transloco.translate('hub.results.untagged'),
       games,

@@ -75,6 +75,18 @@ describe('HubResultsComponent', () => {
     expect(text(host().querySelector('nc-shelf-disk nc-disk-name'))).toBe('Game 1');
   });
 
+  it('takes two spellings of one tag as one group', async () => {
+    await show({ search: 'run' }, [
+      gameOf(1, { tags: ['Action'] }),
+      gameOf(2, { tags: ['action'] }),
+      gameOf(3, { tags: ['ACTION'] }),
+    ]);
+
+    expect(
+      [...host().querySelectorAll('nc-shelf')].map((panel) => text(panel.querySelector('div'))),
+    ).toEqual(['Action 3']);
+  });
+
   it('asks a search for its best match and a shelf for its own order until a sort is chosen', async () => {
     await show({ shelf: 'tag:arcade' }, [gameOf(1)]);
 
