@@ -61,7 +61,8 @@ interface HistoryEntry {
 /**
  * Mocks enough of the API for the editor to open project 7 — as its host unless `hostId` names
  * someone else, in which case user 1 is a collaborator in a room somebody else hosts. The server's
- * cap on named versions is `maxCheckpoints`, generous unless a test is about the cap. The game
+ * cap on versions, autosaves and named ones together, is `maxVersions`, generous unless a test is
+ * about the cap. The game
  * opens empty unless `content` is a saved document, which is what a capture for the docs wants,
  * and is called `name` in the header, which a capture of a tutorial's game sets to the page's title.
  * `versions`/`checkpoints` seed the two histories the versions popover reads, and `onSave` runs on
@@ -76,7 +77,7 @@ export async function mockEditor(
   page: Page,
   {
     hostId = HOST_ID,
-    maxCheckpoints = 20,
+    maxVersions = 24,
     theme = 'dark',
     content = Buffer.alloc(0),
     name = project.name,
@@ -87,7 +88,7 @@ export async function mockEditor(
     onWrite,
   }: {
     hostId?: string;
-    maxCheckpoints?: number;
+    maxVersions?: number;
     theme?: 'dark' | 'light';
     content?: Buffer;
     name?: string;
@@ -138,9 +139,7 @@ export async function mockEditor(
   await page.route(projectRoute('checkpoints'), (route) =>
     route.fulfill({ json: { checkpoints } }),
   );
-  await page.route('**/projects/limits', (route) =>
-    route.fulfill({ json: { maxCheckpoints, maxAutosaves: 5 } }),
-  );
+  await page.route('**/projects/limits', (route) => route.fulfill({ json: { maxVersions } }));
   await page.route(`**/users/public/${COLLABORATOR_ID}/profile`, (route) =>
     route.fulfill({
       json: { data: { id: COLLABORATOR_ID, username: 'priax', profileImageUrl: '/img/logo.svg' } },

@@ -1,7 +1,6 @@
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
-import { type CheckpointLimitDto } from '@naucto/api-client';
 import {
   ButtonDirective,
   DialogShellComponent,
@@ -11,10 +10,10 @@ import {
   ToastService,
 } from '@naucto/ui';
 
-import { ApiError } from '../../../core/api/api-errors';
 import {
   injectProjectCheckpoints,
   injectProjectLimits,
+  injectProjectVersions,
 } from '../../../shared/queries/projects.queries';
 import type { SessionSaveService } from '../work-session/session-save.service';
 
@@ -24,8 +23,8 @@ export interface SaveVersionDialogData {
 }
 
 /**
- * Name the current state as a version. The count, the cap and what reusing a name does are stated
- * before the button.
+ * Name the current state as a version. The count against the cap, what reusing a name does and a
+ * named version the save would let go are stated before the button.
  */
 @Component({
   selector: 'nc-save-version-dialog',
@@ -50,21 +49,36 @@ export class SaveVersionDialog {
   protected readonly name = signal('');
   protected readonly saving = signal(false);
   private readonly checkpoints = injectProjectCheckpoints(() => this.data.projectId);
+  private readonly autosaves = injectProjectVersions(() => this.data.projectId);
   private readonly limits = injectProjectLimits();
   protected readonly releases = computed(() => this.checkpoints.data() ?? []);
-  /** Named versions a project may hold, once the server has said; it has the last word anyway. */
-  protected readonly maxVersions = computed(() => this.limits.data()?.maxCheckpoints);
-  protected readonly atCap = computed(() => {
-    const max = this.maxVersions();
-    return max !== undefined && this.releases().length >= max;
-  });
+  /** Versions a project keeps, autosaves and named ones together, once the server has said. */
+  protected readonly maxVersions = computed(() => this.limits.data()?.maxVersions);
+  protected readonly count = computed(
+    () => this.releases().length + (this.autosaves.data() ?? []).length,
+  );
   protected readonly overwriting = computed(() => {
     const name = this.name().trim();
     return this.releases().some((release) => release.name === name);
   });
-  protected readonly canSave = computed(
-    () => !!this.name().trim() && !this.saving() && (!this.atCap() || this.overwriting()),
-  );
+  /**
+   * The named version a new one would push out: at the cap, the server lets the older autosaves go
+   * first and keeps the newest, so a named one goes only once a single autosave is left.
+   */
+  protected readonly pushedOut = computed(() => {
+    const max = this.maxVersions();
+    if (max === undefined || this.overwriting() || this.count() < max) {
+      return null;
+    }
+    if ((this.autosaves.data() ?? []).length > 1) {
+      return null;
+    }
+    return (
+      [...this.releases()].sort((a, b) => (a.when ?? '').localeCompare(b.when ?? ''))[0]?.name ??
+      null
+    );
+  });
+  protected readonly canSave = computed(() => !!this.name().trim() && !this.saving());
 
   protected async submit(): Promise<void> {
     if (!this.canSave()) {
@@ -80,21 +94,8 @@ export class SaveVersionDialog {
       await saves.saveCheckpoint(name);
       this.toasts.show(this.transloco.translate('editor.game.versionSaved', { name }), 'success');
       this.ref.close(true);
-    } catch (error) {
-      // The server's count, not the list's: the list may be behind the save that filled it.
-      const limit =
-        error instanceof ApiError && error.code === 'CHECKPOINT_LIMIT'
-          ? (error.body as CheckpointLimitDto)
-          : null;
-      this.toasts.show(
-        limit
-          ? this.transloco.translate('editor.game.versionLimit', {
-              count: limit.count,
-              max: limit.max,
-            })
-          : this.transloco.translate('editor.game.versionSaveFailed'),
-        'error',
-      );
+    } catch {
+      this.toasts.show(this.transloco.translate('editor.game.versionSaveFailed'), 'error');
     } finally {
       this.saving.set(false);
     }
