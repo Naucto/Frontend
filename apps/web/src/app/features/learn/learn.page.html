@@ -47,11 +47,7 @@
         <span class="label font-ui text-ink-4">{{ t('docs.sections.' + page.section) }}</span>
         <span class="flex-1"></span>
         @if (page.lua) {
-          <button
-            ncButton
-            variant="primary"
-            (click)="copyToNewGame(page)"
-            [disabled]="!auth.isAuthenticated()">
+          <button ncButton variant="primary" (click)="copyToNewGame(page)">
             <nc-icon name="file-plus" />
             {{ t('docs.copyToNewGame') }}
           </button>

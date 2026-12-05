@@ -51,6 +51,14 @@ test.describe('learn', () => {
     await expect(page.getByRole('button', { name: 'Copy to new game' })).toBeVisible();
   });
 
+  test('asks a reader with no account to sign in before copying a tutorial', async ({ page }) => {
+    await page.goto('/learn/tutorials/pong');
+    await page.getByRole('button', { name: 'Copy to new game' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+    await expect(page).toHaveURL(/\/learn\/tutorials\/pong/);
+  });
+
   test('searches functions', async ({ page }) => {
     await page.goto('/learn');
     await page.getByPlaceholder('Search', { exact: true }).fill('play_sfx');
