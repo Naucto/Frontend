@@ -84,3 +84,21 @@ describe('GameScreenComponent on a halted game', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 });
+
+describe('GameScreenComponent in a browser without WebGL2', () => {
+  it('tells a player what to change, and closes the controls that would run it', async () => {
+    const { fixture } = await render(RuntimeOwnerHarness, { providers: testProviders() });
+    fixture.componentInstance.own.unsupported.set(true);
+    fixture.detectChanges();
+    expect(screen.getByRole('alert').textContent).toContain('This browser cannot run games');
+    expect(screen.getByRole('button', { name: 'Play' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Restart' })).toBeDisabled();
+  });
+
+  it('says it in the editor as well, where the console alone would stay empty', async () => {
+    const { fixture } = await render(DebugHostHarness, { providers: testProviders() });
+    fixture.componentInstance.own.unsupported.set(true);
+    fixture.detectChanges();
+    expect(screen.getByRole('alert').textContent).toContain('This browser cannot run games');
+  });
+});

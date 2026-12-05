@@ -213,13 +213,16 @@ export class GameScreenComponent {
       // A game boots synchronously in here, so whatever it reads or writes must not remount it.
       untracked(() => {
         this.bridge.permissions.set(netPermissionsOf(game));
-        this.host.mount(canvas, game, {
+        const engine = this.host.mount(canvas, game, {
           netUi: this.bridge,
           netPermissions: netPermissionsOf(game),
           // Nothing while in a session: what the game reads says whether its next `net.join()`
           // goes straight in.
           netInvite: () => (this.bridge.session() ? null : (this.open()?.session ?? null)),
         });
+        if (!engine) {
+          return;
+        }
         this.mounted.emit();
         if (this.autoPlay()) {
           this.host.play();

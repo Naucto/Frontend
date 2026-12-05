@@ -76,6 +76,36 @@ test('a game that errors tells the player, and restarts from the banner', async 
 });
 
 /**
+ * WebGL2 turned off is the person's browser, not a crash: the screen says what to change, and
+ * nothing is reported.
+ */
+test('a browser without WebGL2 is told so, and no crash is reported', async ({ page }) => {
+  await serveGame(page, 'function _update() end');
+  const crashes: string[] = [];
+  await page.route('**/reports/crash', (route) => {
+    crashes.push(route.request().postData() ?? '');
+    return route.fulfill({ status: 204 });
+  });
+  await page.addInitScript(() => {
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (
+      this: HTMLCanvasElement,
+      kind: string,
+      ...rest: unknown[]
+    ) {
+      return kind === 'webgl2'
+        ? null
+        : (getContext as (...args: unknown[]) => unknown).call(this, kind, ...rest);
+    } as typeof getContext;
+  });
+
+  await page.goto(PLAY);
+  await expect(page.getByRole('alert')).toContainText('This browser cannot run games');
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeDisabled();
+  expect(crashes).toEqual([]);
+});
+
+/**
  * The words come from the document, so the table is right before the game has run: nothing here
  * presses Play. The served game predates actions of its own, so what it shows is what opening it
  * gave it: the nine it always had, under the names its author gave some, with the keys they had.
