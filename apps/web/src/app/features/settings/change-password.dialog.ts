@@ -86,7 +86,10 @@ export class ChangePasswordDialog {
     }
   }
 
-  /** A 401 here means one thing: the current password is not the account's. */
+  /**
+   * A 401 here means the current password is not the account's: an expired token is refreshed and
+   * the change sent again before this answer is read (`api-client.provider.ts`).
+   */
   private explain(error: unknown): void {
     if (error instanceof ApiError && error.status === 401) {
       this.currentError.set(this.i18n.translate('settings.passwordWrong'));
