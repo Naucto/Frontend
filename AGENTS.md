@@ -359,8 +359,8 @@ someone who may not change it.
 - `TODO(NCTO-123): …` for tracked debt.
 - A change bumps no version: the `version` of the root, `apps/web` and `packages/ui` stands at
   1.0.0 and moves only when the team cuts a release, in a commit that does nothing else, and a new
-  `openapi.json` moves nothing either. The engine keeps its own line, `ENGINE_VERSION`
-  (`packages/engine/src/version.ts`, 2.x), which says what games it runs, not what was released.
+  `openapi.json` moves nothing either. The engine's `ENGINE_VERSION`
+  (`packages/engine/src/version.ts`, 2.x) keeps its own line and is outside this rule.
 
 ## Security
 
