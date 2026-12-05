@@ -6150,6 +6150,41 @@
         ],
         "summary": "Set the status of a report or the note of the team",
         "tags": ["admin"]
+      },
+      "delete": {
+        "operationId": "AdminReportsController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "401": {
+            "description": "Authentication required, through the staff sign-in (STAFF_SESSION_REQUIRED)"
+          },
+          "403": {
+            "description": "Admin role required"
+          },
+          "404": {
+            "description": "No such report"
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Delete a report for good, with its screenshot",
+        "tags": ["admin"]
       }
     },
     "/admin/reports/{id}/screenshot": {
@@ -8239,7 +8274,58 @@
             "JWT-auth": []
           }
         ],
-        "summary": "What the assistant made, to set against the open document",
+        "summary": "Where the assistant’s workspace stands: the revision a review names",
+        "tags": ["ai"]
+      }
+    },
+    "/ai/projects/{id}/workspace/{part}": {
+      "get": {
+        "operationId": "AiProjectController_workspacePart",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "part",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "enum": ["draft", "base"],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "404": {
+            "description": "The assistant wrote nothing yet"
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "What the assistant made (`draft`), or the user state it started from (`base`)",
         "tags": ["ai"]
       }
     },
@@ -8260,7 +8346,7 @@
         "requestBody": {
           "required": true,
           "content": {
-            "application/json": {
+            "multipart/form-data": {
               "schema": {
                 "$ref": "#/components/schemas/AiWorkspaceReviewDto"
               }
@@ -8283,6 +8369,12 @@
           },
           "409": {
             "description": "The assistant wrote since it was read"
+          },
+          "413": {
+            "description": "File too large"
+          },
+          "422": {
+            "description": "File validation failed"
           }
         },
         "security": [
@@ -8385,14 +8477,6 @@
         "operationId": "AiMcpController_connection",
         "parameters": [
           {
-            "name": "authorization",
-            "required": true,
-            "in": "header",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
             "name": "x-naucto-project",
             "required": true,
             "in": "header",
@@ -8411,31 +8495,24 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Authentication required, as an assistant"
           }
         },
-        "summary": "The project a key and X-Naucto-Project point at",
-        "tags": ["ai-mcp"],
         "security": [
-          {},
           {
-            "JWT-auth": []
+            "assistant": []
           }
-        ]
+        ],
+        "summary": "The project a key and X-Naucto-Project point at",
+        "tags": ["ai-mcp"]
       }
     },
     "/ai/mcp/projects": {
       "get": {
         "operationId": "AiMcpController_projects",
-        "parameters": [
-          {
-            "name": "authorization",
-            "required": true,
-            "in": "header",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
+        "parameters": [],
         "responses": {
           "200": {
             "description": "",
@@ -8449,20 +8526,23 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Authentication required, as an assistant"
           }
         },
-        "summary": "Every project the key reaches",
-        "tags": ["ai-mcp"],
         "security": [
-          {},
           {
-            "JWT-auth": []
+            "assistant": []
           }
-        ]
+        ],
+        "summary": "Every project the key reaches",
+        "tags": ["ai-mcp"]
       }
     },
     "/ai/mcp/workspace": {
       "get": {
+        "description": "The revision the next write names is in `X-Naucto-Revision`.",
         "operationId": "AiMcpController_read",
         "parameters": [
           {
@@ -8476,14 +8556,6 @@
             }
           },
           {
-            "name": "authorization",
-            "required": true,
-            "in": "header",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
             "name": "x-naucto-project",
             "required": true,
             "in": "header",
@@ -8494,36 +8566,31 @@
         ],
         "responses": {
           "200": {
-            "description": "",
             "content": {
-              "application/json": {
+              "application/octet-stream": {
                 "schema": {
-                  "$ref": "#/components/schemas/AiSaveDto"
+                  "type": "string",
+                  "format": "binary"
                 }
               }
-            }
+            },
+            "description": ""
+          },
+          "401": {
+            "description": "Authentication required, as an assistant"
           }
         },
-        "summary": "The assistant’s draft, the base it started from, or the latest user save",
-        "tags": ["ai-mcp"],
         "security": [
-          {},
           {
-            "JWT-auth": []
+            "assistant": []
           }
-        ]
+        ],
+        "summary": "The assistant’s draft, the base it started from, or the latest user save",
+        "tags": ["ai-mcp"]
       },
       "post": {
         "operationId": "AiMcpController_write",
         "parameters": [
-          {
-            "name": "authorization",
-            "required": true,
-            "in": "header",
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "x-naucto-project",
             "required": true,
@@ -8536,7 +8603,7 @@
         "requestBody": {
           "required": true,
           "content": {
-            "application/json": {
+            "multipart/form-data": {
               "schema": {
                 "$ref": "#/components/schemas/AiSaveWriteDto"
               }
@@ -8554,18 +8621,26 @@
               }
             }
           },
+          "401": {
+            "description": "Authentication required, as an assistant"
+          },
           "409": {
             "description": "Written since it was read"
+          },
+          "413": {
+            "description": "File too large"
+          },
+          "422": {
+            "description": "File validation failed"
           }
         },
-        "summary": "Write the assistant’s draft; never the user’s project",
-        "tags": ["ai-mcp"],
         "security": [
-          {},
           {
-            "JWT-auth": []
+            "assistant": []
           }
-        ]
+        ],
+        "summary": "Write the assistant’s draft; never the user’s project",
+        "tags": ["ai-mcp"]
       }
     },
     "/auth/login": {
@@ -9887,6 +9962,12 @@
         "bearerFormat": "JWT",
         "type": "http",
         "description": "Enter your JWT : Bearer <token>"
+      },
+      "assistant": {
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "type": "http",
+        "description": "An assistant’s access token, from the device flow of /ai/oauth"
       }
     },
     "schemas": {
@@ -17505,54 +17586,43 @@
         "properties": {
           "revision": {
             "type": "number",
-            "description": "Names the state read; a write must send it back"
-          },
-          "draft": {
-            "type": "string",
-            "description": "What the assistant made; null before it wrote anything",
-            "format": "byte",
-            "nullable": true
-          },
-          "base": {
-            "type": "string",
-            "description": "The user state the draft was made from",
-            "format": "byte",
-            "nullable": true
+            "description": "Names the state read; a write must send it back. 0 before any"
           },
           "updatedAt": {
             "format": "date-time",
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "description": "Null before the assistant wrote"
           }
         },
-        "required": ["revision", "draft", "base", "updatedAt"]
+        "required": ["revision", "updatedAt"]
       },
       "AiWorkspaceReviewDto": {
         "type": "object",
         "properties": {
           "revision": {
-            "type": "number"
-          },
-          "base": {
-            "type": "string",
-            "description": "The open document once the kept changes are in it",
-            "format": "byte"
-          },
-          "draft": {
-            "type": "string",
-            "description": "The same, with the changes still waiting: the next draft",
-            "format": "byte"
+            "type": "integer"
           },
           "categories": {
             "type": "array",
-            "description": "What the kept changes touched",
+            "description": "What the kept changes touched, repeated or comma-separated; none when absent",
             "items": {
               "type": "string",
               "enum": ["CODE", "SPRITES", "MAPS", "MUSIC", "SFX", "MULTIPLAYER"]
             }
+          },
+          "base": {
+            "type": "string",
+            "format": "binary",
+            "description": "The open document once the kept changes are in it"
+          },
+          "draft": {
+            "type": "string",
+            "format": "binary",
+            "description": "The same, with the changes still waiting: the next draft"
           }
         },
-        "required": ["revision", "base", "draft", "categories"]
+        "required": ["revision", "base", "draft"]
       },
       "AiDeclarationCreateDto": {
         "type": "object",
@@ -17655,20 +17725,30 @@
         },
         "required": ["projectId", "name", "draftUpdatedAt"]
       },
+      "AiSaveWriteDto": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "integer"
+          },
+          "draft": {
+            "type": "string",
+            "format": "binary",
+            "description": "The new draft"
+          },
+          "base": {
+            "type": "string",
+            "format": "binary",
+            "description": "A new base, after the draft took in a user save"
+          }
+        },
+        "required": ["revision", "draft"]
+      },
       "AiSaveDto": {
         "type": "object",
         "properties": {
-          "source": {
-            "type": "string",
-            "enum": ["draft", "base", "latest"]
-          },
           "revision": {
             "type": "number"
-          },
-          "snapshot": {
-            "type": "string",
-            "description": "A whole Yjs state of the game, as base64",
-            "format": "byte"
           },
           "updatedAt": {
             "format": "date-time",
@@ -17676,26 +17756,7 @@
             "nullable": true
           }
         },
-        "required": ["source", "revision", "snapshot", "updatedAt"]
-      },
-      "AiSaveWriteDto": {
-        "type": "object",
-        "properties": {
-          "revision": {
-            "type": "number"
-          },
-          "snapshot": {
-            "type": "string",
-            "description": "A whole Yjs state of the game, as base64",
-            "format": "byte"
-          },
-          "base": {
-            "type": "string",
-            "description": "A new base, after the draft took in a user save",
-            "format": "byte"
-          }
-        },
-        "required": ["revision", "snapshot"]
+        "required": ["revision", "updatedAt"]
       },
       "LoginDto": {
         "type": "object",

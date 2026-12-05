@@ -81,6 +81,28 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
+/**
+ * What a multipart review carried: its revision, its categories, and which documents came as files.
+ * The documents are game states the server never reads: only their presence is checked.
+ */
+function formOf(body: Buffer | null): {
+  revision: number;
+  categories: string[];
+  files: string[];
+} {
+  const text = body?.toString('latin1') ?? '';
+  const fields = [
+    ...text.matchAll(/name="([^"]+)"(; filename="[^"]*")?[^]*?\r\n\r\n([^]*?)\r\n--/g),
+  ];
+  const values = (name: string): string[] =>
+    fields.filter(([, key, file]) => key === name && !file).map(([, , , value]) => value ?? '');
+  return {
+    revision: Number(values('revision')[0]),
+    categories: values('categories'),
+    files: fields.filter(([, , file]) => file).map(([, key]) => key ?? ''),
+  };
+}
+
 /** Answers the assistant's working save with THEN as its draft, and keeps what a review sends. */
 async function mockAssistant(
   page: Page,
@@ -89,24 +111,22 @@ async function mockAssistant(
   const reviews: unknown[] = [];
   const refuse = { next: false };
   await page.route(`**/ai/projects/${PROJECT_ID}/workspace`, (route) =>
-    route.fulfill({
-      json: {
-        revision: 4,
-        draft: save.draft.toString('base64'),
-        base: save.base.toString('base64'),
-        updatedAt: '2026-11-27T10:00:00.000Z',
-      },
-    }),
+    route.fulfill({ json: { revision: 4, updatedAt: '2026-11-27T10:00:00.000Z' } }),
   );
+  for (const part of ['draft', 'base'] as const) {
+    await page.route(`**/ai/projects/${PROJECT_ID}/workspace/${part}`, (route) =>
+      route.fulfill({ body: save[part], contentType: 'application/octet-stream' }),
+    );
+  }
   await page.route(`**/ai/projects/${PROJECT_ID}/workspace/review`, (route) => {
     if (refuse.next) {
       refuse.next = false;
       return route.fulfill({ status: 409, json: { message: 'The AI save changed' } });
     }
-    reviews.push(route.request().postDataJSON());
+    reviews.push(formOf(route.request().postDataBuffer()));
     return route.fulfill({
       status: 201,
-      json: { revision: 4 + reviews.length, draft: null, base: null, updatedAt: null },
+      json: { revision: 4 + reviews.length, updatedAt: '2026-11-27T10:00:00.000Z' },
     });
   });
   return { reviews, refuse };
@@ -176,6 +196,7 @@ test('reviews what the assistant made, and tells it what is left', async ({ page
   await expect.poll(() => reviews.length).toBe(2);
   expect(reviews[0]).toMatchObject({
     revision: 4,
+    files: expect.arrayContaining(['base', 'draft']),
     categories: expect.arrayContaining(['CODE', 'MAPS']),
   });
   expect(reviews[1]).toMatchObject({ revision: 5, categories: [] });
