@@ -22,12 +22,12 @@
       (input)="name.set($any($event.target).value)"
       (keydown.enter)="submit()" />
   </nc-field>
-  <!-- Reusing a name rewrites that version, which takes no room under the cap. -->
   @if (overwriting()) {
     <nc-notice class="mt-1">
       {{ t('editor.game.versionOverwrites', { name: name().trim() }) }}
     </nc-notice>
-  } @else if (pushedOut(); as oldest) {
+  }
+  @if (pushedOut(); as oldest) {
     <nc-notice class="mt-1">
       {{ t('editor.game.versionPushesOut', { name: oldest }) }}
     </nc-notice>

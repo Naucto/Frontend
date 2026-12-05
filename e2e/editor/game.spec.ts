@@ -786,8 +786,8 @@ test('a collaborator who is not the host may publish and name a version', async 
 
 /**
  * Autosaves and named versions share one cap, and a save is never refused for it: the older
- * autosaves make room first, and a named version that would go instead is said before the save. A
- * name the list already holds rewrites that version and takes no room.
+ * autosaves make room first, and a named version that may go instead is said before the save,
+ * rewritten name or not, since saving a version saves the game first.
  */
 test('at the cap, a save says which named version it lets go', async ({ page }) => {
   await mockEditor(page, {
@@ -808,9 +808,13 @@ test('at the cap, a save says which named version it lets go', async ({ page }) 
 
   const name = dialog.getByRole('textbox', { name: 'Name' });
   await name.fill('v3');
-  await expect(dialog.getByText('Makes room by letting go of "v1"')).toBeVisible();
+  await expect(dialog.getByText('May make room by letting go of "v1"')).toBeVisible();
   await expect(save).toBeEnabled();
+  // Rewriting a name still saves the game first, which may open an autosave that needs room.
   await name.fill('v2');
   await expect(dialog.getByText('Overwrites the version "v2"')).toBeVisible();
-  await expect(dialog.getByText('Makes room by letting go')).toBeHidden();
+  await expect(dialog.getByText('May make room by letting go of "v1"')).toBeVisible();
+  // The version being rewritten is never the one said to go.
+  await name.fill('v1');
+  await expect(dialog.getByText('May make room by letting go of "v2"')).toBeVisible();
 });
