@@ -20,6 +20,7 @@ export const qk = {
   profileRemixes: (userId: string) => ['profile', userId, 'remixes'] as const,
   friendship: (userId: string) => ['friendship', userId] as const,
   me: () => ['me'] as const,
+  passwordPolicy: () => ['password-policy'] as const,
   myAnalytics: () => ['me', 'analytics'] as const,
   feedbackPrompt: () => ['me', 'feedback-prompt'] as const,
   /** Every page of the account's standing, which a moderation notice invalidates at once. */

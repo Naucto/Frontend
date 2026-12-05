@@ -1,0 +1,108 @@
+import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
+import { authControllerChangePassword } from '@naucto/api-client';
+import {
+  ButtonDirective,
+  DialogShellComponent,
+  FieldComponent,
+  InputDirective,
+  ToastService,
+} from '@naucto/ui';
+
+import { ApiError, unwrap, violationsOf } from '../../core/api/api-errors';
+import { injectPasswordPolicy } from '../../shared/queries/user.queries';
+
+export interface ChangePasswordDialogData {
+  /** An account that signs in only through an outside provider has none to give first. */
+  hasPassword: boolean;
+}
+
+/**
+ * Change the account's password, or set one on an account that has none. The dialog stays open on
+ * a refusal, with what was typed, and says under the field what the server refused; anything else
+ * is a toast. It closes with `true` once the password is changed.
+ */
+@Component({
+  selector: 'nc-change-password-dialog',
+  imports: [
+    TranslocoDirective,
+    ButtonDirective,
+    DialogShellComponent,
+    FieldComponent,
+    InputDirective,
+  ],
+  templateUrl: './change-password.dialog.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class ChangePasswordDialog {
+  protected readonly data = inject<ChangePasswordDialogData>(DIALOG_DATA);
+  protected readonly ref = inject<DialogRef<boolean>>(DialogRef);
+  private readonly i18n = inject(TranslocoService);
+  private readonly toasts = inject(ToastService);
+  private readonly policy = injectPasswordPolicy(() => true);
+
+  protected readonly current = signal('');
+  protected readonly next = signal('');
+  protected readonly busy = signal(false);
+  protected readonly currentError = signal('');
+  protected readonly nextError = signal('');
+
+  protected readonly policyHint = computed(() => {
+    const policy = this.policy.data();
+    return policy
+      ? this.i18n.translate('auth.passwordHint', {
+          length: policy.minLength,
+          classes: policy.minCharacterClasses,
+        })
+      : '';
+  });
+  protected readonly canSubmit = computed(
+    () => !this.busy() && !!this.next() && (!this.data.hasPassword || !!this.current()),
+  );
+
+  protected async submit(): Promise<void> {
+    if (!this.canSubmit()) {
+      return;
+    }
+    this.busy.set(true);
+    this.currentError.set('');
+    this.nextError.set('');
+    try {
+      unwrap(
+        await authControllerChangePassword({
+          body: {
+            ...(this.data.hasPassword ? { currentPassword: this.current() } : {}),
+            newPassword: this.next(),
+          },
+          credentials: 'include',
+        }),
+      );
+      this.ref.close(true);
+    } catch (error) {
+      this.explain(error);
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  /**
+   * A 401 here means the current password is not the account's: an expired token is refreshed and
+   * the change sent again before this answer is read (`api-client.provider.ts`).
+   */
+  private explain(error: unknown): void {
+    if (error instanceof ApiError && error.status === 401) {
+      this.currentError.set(this.i18n.translate('settings.passwordWrong'));
+      return;
+    }
+    for (const violation of violationsOf(error)) {
+      const key = `auth.errors.${violation.code}`;
+      const said = this.i18n.translate(key);
+      if (violation.field === 'newPassword' && said !== key) {
+        this.nextError.set(said);
+        return;
+      }
+    }
+    this.toasts.show(this.i18n.translate('settings.passwordFailed'), 'error');
+  }
+}

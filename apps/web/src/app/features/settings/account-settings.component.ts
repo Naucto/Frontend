@@ -33,6 +33,7 @@ import { ApiError, unwrap } from '../../core/api/api-errors';
 import { AuthStore } from '../../core/auth/auth.store';
 import { ThemeService } from '../../core/theme/theme.service';
 import { qk } from '../../shared/queries/query-keys';
+import { ChangePasswordDialog, type ChangePasswordDialogData } from './change-password.dialog';
 import { DeleteAccountDialog } from './delete-account.dialog';
 
 const POLICIES: SessionJoinPolicy[] = ['ANYONE', 'FRIENDS', 'CODE_ONLY'];
@@ -104,6 +105,30 @@ export class AccountSettingsComponent {
     if (POLICIES.includes(value as SessionJoinPolicy)) {
       this.update.mutate(value as SessionJoinPolicy);
     }
+  }
+
+  protected changePassword(hasPassword: boolean): void {
+    this.dialogs
+      .open<ChangePasswordDialog, ChangePasswordDialogData, boolean>(ChangePasswordDialog, {
+        data: { hasPassword },
+        width: '436px',
+        ariaLabel: this.transloco.translate(
+          hasPassword ? 'settings.changePasswordTitle' : 'settings.setPasswordTitle',
+        ),
+      })
+      .closed.subscribe((changed) => {
+        if (!changed) {
+          return;
+        }
+        this.toasts.show(
+          this.transloco.translate(
+            hasPassword ? 'settings.passwordChanged' : 'settings.passwordSet',
+          ),
+          'success',
+        );
+        // An account that had none has one now, which the row and Delete both read.
+        void this.qc.invalidateQueries({ queryKey: qk.me() });
+      });
   }
 
   protected confirmDelete(): void {

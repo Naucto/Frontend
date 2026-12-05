@@ -12,6 +12,16 @@ import { FeaturesService } from '../config/features.service';
 
 const RETRIED = new WeakSet<Request>();
 
+/**
+ * The sign-in flow itself, whose 401 is an answer about credentials, not an expired token: refreshing
+ * on it would loop on a dead session. Changing the password is under `/auth/` too but needs a
+ * session, so it refreshes like any other call, and its 401 then only means a wrong current password.
+ */
+const isSignInFlow = (url: string): boolean => {
+  const path = new URL(url).pathname;
+  return path.includes('/auth/') && !path.endsWith('/auth/password');
+};
+
 /** The code the backend gives a write it refuses because the account is suspended. */
 const ACCOUNT_SUSPENDED = 'ACCOUNT_SUSPENDED';
 
@@ -60,7 +70,7 @@ export function provideApiClient(): EnvironmentProviders {
       });
 
       client.interceptors.response.use(async (response: Response, request: Request, options) => {
-        if (response.status !== 401 || request.url.includes('/auth/') || RETRIED.has(request)) {
+        if (response.status !== 401 || isSignInFlow(request.url) || RETRIED.has(request)) {
           return response;
         }
         if (!auth.accessToken()) {
