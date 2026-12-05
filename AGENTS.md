@@ -357,6 +357,10 @@ someone who may not change it.
 - Commits: `[PART] [TYPE] Capitalized message`, TYPE ∈ ADD/REMOVE/UPDATE/REFACTO/CLEAN/FIX, PART e.g.
   FRONTEND/ENGINE/UI/DOCS/TOOLING. Branch = Jira key. Stacked PRs with `gh stack`.
 - `TODO(NCTO-123): …` for tracked debt.
+- A change bumps no version: the `version` of the root, `apps/web` and `packages/ui` stands at
+  1.0.0 and moves only when the team cuts a release, in a commit that does nothing else, and a new
+  `openapi.json` moves nothing either. The engine's `ENGINE_VERSION`
+  (`packages/engine/src/version.ts`, 2.x) keeps its own line and is outside this rule.
 
 ## Security
 

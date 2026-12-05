@@ -1,6 +1,6 @@
 {
   "name": "@naucto/web",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "scripts": {
     "start": "ng serve web --port 3001",
     "build": "cd ../.. && node tools/run-ts.mjs tools/build-web.ts",
