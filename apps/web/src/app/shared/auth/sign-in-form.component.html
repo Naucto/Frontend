@@ -33,7 +33,7 @@
         type="password"
         [attr.autocomplete]="mode() === 'register' ? 'new-password' : 'current-password'"
         required
-        [attr.minlength]="mode() === 'register' ? policy()?.minLength : null"
+        [attr.minlength]="mode() === 'register' ? policy.data()?.minLength : null"
         [(ngModel)]="password" />
     </nc-field>
     <button

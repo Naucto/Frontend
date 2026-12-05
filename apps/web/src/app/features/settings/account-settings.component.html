@@ -32,6 +32,22 @@
       </span>
     </nc-setting-row>
   </nc-settings-group>
+  @if (me.data(); as account) {
+    <nc-settings-group [title]="t('settings.groups.signIn')">
+      <nc-setting-row
+        icon="lock"
+        [title]="t('settings.password')"
+        [hint]="t(account.hasPassword ? 'settings.passwordHint' : 'settings.passwordNoneHint')">
+        <button
+          ncButton
+          variant="secondary"
+          size="sm"
+          (click)="changePassword(account.hasPassword)">
+          {{ t(account.hasPassword ? 'settings.changePassword' : 'settings.setPassword') }}
+        </button>
+      </nc-setting-row>
+    </nc-settings-group>
+  }
   <nc-settings-group [title]="t('settings.groups.sessions')">
     @if (me.isError()) {
       <p class="px-2.25 py-2 text-body text-ink-3">{{ t('settings.privacySoon') }}</p>

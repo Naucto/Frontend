@@ -9,7 +9,6 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
-import { authControllerGetPasswordPolicy, type PasswordPolicyDto } from '@naucto/api-client';
 import {
   BrandMarkComponent,
   ButtonDirective,
@@ -18,10 +17,11 @@ import {
   ToastService,
 } from '@naucto/ui';
 
-import { ApiError, unwrap, violationsOf } from '../../core/api/api-errors';
+import { ApiError, violationsOf } from '../../core/api/api-errors';
 import { AuthStore } from '../../core/auth/auth.store';
 import { OAuthService } from '../../core/auth/oauth/oauth.service';
 import { type OAuthProviderFlow } from '../../core/auth/oauth/oauth-provider';
+import { injectPasswordPolicy } from '../queries/user.queries';
 
 /**
  * The credentials half of signing in, without an opinion about where you end up.
@@ -61,14 +61,14 @@ export class SignInFormComponent {
   );
   protected readonly mode = signal<'login' | 'register'>('login');
   protected readonly busy = signal(false);
-  protected readonly policy = signal<PasswordPolicyDto | null>(null);
+  protected readonly policy = injectPasswordPolicy(() => this.mode() === 'register');
   protected email = '';
   protected password = '';
   protected username = '';
 
   /** The rule as the API states it, so this form never keeps a second copy of the numbers. */
   protected passwordHint(): string {
-    const policy = this.policy();
+    const policy = this.policy.data();
     return policy
       ? this.i18n.translate('auth.passwordHint', {
           length: policy.minLength,
@@ -78,15 +78,9 @@ export class SignInFormComponent {
   }
 
   protected register(): void {
+    // The policy is asked for on the way in rather than at boot: signing in is the common path and
+    // needs none of it.
     this.mode.set('register');
-    // Asked for on the way in rather than at boot: signing in is the common path and needs none of
-    // it. A failure leaves the hint empty and the server still enforces the rule.
-    void authControllerGetPasswordPolicy()
-      .then(unwrap)
-      .then((policy) => {
-        this.policy.set(policy);
-      })
-      .catch(() => undefined);
   }
 
   protected async submit(): Promise<void> {
