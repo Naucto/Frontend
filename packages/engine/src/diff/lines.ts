@@ -1,3 +1,5 @@
+import { diffArrays } from 'diff';
+
 /** One row of a unified diff: a line kept, a line of the old text, a line of the new, or both. */
 export interface DiffRow {
   /** 1-based line number in the old text, absent when the line is new. */
@@ -7,106 +9,66 @@ export interface DiffRow {
   kind: 'same' | 'changed' | 'added' | 'removed';
 }
 
-/** Past this many cells the alignment is quadratic in time a person would notice. */
-const LCS_GUARD = 4_000_000;
+/** How long the alignment may take before the whole difference is shown as one change. */
+const DIFF_TIMEOUT_MS = 1000;
 
 /**
- * The two texts aligned line by line on their longest common subsequence, so the lines that did
- * not move line up and what is left is what differs. A removal followed by an addition at the same
- * place is paired into a `changed` row: "this line became that line" is what a person is asked to
- * keep or not.
+ * The two texts aligned line by line (jsdiff), so the lines that did not move line up and what is
+ * left is what differs. A removal followed by an addition at the same place is paired into a
+ * `changed` row: "this line became that line" is what a person is asked to keep or not.
  *
- * Past the guard, only the shared prefix and suffix are aligned. That shows more as changed rather
+ * Past the timeout, every line is shown as removed then added. That shows more as changed rather
  * than less, which is the safe direction for a review.
  */
 export function lineDiff(before: string, after: string): DiffRow[] {
   const a = before.split('\n');
   const b = after.split('\n');
-  let head = 0;
-  while (head < a.length && head < b.length && a[head] === b[head]) {
-    head += 1;
-  }
-  let tail = 0;
-  while (
-    tail < a.length - head &&
-    tail < b.length - head &&
-    a[a.length - 1 - tail] === b[b.length - 1 - tail]
-  ) {
-    tail += 1;
-  }
-  const midA = a.slice(head, a.length - tail);
-  const midB = b.slice(head, b.length - tail);
+  const parts = diffArrays(a, b, { timeout: DIFF_TIMEOUT_MS }) ?? [
+    { value: a, removed: true, added: false, count: a.length },
+    { value: b, removed: false, added: true, count: b.length },
+  ];
   const rows: DiffRow[] = [];
-  const same = (i: number, j: number): void => {
-    rows.push({
-      left: { number: i + 1, text: a[i] ?? '' },
-      right: { number: j + 1, text: b[j] ?? '' },
-      kind: 'same',
-    });
-  };
-  for (let i = 0; i < head; i += 1) {
-    same(i, i);
-  }
-  const removed = (i: number): void => {
-    rows.push({ left: { number: head + i + 1, text: midA[i] ?? '' }, kind: 'removed' });
-  };
-  const added = (j: number): void => {
-    rows.push({ right: { number: head + j + 1, text: midB[j] ?? '' }, kind: 'added' });
-  };
-  if (midA.length * midB.length > LCS_GUARD) {
-    midA.forEach((_, i) => {
-      removed(i);
-    });
-    midB.forEach((_, j) => {
-      added(j);
-    });
-  } else {
-    const stride = midB.length + 1;
-    const lcs = new Int32Array((midA.length + 1) * stride);
-    const at = (i: number, j: number): number => lcs[i * stride + j] ?? 0;
-    for (let i = midA.length - 1; i >= 0; i -= 1) {
-      for (let j = midB.length - 1; j >= 0; j -= 1) {
-        lcs[i * stride + j] =
-          midA[i] === midB[j] ? at(i + 1, j + 1) + 1 : Math.max(at(i + 1, j), at(i, j + 1));
-      }
+  let left = 0;
+  let right = 0;
+  let gone: string[] = [];
+  const flush = (): void => {
+    for (const text of gone) {
+      rows.push({ left: { number: (left += 1), text }, kind: 'removed' });
     }
-    let i = 0;
-    let j = 0;
-    while (i < midA.length && j < midB.length) {
-      if (midA[i] === midB[j]) {
-        same(head + i, head + j);
-        i += 1;
-        j += 1;
-        continue;
-      }
-      const drop = at(i + 1, j) >= at(i, j + 1);
-      const paired = drop && at(i + 1, j + 1) >= Math.max(at(i + 1, j), at(i, j + 1));
-      if (paired) {
-        rows.push({
-          left: { number: head + i + 1, text: midA[i] ?? '' },
-          right: { number: head + j + 1, text: midB[j] ?? '' },
-          kind: 'changed',
-        });
-        i += 1;
-        j += 1;
-      } else if (drop) {
-        removed(i);
-        i += 1;
-      } else {
-        added(j);
-        j += 1;
-      }
+    gone = [];
+  };
+  for (const part of parts) {
+    if (part.removed) {
+      gone.push(...part.value);
+      continue;
     }
-    for (; i < midA.length; i += 1) {
-      removed(i);
+    if (part.added) {
+      part.value.forEach((text, i) => {
+        const was = gone[i];
+        rows.push(
+          was === undefined
+            ? { right: { number: (right += 1), text }, kind: 'added' }
+            : {
+                left: { number: (left += 1), text: was },
+                right: { number: (right += 1), text },
+                kind: 'changed',
+              },
+        );
+      });
+      gone = gone.slice(part.value.length);
+      flush();
+      continue;
     }
-    for (; j < midB.length; j += 1) {
-      added(j);
+    flush();
+    for (const text of part.value) {
+      rows.push({
+        left: { number: (left += 1), text },
+        right: { number: (right += 1), text },
+        kind: 'same',
+      });
     }
   }
-  for (let k = 0; k < tail; k += 1) {
-    same(a.length - tail + k, b.length - tail + k);
-  }
+  flush();
   return rows;
 }
 
@@ -191,40 +153,9 @@ export interface WordPart {
  */
 export function wordDiff(before: string, after: string): WordPart[] {
   const split = (text: string): string[] => text.match(/\w+|\s+|[^\w\s]/g) ?? [];
-  const a = split(before);
-  const b = split(after);
-  const stride = b.length + 1;
-  const lcs = new Int32Array((a.length + 1) * stride);
-  const at = (i: number, j: number): number => lcs[i * stride + j] ?? 0;
-  for (let i = a.length - 1; i >= 0; i -= 1) {
-    for (let j = b.length - 1; j >= 0; j -= 1) {
-      lcs[i * stride + j] =
-        a[i] === b[j] ? at(i + 1, j + 1) + 1 : Math.max(at(i + 1, j), at(i, j + 1));
-    }
-  }
-  const parts: WordPart[] = [];
-  const push = (text: string, kind: WordPart['kind']): void => {
-    const last = parts.at(-1);
-    if (last?.kind === kind) {
-      last.text += text;
-    } else {
-      parts.push({ text, kind });
-    }
-  };
-  let i = 0;
-  let j = 0;
-  while (i < a.length || j < b.length) {
-    if (i < a.length && j < b.length && a[i] === b[j]) {
-      push(a[i] ?? '', 'same');
-      i += 1;
-      j += 1;
-    } else if (j >= b.length || (i < a.length && at(i + 1, j) >= at(i, j + 1))) {
-      push(a[i] ?? '', 'removed');
-      i += 1;
-    } else {
-      push(b[j] ?? '', 'added');
-      j += 1;
-    }
-  }
-  return parts;
+  const parts = diffArrays(split(before), split(after));
+  return parts.map((part) => ({
+    text: part.value.join(''),
+    kind: part.removed ? 'removed' : part.added ? 'added' : 'same',
+  }));
 }
