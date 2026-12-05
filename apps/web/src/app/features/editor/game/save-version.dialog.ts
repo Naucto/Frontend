@@ -62,20 +62,21 @@ export class SaveVersionDialog {
     return this.releases().some((release) => release.name === name);
   });
   /**
-   * The named version a new one would push out: at the cap, the server lets the older autosaves go
-   * first and keeps the newest, so a named one goes only once a single autosave is left.
+   * The named version this save may push out. At the cap, the server lets the older autosaves go
+   * first and keeps the newest, so a named one goes only once a single autosave is left. Saving a
+   * version saves the game first, which may open a new autosave, so that holds even for a name that
+   * is only rewritten; it is "may" because whether a new autosave opens is the server's to decide.
    */
   protected readonly pushedOut = computed(() => {
     const max = this.maxVersions();
-    if (max === undefined || this.overwriting() || this.count() < max) {
+    if (max === undefined || this.count() < max || (this.autosaves.data() ?? []).length > 1) {
       return null;
     }
-    if ((this.autosaves.data() ?? []).length > 1) {
-      return null;
-    }
+    const name = this.name().trim();
     return (
-      [...this.releases()].sort((a, b) => (a.when ?? '').localeCompare(b.when ?? ''))[0]?.name ??
-      null
+      [...this.releases()]
+        .filter((release) => release.name !== name)
+        .sort((a, b) => (a.when ?? '').localeCompare(b.when ?? ''))[0]?.name ?? null
     );
   });
   protected readonly canSave = computed(() => !!this.name().trim() && !this.saving());
