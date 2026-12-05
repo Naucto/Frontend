@@ -620,7 +620,7 @@
       "summaryHelp": "One line under the game on its hub card, and what search shows for it.\n\nSay what it is, not how it was made.",
       "summaryPlaceholder": "What is it, in one line?",
       "description": "Description",
-      "descriptionPlaceholder": "The long version. Markdown is fine.",
+      "descriptionPlaceholder": "The long version.",
       "tags": "Tags",
       "tagPlaceholder": "Type a tag and press enter",
       "inputs": {
