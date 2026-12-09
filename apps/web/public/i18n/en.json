@@ -1028,6 +1028,8 @@
         "popOut": "Pop {{title}} out",
         "dock": "Put {{title}} back",
         "addTab": "Open a tab here",
+        "earlier": "Earlier tabs",
+        "later": "Later tabs",
         "resize": "Resize",
         "fallback": "Screen too small for your layout: base view shown. Your layout comes back when the window grows.",
         "empty": "Every window is out. Drop one here to dock it.",

@@ -35,15 +35,15 @@
         @for (item of items(); track item.key) {
           <div class="group relative">
             @if (renaming() === item.key) {
-              <div
-                class="flex h-(--nc-h-lg) items-center gap-1.5 flat-sm bevel-edge-gold bevel-fill-raised px-[10px] text-body tracking-button uppercase">
+              <div class="flex h-(--nc-h-lg) items-center gap-1.5 pl-[10px] text-body">
                 @if (item.swatch; as swatch) {
                   <span class="size-1.5 shrink-0" [style.background]="swatch"></span>
                 }
                 <span class="font-mono text-gold-ink">{{ item.number }}</span>
                 <input
                   #field
-                  class="min-w-0 flex-1 bg-transparent text-ink outline-none"
+                  ncInput
+                  class="min-w-0 flex-1"
                   [attr.aria-label]="t('editor.sound.nameLabel')"
                   [attr.maxlength]="maxName()"
                   [value]="item.free ? '' : item.name"

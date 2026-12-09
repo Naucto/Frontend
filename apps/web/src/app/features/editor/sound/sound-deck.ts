@@ -144,6 +144,7 @@ export class SoundDeck {
   private raf = 0;
   private lastBeat = -1;
   private counting = 0;
+  private countingFor: SoundSource | null = null;
   private songSent: string | null = null;
   private hold = 0;
 
@@ -177,7 +178,7 @@ export class SoundDeck {
     await this.ready();
     const head = this.heads[source]() ?? 0;
     this.halt();
-    if (!(await this.countIn(sheet.bpm))) {
+    if (!(await this.countIn(source, sheet.bpm))) {
       return;
     }
     this.sheet = sheet;
@@ -193,7 +194,7 @@ export class SoundDeck {
     await this.ready();
     const head = this.heads.timeline();
     this.halt();
-    if (!(await this.countIn(song.bpm))) {
+    if (!(await this.countIn('timeline', song.bpm))) {
       return;
     }
     this.sheet = null;
@@ -231,7 +232,7 @@ export class SoundDeck {
   }
 
   stop(source: SoundSource): void {
-    if (this.playing() === source) {
+    if (this.playing() === source || this.countingFor === source) {
       this.halt();
     }
     if (source === 'timeline') {
@@ -241,12 +242,13 @@ export class SoundDeck {
     }
   }
 
-  private async countIn(bpm: number): Promise<boolean> {
+  private async countIn(source: SoundSource, bpm: number): Promise<boolean> {
     const settings = this.store.metronomeSettings();
     if (!this.store.metronome() || !settings.countIn) {
       return true;
     }
     const token = ++this.counting;
+    this.countingFor = source;
     const ticks = BEATS_PER_BAR * settings.division;
     const gap = (60 / bpm / settings.division) * 1000;
     for (let i = 0; i < ticks; i++) {
@@ -256,11 +258,16 @@ export class SoundDeck {
       this.click(i, settings.division);
       await new Promise((resolve) => setTimeout(resolve, gap));
     }
-    return token === this.counting;
+    if (token !== this.counting) {
+      return false;
+    }
+    this.countingFor = null;
+    return true;
   }
 
   private halt(): void {
     this.counting++;
+    this.countingFor = null;
     this.engine.stopMusic(0);
     this.playing.set(null);
     cancelAnimationFrame(this.raf);

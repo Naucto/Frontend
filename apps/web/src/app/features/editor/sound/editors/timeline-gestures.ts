@@ -180,7 +180,14 @@ export class TimelineGestures {
     const lane = this.host.lane();
     switch (gesture?.kind) {
       case 'move': {
-        const delta = this.edits.snap((event.clientX - gesture.startX) / this.host.barWidth());
+        const starts = this.host
+          .song()
+          .blocks.filter((block) => gesture.ids.has(block.id))
+          .map((block) => block.start);
+        const delta = Math.max(
+          this.edits.snap((event.clientX - gesture.startX) / this.host.barWidth()),
+          -Math.min(...starts),
+        );
         const rect = lane?.getBoundingClientRect();
         const out =
           !!rect &&

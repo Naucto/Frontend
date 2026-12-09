@@ -9,6 +9,7 @@ import {
 } from '@naucto/ui';
 
 import { SoundHelpComponent } from '../controls/sound-help.component';
+import { SoundUndoComponent } from '../controls/sound-undo.component';
 import { InstrumentInspectorComponent } from '../instrument-inspector.component';
 import { InstrumentListComponent } from '../instrument-list.component';
 import { KeyStripComponent } from '../key-strip.component';
@@ -31,6 +32,7 @@ import { WaveGlyphComponent } from '../wave-glyph.component';
     KeyStripComponent,
     SoundPeersComponent,
     SoundHelpComponent,
+    SoundUndoComponent,
     WaveGlyphComponent,
     TooltipDirective,
   ],

@@ -5,3 +5,7 @@ export const PITCH_MAX = 95;
 export const ROW_H = 20;
 export const KEY_W = 52;
 export const RULER_H = 24;
+
+const BLACK = new Set([1, 3, 6, 8, 10]);
+
+export const isBlack = (pitch: number): boolean => BLACK.has(pitch % 12);

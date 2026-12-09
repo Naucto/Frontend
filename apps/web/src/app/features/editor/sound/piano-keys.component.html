@@ -15,9 +15,9 @@
       [style.height.px]="key.height"
       [style.width.px]="key.black ? BLACK_KEY_W : null"
       [attr.aria-label]="key.name"
-      [attr.aria-pressed]="held() === key.pitch"
+      [attr.aria-pressed]="press.held() === key.pitch"
       [attr.data-pitch]="key.pitch"
-      (pointerdown)="onDown($event, key.pitch)">
+      (pointerdown)="press.down($event, key.pitch)">
       @if (key.c) {
         <span class="absolute right-[4px] bottom-[2px] font-mono text-[9px] text-key-sharp">
           {{ key.name }}
@@ -25,7 +25,7 @@
       }
       <span
         class="pointer-events-none absolute inset-0"
-        [class]="held() === key.pitch ? 'bg-gold/45' : 'group-hover:bg-gold/20'"></span>
+        [class]="press.held() === key.pitch ? 'bg-gold/45' : 'group-hover:bg-gold/20'"></span>
     </button>
   }
 </div>
