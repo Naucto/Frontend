@@ -1,4 +1,5 @@
 import type { Note, Pattern, Sfx, Song, SongBlock } from './model';
+import { clamp, PATTERN_BOUNDS } from './presets';
 
 type StoredNote =
   | [step: number, pitch: number, length: number, instrument: string]
@@ -83,7 +84,7 @@ export function decodePattern(raw: unknown): Pattern | null {
     id: str(raw.id),
     slot: num(raw.slot, 0),
     name: str(raw.name),
-    bpm: num(raw.bpm, 124),
+    bpm: clamp(num(raw.bpm, 124), PATTERN_BOUNDS.bpm),
     stepsPerBeat: stepsPerBeat(raw.stepsPerBeat),
     steps: num(raw.steps, 16),
     notes: decodeNotes(raw.notes),
@@ -103,7 +104,7 @@ export function decodeSfx(raw: unknown): Sfx | null {
   }
   return {
     name: str(raw.name),
-    bpm: num(raw.bpm, 240),
+    bpm: clamp(num(raw.bpm, 240), PATTERN_BOUNDS.bpm),
     stepsPerBeat: stepsPerBeat(raw.stepsPerBeat),
     steps: num(raw.steps, 16),
     notes: decodeNotes(raw.notes),
@@ -119,13 +120,13 @@ export function decodeSong(raw: unknown): Song | null {
   }
   const song: Song = {
     name: str(raw.name),
-    bpm: num(raw.bpm, 124),
+    bpm: clamp(num(raw.bpm, 124), PATTERN_BOUNDS.bpm),
     blocks: raw.blocks.flatMap((each) => decodeBlock(each) ?? []),
     loop: raw.loop !== false,
-    loopStart: num(raw.loopStart, 0),
+    loopStart: Math.max(0, num(raw.loopStart, 0)),
   };
-  if (typeof raw.loopEnd === 'number') {
-    song.loopEnd = raw.loopEnd;
+  if (typeof raw.loopEnd === 'number' && Number.isFinite(raw.loopEnd)) {
+    song.loopEnd = Math.max(0, raw.loopEnd);
   }
   return song;
 }

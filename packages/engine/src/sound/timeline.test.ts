@@ -112,4 +112,10 @@ describe('timeline', () => {
     expect(stepsAfterEdit(sheet, [])).toBe(36);
     expect(stepsAfterEdit(sheet, [at(0), at(50)])).toBe(64);
   });
+
+  it('keeps a length set by hand off the bar while a note is written inside it', () => {
+    const at = (step: number): Note => ({ step, pitch: 60, length: 1, instrument: 'i', volume: 1 });
+    const sheet = { bpm: 120, stepsPerBeat: 4 as const, steps: 36, notes: [at(0)] };
+    expect(stepsAfterEdit(sheet, [at(0), at(33)])).toBe(36);
+  });
 });

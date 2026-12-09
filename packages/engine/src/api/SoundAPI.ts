@@ -1,5 +1,5 @@
 import { type FilterType, noteNameToMidi, type OscType } from '../sound/model';
-import { type Bound, INSTRUMENT_BOUNDS, PATTERN_BOUNDS } from '../sound/presets';
+import { type Bound, clamp, INSTRUMENT_BOUNDS, PATTERN_BOUNDS } from '../sound/presets';
 import type { ApiContext } from './ApiContext';
 import { EngineModule } from './EngineModule';
 import { luaNumber } from './lua-args';
@@ -9,8 +9,6 @@ import type { InstrumentPatch, PatternPatch, SongPatch } from './ports';
 // Lua truth: only nil and false are false, so `0` and `""` count as given and true.
 const truthy = (value: unknown): boolean =>
   value !== false && value !== undefined && value !== null;
-const clamp = (value: number, bound: Bound): number =>
-  Math.min(bound.max, Math.max(bound.min, value));
 
 const OSC: readonly OscType[] = ['square', 'sine', 'triangle', 'saw', 'noise', 'sample'];
 const FILTER: readonly FilterType[] = ['off', 'lp', 'hp', 'bp'];

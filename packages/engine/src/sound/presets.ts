@@ -5,6 +5,9 @@ export interface Bound {
   readonly max: number;
 }
 
+export const clamp = (value: number, bound: Bound): number =>
+  Math.min(bound.max, Math.max(bound.min, value));
+
 /**
  * Range of the inspector's slider for each instrument setting, which every preset stays inside; the
  * filter's envAmount has no slider.
