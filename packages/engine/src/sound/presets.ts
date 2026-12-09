@@ -5,6 +5,9 @@ export interface Bound {
   readonly max: number;
 }
 
+export const clamp = (value: number, bound: Bound): number =>
+  Math.min(bound.max, Math.max(bound.min, value));
+
 /**
  * Range of the inspector's slider for each instrument setting, which every preset stays inside; the
  * filter's envAmount has no slider.
@@ -52,7 +55,7 @@ export const INSTRUMENT_BOUNDS = {
  */
 export const PATTERN_BOUNDS = {
   bpm: { min: 40, max: 240 },
-  steps: { min: 1, max: 64 },
+  steps: { min: 1, max: 128 },
 } as const satisfies Record<'bpm' | 'steps', Bound>;
 
 /** Everything that makes an instrument sound — not what it is called or shown as. */
