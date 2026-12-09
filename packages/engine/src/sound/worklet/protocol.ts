@@ -19,7 +19,14 @@ export type SynthCommand =
     }
   | { type: 'note_off'; channel: number }
   | { type: 'play_sfx'; slot: string; pitchOffset: number; volume: number; channel?: number }
-  | { type: 'play_song'; song: Song; loop: boolean; fadeIn: number; from?: number }
+  | {
+      type: 'play_song';
+      song: Song;
+      loop: boolean;
+      fadeIn: number;
+      from?: number;
+      silenced?: readonly number[];
+    }
   | { type: 'stop_music'; fadeOut: number }
   /** Changes whether what is already playing loops, without restarting it. */
   | { type: 'set_loop'; loop: boolean }

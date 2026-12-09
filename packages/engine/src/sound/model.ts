@@ -103,6 +103,8 @@ export const BEATS_PER_BAR = 4;
 export const SUBSTEPS = 8;
 
 export const VOICES = 5;
+
+export const maxSfxVoices = (tracks: readonly string[]): number => VOICES - tracks.length;
 export const MAX_SAMPLE_BYTES = 8 * 1024;
 
 export const NOTE_NAMES = [

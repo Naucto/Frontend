@@ -261,6 +261,16 @@ describe('playing tracks', () => {
     expect(busy(synth)).toEqual([0, 1, 2]);
   });
 
+  it('plays a soloed track on the voices the whole music gives it, and nothing of the others', () => {
+    const synth = new SynthCore(SR);
+    const seq = new Sequencer(synth, SR);
+    seq.setLibrary(instruments, patterns);
+    const song = music(4, [block('a', 'chord', 0, 0), block('b', 'melody', 0, 1)], 1);
+    seq.playSong(song, false, 0, 0, [1, 2, 3]);
+    seq.advance(1);
+    expect(busy(synth)).toEqual([0]);
+  });
+
   it('cuts a note of a track given less than it asks for, and never one of another track', () => {
     const { synth } = start(music(4, [block('a', 'chord', 0, 0), block('b', 'melody', 0, 1)], 1));
     expect(busy(synth)).toEqual([0, 1]);

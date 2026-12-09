@@ -223,7 +223,7 @@ export class SoundEngine implements SoundPort {
     this.resend();
   }
 
-  previewSong(song: Song, loop: boolean, fromBar = 0): void {
+  previewSong(song: Song, loop: boolean, fromBar = 0, silenced: readonly number[] = []): void {
     this.syncLibrary();
     this.playing = true;
     this.playingSong = null;
@@ -233,6 +233,7 @@ export class SoundEngine implements SoundPort {
       loop,
       fadeIn: 0,
       from: fromBar * BEATS_PER_BAR,
+      silenced,
     });
   }
 

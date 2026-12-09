@@ -1,6 +1,7 @@
 import {
   BEATS_PER_BAR,
   type Instrument,
+  maxSfxVoices,
   type Note,
   type NoteSheet,
   type Pattern,
@@ -267,15 +268,9 @@ export function voicePlan(
       }),
     ),
   );
-  const reserve = Math.max(0, Math.min(VOICES - song.tracks.length, song.sfxVoices));
-  let left = VOICES - reserve;
-  const given = needs.map(() => 0);
-  given.forEach((_, i) => {
-    if (left > 0) {
-      given[i] = 1;
-      left -= 1;
-    }
-  });
+  const reserve = song.sfxVoices;
+  let left = VOICES - reserve - needs.length;
+  const given = needs.map(() => 1);
   needs.forEach((need, i) => {
     const extra = Math.min(left, need - (given[i] ?? 0));
     given[i] = (given[i] ?? 0) + extra;
@@ -290,7 +285,7 @@ export function voicePlan(
 
 /** A new track at the bottom, while a voice is left for it beside the sound effects' reserve. */
 export function addTrack(song: Song): Song {
-  if (song.tracks.length + song.sfxVoices >= VOICES) {
+  if (song.sfxVoices >= maxSfxVoices(song.tracks)) {
     return song;
   }
   return { ...song, tracks: [...song.tracks, ''] };
@@ -318,7 +313,7 @@ export const renameTrack = (song: Song, index: number, name: string): Song => ({
 /** Keeps voices for the sound effects, leaving one at least to each track. */
 export const setSfxVoices = (song: Song, count: number): Song => ({
   ...song,
-  sfxVoices: Math.max(0, Math.min(VOICES - song.tracks.length, Math.round(count))),
+  sfxVoices: Math.max(0, Math.min(maxSfxVoices(song.tracks), Math.round(count))),
 });
 
 export const withoutPattern = (song: Song, patternId: string): Song => ({
