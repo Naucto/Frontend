@@ -1,4 +1,12 @@
-import { type Note, type Pattern, type Sfx, type Song, type SongBlock, VOICES } from './model';
+import {
+  maxSfxVoices,
+  type Note,
+  type Pattern,
+  type Sfx,
+  type Song,
+  type SongBlock,
+  VOICES,
+} from './model';
 import { clamp, PATTERN_BOUNDS } from './presets';
 
 type StoredNote =
@@ -149,7 +157,7 @@ export function decodeSong(raw: unknown): Song | null {
       return block ? [{ ...block, track: block.track < tracks.length ? block.track : 0 }] : [];
     }),
     tracks,
-    sfxVoices: Math.max(0, Math.min(VOICES - tracks.length, Math.round(num(raw.sfxVoices, 0)))),
+    sfxVoices: Math.max(0, Math.min(maxSfxVoices(tracks), Math.round(num(raw.sfxVoices, 0)))),
     loop: raw.loop !== false,
     loopStart: Math.max(0, num(raw.loopStart, 0)),
   };

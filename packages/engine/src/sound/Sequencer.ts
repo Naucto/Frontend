@@ -38,6 +38,7 @@ export class Sequencer {
   /** Per track, the voices its notes may take while the song plays; then those of the SFX. */
   private trackVoices: number[][] = [];
   private sfxVoices: number[] = [];
+  private silenced = new Set<number>();
   private readonly sfx: {
     sheet: NoteSheet;
     tick: number;
@@ -69,8 +70,15 @@ export class Sequencer {
   }
 
   /** `from` is where to begin, in beats from the song's start; the clock rounds it onto its ticks. */
-  playSong(song: Song, loop: boolean, fadeIn: number, from = 0): void {
+  playSong(
+    song: Song,
+    loop: boolean,
+    fadeIn: number,
+    from = 0,
+    silenced: readonly number[] = [],
+  ): void {
     this.song = { ...song, loop };
+    this.silenced = new Set(silenced);
     this.songVoices = song.tracks.map(() => new Map<string, number>());
     this.planVoices(song);
     this.tick = Math.max(0, Math.round(from * TICKS_PER_BEAT));
@@ -260,7 +268,7 @@ export class Sequencer {
   private triggerTick(song: Song, tick: number): void {
     for (const block of song.blocks) {
       const pattern = this.patterns.get(block.pattern);
-      if (!pattern) {
+      if (!pattern || this.silenced.has(block.track)) {
         continue;
       }
       const length = this.sheetTicks(pattern);

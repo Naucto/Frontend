@@ -69,7 +69,7 @@ class NauctoSynthProcessor extends AudioWorkletProcessor {
         break;
       }
       case 'play_song':
-        this.seq.playSong(cmd.song, cmd.loop, cmd.fadeIn, cmd.from);
+        this.seq.playSong(cmd.song, cmd.loop, cmd.fadeIn, cmd.from, cmd.silenced);
         break;
       case 'set_loop':
         this.seq.setLoop(cmd.loop);
