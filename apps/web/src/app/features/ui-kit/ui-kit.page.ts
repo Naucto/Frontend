@@ -446,6 +446,8 @@ export default class UiKitPage {
     popOut: (title) => `Pop ${title} out`,
     dock: (title) => `Put ${title} back`,
     addTab: 'Open a tab here',
+    earlier: 'Earlier tabs',
+    later: 'Later tabs',
     resize: 'Resize',
     fallback: 'Too small for this layout: base view shown.',
     reset: 'Base view',

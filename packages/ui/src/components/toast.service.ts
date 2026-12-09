@@ -1,7 +1,7 @@
 import { Injectable, isDevMode, signal } from '@angular/core';
 
 export type ToastTone = 'info' | 'success' | 'warning' | 'error';
-export interface ToastAction {
+interface ToastAction {
   label: string;
   run: () => void;
 }

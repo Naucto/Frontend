@@ -15,7 +15,7 @@ describe('ToastService', () => {
     const toasts = TestBed.inject(ToastService);
     let runs = 0;
 
-    const id = toasts.show('Pattern removed', 'info', 6000, {
+    const id = toasts.show('Item removed', 'info', 6000, {
       action: {
         label: 'Undo',
         run: () => {

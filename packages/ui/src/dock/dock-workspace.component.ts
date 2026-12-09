@@ -22,6 +22,7 @@ import { OptionDirective } from '../components/option.directive';
 import { PopoverDirective } from '../components/popover.directive';
 import { PopoverPanelComponent } from '../components/popover-panel.component';
 import { type PresenceDot, PresenceDotsComponent } from '../components/presence-dots.component';
+import { ScrollStripDirective } from '../components/scroll-strip.directive';
 import { TAB_LOOKS } from '../components/tabs.component';
 import { type IconName } from '../icons/glyphs';
 import {
@@ -56,6 +57,8 @@ export interface DockLabels {
   popOut: (title: string) => string;
   dock: (title: string) => string;
   addTab: string;
+  earlier: string;
+  later: string;
   resize: string;
   fallback: string;
   reset: string;
@@ -117,6 +120,7 @@ const TAB_BAND = { above: 20, below: 40, across: 400 };
 const MARKER_W = 4;
 const FLOAT_MIN = { width: 320, height: 220 };
 const FLOAT_SIZE = { width: 620, height: 460 };
+const DOCK_MIN = { width: 360, height: 280 };
 
 /** The drawing inside a drop target: the half, or the middle, a window would take. */
 const GLYPH: Record<DockZone, string> = {
@@ -163,6 +167,7 @@ const COMPASS_ZONES: readonly DockZone[] = ['top', 'left', 'tab', 'right', 'bott
     PopoverDirective,
     PopoverPanelComponent,
     PresenceDotsComponent,
+    ScrollStripDirective,
   ],
   templateUrl: './dock-workspace.component.html',
   host: { class: 'relative block h-full min-h-0 overflow-hidden isolate' },
@@ -173,7 +178,6 @@ export class DockWorkspaceComponent {
   readonly layout = model.required<DockLayout>();
   readonly active = model<string | null>(null);
   readonly marked = input<readonly string[]>([]);
-  readonly minSize = input({ width: 360, height: 280 });
   readonly labels = input.required<DockLabels>();
 
   private readonly panes = contentChildren(DockPaneDirective);
@@ -190,7 +194,7 @@ export class DockWorkspaceComponent {
     return (
       width > 0 &&
       leaves(layout.root).length > 1 &&
-      !fits(layout, { x: 0, y: 0, width, height }, this.minSize())
+      !fits(layout, { x: 0, y: 0, width, height }, DOCK_MIN)
     );
   });
   protected readonly shown = computed<DockLayout>(() =>
@@ -223,8 +227,7 @@ export class DockWorkspaceComponent {
   });
   protected readonly tabLook = TAB_LOOKS.panel;
   protected readonly SQUARE = SQUARE;
-  protected readonly STEP = STEP;
-  protected readonly EDGE = EDGE;
+  protected readonly OFFSETS = OFFSETS;
   protected readonly EDGE_SIDES = EDGE_SIDES;
   protected readonly COMPASS_ZONES = COMPASS_ZONES;
 
@@ -284,12 +287,11 @@ export class DockWorkspaceComponent {
   }
 
   protected popOutWindow(window: string): void {
-    const { width, height } = this.box();
+    const size = this.floatSize();
     const rect = this.clamp({
-      x: Math.round(width / 2 - FLOAT_SIZE.width / 2),
+      x: Math.round((this.box().width - size.width) / 2),
       y: 48,
-      width: Math.min(FLOAT_SIZE.width, Math.round(width * 0.6)),
-      height: Math.min(FLOAT_SIZE.height, Math.round(height * 0.7)),
+      ...size,
     });
     this.layout.update((layout) => popOut(layout, window, rect));
     this.active.set(window);
@@ -365,18 +367,47 @@ export class DockWorkspaceComponent {
     this.listen();
   }
 
-  protected edgeStyle(side: DockSide): Record<string, string> {
-    const middle = `calc(50% - ${String(SQUARE / 2)}px)`;
+  protected edgeCentre(side: DockSide): [number, number] {
+    const { width, height } = this.box();
     switch (side) {
       case 'top':
-        return { top: `${String(EDGE)}px`, left: middle };
+        return [width / 2, EDGE + SQUARE / 2];
       case 'bottom':
-        return { bottom: `${String(EDGE)}px`, left: middle };
+        return [width / 2, height - EDGE - SQUARE / 2];
       case 'left':
-        return { left: `${String(EDGE)}px`, top: middle };
+        return [EDGE + SQUARE / 2, height / 2];
       case 'right':
-        return { right: `${String(EDGE)}px`, top: middle };
+        return [width - EDGE - SQUARE / 2, height / 2];
     }
+  }
+
+  protected onTabKey(event: KeyboardEvent, leaf: DockLeaf): void {
+    const at = leaf.tabs.indexOf(leaf.active);
+    let next: number;
+    switch (event.key) {
+      case 'ArrowRight':
+        next = (at + 1) % leaf.tabs.length;
+        break;
+      case 'ArrowLeft':
+        next = (at - 1 + leaf.tabs.length) % leaf.tabs.length;
+        break;
+      case 'Home':
+        next = 0;
+        break;
+      case 'End':
+        next = leaf.tabs.length - 1;
+        break;
+      default:
+        return;
+    }
+    const window = leaf.tabs[next];
+    if (window === undefined) {
+      return;
+    }
+    event.preventDefault();
+    this.select(window);
+    const list = (event.currentTarget as HTMLElement).parentElement;
+    list?.querySelector<HTMLElement>(`[data-dock-tab="${window}"]`)?.focus();
   }
 
   protected isHot(zone: DockZone | DockSide, edge: boolean): boolean {
@@ -410,14 +441,23 @@ export class DockWorkspaceComponent {
     return this.host.nativeElement.getBoundingClientRect();
   }
 
-  private clamp(rect: DockRect): DockRect {
+  private floatSize(): { width: number; height: number } {
     const { width, height } = this.box();
-    const fitWidth = Math.max(FLOAT_MIN.width, Math.min(rect.width, width - EDGE));
-    const fitHeight = Math.max(FLOAT_MIN.height, Math.min(rect.height, height - EDGE));
 
     return {
-      x: Math.max(0, Math.min(rect.x, width - 80)),
-      y: Math.max(0, Math.min(rect.y, height - 48)),
+      width: Math.min(FLOAT_SIZE.width, Math.round(width * 0.6)),
+      height: Math.min(FLOAT_SIZE.height, Math.round(height * 0.7)),
+    };
+  }
+
+  private clamp(rect: DockRect): DockRect {
+    const { width, height } = this.box();
+    const fitWidth = Math.max(FLOAT_MIN.width, Math.min(rect.width, width));
+    const fitHeight = Math.max(FLOAT_MIN.height, Math.min(rect.height, height));
+
+    return {
+      x: Math.max(0, Math.min(rect.x, width - fitWidth)),
+      y: Math.max(0, Math.min(rect.y, height - fitHeight)),
       width: fitWidth,
       height: fitHeight,
     };
@@ -456,18 +496,9 @@ export class DockWorkspaceComponent {
   }
 
   private edgeAt(x: number, y: number, off: DockSide[]): Hover | null {
-    const { width, height } = this.box();
-    const whole = { x: 0, y: 0, width, height };
-    const middleX = width / 2;
-    const middleY = height / 2;
-    const centres: Record<DockSide, [number, number]> = {
-      top: [middleX, EDGE + SQUARE / 2],
-      bottom: [middleX, height - EDGE - SQUARE / 2],
-      left: [EDGE + SQUARE / 2, middleY],
-      right: [width - EDGE - SQUARE / 2, middleY],
-    };
+    const whole = { x: 0, y: 0, ...this.box() };
     for (const side of EDGE_SIDES) {
-      const [cx, cy] = centres[side];
+      const [cx, cy] = this.edgeCentre(side);
       if (!off.includes(side) && Math.abs(x - cx) <= REACH && Math.abs(y - cy) <= REACH) {
         return {
           kind: 'edge',
@@ -488,7 +519,7 @@ export class DockWorkspaceComponent {
     const origin = this.origin();
     const x = clientX - origin.x;
     const y = clientY - origin.y;
-    const min = this.minSize();
+    const min = DOCK_MIN;
     let area: DockRect;
     let leafId: string | null = null;
     let onlyCenter = false;
@@ -563,9 +594,7 @@ export class DockWorkspaceComponent {
           this.drag.set({ ...drag, started: true, x, y, hover: bar });
           return;
         }
-        const width = Math.min(FLOAT_SIZE.width, Math.round(this.box().width * 0.6));
-        const height = Math.min(FLOAT_SIZE.height, Math.round(this.box().height * 0.7));
-        const rect = this.clamp({ x: x - 90, y: y - 20, width, height });
+        const rect = this.clamp({ x: x - 90, y: y - 20, ...this.floatSize() });
         this.layout.update((layout) => popOut(layout, drag.window, rect));
         this.startFloatDrag(drag.window, x - rect.x, y - rect.y);
         return;
@@ -576,12 +605,12 @@ export class DockWorkspaceComponent {
           const rect = this.clamp({ ...float, x: x - drag.offsetX, y: y - drag.offsetY });
           this.layout.update((layout) => moveFloat(layout, drag.window, rect));
         }
-        const { width, height } = this.box();
-        const min = this.minSize();
-        const edgesOff = EDGE_SIDES.filter((side) =>
-          side === 'left' || side === 'right'
-            ? width * EDGE_SHARE < min.width
-            : height * EDGE_SHARE < min.height,
+        const box = { x: 0, y: 0, ...this.box() };
+        const layout = this.layout();
+        const rootId = layout.root?.id ?? null;
+        const edgesOff = EDGE_SIDES.filter(
+          (side) =>
+            !fits(dock(layout, drag.window, rootId, side, undefined, EDGE_SHARE), box, DOCK_MIN),
         );
         const edge = this.shown().root ? this.edgeAt(x, y, edgesOff) : null;
         const bar = edge ? null : this.tabBarAt(event.clientX, event.clientY, drag.window);
@@ -596,12 +625,17 @@ export class DockWorkspaceComponent {
       case 'split': {
         const row = drag.direction === 'row';
         const size = row ? drag.area.width : drag.area.height;
-        const least = Math.min(0.5, (row ? this.minSize().width : this.minSize().height) / size);
+        const least = Math.min(0.5, (row ? DOCK_MIN.width : DOCK_MIN.height) / size);
         const ratio = row
           ? (event.clientX - drag.area.x) / drag.area.width
           : (event.clientY - drag.area.y) / drag.area.height;
         const kept = Math.max(least, Math.min(1 - least, ratio));
-        this.layout.update((layout) => resize(layout, drag.splitId, kept));
+        const box = { x: 0, y: 0, ...this.box() };
+        this.layout.update((layout) => {
+          const next = resize(layout, drag.splitId, kept);
+
+          return fits(next, box, DOCK_MIN) ? next : layout;
+        });
         return;
       }
       case 'size': {

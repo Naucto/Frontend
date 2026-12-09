@@ -1,18 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
-import { type PresenceColour } from './avatar.component';
+import { PERSONAL_COLOURS, type PresenceColour } from './avatar.component';
 
 export interface PresenceDot {
   id: number;
   name: string;
   colour: PresenceColour;
 }
-
-const FILL: Record<PresenceColour, string> = {
-  sky: 'bg-presence-sky',
-  blush: 'bg-presence-blush',
-  jade: 'bg-presence-jade',
-};
 
 const SHOWN = 3;
 
@@ -38,6 +32,6 @@ export class PresenceDotsComponent {
   );
 
   protected fill(colour: PresenceColour): string {
-    return FILL[colour];
+    return PERSONAL_COLOURS[colour].swatch;
   }
 }

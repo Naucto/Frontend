@@ -9,20 +9,33 @@
       [attr.aria-label]="windowOf(leaf.active)?.title"
       (pointerdown)="select(leaf.active)">
       <div class="flex shrink-0 items-end gap-0.5 pr-[6px]" [class]="tabLook.frame" data-dock-tabs>
+        @if (strip.canScrollBack()) {
+          <button
+            type="button"
+            class="flex h-full shrink-0 items-center px-0.5 pb-[3px] text-ink-3 hover:text-active-ink"
+            [attr.aria-label]="labels().earlier"
+            (pointerdown)="$event.stopPropagation()"
+            (click)="strip.page(-1)">
+            <nc-mark name="chevron-left" />
+          </button>
+        }
         <div
-          class="flex h-full min-w-0 items-end overflow-x-auto [scrollbar-width:none]"
+          ncScrollStrip
+          #strip="ncScrollStrip"
+          class="flex h-full min-w-0 items-end overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           [class]="tabLook.list"
           role="tablist">
           @for (id of leaf.tabs; track id) {
             <div
               role="tab"
-              tabindex="0"
               class="group touch-none select-none"
               [class]="id === leaf.active ? tabLook.on : tabLook.off"
+              [attr.tabindex]="id === leaf.active ? 0 : -1"
               [attr.aria-selected]="id === leaf.active"
               [attr.data-dock-tab]="id"
               [class.opacity-40]="tabDrag()?.window === id"
               (pointerdown)="$event.stopPropagation(); onTabDown($event, id)"
+              (keydown)="onTabKey($event, leaf)"
               (keydown.enter)="select(id)"
               (keydown.space)="$event.preventDefault(); select(id)">
               @if (windowOf(id); as win) {
@@ -46,6 +59,16 @@
             </div>
           }
         </div>
+        @if (strip.canScrollOn()) {
+          <button
+            type="button"
+            class="flex h-full shrink-0 items-center px-0.5 pb-[3px] text-ink-3 hover:text-active-ink"
+            [attr.aria-label]="labels().later"
+            (pointerdown)="$event.stopPropagation()"
+            (click)="strip.page(1)">
+            <nc-mark name="chevron-right" />
+          </button>
+        }
         @if (!fallback() && missingFrom(leaf).length) {
           <button
             ncButton
@@ -202,7 +225,8 @@
             "
             [style.width.px]="SQUARE"
             [style.height.px]="SQUARE"
-            [style]="edgeStyle(side)">
+            [style.left.px]="edgeCentre(side)[0] - SQUARE / 2"
+            [style.top.px]="edgeCentre(side)[1] - SQUARE / 2">
             <span [class]="glyph(side, isHot(side, true))"></span>
           </span>
         }
@@ -221,12 +245,8 @@
               "
               [style.width.px]="SQUARE"
               [style.height.px]="SQUARE"
-              [style.left.px]="
-                compass.x - SQUARE / 2 + (zone === 'left' ? -STEP : zone === 'right' ? STEP : 0)
-              "
-              [style.top.px]="
-                compass.y - SQUARE / 2 + (zone === 'top' ? -STEP : zone === 'bottom' ? STEP : 0)
-              ">
+              [style.left.px]="compass.x - SQUARE / 2 + OFFSETS[zone][0]"
+              [style.top.px]="compass.y - SQUARE / 2 + OFFSETS[zone][1]">
               <span [class]="glyph(zone, isHot(zone, false))"></span>
             </span>
           }

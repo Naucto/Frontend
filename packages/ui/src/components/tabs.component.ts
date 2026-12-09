@@ -2,7 +2,6 @@ import type { CdkDragDrop } from '@angular/cdk/drag-drop';
 import { CdkDrag, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
 import type { ElementRef } from '@angular/core';
 import {
-  afterRenderEffect,
   booleanAttribute,
   ChangeDetectionStrategy,
   Component,
@@ -11,7 +10,6 @@ import {
   input,
   model,
   output,
-  signal,
   viewChild,
   viewChildren,
 } from '@angular/core';
@@ -20,6 +18,7 @@ import { type MarkName } from '../icons/glyphs';
 import { closedBy } from './disabled-scope.directive';
 import { IconComponent } from './icon.component';
 import { MarkComponent } from './mark.component';
+import { ScrollStripDirective } from './scroll-strip.directive';
 
 export interface TabItem<T extends string> {
   value: T;
@@ -122,7 +121,7 @@ export const TAB_LOOKS: Record<
  */
 @Component({
   selector: 'nc-tabs',
-  imports: [IconComponent, MarkComponent, CdkDrag, CdkDropList],
+  imports: [IconComponent, MarkComponent, CdkDrag, CdkDropList, ScrollStripDirective],
   templateUrl: './tabs.component.html',
   // Positioned, so the chosen tab is drawn over the top edge of a frame pulled up under the rule.
   host: { class: 'relative block' },
@@ -156,11 +155,6 @@ export class TabsComponent<T extends string = string> {
   private readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller');
 
   protected readonly look = computed(() => TAB_LOOKS[this.variant()]);
-  /** How far the run of tabs is scrolled, and how far it could be. Measured, not derived. */
-  private readonly scrolled = signal(0);
-  private readonly overflow = signal(0);
-  protected readonly canScrollBack = computed(() => this.scrolled() > 1);
-  protected readonly canScrollOn = computed(() => this.scrolled() < this.overflow() - 1);
 
   constructor() {
     // A tab chosen from somewhere else — a keyboard shortcut, a freshly added one — may be off the
@@ -180,41 +174,6 @@ export class TabsComponent<T extends string = string> {
         box.scrollLeft += tabRect.right - boxRect.right;
       }
     });
-    // Measured after the render that draws the tabs: before it, the scroller still reports the
-    // previous layout.
-    afterRenderEffect(() => {
-      this.tabs();
-      this.variant();
-      this.measure();
-    });
-    effect((onCleanup) => {
-      const box = this.scroller()?.nativeElement;
-      if (!box || typeof ResizeObserver === 'undefined') {
-        return;
-      }
-      const watch = new ResizeObserver(() => {
-        this.measure();
-      });
-      watch.observe(box);
-      onCleanup(() => {
-        watch.disconnect();
-      });
-    });
-  }
-
-  protected measure(): void {
-    const box = this.scroller()?.nativeElement;
-    if (!box) {
-      return;
-    }
-    this.scrolled.set(box.scrollLeft);
-    this.overflow.set(box.scrollWidth - box.clientWidth);
-  }
-
-  /** A screenful at a time, which is the move somebody clicking an arrow is asking for. */
-  protected page(direction: number): void {
-    const box = this.scroller()?.nativeElement;
-    box?.scrollBy?.({ left: direction * box.clientWidth, behavior: 'smooth' });
   }
 
   /**

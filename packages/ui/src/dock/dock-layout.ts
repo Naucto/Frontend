@@ -239,11 +239,18 @@ export function dockBack(layout: DockLayout, window: string): DockLayout {
 export function focus(layout: DockLayout, window: string): DockLayout {
   const float = layout.floats[window];
   if (float) {
-    return {
-      ...layout,
-      floats: { ...layout.floats, [window]: { ...float, z: layout.nextZ } },
-      nextZ: layout.nextZ + 1,
-    };
+    if (float.z === layout.nextZ - 1) {
+      return layout;
+    }
+    const below = Object.entries(layout.floats)
+      .flatMap(([key, each]) => (each && key !== window ? [[key, each] as const] : []))
+      .sort(([, a], [, b]) => a.z - b.z);
+    const floats: Partial<Record<string, DockFloat>> = Object.fromEntries(
+      below.map(([key, each], i) => [key, { ...each, z: i + 1 }]),
+    );
+    floats[window] = { ...float, z: below.length + 1 };
+
+    return { ...layout, floats, nextZ: below.length + 2 };
   }
   const leaf = leafOf(layout, window);
   if (!leaf || leaf.active === window || !layout.root) {
