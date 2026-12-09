@@ -55,6 +55,17 @@ describe('sound storage', () => {
     expect(decodeSfx(JSON.parse(encodeSfx(sfx)))).toEqual(sfx);
   });
 
+  it('keeps a stored tempo and loop where the clock always moves on', () => {
+    const wild = decodeSong({
+      ...JSON.parse(encodeSong(song)),
+      bpm: 1e6,
+      loopStart: -2,
+      loopEnd: -1,
+    });
+    expect(wild).toMatchObject({ bpm: 240, loopStart: 0, loopEnd: 0 });
+    expect(decodeSong({ ...JSON.parse(encodeSong(song)), bpm: -5 })?.bpm).toBe(40);
+  });
+
   it('still reads notes and blocks written as objects', () => {
     expect(decodePattern(JSON.parse(JSON.stringify(pattern)))).toEqual(pattern);
     expect(decodeSong(JSON.parse(JSON.stringify(song)))).toEqual(song);

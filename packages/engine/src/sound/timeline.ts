@@ -23,7 +23,11 @@ export const blockBars = (block: SongBlock, patterns: ReadonlyMap<string, Patter
 };
 
 export const songEnd = (song: Song, patterns: ReadonlyMap<string, Pattern>): number =>
-  song.blocks.reduce((end, block) => Math.max(end, block.start + blockBars(block, patterns)), 0);
+  song.blocks.reduce(
+    (end, block) =>
+      patterns.has(block.pattern) ? Math.max(end, block.start + blockBars(block, patterns)) : end,
+    0,
+  );
 
 export const songLoopEnd = (song: Song, patterns: ReadonlyMap<string, Pattern>): number => {
   const end = songEnd(song, patterns);
@@ -156,8 +160,10 @@ export function fittedSteps(stepsPerBeat: number, notes: readonly Note[]): numbe
 
 export function stepsAfterEdit(sheet: NoteSheet, notes: readonly Note[]): number {
   const fitted = fittedSteps(sheet.stepsPerBeat, notes);
+  if (sheet.steps === fittedSteps(sheet.stepsPerBeat, sheet.notes)) {
+    return fitted;
+  }
+  const end = notes.reduce((last, note) => Math.max(last, note.step + note.length), 0);
 
-  return sheet.steps === fittedSteps(sheet.stepsPerBeat, sheet.notes)
-    ? fitted
-    : Math.max(sheet.steps, fitted);
+  return end > sheet.steps ? Math.max(sheet.steps, fitted) : sheet.steps;
 }

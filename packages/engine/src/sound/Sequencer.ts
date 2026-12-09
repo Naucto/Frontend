@@ -8,7 +8,7 @@ import {
   SUBSTEPS,
 } from './model';
 import type { SynthCore } from './SynthCore';
-import { TICKS_PER_BEAT } from './timeline';
+import { songEnd, songLoopEnd, TICKS_PER_BEAT } from './timeline';
 
 export interface SequencerPosition {
   beat: number;
@@ -23,7 +23,7 @@ export class Sequencer {
   private song: Song | null = null;
   private patterns = new Map<string, Pattern>();
   private instruments = new Map<string, Instrument>();
-  private readonly noteTicks = new WeakMap<Pattern, Map<number, Note[]>>();
+  private readonly noteTicks = new WeakMap<NoteSheet, Map<number, Note[]>>();
   private tick = 0;
   private samplesToNextTick = 0;
   private playing = false;
@@ -35,8 +35,7 @@ export class Sequencer {
   private songVoices = new Map<string, number>();
   private readonly sfx: {
     sheet: NoteSheet;
-    /** Counted in sub-steps. */
-    subStep: number;
+    tick: number;
     samplesToNext: number;
     pitchOffset: number;
     volume: number;
@@ -99,7 +98,7 @@ export class Sequencer {
   playSfx(sheet: NoteSheet, pitchOffset: number, volume: number, channel?: number): void {
     this.sfx.push({
       sheet,
-      subStep: 0,
+      tick: 0,
       samplesToNext: 0,
       pitchOffset,
       volume,
@@ -155,21 +154,24 @@ export class Sequencer {
       let left = frames;
       while (left > 0) {
         if (lane.samplesToNext <= 0) {
-          if (lane.subStep >= lane.sheet.steps * SUBSTEPS) {
+          if (lane.tick >= this.sheetTicks(lane.sheet)) {
             this.sfx.splice(i, 1);
             break;
           }
-          this.triggerNotes(
-            lane.sheet.notes.filter((note) => Math.round(note.step * SUBSTEPS) === lane.subStep),
-            60 / lane.sheet.bpm / lane.sheet.stepsPerBeat,
-            lane.pitchOffset,
-            lane.volume,
-            1,
-            lane.voices,
-            lane.channel,
-          );
-          lane.samplesToNext = this.subStepSamples(lane.sheet, lane.subStep);
-          lane.subStep++;
+          const notes = this.notesByTick(lane.sheet).get(lane.tick);
+          if (notes) {
+            this.triggerNotes(
+              notes,
+              60 / lane.sheet.bpm / lane.sheet.stepsPerBeat,
+              lane.pitchOffset,
+              lane.volume,
+              1,
+              lane.voices,
+              lane.channel,
+            );
+          }
+          lane.samplesToNext = this.tickSamples(lane.sheet.bpm, lane.tick);
+          lane.tick++;
         }
         const consume = Math.min(left, lane.samplesToNext);
         lane.samplesToNext -= consume;
@@ -186,11 +188,8 @@ export class Sequencer {
     let left = frames;
     while (left > 0 && this.playing) {
       if (this.samplesToNextTick <= 0) {
-        const end = this.endTick(song);
-        const loopEnd = Math.min(
-          end,
-          song.loopEnd === undefined ? end : this.barTick(song.loopEnd),
-        );
+        const end = this.barTick(songEnd(song, this.patterns));
+        const loopEnd = this.barTick(songLoopEnd(song, this.patterns));
         const loopStart = this.barTick(song.loopStart);
         if (song.loop && loopEnd > loopStart && this.tick >= loopEnd) {
           this.tick = loopStart;
@@ -213,31 +212,19 @@ export class Sequencer {
     return Math.round(bars * BEATS_PER_BAR * TICKS_PER_BEAT);
   }
 
-  private patternTicks(pattern: Pattern): number {
-    return Math.round((pattern.steps / pattern.stepsPerBeat) * TICKS_PER_BEAT);
+  private sheetTicks(sheet: NoteSheet): number {
+    return Math.round((sheet.steps / sheet.stepsPerBeat) * TICKS_PER_BEAT);
   }
 
-  private endTick(song: Song): number {
-    let end = 0;
-    for (const block of song.blocks) {
-      const pattern = this.patterns.get(block.pattern);
-      if (pattern) {
-        end = Math.max(end, this.barTick(block.start) + this.patternTicks(pattern) * block.repeat);
-      }
-    }
-
-    return end;
-  }
-
-  private notesByTick(pattern: Pattern): Map<number, Note[]> {
-    const cached = this.noteTicks.get(pattern);
+  private notesByTick(sheet: NoteSheet): Map<number, Note[]> {
+    const cached = this.noteTicks.get(sheet);
     if (cached) {
       return cached;
     }
     const byTick = new Map<number, Note[]>();
-    const ticksPerStep = TICKS_PER_BEAT / pattern.stepsPerBeat;
-    for (const note of pattern.notes) {
-      if (note.step >= pattern.steps) {
+    const ticksPerStep = TICKS_PER_BEAT / sheet.stepsPerBeat;
+    for (const note of sheet.notes) {
+      if (note.step >= sheet.steps) {
         continue;
       }
       const at = Math.round(Math.round(note.step * SUBSTEPS) * (ticksPerStep / SUBSTEPS));
@@ -248,7 +235,7 @@ export class Sequencer {
         byTick.set(at, [note]);
       }
     }
-    this.noteTicks.set(pattern, byTick);
+    this.noteTicks.set(sheet, byTick);
 
     return byTick;
   }
@@ -259,7 +246,7 @@ export class Sequencer {
       if (!pattern) {
         continue;
       }
-      const length = this.patternTicks(pattern);
+      const length = this.sheetTicks(pattern);
       const start = this.barTick(block.start);
       if (length <= 0 || tick < start || tick >= start + length * block.repeat) {
         continue;
@@ -273,22 +260,11 @@ export class Sequencer {
 
   private tickSamples(bpm: number, tick: number): number {
     const beat = Math.max(1, Math.round((60 / bpm) * this.sampleRate));
-    const base = Math.floor(beat / TICKS_PER_BEAT);
-    const spread = beat - base * TICKS_PER_BEAT;
+    const at = tick % TICKS_PER_BEAT;
 
-    return base + (tick % TICKS_PER_BEAT < spread ? 1 : 0);
-  }
-
-  private stepSamples(sheet: NoteSheet): number {
-    return Math.max(1, Math.round((60 / sheet.bpm / sheet.stepsPerBeat) * this.sampleRate));
-  }
-
-  /** Samples to the next sub-step, spread so a step's sub-steps sum exactly to its sample count. */
-  private subStepSamples(sheet: NoteSheet, subStep: number): number {
-    const step = this.stepSamples(sheet);
-    const base = Math.floor(step / SUBSTEPS);
-    const spread = step - base * SUBSTEPS;
-    return base + (subStep % SUBSTEPS < spread ? 1 : 0);
+    return (
+      Math.floor(((at + 1) * beat) / TICKS_PER_BEAT) - Math.floor((at * beat) / TICKS_PER_BEAT)
+    );
   }
 
   private triggerNotes(
