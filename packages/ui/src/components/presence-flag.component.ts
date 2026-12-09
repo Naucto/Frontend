@@ -1,16 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
 import { type PresenceColour } from './avatar.component';
+import { PresenceTagComponent } from './presence-tag.component';
 
 const TEXT: Record<PresenceColour, string> = {
   sky: 'text-presence-sky',
   blush: 'text-presence-blush',
   jade: 'text-presence-jade',
-};
-const FILL: Record<PresenceColour, string> = {
-  sky: 'bg-presence-sky',
-  blush: 'bg-presence-blush',
-  jade: 'bg-presence-jade',
 };
 
 /**
@@ -21,6 +17,7 @@ const FILL: Record<PresenceColour, string> = {
  */
 @Component({
   selector: 'nc-presence-flag',
+  imports: [PresenceTagComponent],
   templateUrl: './presence-flag.component.html',
   host: {
     class:
@@ -33,5 +30,4 @@ export class PresenceFlagComponent {
   readonly colour = input<PresenceColour>('sky');
 
   protected readonly text = computed(() => TEXT[this.colour()]);
-  protected readonly fill = computed(() => FILL[this.colour()]);
 }

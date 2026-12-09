@@ -46,6 +46,7 @@ export * from './components/popover-panel.component';
 export * from './components/presence-dots.component';
 export * from './components/presence-flag.component';
 export * from './components/presence-layer.component';
+export * from './components/presence-tag.component';
 export * from './components/rail.component';
 export * from './components/rating.component';
 export * from './components/readout.component';
