@@ -38,6 +38,12 @@ export const PERSONAL_COLOURS: Record<IdentityAccent, { fill: string; swatch: st
   hot: { fill: 'var(--color-hot)', swatch: 'bg-hot' },
 };
 
+export const PRESENCE_FRAMES: Record<PresenceColour, string> = {
+  sky: 'border-presence-sky',
+  blush: 'border-presence-blush',
+  jade: 'border-presence-jade',
+};
+
 /** The smallest box each step of the type scale is the initial of; below them all, the label step. */
 const TYPE: readonly (readonly [number, string])[] = [
   [84, 'text-hero'],

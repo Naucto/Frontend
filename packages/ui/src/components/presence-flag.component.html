@@ -8,8 +8,4 @@
   [class]="text()">
   <path fill="currentColor" d="M0 0h2v1h2v1h2v1h2v1H6v1H5v1H4v1H3v1H2v1H1V2H0z" />
 </svg>
-<span
-  class="mt-[18px] -ml-[3px] inline-block px-[6px] py-[4px] text-label leading-none tracking-button whitespace-nowrap text-on-accent uppercase"
-  [class]="fill()">
-  {{ name() }}
-</span>
+<nc-presence-tag class="mt-[18px] -ml-[3px]" [name]="name()" [colour]="colour()" />
