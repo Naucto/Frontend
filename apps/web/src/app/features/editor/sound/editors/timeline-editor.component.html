@@ -276,7 +276,7 @@
               [ariaLabel]="t('editor.sound.sfxVoices')"
               [value]="song().sfxVoices"
               [min]="0"
-              [max]="VOICES - tracks().length"
+              [max]="maxSfxVoices(tracks())"
               (requested)="setSfxVoices($event)" />
           </div>
           <div class="flex h-[48px] items-center pr-1 pl-[30px]">

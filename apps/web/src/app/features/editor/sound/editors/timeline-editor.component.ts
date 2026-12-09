@@ -14,6 +14,7 @@ import { TranslocoDirective } from '@jsverse/transloco';
 import {
   addTrack,
   defaultSong,
+  maxSfxVoices,
   notesAtOnce,
   type Pattern,
   patternBars,
@@ -24,7 +25,6 @@ import {
   songEnd,
   songLoopEnd,
   voicePlan,
-  VOICES,
 } from '@naucto/engine';
 import {
   ButtonDirective,
@@ -196,15 +196,11 @@ export class TimelineEditorComponent {
     const plan = this.plan();
     return plan.needs.map((need, i) => (plan.tracks[i]?.length ?? 0) < need);
   });
-  protected readonly VOICES = VOICES;
+  protected readonly maxSfxVoices = maxSfxVoices;
   protected readonly canAddTrack = computed(() => addTrack(this.song()) !== this.song());
-  /** The music as this person hears it: without the tracks they silenced, or only those they singled out. */
-  private readonly audible = computed<Song>(() => {
-    const song = this.song();
-    return this.store.mutedTracks().length || this.store.soloTracks().length
-      ? { ...song, blocks: song.blocks.filter((block) => !this.silenced(block.track)) }
-      : song;
-  });
+  private readonly silencedTracks = computed(() =>
+    this.tracks().flatMap((_, i) => (this.silenced(i) ? [i] : [])),
+  );
   protected readonly patterns = computed(() =>
     [...this.library.patterns().values()].sort((a, b) => a.slot - b.slot),
   );
@@ -327,7 +323,7 @@ export class TimelineEditorComponent {
           shift = { x: gesture.x - gesture.startX, y: gesture.y - gesture.startY };
         } else {
           start += gesture.delta;
-          track = Math.max(0, Math.min(this.tracks().length - 1, track + gesture.rows));
+          track += gesture.rows;
         }
       }
       if (gesture?.kind === 'grow' && gesture.id === block.id) {
@@ -355,6 +351,16 @@ export class TimelineEditorComponent {
   });
 
   constructor() {
+    let trackCount = this.tracks().length;
+    effect(() => {
+      const next = this.tracks().length;
+      if (next < trackCount) {
+        untracked(() => {
+          this.store.clearTrackMarks();
+        });
+      }
+      trackCount = next;
+    });
     effect(() => {
       const items = this.store.selectedBlocks();
       const scope = String(this.store.songSlot());
@@ -363,9 +369,10 @@ export class TimelineEditorComponent {
       });
     });
     effect(() => {
-      const song = this.audible();
+      const song = this.song();
+      const silenced = this.silencedTracks();
       untracked(() => {
-        this.deck.refreshSong(song);
+        this.deck.refreshSong(song, silenced);
       });
     });
     effect((onCleanup) => {
@@ -426,7 +433,7 @@ export class TimelineEditorComponent {
   }
 
   protected play(): void {
-    void this.deck.playSong(this.audible(), this.song().loop, this.end());
+    void this.deck.playSong(this.song(), this.song().loop, this.end(), this.silencedTracks());
   }
 
   // ---- tracks ---------------------------------------------------------------
@@ -454,7 +461,6 @@ export class TimelineEditorComponent {
       },
       this.deck.transloco.translate('editor.sound.toast.trackRemoved', { name }),
     );
-    this.store.clearTrackMarks();
     this.store.selectBlocks([]);
   }
 

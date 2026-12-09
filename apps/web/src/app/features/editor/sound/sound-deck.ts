@@ -187,7 +187,12 @@ export class SoundDeck {
     this.tick();
   }
 
-  async playSong(song: Song, loop: boolean, end: number): Promise<void> {
+  async playSong(
+    song: Song,
+    loop: boolean,
+    end: number,
+    silenced: readonly number[],
+  ): Promise<void> {
     if (!song.blocks.length) {
       return;
     }
@@ -198,8 +203,8 @@ export class SoundDeck {
       return;
     }
     this.sheet = null;
-    this.songSent = JSON.stringify(song);
-    this.engine.previewSong(song, loop, head < end ? head : 0);
+    this.songSent = JSON.stringify([song, silenced]);
+    this.engine.previewSong(song, loop, head < end ? head : 0, silenced);
     this.playing.set('timeline');
     this.tick();
   }
@@ -212,13 +217,13 @@ export class SoundDeck {
     this.engine.updatePreview(sheet);
   }
 
-  refreshSong(song: Song): void {
-    const sent = JSON.stringify(song);
+  refreshSong(song: Song, silenced: readonly number[]): void {
+    const sent = JSON.stringify([song, silenced]);
     if (this.playing() !== 'timeline' || !song.blocks.length || sent === this.songSent) {
       return;
     }
     this.songSent = sent;
-    this.engine.previewSong(song, song.loop, this.heads.timeline());
+    this.engine.previewSong(song, song.loop, this.heads.timeline(), silenced);
   }
 
   setLoop(source: SoundSource, loop: boolean): void {

@@ -213,7 +213,17 @@ export class TimelineGestures {
         const out =
           !!rect &&
           (event.clientY < rect.top - LEAVE_LANE || event.clientY > rect.bottom + LEAVE_LANE);
-        const rows = this.trackAt(event.clientY) - this.trackAt(gesture.startY);
+        const tracks = this.host
+          .song()
+          .blocks.filter((block) => gesture.ids.has(block.id))
+          .map((block) => block.track);
+        const rows = Math.min(
+          Math.max(
+            this.trackAt(event.clientY) - this.trackAt(gesture.startY),
+            -Math.min(...tracks),
+          ),
+          this.host.song().tracks.length - 1 - Math.max(...tracks),
+        );
         this.gesture.set({ ...gesture, x: event.clientX, y: event.clientY, delta, rows, out });
         return;
       }
