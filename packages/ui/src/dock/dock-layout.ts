@@ -270,6 +270,36 @@ export function resize(layout: DockLayout, splitId: string, ratio: number): Dock
   return { ...layout, root: replaceNode(layout.root, splitId, { ...split, ratio: clamped }) };
 }
 
+/** Moves a split as near to `ratio` as it goes while every zone keeps its minimum size. */
+export function resizeWithin(
+  layout: DockLayout,
+  splitId: string,
+  ratio: number,
+  rect: DockRect,
+  min: { width: number; height: number },
+): DockLayout {
+  const wanted = resize(layout, splitId, ratio);
+  const split = findNode(layout.root, splitId);
+  if (fits(wanted, rect, min)) {
+    return wanted;
+  }
+  if (split?.kind !== 'split' || !fits(layout, rect, min)) {
+    return layout;
+  }
+  let good = split.ratio;
+  let bad = ratio;
+  for (let i = 0; i < 16; i++) {
+    const middle = (good + bad) / 2;
+    if (fits(resize(layout, splitId, middle), rect, min)) {
+      good = middle;
+    } else {
+      bad = middle;
+    }
+  }
+
+  return resize(layout, splitId, good);
+}
+
 /** Whether every zone of the layout keeps its minimum size inside `rect`. */
 export function fits(
   layout: DockLayout,

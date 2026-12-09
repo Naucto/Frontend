@@ -42,7 +42,7 @@ import {
   leaves,
   moveFloat,
   popOut,
-  resize,
+  resizeWithin,
   visibleCount,
 } from './dock-layout';
 
@@ -631,19 +631,22 @@ export class DockWorkspaceComponent {
           : (event.clientY - drag.area.y) / drag.area.height;
         const kept = Math.max(least, Math.min(1 - least, ratio));
         const box = { x: 0, y: 0, ...this.box() };
-        this.layout.update((layout) => {
-          const next = resize(layout, drag.splitId, kept);
-
-          return fits(next, box, DOCK_MIN) ? next : layout;
-        });
+        this.layout.update((layout) => resizeWithin(layout, drag.splitId, kept, box, DOCK_MIN));
         return;
       }
       case 'size': {
-        const rect = this.clamp({
+        const { width, height } = this.box();
+        const rect = {
           ...drag.from,
-          width: drag.from.width + event.clientX - drag.startX,
-          height: drag.from.height + event.clientY - drag.startY,
-        });
+          width: Math.max(
+            FLOAT_MIN.width,
+            Math.min(drag.from.width + event.clientX - drag.startX, width - drag.from.x),
+          ),
+          height: Math.max(
+            FLOAT_MIN.height,
+            Math.min(drag.from.height + event.clientY - drag.startY, height - drag.from.y),
+          ),
+        };
         this.layout.update((layout) => moveFloat(layout, drag.window, rect));
         return;
       }

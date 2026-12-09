@@ -1,12 +1,4 @@
-import {
-  afterEveryRender,
-  computed,
-  DestroyRef,
-  Directive,
-  ElementRef,
-  inject,
-  signal,
-} from '@angular/core';
+import { computed, DestroyRef, Directive, ElementRef, inject, signal } from '@angular/core';
 
 @Directive({
   selector: '[ncScrollStrip]',
@@ -21,20 +13,28 @@ export class ScrollStripDirective {
   readonly canScrollOn = computed(() => this.scrolled() < this.overflow() - 1);
 
   constructor() {
-    afterEveryRender({
-      read: () => {
-        this.measure();
-      },
-    });
     if (typeof ResizeObserver === 'undefined') {
       return;
     }
-    const watch = new ResizeObserver(() => {
+    const box = this.host.nativeElement;
+    const sizes = new ResizeObserver(() => {
       this.measure();
     });
-    watch.observe(this.host.nativeElement);
+    const watchItems = (): void => {
+      for (const item of box.children) {
+        sizes.observe(item);
+      }
+    };
+    const items = new MutationObserver(() => {
+      watchItems();
+      this.measure();
+    });
+    sizes.observe(box);
+    watchItems();
+    items.observe(box, { childList: true });
     inject(DestroyRef).onDestroy(() => {
-      watch.disconnect();
+      sizes.disconnect();
+      items.disconnect();
     });
   }
 

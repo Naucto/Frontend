@@ -11,6 +11,7 @@ import {
   leaves,
   popOut,
   resize,
+  resizeWithin,
   visibleCount,
 } from './dock-layout';
 
@@ -120,6 +121,18 @@ describe('dock layout', () => {
     const id = rootId(split);
     const resized = resize(split, id, 0.99);
     expect(resized.root?.kind === 'split' ? resized.root.ratio : null).toBe(0.9);
+  });
+
+  it('stops a split at the least a zone needs, however far it is pushed', () => {
+    let layout = baseLayout(ORDER);
+    layout = dock(layout, 'b', rootId(layout), 'right');
+    layout = dock(layout, 'c', leafOf(layout, 'b')?.id ?? null, 'right');
+    const area = { x: 0, y: 0, width: 1500, height: 600 };
+    const min = { width: 360, height: 280 };
+    const moved = resizeWithin(layout, rootId(layout), 0.9, area, min);
+    const ratio = moved.root?.kind === 'split' ? moved.root.ratio : 0;
+    expect(fits(moved, area, min)).toBe(true);
+    expect(ratio).toBeCloseTo(1 - 720 / 1500, 3);
   });
 
   it('says when a leaf would be smaller than the least a window needs', () => {
