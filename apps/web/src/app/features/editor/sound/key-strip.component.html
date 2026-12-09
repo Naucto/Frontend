@@ -13,12 +13,12 @@
       [style.left.px]="key.left"
       [style.width.px]="key.black ? blackW() : whiteW()"
       [attr.aria-label]="key.name"
-      [attr.aria-pressed]="held() === key.pitch"
+      [attr.aria-pressed]="press.held() === key.pitch"
       [attr.data-pitch]="key.pitch"
-      (pointerdown)="onDown($event, key.pitch)">
+      (pointerdown)="press.down($event, key.pitch)">
       <span
         class="pointer-events-none absolute inset-0"
-        [class]="held() === key.pitch ? 'bg-gold/45' : 'group-hover:bg-gold/20'"></span>
+        [class]="press.held() === key.pitch ? 'bg-gold/45' : 'group-hover:bg-gold/20'"></span>
       @if (key.octave) {
         <span class="absolute bottom-[4px] left-[3px] font-mono text-micro text-key-sharp">
           {{ key.name }}

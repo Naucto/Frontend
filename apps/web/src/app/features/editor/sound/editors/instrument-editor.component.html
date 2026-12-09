@@ -32,26 +32,7 @@
           class="h-(--nc-h-sm) w-[88px] shrink-0 border-3 border-line"
           [peaks]="deck.peaks"
           [label]="t('editor.sound.liveOut')" />
-        <button
-          ncButton
-          variant="ghost"
-          iconOnly
-          [attr.aria-label]="t('editor.undo')"
-          [ncTooltip]="t('editor.undo')"
-          [disabled]="!deck.undo.canUndo()"
-          (click)="deck.undo.manager.undo()">
-          <nc-icon name="undo" />
-        </button>
-        <button
-          ncButton
-          variant="ghost"
-          iconOnly
-          [attr.aria-label]="t('editor.redo')"
-          [ncTooltip]="t('editor.redo')"
-          [disabled]="!deck.undo.canRedo()"
-          (click)="deck.undo.manager.redo()">
-          <nc-icon name="redo" />
-        </button>
+        <nc-sound-undo />
         <nc-sound-help editor="instruments" />
       </header>
       <div class="min-h-0 flex-1 overflow-y-auto">

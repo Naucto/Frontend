@@ -27,7 +27,7 @@ import {
   LooksOnlyDirective,
   MarkComponent,
   NumberFieldComponent,
-  type PresenceColour,
+  PRESENCE_FRAMES,
   PresenceDotsComponent,
   PresenceLayerComponent,
   type PresenceMark,
@@ -40,6 +40,7 @@ import {
 import { MetronomeButtonComponent } from '../controls/metronome-button.component';
 import { SoundHelpComponent } from '../controls/sound-help.component';
 import { type PickerItem, SoundPickerComponent } from '../controls/sound-picker.component';
+import { SoundUndoComponent } from '../controls/sound-undo.component';
 import { SoundZoomComponent } from '../controls/sound-zoom.component';
 import { OscilloscopeComponent } from '../oscilloscope.component';
 import { BAR_DIVISIONS, MAX_BAR_ZOOM, MIN_BAR_ZOOM } from '../sound.store';
@@ -55,12 +56,6 @@ const MIN_BARS = 16;
 const SPARE_BARS = 8;
 const HEAD_W = 96;
 const SURFACE = 'sound:timeline';
-const PEER_OUTLINE: Record<PresenceColour, string> = {
-  sky: 'border-presence-sky',
-  blush: 'border-presence-blush',
-  jade: 'border-presence-jade',
-};
-
 interface Mini {
   viewBox: string;
   path: string;
@@ -81,6 +76,7 @@ interface Mini {
     PresenceLayerComponent,
     SoundPeersComponent,
     SoundHelpComponent,
+    SoundUndoComponent,
     MetronomeButtonComponent,
     SoundPickerComponent,
     SoundZoomComponent,
@@ -233,7 +229,7 @@ export class TimelineEditorComponent {
         continue;
       }
       for (const id of selection.items) {
-        out.set(id, PEER_OUTLINE[collaborator.colour]);
+        out.set(id, PRESENCE_FRAMES[collaborator.colour]);
       }
     }
     return out;
@@ -286,7 +282,7 @@ export class TimelineEditorComponent {
         if (leaving) {
           shift = { x: gesture.x - gesture.startX, y: gesture.y - gesture.startY };
         } else {
-          start = Math.max(0, start + gesture.delta);
+          start += gesture.delta;
         }
       }
       if (gesture?.kind === 'grow' && gesture.id === block.id) {
@@ -387,9 +383,7 @@ export class TimelineEditorComponent {
   // ---- songs ----------------------------------------------------------------
 
   protected selectSong(slot: number): void {
-    if (this.playing()) {
-      this.deck.stop('timeline');
-    }
+    this.deck.stop('timeline');
     this.head.set(0);
     this.store.selectSong(slot);
   }

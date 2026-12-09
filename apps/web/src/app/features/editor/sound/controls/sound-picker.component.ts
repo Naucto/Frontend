@@ -12,6 +12,7 @@ import {
 import { TranslocoDirective } from '@jsverse/transloco';
 import {
   ButtonDirective,
+  InputDirective,
   LooksOnlyDirective,
   MarkComponent,
   OptionDirective,
@@ -39,6 +40,7 @@ export interface PickerItem {
   imports: [
     TranslocoDirective,
     ButtonDirective,
+    InputDirective,
     LooksOnlyDirective,
     MarkComponent,
     OptionDirective,

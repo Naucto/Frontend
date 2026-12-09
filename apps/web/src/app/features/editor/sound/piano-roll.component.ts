@@ -25,7 +25,7 @@ import { ThemeService } from '../../../core/theme/theme.service';
 import { cssVar } from '../../../shared/pixel/pixel-tools';
 import { EditorModeService } from '../state/editor-mode.service';
 import { type Collaborator } from '../work-session/session-presence.service';
-import { KEY_W, PITCH_MAX, PITCH_MIN, ROW_H, RULER_H } from './piano-geometry';
+import { isBlack, KEY_W, PITCH_MAX, PITCH_MIN, ROW_H, RULER_H } from './piano-geometry';
 import { PianoKeysComponent } from './piano-keys.component';
 
 export { KEY_W, PITCH_MAX, PITCH_MIN, ROW_H, RULER_H };
@@ -39,7 +39,6 @@ const END_GRAB = 10;
  * what a grid is for.
  */
 const MIN_GRID_PX = 6;
-const BLACK = new Set([1, 3, 6, 8, 10]);
 
 interface Drag {
   mode: 'create' | 'move' | 'resize-end' | 'resize-start';
@@ -556,7 +555,7 @@ export class PianoRollComponent {
     for (let row = 0; row < rows; row++) {
       const pitch = PITCH_MAX - row;
       const y = RULER_H + row * ROW_H;
-      if (BLACK.has(pitch % 12)) {
+      if (isBlack(pitch)) {
         ctx.fillStyle = cssVar(el, '--nc-inset');
         ctx.fillRect(0, y, width, ROW_H);
       }

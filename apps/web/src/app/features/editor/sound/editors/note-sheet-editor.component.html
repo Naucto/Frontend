@@ -84,26 +84,7 @@
         [min]="MIN_ZOOM"
         [max]="MAX_ZOOM"
         (changed)="setZoom($event)" />
-      <button
-        ncButton
-        variant="ghost"
-        iconOnly
-        [attr.aria-label]="t('editor.undo')"
-        [ncTooltip]="t('editor.undo')"
-        [disabled]="!deck.undo.canUndo()"
-        (click)="deck.undo.manager.undo()">
-        <nc-icon name="undo" />
-      </button>
-      <button
-        ncButton
-        variant="ghost"
-        iconOnly
-        [attr.aria-label]="t('editor.redo')"
-        [ncTooltip]="t('editor.redo')"
-        [disabled]="!deck.undo.canRedo()"
-        (click)="deck.undo.manager.redo()">
-        <nc-icon name="redo" />
-      </button>
+      <nc-sound-undo />
       <nc-sound-help [editor]="source()" />
     </div>
     <div class="relative flex min-h-0 flex-1 flex-col">

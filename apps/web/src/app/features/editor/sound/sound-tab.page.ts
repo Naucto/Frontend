@@ -82,6 +82,8 @@ export default class SoundTabPage {
       popOut: (title) => text('popOut', title),
       dock: (title) => text('dock', title),
       addTab: text('addTab'),
+      earlier: text('earlier'),
+      later: text('later'),
       resize: text('resize'),
       fallback: text('fallback'),
       reset: text('reset'),

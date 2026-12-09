@@ -26,6 +26,7 @@ import {
 
 import { MetronomeButtonComponent } from '../controls/metronome-button.component';
 import { SoundHelpComponent } from '../controls/sound-help.component';
+import { SoundUndoComponent } from '../controls/sound-undo.component';
 import { SoundZoomComponent } from '../controls/sound-zoom.component';
 import { InstrumentListComponent } from '../instrument-list.component';
 import { OscilloscopeComponent } from '../oscilloscope.component';
@@ -55,6 +56,7 @@ export const BPM_MAX = 240;
     VoicesLaneComponent,
     SoundPeersComponent,
     SoundHelpComponent,
+    SoundUndoComponent,
     MetronomeButtonComponent,
     SoundZoomComponent,
     LooksOnlyDirective,

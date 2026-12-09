@@ -169,26 +169,7 @@
         [min]="MIN_BAR_ZOOM"
         [max]="MAX_BAR_ZOOM"
         (changed)="store.setBarZoom($event)" />
-      <button
-        ncButton
-        variant="ghost"
-        iconOnly
-        [attr.aria-label]="t('editor.undo')"
-        [ncTooltip]="t('editor.undo')"
-        [disabled]="!deck.undo.canUndo()"
-        (click)="deck.undo.manager.undo()">
-        <nc-icon name="undo" />
-      </button>
-      <button
-        ncButton
-        variant="ghost"
-        iconOnly
-        [attr.aria-label]="t('editor.redo')"
-        [ncTooltip]="t('editor.redo')"
-        [disabled]="!deck.undo.canRedo()"
-        (click)="deck.undo.manager.redo()">
-        <nc-icon name="redo" />
-      </button>
+      <nc-sound-undo />
       <nc-sound-help editor="timeline" />
     </div>
     <div

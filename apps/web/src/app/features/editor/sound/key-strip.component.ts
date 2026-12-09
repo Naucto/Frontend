@@ -6,16 +6,15 @@ import {
   ElementRef,
   inject,
   input,
-  output,
   signal,
 } from '@angular/core';
 import { midiToNoteName } from '@naucto/engine';
 
-import { PITCH_MAX, PITCH_MIN } from './piano-geometry';
+import { KeyPressDirective } from './key-press.directive';
+import { isBlack, PITCH_MAX, PITCH_MIN } from './piano-geometry';
 
 const MIN_WHITE_W = 16;
 const BLACK_SHARE = 0.62;
-const BLACK = new Set([1, 3, 6, 8, 10]);
 
 interface StripKey {
   pitch: number;
@@ -28,29 +27,22 @@ interface StripKey {
 @Component({
   selector: 'nc-key-strip',
   templateUrl: './key-strip.component.html',
-  host: {
-    class: 'block overflow-x-auto overflow-y-hidden touch-none select-none',
-    '(pointermove)': 'onMove($event)',
-    '(pointerup)': 'onUp()',
-    '(pointercancel)': 'onUp()',
-    '(lostpointercapture)': 'onUp()',
-  },
+  host: { class: 'block overflow-x-auto overflow-y-hidden touch-none select-none' },
+  hostDirectives: [{ directive: KeyPressDirective, outputs: ['pressed', 'released'] }],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class KeyStripComponent {
   readonly from = input(PITCH_MIN);
   readonly to = input(PITCH_MAX);
   readonly label = input.required<string>();
-  readonly pressed = output<number>();
-  readonly released = output();
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  protected readonly held = signal<number | null>(null);
+  protected readonly press = inject(KeyPressDirective);
   private readonly boxWidth = signal(0);
   private readonly whiteCount = computed(() => {
     let count = 0;
     for (let pitch = this.from(); pitch <= this.to(); pitch++) {
-      if (!BLACK.has(pitch % 12)) {
+      if (!isBlack(pitch)) {
         count += 1;
       }
     }
@@ -77,7 +69,7 @@ export class KeyStripComponent {
     const sharp = this.blackW();
     let whites = 0;
     for (let pitch = this.from(); pitch <= this.to(); pitch++) {
-      const black = BLACK.has(pitch % 12);
+      const black = isBlack(pitch);
       out.push({
         pitch,
         name: midiToNoteName(pitch),
@@ -93,37 +85,4 @@ export class KeyStripComponent {
   });
 
   protected readonly width = computed(() => this.whiteCount() * this.whiteW());
-
-  protected onDown(event: PointerEvent, pitch: number): void {
-    if (event.button !== 0) {
-      return;
-    }
-    this.host.nativeElement.setPointerCapture(event.pointerId);
-    this.held.set(pitch);
-    this.pressed.emit(pitch);
-  }
-
-  protected onMove(event: PointerEvent): void {
-    if (this.held() === null) {
-      return;
-    }
-    const under = document
-      .elementsFromPoint(event.clientX, event.clientY)
-      .find((element) => element instanceof HTMLElement && element.dataset.pitch !== undefined);
-    const pitch = under instanceof HTMLElement ? Number(under.dataset.pitch) : null;
-    if (pitch === null || pitch === this.held()) {
-      return;
-    }
-    this.released.emit();
-    this.held.set(pitch);
-    this.pressed.emit(pitch);
-  }
-
-  protected onUp(): void {
-    if (this.held() === null) {
-      return;
-    }
-    this.held.set(null);
-    this.released.emit();
-  }
 }
