@@ -10,7 +10,7 @@ import { PERSONAL_COLOURS, type PresenceColour } from './avatar.component';
   `,
   host: {
     class:
-      'inline-flex gap-[6px] px-[6px] py-[4px] text-label leading-none tracking-button whitespace-nowrap text-on-accent uppercase',
+      'inline-flex gap-[6px] px-[6px] py-[4px] text-label leading-none tracking-button text-on-accent uppercase',
     '[class]': 'fill()',
   },
   changeDetection: ChangeDetectionStrategy.OnPush,
