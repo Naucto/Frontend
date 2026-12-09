@@ -2,7 +2,9 @@ import { computed, type Signal } from '@angular/core';
 import {
   blockBars,
   blockIds,
+  type CopiedBlock,
   duplicateBlocks,
+  pasteBlocks,
   type Pattern,
   patternBars,
   placeBlocks,
@@ -12,12 +14,6 @@ import {
 } from '@naucto/engine';
 
 import type { SoundDeck } from '../sound-deck';
-
-interface Copied {
-  pattern: string;
-  offset: number;
-  repeat: number;
-}
 
 /** What the keyboard needs from the Timeline beyond the blocks themselves. */
 export interface TimelineKeyHost {
@@ -34,7 +30,7 @@ export class TimelineEdits {
   private readonly store: SoundDeck['store'];
   private readonly library: SoundDeck['library'];
   private readonly head: SoundDeck['heads']['timeline'];
-  private clipboard: Copied[] = [];
+  private clipboard: CopiedBlock[] = [];
 
   readonly selected: Signal<Set<string>>;
 
@@ -66,7 +62,13 @@ export class TimelineEdits {
     return Math.floor(bars * div + 1e-6) / div;
   }
 
-  insert(patternId: string, at: number, moveHead: boolean): void {
+  /** The track the keys write on: the one of the first block chosen, else the first. */
+  private readonly track = computed(() => {
+    const first = this.song().blocks.find((block) => this.selected().has(block.id));
+    return first?.track ?? 0;
+  });
+
+  insert(patternId: string, at: number, moveHead: boolean, track = this.track()): void {
     const pattern = this.library.patterns().get(patternId);
     if (!pattern) {
       return;
@@ -76,6 +78,7 @@ export class TimelineEdits {
       pattern: patternId,
       start: Math.max(0, at),
       repeat: 1,
+      track,
     };
     this.write((song) => placeBlocks(song, [block], this.library.patterns()));
     this.store.selectBlocks([block.id]);
@@ -117,27 +120,31 @@ export class TimelineEdits {
       pattern: block.pattern,
       offset: block.start - first,
       repeat: block.repeat,
+      track: block.track,
     }));
   }
 
   private paste(): void {
     const patterns = this.library.patterns();
     const at = this.snapDown(this.head());
-    const nextId = blockIds(this.song());
-    const made: SongBlock[] = this.clipboard
-      .filter((item) => patterns.has(item.pattern))
-      .map((item) => ({
-        id: nextId(),
-        pattern: item.pattern,
-        start: at + item.offset,
-        repeat: item.repeat,
-      }));
-    if (!made.length) {
+    let created: SongBlock[] = [];
+    let leftOut = 0;
+    this.write((song) => {
+      const out = pasteBlocks(song, this.clipboard, at, patterns, blockIds(song));
+      created = out.created;
+      leftOut = out.leftOut;
+      return out.song;
+    });
+    if (leftOut > 0) {
+      this.deck.notify(
+        this.deck.transloco.translate('editor.sound.toast.blocksLeftOut', { n: leftOut }),
+      );
+    }
+    if (!created.length) {
       return;
     }
-    this.write((song) => placeBlocks(song, made, patterns));
-    this.store.selectBlocks(made.map((block) => block.id));
-    this.head.set(Math.max(...made.map((block) => block.start + blockBars(block, patterns))));
+    this.store.selectBlocks(created.map((block) => block.id));
+    this.head.set(Math.max(...created.map((block) => block.start + blockBars(block, patterns))));
   }
 
   onKey(event: KeyboardEvent, host: TimelineKeyHost): void {
