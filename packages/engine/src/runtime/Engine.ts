@@ -191,6 +191,8 @@ export class Engine {
         mapCount: () => this.opts.game.maps.length,
         mapWidth: (i) => this.opts.game.maps[i]?.width ?? 0,
         mapHeight: (i) => this.opts.game.maps[i]?.height ?? 0,
+        sheetBases: (name) =>
+          this.opts.game.sheets.filter((sheet) => sheet.name === name).map((sheet) => sheet.base),
         getFlag: (i) => this.opts.game.flagOf(i),
         getFlagBit: (index, bit) => this.opts.game.flagBitOf(index, bit),
         getTile: (x, y, i) => {

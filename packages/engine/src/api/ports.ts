@@ -165,6 +165,8 @@ export interface GameData {
   /** A map's own size, in tiles; maps in one game may differ. */
   mapWidth(map: number): number;
   mapHeight(map: number): number;
+  /** The first sprite of every sheet that goes by this name. */
+  sheetBases(name: string): number[];
   getFlag(index: number): number;
   getFlagBit(index: number, bit: number): boolean;
   getTile(x: number, y: number, map: number): number;

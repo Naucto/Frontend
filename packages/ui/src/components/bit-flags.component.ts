@@ -41,6 +41,8 @@ const BIT = `${CELL} h-[34px] font-mono text-label text-ink-4`;
 })
 export class BitFlagsComponent {
   readonly value = model(0);
+  /** What the byte was, where diff mode marks the bits that changed. */
+  readonly was = input<number | null>(null);
   readonly label = input('Flags');
   readonly disabled = input(false, { transform: booleanAttribute });
   protected readonly closed = closedBy(() => this.disabled());
@@ -56,6 +58,15 @@ export class BitFlagsComponent {
     const fill = this.accents() ? SET[FLAG_ACCENTS[bit] ?? 'jade'] : CELL_ON.primary;
     return `${BIT} ${this.fill() ? 'min-w-0 flex-1' : 'w-[28px] flex-none'} ${fill} ${joined(first, last)}`;
   }
+  /** How a bit changed: turned on, turned off, or not. */
+  protected turned(bit: number): 'on' | 'off' | null {
+    const was = this.was();
+    if (was === null || ((was ^ this.value()) & (1 << bit)) === 0) {
+      return null;
+    }
+    return this.isSet(bit) ? 'on' : 'off';
+  }
+
   protected isSet(bit: number): boolean {
     return (this.value() & (1 << bit)) !== 0;
   }

@@ -1,0 +1,47 @@
+<ng-container *transloco="let t">
+  @for (area of areas(); track area.item.key) {
+    @if (area.decision === 'pending') {
+      @for (tile of area.tiles; track $index) {
+        <span
+          class="absolute"
+          [class]="tileLook[tile.look]"
+          [style.left.px]="tile.x * tilePx()"
+          [style.top.px]="tile.y * tilePx()"
+          [style.width.px]="tilePx()"
+          [style.height.px]="tilePx()"></span>
+      }
+    }
+    <button
+      type="button"
+      class="pointer-events-auto absolute cursor-pointer outline-offset-0 hover:bg-ink/10"
+      [class]="
+        area.selected
+          ? 'outline-3 outline-orange outline-solid'
+          : area.decision === 'pending'
+            ? 'outline-3 outline-orange outline-dashed'
+            : ''
+      "
+      [style.left.px]="area.item.bounds.x * tilePx() - 3"
+      [style.top.px]="area.item.bounds.y * tilePx() - 3"
+      [style.width.px]="area.item.bounds.w * tilePx() + 6"
+      [style.height.px]="area.item.bounds.h * tilePx() + 6"
+      [attr.aria-label]="
+        t('editor.diff.item.area', { x: area.item.bounds.x, y: area.item.bounds.y })
+      "
+      (click)="select(area, $event)"></button>
+  }
+  @if (selected(); as area) {
+    <!-- Above the area, or under its top edge where there is no room above. -->
+    <div
+      class="pointer-events-auto absolute flex items-center gap-1 flat-sm bevel-fill-panel p-[4px] pr-1 whitespace-nowrap"
+      [class.-translate-y-full]="area.item.bounds.y * tilePx() >= 48"
+      [class.-mt-1]="area.item.bounds.y * tilePx() >= 48"
+      [style.left.px]="area.item.bounds.x * tilePx() - 3"
+      [style.top.px]="area.item.bounds.y * tilePx() - 3">
+      <nc-diff-change [items]="[area.item]" />
+      <span class="font-mono text-micro text-ink-3">
+        {{ t('editor.diff.tiles', { n: area.summary }) }}
+      </span>
+    </div>
+  }
+</ng-container>

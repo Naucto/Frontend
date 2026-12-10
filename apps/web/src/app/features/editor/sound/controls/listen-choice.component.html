@@ -1,0 +1,11 @@
+@if (diff.on()) {
+  <ng-container *transloco="let t">
+    <nc-segmented
+      ncLooksOnly
+      size="sm"
+      [label]="t('editor.diff.listen.label')"
+      [options]="options()"
+      [value]="value()"
+      (valueChange)="diff.listen.set($event ?? 'picks')" />
+  </ng-container>
+}
