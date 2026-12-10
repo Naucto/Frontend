@@ -126,7 +126,14 @@ export const TAB_LOOKS: Record<
  */
 @Component({
   selector: 'nc-tabs',
-  imports: [ChangeChipComponent, IconComponent, MarkComponent, CdkDrag, CdkDropList, ScrollStripDirective],
+  imports: [
+    ChangeChipComponent,
+    IconComponent,
+    MarkComponent,
+    CdkDrag,
+    CdkDropList,
+    ScrollStripDirective,
+  ],
   templateUrl: './tabs.component.html',
   // Positioned, so the chosen tab is drawn over the top edge of a frame pulled up under the rule.
   host: { class: 'relative block' },
