@@ -240,9 +240,10 @@ test('a clip is recorded from the running game, played back, and deleted', async
   await expect(preview).toHaveAttribute('src', '/clips/7.webm');
   await expect(preview).toHaveJSProperty('muted', true);
   await expect(preview).toHaveJSProperty('loop', true);
+  // The screen is 320 wide, and a clip holds two pixels for each of its own.
   await expect
     .poll(() => preview.evaluate((video: HTMLVideoElement) => video.videoWidth))
-    .toBe(320);
+    .toBe(640);
   await expect(block.getByText(/^\d+(\.\d+)? KB$/)).toBeVisible();
   await expect(sidebar(page).getByRole('status')).toHaveCount(0);
 

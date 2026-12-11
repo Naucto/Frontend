@@ -10,7 +10,7 @@ import type { HubGame } from './hub-game';
 import { gameOf, installLayoutStubs, pointer } from './testing';
 
 const ENTRIES: HeroEntry[] = [
-  { reason: 'Game of the week', game: gameOf(1) },
+  { reason: 'Your friends play', game: gameOf(1) },
   { reason: 'Continue', game: gameOf(2), mine: true },
   { reason: 'Trending', game: gameOf(3) },
   { reason: 'New and rising', game: gameOf(4) },
@@ -60,7 +60,7 @@ describe('HeroPileComponent', () => {
     expect(status()).toBe('1 of 4: Game 1, by maker1, 1k plays. What game 1 is.');
     expect(hero.querySelector('h2')?.getAttribute('aria-hidden')).toBe('true');
     expect(hero.querySelector('h2')?.textContent).toContain('Game 1');
-    expect(hero.textContent).toContain('Game of the week');
+    expect(hero.textContent).toContain('Your friends play');
   });
 
   it('offers the disk in front to play and the others to show, one tab stop among them', () => {

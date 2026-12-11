@@ -23,10 +23,23 @@ describe('HubResultsComponent', () => {
       vi.fn((request: Request) => {
         const url = new URL(request.url);
         asked.push(url);
+        // As the server does, the popular shelf names the period of a ranking it answers.
+        const ranking =
+          url.pathname === '/hub/shelves/popular' && !url.searchParams.has('sort')
+            ? { period: url.searchParams.get('period') ?? '30d' }
+            : {};
         const body = url.pathname.endsWith('/tags')
           ? { tags: [{ tag: 'arcade', count: 4 }] }
           : url.pathname.startsWith('/hub/shelves/')
-            ? { key: 'popular', kind: 'POPULAR', total: games.length, games, page: 1, limit: 24 }
+            ? {
+                key: 'popular',
+                kind: 'POPULAR',
+                total: games.length,
+                games,
+                page: 1,
+                limit: 24,
+                ...ranking,
+              }
             : { projects: games, total: games.length };
         return Promise.resolve(
           new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } }),
@@ -88,6 +101,39 @@ describe('HubResultsComponent', () => {
       fixture.detectChanges();
       expect(asked.at(-1)?.searchParams.get('sort')).toBe('popular');
     });
+  });
+
+  it('ranks the popular shelf over the period its answer names, until another is picked', async () => {
+    const radios = (): HTMLElement[] => [...host().querySelectorAll<HTMLElement>('[role="radio"]')];
+    await show({ shelf: 'popular' }, [gameOf(1)]);
+
+    expect(text(host().querySelector('h2'))).toBe('Popular');
+    expect(radios().map(text)).toEqual([
+      'This week',
+      'This month',
+      '3 months',
+      'This year',
+      'All time',
+      'Newest',
+    ]);
+    expect(asked[0]?.searchParams.has('period')).toBe(false);
+    expect(text(host().querySelector('[role="radio"][aria-checked="true"]'))).toBe('This month');
+
+    radios()[0]?.click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(asked.at(-1)?.searchParams.get('period')).toBe('7d');
+      expect(text(host().querySelector('[role="radio"][aria-checked="true"]'))).toBe('This week');
+    });
+    expect(asked.at(-1)?.searchParams.has('sort')).toBe(false);
+
+    radios()[4]?.click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(asked.at(-1)?.searchParams.get('sort')).toBe('popular');
+      expect(text(host().querySelector('[role="radio"][aria-checked="true"]'))).toBe('All time');
+    });
+    expect(asked.at(-1)?.searchParams.has('period')).toBe(false);
   });
 
   it('offers the most used tags and to make the game when nothing is found', async () => {
