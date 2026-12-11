@@ -44,13 +44,6 @@ const PERIODS = ['7d', '30d', '90d', '365d'] as const satisfies readonly HubPeri
 /** The shelf ranked over a period, which takes the place of its one own order. */
 const RANKED_SHELF = 'popular';
 
-/** What an order asks the server for. */
-function asked(order: Order | undefined): Pick<ResultsQuery, 'sort' | 'period'> {
-  if (order === undefined || order === 'own') {
-    return {};
-  }
-  return order === 'played' || order === 'newest' ? { sort: SORTS[order] } : { period: order };
-}
 const TAGS_SUGGESTED = 6;
 const COLLECTIONS_SHOWN = 12;
 
@@ -116,8 +109,7 @@ export class HubResultsComponent {
     computation: () => undefined,
   });
   protected readonly orders = computed(() => {
-    const ranked = this.ranked();
-    const values: readonly Order[] = ranked
+    const values: readonly Order[] = this.ranked()
       ? [...PERIODS, 'played', 'newest']
       : ['own', 'played', 'newest'];
     return values.map((value) => ({
@@ -125,17 +117,24 @@ export class HubResultsComponent {
       label: this.transloco.translate(
         value === 'own' && this.query().shelf
           ? 'hub.results.sort.shelf'
-          : value === 'played' && ranked
+          : value === 'played' && this.ranked()
             ? 'hub.results.sort.allTime'
             : `hub.results.sort.${value}`,
       ),
     }));
   });
 
-  protected readonly pages = injectHubResults(() => ({
-    ...this.query(),
-    ...asked(this.chosen()),
-  }));
+  protected readonly pages = injectHubResults(() => {
+    const order = this.chosen();
+    return {
+      ...this.query(),
+      ...(order === 'played' || order === 'newest'
+        ? { sort: SORTS[order] }
+        : order && order !== 'own'
+          ? { period: order }
+          : {}),
+    };
+  });
   /**
    * The order on screen: the one picked, else the view's own. The ranked shelf has a period for
    * its own, which its answer names.
