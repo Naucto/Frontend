@@ -218,7 +218,7 @@ export const GAMES: readonly HubGame[] = CATALOGUE.map(
 );
 
 export const HERO: readonly HeroEntry[] = [
-  'Game of the week',
+  'New and rising',
   'Continue',
   'Trending',
   'Because you played High Tide Plinko',

@@ -85,7 +85,7 @@ export const POPULAR = [
 export const FEED = {
   day: '2026-11-21',
   hero: [
-    { reason: 'GAME_OF_THE_WEEK', game: hubGame(1, 'Orbit Run') },
+    { reason: 'NEW_AND_RISING', game: hubGame(1, 'Orbit Run') },
     { reason: 'TRENDING', game: hubGame(2, 'Neon Drift') },
     {
       reason: 'BECAUSE_YOU_PLAYED',

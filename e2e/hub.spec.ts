@@ -15,7 +15,7 @@ test.describe('the hub', () => {
     const hero = page.locator('nc-hero-pile');
 
     await expect(hero.getByRole('status')).toContainText('1 of 4: Orbit Run');
-    await expect(hero.getByText('Game of the week')).toBeVisible();
+    await expect(hero.getByText('New and rising')).toBeVisible();
     await expect(hero.locator('h2')).toHaveText('Orbit Run');
 
     await hero.getByRole('tab', { name: 'Ferry Click' }).click();
