@@ -7,12 +7,12 @@ import {
   type AiWorkspaceReviewDto,
 } from '@naucto/api-client';
 import {
+  bytesToBase64,
   type ChangeItem,
   computeChanges,
   decide,
   type Decision,
   decisionOf,
-  decodeState,
   DIFF_EDITORS,
   type DiffEditor,
   type DiffKind,
@@ -21,11 +21,10 @@ import {
   type FileDiff,
   fileDiffs,
   type GridEntryChange,
-  isFromFutureSchema,
   keepLive,
   mergeAccepted,
   mergeWithDoubts,
-  migrateGame,
+  openState,
   type SoundChange,
   type SoundPart,
   type SpriteDoubt,
@@ -58,14 +57,6 @@ export type DiffMode = 'review' | 'compare';
 
 /** The assistant's pending changes, written through the MCP: a side as a version is one. */
 export const AI_REF = 'ai';
-
-const toBase64 = (bytes: Uint8Array): string => {
-  let binary = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  }
-  return btoa(binary);
-};
 
 /** What a review makes of the open document. */
 interface Merged {
@@ -176,7 +167,13 @@ export class DiffStore {
     this.tick();
     return ref === 'current' ? this.session.game : (this.loaded().get(ref) ?? null);
   };
-  readonly before = computed(() => (this.on() ? this.snapshot(this.from()) : null));
+  /**
+   * The open document is the same object after an edit, so each side reports a change at every
+   * tick: the changes are worked out again while a collaborator edits, and a decision stays on its
+   * change by key.
+   */
+  private readonly moved = { equal: (): boolean => false };
+  readonly before = computed(() => (this.on() ? this.snapshot(this.from()) : null), this.moved);
   /** What the assistant offers the open document, while that is what is reviewed. */
   private readonly proposal = computed<AiProposal | null>(() => {
     const save = this.aiSave();
@@ -185,8 +182,9 @@ export class DiffStore {
       ? proposeOnto(save, this.session.doc)
       : null;
   });
-  readonly after = computed(() =>
-    this.on() ? (this.proposal()?.game ?? this.snapshot(this.to())) : null,
+  readonly after = computed(
+    () => (this.on() ? (this.proposal()?.game ?? this.snapshot(this.to())) : null),
+    this.moved,
   );
 
   /** Every change, in rail order. Empty while either side is still loading. */
@@ -445,7 +443,7 @@ export class DiffStore {
     // Two game documents as they are kept: blobs the server never read.
     const [draft, base] = await Promise.all(
       (['draft', 'base'] as const).map(async (part) =>
-        toBase64(
+        bytesToBase64(
           new Uint8Array(
             await (
               unwrap(
@@ -462,13 +460,9 @@ export class DiffStore {
     if (this.destroyed || draft === undefined || base === undefined) {
       return;
     }
-    const doc = decodeState(draft);
-    if (isFromFutureSchema(doc)) {
-      throw new Error('The draft was made by a newer version of Naucto');
-    }
-    migrateGame(doc);
-    const game = new EditableGame(doc, () => false);
-    this.docs.set(AI_REF, doc);
+    // Looked at only: nothing in the assistant's draft is ever written from here.
+    const { game } = openState(draft, () => false);
+    this.docs.set(AI_REF, game.doc);
     this.loaded.update((held) => new Map(held).set(AI_REF, game));
     this.aiSave.set({ draft, base });
   }
