@@ -14,10 +14,8 @@
       {{ current().name }}
     </span>
     <nc-presence-dots [peers]="peersOf()(current().key)" />
-    @if (current().changes) {
-      <span
-        class="pixel-cut flex h-[15px] min-w-[18px] items-center justify-center bg-sky px-[3px] font-mono text-micro text-on-accent"
-        [textContent]="current().changes"></span>
+    @if (current().changes; as changes) {
+      <nc-count-badge [count]="changes" />
     }
     <nc-mark name="chevron-down" />
   </button>

@@ -15,6 +15,7 @@ import {
 } from '@angular/core';
 
 import { ButtonDirective } from '../components/button.directive';
+import { CountBadgeComponent } from '../components/count-badge.component';
 import { IconComponent } from '../components/icon.component';
 import { MarkComponent } from '../components/mark.component';
 import { NoticeComponent } from '../components/notice.component';
@@ -162,6 +163,7 @@ const COMPASS_ZONES: readonly DockZone[] = ['top', 'left', 'tab', 'right', 'bott
   imports: [
     NgTemplateOutlet,
     ButtonDirective,
+    CountBadgeComponent,
     IconComponent,
     MarkComponent,
     NoticeComponent,

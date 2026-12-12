@@ -653,7 +653,7 @@
     <div class="flex items-baseline gap-2">
       <h2 class="font-display text-display text-ink">Chips, keys &amp; data</h2>
       <span class="text-meta text-ink-3">
-        badge, tag, keycap, stat, avatar, cursor tag, bit flags, meter, LCD, readout
+        badge, tag, change, count, keycap, stat, avatar, cursor tag, bit flags, meter, LCD, readout
       </span>
     </div>
     <div class="flat-lg bevel-fill-panel grid gap-[22px] p-[22px]">
@@ -671,6 +671,14 @@
         <nc-chip tone="gold" [removable]="true">Removable</nc-chip>
         <nc-chip kind="tag">puzzle</nc-chip>
         <nc-chip kind="tag">two-player</nc-chip>
+        <span class="h-(--nc-h-xs) w-[3px] bg-line"></span>
+        <nc-change-chip kind="NEW" />
+        <nc-change-chip kind="EDIT" />
+        <nc-change-chip kind="DELETED" />
+        <nc-change-chip kind="EDIT" small />
+        <nc-change-chip kind="NEW" word />
+        <nc-count-badge [count]="3" />
+        <nc-count-badge [count]="12" />
         <span class="h-(--nc-h-xs) w-[3px] bg-line"></span>
         <nc-keycap>Arrows</nc-keycap>
         <nc-keycap>Z</nc-keycap>
