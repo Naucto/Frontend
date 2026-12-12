@@ -235,6 +235,25 @@ describe('a draft carried onto a newer save', () => {
     expect(textOf(game!, 'shop')).toBe('gfx.draw_sprite(320, 0, 0)');
   });
 
+  it('asks about a cell both painted with the same number of sheets they each added', () => {
+    const draft = (game: EditableGame): void => {
+      game.addSheet('theirs', 64, 64, 's1');
+      game.maps[0]?.setTile(0, 0, 256);
+    };
+    const latest = (game: EditableGame): void => {
+      game.addSheet('mine', 64, 64, 'u1');
+      game.maps[0]?.setTile(0, 0, 256);
+    };
+    const asked = merge(draft, latest);
+    expect(asked.conflicts).toEqual([`map:${FIRST_MAP_ID}`]);
+    expect(
+      merge(draft, latest, { [`map:${FIRST_MAP_ID}`]: 'latest' }).game?.maps[0]?.getTile(0, 0),
+    ).toBe(256);
+    expect(
+      merge(draft, latest, { [`map:${FIRST_MAP_ID}`]: 'draft' }).game?.maps[0]?.getTile(0, 0),
+    ).toBe(320);
+  });
+
   it('refuses sides that number their sprites differently', () => {
     const base = start((game) => {
       game.addSheet('second', 64, 64, 'second');

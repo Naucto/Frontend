@@ -4,7 +4,7 @@ import { EditableGame } from '../game/EditableGame';
 import { SPRITE_SIZE } from '../game/keys';
 import { heldShapes, type Renumbering, renumbering, rewriteSpriteNumbers } from '../game/renumber';
 import type { Instrument, Pattern, Sfx, Song } from '../sound/model';
-import { type ChangeItem, fileDiffs, type SoundChange } from './changes';
+import { type ChangeItem, codeChanges, fileDiffs, type SoundChange } from './changes';
 import { mergedRows } from './lines';
 import { applySoundEdits, isSoundEdit } from './sound-changes';
 
@@ -298,20 +298,22 @@ export function mergeWithDoubts(
   const game = new EditableGame(doc);
   try {
     const taken = items.filter((item) => accepted.has(item.key));
-    const hunksTaken = new Map<string, Set<number>>();
-    for (const item of taken) {
-      if (item.type === 'code-hunk') {
-        const held = hunksTaken.get(item.fileId) ?? new Set<number>();
-        held.add(item.index);
-        hunksTaken.set(item.fileId, held);
-      }
-    }
     const newFiles = new Set(
       taken.flatMap((item) =>
         item.type === 'code-file' && item.kind === 'NEW' ? [item.fileId] : [],
       ),
     );
+    // The hunks are found again in `current` as it is now, by key: one someone added meanwhile is
+    // not among those decided, and a decided one keeps its decision wherever it moved.
     const diffs = fileDiffs(game, proposed);
+    const hunksTaken = new Map<string, Set<number>>();
+    for (const item of codeChanges(game, proposed, diffs)) {
+      if (item.type === 'code-hunk' && accepted.has(item.key)) {
+        const held = hunksTaken.get(item.fileId) ?? new Set<number>();
+        held.add(item.index);
+        hunksTaken.set(item.fileId, held);
+      }
+    }
     const sources = new Map(game.files.map((file) => [file.id, file.text.toString()]));
     const sheets = heldShapes(game.sheets);
     applyChanges(game, proposed, taken);

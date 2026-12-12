@@ -177,15 +177,22 @@ const read = (from: EditableGame, to: EditableGame): Draft => {
   return { items, byKey: new Map(items.map((item) => [item.key, item])) };
 };
 
-/** The tiles an area changes, by cell. */
-const cellsOf = (items: readonly ChangeItem[], mapId: string): Map<string, number> => {
+/** The tiles an area changes, by cell, each read as `tile` numbers it. */
+const cellsOf = (
+  items: readonly ChangeItem[],
+  mapId: string,
+  tile: (sprite: number) => number = (sprite) => sprite,
+): Map<string, number> => {
   const out = new Map<string, number>();
   for (const item of items) {
     if (item.type !== 'map-area' || item.mapId !== mapId) {
       continue;
     }
     for (let i = 0; i < item.cells.length; i += 4) {
-      out.set(`${String(item.cells[i])},${String(item.cells[i + 1])}`, item.cells[i + 3] ?? 0);
+      out.set(
+        `${String(item.cells[i])},${String(item.cells[i + 1])}`,
+        tile(item.cells[i + 3] ?? 0),
+      );
     }
   }
   return out;
@@ -203,7 +210,7 @@ export function mergeThreeWay(
   states: { base: string; draft: string; latest: string },
   resolutions: Readonly<Record<string, MergeSide>> = {},
 ): ThreeWayMerge {
-  const opened = [states.base, states.draft, states.latest].map(openState);
+  const opened = [states.base, states.draft, states.latest].map((state) => openState(state));
   const result = openState(states.latest);
   try {
     const [base, draft, latest] = opened.map((each) => each.game) as [
@@ -315,7 +322,8 @@ export function mergeThreeWay(
     }
 
     for (const id of maps) {
-      const ours = cellsOf(mine.items, id);
+      // The draft's tiles on the numbers they will be written with, which the latest's already are.
+      const ours = cellsOf(mine.items, id, numbers.tile);
       const others = cellsOf(theirs.items, id);
       const both = [...ours].filter(([at, tile]) => {
         const held = others.get(at);

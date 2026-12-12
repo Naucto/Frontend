@@ -25,6 +25,9 @@ function base(): { doc: Y.Doc; game: EditableGame } {
 }
 
 const keys = (items: ChangeItem[]): string[] => items.map((item) => item.key);
+/** The key of the `index`-th change of `type`, as keys name changes by what they are. */
+const keyOf = (items: ChangeItem[], type: ChangeItem['type'], index = 0): string =>
+  items.filter((item) => item.type === type)[index]?.key ?? '';
 
 describe('line diff', () => {
   it('pairs a replaced line and cuts hunks at kept lines', () => {
@@ -66,8 +69,76 @@ describe('changes between two snapshots', () => {
     proposed.game.removeFile('old');
     proposed.game.addFile('player', 'p = {}', 'player');
     const items = computeChanges(current.game, proposed.game);
-    expect(keys(items)).toEqual(['code:main#h0', 'code:main#h1', 'code:player', 'code:old']);
+    expect(keys(items)).toEqual([
+      expect.stringMatching(/^code:main#h:/),
+      expect.stringMatching(/^code:main#h:/),
+      'code:player',
+      'code:old',
+    ]);
+    expect(new Set(keys(items)).size).toBe(4);
     expect(items.map((item) => item.kind)).toEqual(['EDIT', 'NEW', 'NEW', 'DELETED']);
+  });
+
+  it('keeps a hunk’s key when someone edits elsewhere, and keys their edit apart', () => {
+    const lines = (edit: (at: string[]) => void): string => {
+      const at = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+      edit(at);
+      return at.join('\n');
+    };
+    const saved = base();
+    saved.game.setFileText(
+      'main',
+      lines(() => undefined),
+    );
+    const current = fork(saved.doc);
+    current.game.setFileText(
+      'main',
+      lines((at) => {
+        at[1] = 'TWO';
+        at[8] = 'NINE';
+      }),
+    );
+    const before = computeChanges(current.game, saved.game);
+    const [two, nine] = before.map((item) => item.key);
+    // A collaborator edits line 5 while the review is open.
+    current.game.setFileText(
+      'main',
+      lines((at) => {
+        at[1] = 'TWO';
+        at[4] = 'FIVE!';
+        at[8] = 'NINE';
+      }),
+    );
+    const after = computeChanges(current.game, saved.game);
+    expect(after).toHaveLength(3);
+    expect([after[0]?.key, after[2]?.key]).toEqual([two, nine]);
+    expect(after[1]?.key).not.toBe(nine);
+
+    // Keep line 9, refuse line 2: with the list read before the edit, the edit stays theirs.
+    const state = mergeAccepted(current.doc, saved.game, before, new Set([nine ?? '']));
+    const merged = new EditableGame(new Y.Doc());
+    merged.restoreFrom(state);
+    expect(merged.files.find((file) => file.id === 'main')?.text.toString()).toBe(
+      lines((at) => {
+        at[1] = 'TWO';
+        at[4] = 'FIVE!';
+      }),
+    );
+  });
+
+  it('ties a map painted with a new sheet’s sprites to that sheet', () => {
+    const current = base();
+    const proposed = fork(current.doc);
+    proposed.game.addSheet('foes', 64, 64, 'foes');
+    const foes = proposed.game.sheets.find((sheet) => sheet.id === 'foes');
+    proposed.game.maps[0]?.setTile(3, 3, foes?.base ?? 0);
+    proposed.game.addMap('den', 8, 8, 'den');
+    proposed.game.maps.find((map) => map.id === 'den')?.setTile(1, 1, (foes?.base ?? 0) + 1);
+    const items = computeChanges(current.game, proposed.game);
+    const area = keyOf(items, 'map-area');
+    const refused = decide(items, new Map(), ['art:foes'], 'no');
+    expect([refused.get(area), refused.get('map:den')]).toEqual(['no', 'no']);
+    expect(decide(items, new Map(), [area], 'ok').get('art:foes')).toBe('ok');
   });
 
   it('groups changed tiles into areas, eight neighbours apart', () => {
@@ -161,7 +232,7 @@ describe('merge', () => {
       current.doc,
       proposed.game,
       items,
-      new Set(['code:main#h1', 'code:player', `map:${FIRST_MAP_ID}#a0`]),
+      new Set([keyOf(items, 'code-hunk', 1), 'code:player', keyOf(items, 'map-area')]),
     );
     const merged = new EditableGame(new Y.Doc());
     merged.restoreFrom(state);
@@ -247,15 +318,12 @@ describe('sprite numbers', () => {
     proposed.game.maps[0]?.setTile(1, 0, 256);
     proposed.game.setFileText('main', `gfx.draw_sprite(${String(moved)}, 0, 0)\nreturn 2`);
     const items = computeChanges(current.game, proposed.game);
-    expect(keys(items)).toEqual([
-      'code:main#h0',
-      `art:${FIRST_SHEET_ID}#size`,
-      `map:${FIRST_MAP_ID}#a0`,
-    ]);
+    expect(items.map((item) => item.type)).toEqual(['code-hunk', 'sheet-size', 'map-area']);
+    expect(keyOf(items, 'sheet-size')).toBe(`art:${FIRST_SHEET_ID}#size`);
     const all = opened(mergeAccepted(current.doc, proposed.game, items, new Set(keys(items))));
     expect([tile(all), text(all)]).toEqual([tile(proposed.game), text(proposed.game)]);
     const codeOnly = opened(
-      mergeAccepted(current.doc, proposed.game, items, new Set(['code:main#h0'])),
+      mergeAccepted(current.doc, proposed.game, items, new Set([keyOf(items, 'code-hunk')])),
     );
     expect([tile(codeOnly), text(codeOnly)]).toEqual([256, 'gfx.draw_sprite(256, 0, 0)\nreturn 2']);
   });

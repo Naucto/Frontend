@@ -33,7 +33,11 @@ export interface Size {
 export type SoundPart = SoundLibraryPart;
 
 interface ChangeBase {
-  /** Stable for as long as the two snapshots are the same, e.g. `code:main#h3`. */
+  /**
+   * Names the change by what it is, never by where it falls among the others, so a decision stays
+   * on its change while someone edits elsewhere: e.g. `code:main#h:1x9k2q`. A change whose content
+   * moves gets a new key, and is to be decided again.
+   */
   key: string;
   editor: DiffEditor;
   kind: DiffKind;
@@ -244,7 +248,7 @@ export function fileDiffs(before: EditableGame, after: EditableGame): Map<string
   return out;
 }
 
-function codeChanges(
+export function codeChanges(
   before: EditableGame,
   after: EditableGame,
   diffs: Map<string, FileDiff>,
@@ -283,15 +287,17 @@ function codeChanges(
         after: is.name,
       });
     }
-    diffs.get(fileId)?.hunks.forEach((hunk, index) => {
-      const rows = diffs.get(fileId)?.rows.slice(hunk.start, hunk.end) ?? [];
+    const diff = diffs.get(fileId);
+    const keys = diff ? hunkKeys(container, diff) : [];
+    diff?.hunks.forEach((hunk, index) => {
+      const rows = diff.rows.slice(hunk.start, hunk.end);
       const kind: DiffKind = rows.every((row) => row.kind === 'added')
         ? 'NEW'
         : rows.every((row) => row.kind === 'removed')
           ? 'DELETED'
           : 'EDIT';
       out.push({
-        key: `${container}#h${String(index)}`,
+        key: keys[index] ?? `${container}#h${String(index)}`,
         editor: 'code',
         kind,
         container,
@@ -303,6 +309,35 @@ function codeChanges(
     });
   }
   return out;
+}
+
+/** A short name for a text, the same wherever it is computed: FNV-1a on 32 bits, in base 36. */
+function fingerprint(text: string): string {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i += 1) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(36);
+}
+
+/**
+ * A hunk named by its lines and the line it follows, so that the same change keeps its key when
+ * another hunk appears or goes above it. Two hunks that read the same take their order after it.
+ */
+function hunkKeys(container: string, diff: FileDiff): string[] {
+  const seen = new Map<string, number>();
+  return diff.hunks.map((hunk) => {
+    const side = (text: string | undefined): string => text ?? '\u0001';
+    const rows = diff.rows
+      .slice(Math.max(0, hunk.start - 1), hunk.end)
+      .map((row) => `${side(row.left?.text)}\u0000${side(row.right?.text)}`)
+      .join('\n');
+    const key = `${container}#h:${fingerprint(rows)}`;
+    const count = seen.get(key) ?? 0;
+    seen.set(key, count + 1);
+    return count ? `${key}~${String(count)}` : key;
+  });
 }
 
 // ---- grids ------------------------------------------------------------------
@@ -424,7 +459,7 @@ function mapChanges(before: EditableGame, after: EditableGame): ChangeItem[] {
         changed[y * width + x] = differs(was.getTile(x, y), is.getTile(x, y)) ? 1 : 0;
       }
     }
-    const areas: MapAreaChange[] = connectedAreas(changed, width, height).map((area, index) => {
+    const areas: MapAreaChange[] = connectedAreas(changed, width, height).map((area) => {
       const cells = new Int32Array(area.length * 4);
       let minX = width;
       let minY = height;
@@ -446,7 +481,8 @@ function mapChanges(before: EditableGame, after: EditableGame): ChangeItem[] {
         removed &&= to === 0;
       });
       return {
-        key: `${container}#a${String(index)}`,
+        // By its cells, where they are and what they become, which no other area shares.
+        key: `${container}#a:${fingerprint(cells.join(','))}`,
         editor: 'map',
         kind: added ? 'NEW' : removed ? 'DELETED' : 'EDIT',
         container,
@@ -675,9 +711,61 @@ function actionChanges(before: EditableGame, after: EditableGame): ChangeItem[] 
   });
 }
 
+/** The tiles a map change paints with: an area's new tiles, or every tile of a new map. */
+function tilesPainted(item: ChangeItem, after: EditableGame): number[] {
+  if (item.type === 'map-area') {
+    return Array.from(item.cells.filter((_, i) => i % 4 === 3));
+  }
+  const map =
+    item.type === 'map' && item.kind === 'NEW' && after.maps.find((held) => held.id === item.id);
+  if (!map) {
+    return [];
+  }
+  const tiles: number[] = [];
+  for (let y = 0; y < map.height; y += 1) {
+    for (let x = 0; x < map.width; x += 1) {
+      tiles.push(map.getTile(x, y));
+    }
+  }
+  return tiles;
+}
+
+/**
+ * A tile names its sprite by number, and a sheet `after` added holds the numbers from its base on:
+ * a map area or a map painted with them cannot be kept without the sheet, and refusing the sheet
+ * refuses them, as a pattern goes with the new instrument it plays.
+ */
+function tieToAddedSheets(items: ChangeItem[], after: EditableGame): void {
+  const ranges = items.flatMap((item) => {
+    const sheet =
+      item.type === 'sheet' && item.kind === 'NEW'
+        ? after.sheets.find((held) => held.id === item.id)
+        : undefined;
+    return sheet ? [{ item, from: sheet.base, to: sheet.base + sheet.count }] : [];
+  });
+  if (!ranges.length) {
+    return;
+  }
+  for (const item of items) {
+    const needed = new Set<ChangeItem>();
+    for (const tile of tilesPainted(item, after)) {
+      const range = ranges.find(({ from, to }) => tile >= from && tile < to);
+      if (range) {
+        needed.add(range.item);
+      }
+    }
+    for (const sheet of needed) {
+      item.deps ??= { onAccept: [], onReject: [] };
+      item.deps.onAccept.push(sheet.key);
+      sheet.deps ??= { onAccept: [], onReject: [] };
+      sheet.deps.onReject.push(item.key);
+    }
+  }
+}
+
 /** Everything that differs between two snapshots, in rail order. */
 export function computeChanges(before: EditableGame, after: EditableGame): ChangeItem[] {
-  return [
+  const items = [
     ...actionChanges(before, after),
     ...codeChanges(before, after, fileDiffs(before, after)),
     ...sheetChanges(before, after),
@@ -685,6 +773,8 @@ export function computeChanges(before: EditableGame, after: EditableGame): Chang
     ...soundChanges(before, after),
     ...netChanges(before, after),
   ];
+  tieToAddedSheets(items, after);
+  return items;
 }
 
 /** What a change is counted as: itself, or the group it is one of. */
