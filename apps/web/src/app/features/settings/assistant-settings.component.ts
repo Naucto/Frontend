@@ -10,15 +10,15 @@ import {
 import {
   ButtonDirective,
   DialogService,
+  NoticeComponent,
   SettingRowComponent,
   SettingsGroupComponent,
   ToastService,
 } from '@naucto/ui';
-import { injectQuery, QueryClient } from '@tanstack/angular-query-experimental';
+import { injectMutation, injectQuery, QueryClient } from '@tanstack/angular-query-experimental';
 
 import { unwrap } from '../../core/api/api-errors';
-
-const GRANTS = ['ai-grants'] as const;
+import { qk } from '../../shared/queries/query-keys';
 
 /**
  * The assistants connected to the account, each disconnected from here. An assistant connects by
@@ -31,6 +31,7 @@ const GRANTS = ['ai-grants'] as const;
     RouterLink,
     TranslocoDirective,
     ButtonDirective,
+    NoticeComponent,
     SettingRowComponent,
     SettingsGroupComponent,
   ],
@@ -43,8 +44,16 @@ export class AssistantSettingsComponent {
   private readonly toasts = inject(ToastService);
   private readonly transloco = inject(TranslocoService);
   protected readonly grants = injectQuery(() => ({
-    queryKey: GRANTS,
+    queryKey: qk.aiGrants(),
     queryFn: async () => unwrap(await aiGrantsControllerGrants()),
+  }));
+  private readonly revoking = injectMutation(() => ({
+    mutationFn: async (grantId: string) =>
+      unwrap(await aiGrantsControllerRevoke({ path: { grantId } })),
+    onSuccess: () => this.qc.invalidateQueries({ queryKey: qk.aiGrants() }),
+    onError: () => {
+      this.toasts.show(this.transloco.translate('settings.ai.revokeFailed'), 'error');
+    },
   }));
 
   protected async revoke(grant: AiGrantDto): Promise<void> {
@@ -56,11 +65,6 @@ export class AssistantSettingsComponent {
     if (!confirmed) {
       return;
     }
-    const res = await aiGrantsControllerRevoke({ path: { grantId: grant.id } });
-    if (res.error) {
-      this.toasts.show(this.transloco.translate('settings.ai.revokeFailed'), 'error');
-      return;
-    }
-    await this.qc.invalidateQueries({ queryKey: GRANTS });
+    this.revoking.mutate(grant.id);
   }
 }

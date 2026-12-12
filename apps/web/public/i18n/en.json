@@ -5,6 +5,7 @@
       "lead": "Type the code your assistant shows.",
       "code": "Code",
       "unknown": "No such code, or it expired: ask the assistant for a new one.",
+      "failed": "Could not reach Naucto: try again.",
       "next": "Continue",
       "asks": "{{name}} asks to work on your games.",
       "reach": "It will reach every game you own, through its own copy of each. Nothing it makes enters a game until you keep it.",
@@ -94,6 +95,7 @@
       "revokeTitle": "Disconnect {{name}}?",
       "revokeMessage": "It loses access to your games at once. Its copies of them stay until it connects again.",
       "revokeFailed": "Not disconnected: try again",
+      "loadFailed": "Could not load your assistants: try again later.",
       "none": "No assistant connected",
       "howTo": "Connect one from the assistant itself: it shows a code to type here.",
       "enterCode": "Enter a code"

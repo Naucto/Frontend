@@ -13,8 +13,8 @@
           (input)="type($any($event.target).value)"
           (keydown.enter)="complete() && look()" />
       </nc-field>
-      @if (failed()) {
-        <nc-notice tone="danger">{{ t('assistant.connect.unknown') }}</nc-notice>
+      @if (lookFailure(); as failure) {
+        <nc-notice tone="danger">{{ t('assistant.connect.' + failure) }}</nc-notice>
       }
       <div>
         <button ncButton variant="primary" [disabled]="!complete() || busy()" (click)="look()">
@@ -30,11 +30,14 @@
       @if (returnHost(); as host) {
         <p class="text-small text-ink-2">{{ t('assistant.connect.after', { host }) }}</p>
       }
+      @if (answerFailure(); as failure) {
+        <nc-notice tone="danger">{{ t('assistant.connect.' + failure) }}</nc-notice>
+      }
       <div class="flex gap-1">
-        <button ncButton variant="jade" [disabled]="busy()" (click)="answer(true)">
+        <button ncButton variant="jade" [disabled]="busy()" (click)="answer.mutate(true)">
           {{ t('assistant.connect.approve') }}
         </button>
-        <button ncButton variant="secondary" [disabled]="busy()" (click)="answer(false)">
+        <button ncButton variant="secondary" [disabled]="busy()" (click)="answer.mutate(false)">
           {{ t('assistant.connect.refuse') }}
         </button>
       </div>
