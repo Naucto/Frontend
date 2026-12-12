@@ -10,9 +10,8 @@ import type {
   SessionTransportEvents,
 } from '../net/SessionTransport';
 import { SharedTableSession } from '../net/SharedTableSession';
-import { Engine } from './Engine';
 import type { EngineError } from './EngineError';
-import { FrameRecorder, type HeldAction, heldInput } from './headless';
+import { type HeadlessEngine, type HeldAction, startHeadless } from './headless';
 
 /** One player of a run: a console of their own, with the game on it. */
 export interface PlayerScript {
@@ -221,7 +220,7 @@ class Seat {
     role: null,
     state: null,
   };
-  private engine: Engine | null = null;
+  private headless: HeadlessEngine | null = null;
   private session: SharedTableSession | null = null;
 
   constructor(
@@ -230,28 +229,16 @@ class Seat {
   ) {}
 
   get playing(): boolean {
-    return this.engine !== null && !this.engine.error;
+    return this.headless !== null && !this.headless.engine.error;
   }
 
   start(game: Game, netUi: NetUi, frame: () => number): void {
-    const engine = new Engine({
-      game,
-      gfx: new FrameRecorder(game.palette),
-      inputs: [heldInput(this.script.held ?? [], frame)],
-      driver: { request: () => 0, cancel: () => undefined },
-      netUi,
-      netPermissions: netPermissionsOf(game),
-      consoleCapacity: 200,
-    });
-    this.engine = engine;
-    if (!engine.load()) {
-      engine.run();
-    }
+    this.headless = startHeadless(game, this.script.held ?? [], frame, netUi);
     this.read();
   }
 
   tick(): void {
-    this.engine?.tick(STEP_MS);
+    this.headless?.engine.tick(STEP_MS);
     this.read();
   }
 
@@ -276,20 +263,18 @@ class Seat {
   }
 
   read(): void {
-    const { engine, run } = this;
-    if (!engine) {
+    const { headless, run } = this;
+    if (!headless) {
       return;
     }
-    run.error = engine.error;
-    run.frames = engine.error ? Math.max(0, engine.stats.frame - 1) : engine.stats.frame;
-    run.console = engine.console.lines.map(({ level, text, frame }) => ({ level, text, frame }));
+    Object.assign(run, headless.read());
     run.state = this.session?.values() ?? run.state;
   }
 
   stop(): void {
     this.read();
-    this.engine?.destroy();
-    this.engine = null;
+    this.headless?.engine.destroy();
+    this.headless = null;
   }
 }
 

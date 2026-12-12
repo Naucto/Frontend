@@ -1,4 +1,4 @@
-import { convertMidi, type MidiImportReport, type MidiInstrument, type ParsedMidi } from './midi';
+import { convertMidi, type MidiImportReport, type ParsedMidi } from './midi';
 import { type Instrument, type Pattern, type Song, type SongBlock, VOICES } from './model';
 import { patternBars } from './timeline';
 
@@ -16,7 +16,7 @@ export interface MidiSongOptions {
   /** Tempo of the music; the file's own by default. */
   bpm?: number;
   /** A chip voice per file track, chosen by the person; a default one otherwise. */
-  instruments?: Record<number, Omit<MidiInstrument, 'id'>>;
+  instruments?: Record<number, Omit<Instrument, 'id'>>;
 }
 
 export interface MidiTrackReport extends MidiImportReport {

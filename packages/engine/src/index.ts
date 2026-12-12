@@ -44,7 +44,7 @@ export * from './game/keys';
 export { openGame } from './game/open';
 export { Sheet, type SheetShape } from './game/Sheet';
 export { computeSizeReport, type SizeReport } from './game/size';
-export { decodeState, encodeState, type OpenState, openState } from './game/state';
+export { bytesToBase64, decodeState, encodeState, type OpenState, openState } from './game/state';
 export { applyTutorialAssets, type TutorialAssets } from './game/tutorial-assets';
 export { buildFontAtlas, FONT_HEIGHT, FONT_WIDTH } from './gfx/Font';
 export { hexToRgb, rgbToHex, WebGlError } from './gfx/glUtils';
@@ -106,13 +106,7 @@ export { SharedTableSession, type TableScalar } from './net/SharedTableSession';
 export { Engine, type EngineOptions, type EngineState } from './runtime/Engine';
 export type { EngineError, EnginePhase } from './runtime/EngineError';
 export { type EngineFault, type FaultListener, isHostBug } from './runtime/EngineFault';
-export {
-  chipInstrument,
-  type MidiInstrument,
-  type MidiTrack,
-  type ParsedMidi,
-  readMidi,
-} from './sound/midi';
+export { chipInstrument, type MidiTrack, type ParsedMidi, readMidi } from './sound/midi';
 export { type MidiSong, midiToSong, type MidiTrackReport } from './sound/midi-song';
 export * from './sound/model';
 export {

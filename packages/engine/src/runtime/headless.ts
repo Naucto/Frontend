@@ -4,6 +4,7 @@ import type { InputSource } from '../input/InputSource';
 import type { InputState } from '../input/InputState';
 import type { ConsoleEntry } from '../loop/ConsoleBuffer';
 import { STEP_MS } from '../loop/GameLoop';
+import type { NetUi } from '../net/NetUi';
 import { netPermissionsOf } from '../net/rules';
 import { LuaEnvironment, LuaError } from '../vm/LuaEnvironment';
 import { Engine } from './Engine';
@@ -88,6 +89,53 @@ export const heldInput = (held: readonly HeldAction[], frame: () => number): Inp
   },
 });
 
+/** An engine playing a game with no screen, sound device or session of its own. */
+export interface HeadlessEngine {
+  engine: Engine;
+  gfx: FrameRecorder;
+  /** Where the run stands: the frames that ran whole, the error, and the console. */
+  read: () => Pick<HeadlessRun, 'frames' | 'error' | 'console'>;
+}
+
+/**
+ * The engine every headless run plays in, loaded and running: `run_game` and each player of
+ * `run_multiplayer` alike, so the two never come to run a game differently. The actions in `held`
+ * are pressed at the frames `frame` says the game is at; `netUi` is the session a player is in.
+ */
+export function startHeadless(
+  game: Game,
+  held: readonly HeldAction[],
+  frame: () => number,
+  netUi?: NetUi,
+): HeadlessEngine {
+  const gfx = new FrameRecorder(game.palette);
+  const engine = new Engine({
+    game,
+    gfx,
+    inputs: [heldInput(held, frame)],
+    driver: { request: () => 0, cancel: () => undefined },
+    ...(netUi ? { netUi } : {}),
+    netPermissions: netPermissionsOf(game),
+    consoleCapacity: 200,
+  });
+  if (!engine.load()) {
+    engine.run();
+  }
+  return {
+    engine,
+    gfx,
+    read: () => ({
+      frames: engine.error ? Math.max(0, engine.stats.frame - 1) : engine.stats.frame,
+      error: engine.error,
+      console: engine.console.lines.map(({ level, text, frame: at }) => ({
+        level,
+        text,
+        frame: at,
+      })),
+    }),
+  };
+}
+
 /**
  * Runs a game for a number of frames without a screen, a sound device or a session: what a tool
  * checks a game with. Nothing is drawn in pixels; what each call asked for is what is reported.
@@ -99,31 +147,14 @@ export function runHeadless(
   game: Game,
   { frames, held = [] }: { frames: number; held?: readonly HeldAction[] },
 ): HeadlessRun {
-  const gfx = new FrameRecorder(game.palette);
   let frame = 0;
-  const engine = new Engine({
-    game,
-    gfx,
-    inputs: [heldInput(held, () => frame)],
-    driver: { request: () => 0, cancel: () => undefined },
-    netPermissions: netPermissionsOf(game),
-    consoleCapacity: 200,
-  });
+  const { engine, gfx, read } = startHeadless(game, held, () => frame);
   try {
-    if (!engine.load()) {
-      engine.run();
-      for (frame = 1; frame <= frames && !engine.error; frame += 1) {
-        engine.tick(STEP_MS);
-      }
+    for (frame = 1; frame <= frames && !engine.error; frame += 1) {
+      engine.tick(STEP_MS);
     }
     return {
-      frames: engine.error ? Math.max(0, engine.stats.frame - 1) : engine.stats.frame,
-      error: engine.error,
-      console: engine.console.lines.map(({ level, text, frame: at }) => ({
-        level,
-        text,
-        frame: at,
-      })),
+      ...read(),
       drawn: [...gfx.calls],
       omitted: gfx.omitted,
       counts: Object.fromEntries(gfx.counts),

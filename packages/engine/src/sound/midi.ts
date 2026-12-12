@@ -1,10 +1,11 @@
 /**
- * Standard MIDI File import into Naucto's native sound model.
- *
- * Self-contained on purpose: the same file is copied verbatim into the Naucto-AI service, which
- * converts generated MIDI with it, and a drift test there compares the two. Everything a MIDI file
- * can say that the chip cannot play is reported rather than silently approximated.
+ * Standard MIDI File import into Naucto's native sound model, for the SOUND tab and for the Naucto
+ * MCP, which reads it from the engine's Node package. Everything a MIDI file can say that the chip
+ * cannot play is reported rather than silently approximated.
  */
+
+import { type Instrument, VOICES } from './model';
+import { PATTERN_BOUNDS } from './presets';
 
 export interface MidiNote {
   /** Start and end in seconds, after the tempo map. */
@@ -46,28 +47,6 @@ export interface ParsedMidi {
   duration: number;
 }
 
-/** The instrument fields a conversion writes; the shape Naucto's `Instrument` has. */
-export interface MidiInstrument {
-  id: string;
-  name: string;
-  osc: 'square' | 'sine' | 'triangle' | 'saw' | 'noise';
-  duty: number;
-  detune: number;
-  glide: number;
-  env: { attack: number; decay: number; sustain: number; release: number };
-  vibrato: { rate: number; depth: number; delay: number };
-  arp: { rate: number };
-  filter: {
-    type: 'off' | 'lp' | 'hp' | 'bp';
-    cutoff: number;
-    resonance: number;
-    envAmount: number;
-  };
-  volume: number;
-  pan: number;
-  colour: number;
-}
-
 export interface MidiImportOptions {
   prefix: string;
   /** Voices the music may hold at once; one is usually left free for sound effects. */
@@ -75,7 +54,7 @@ export interface MidiImportOptions {
   /** Which tracks to import (all when omitted). */
   tracks?: number[];
   /** Instrument per track index; a default chip voice otherwise. */
-  instruments?: Record<number, Omit<MidiInstrument, 'id'>>;
+  instruments?: Record<number, Omit<Instrument, 'id'>>;
   /** `outer` keeps the highest and lowest notes of a chord (melody and bass) when voices run out. */
   strategy?: 'outer' | 'first';
   /** Tempo of the converted song; the file's opening tempo by default. */
@@ -106,7 +85,7 @@ export interface MidiImportReport {
 }
 
 export interface MidiImport {
-  instruments: MidiInstrument[];
+  instruments: Instrument[];
   patterns: {
     id: string;
     slot: number;
@@ -430,7 +409,7 @@ export function readMidi(bytes: Uint8Array): ParsedMidi {
   };
 }
 
-export function chipInstrument(name: string, percussion: boolean): Omit<MidiInstrument, 'id'> {
+export function chipInstrument(name: string, percussion: boolean): Omit<Instrument, 'id'> {
   return {
     name,
     osc: percussion ? 'noise' : 'square',
@@ -527,16 +506,17 @@ function dedupeSections(sections: readonly (readonly PackedNote[])[], steps: num
 
 export function convertMidi(parsed: ParsedMidi, options: MidiImportOptions): MidiImport {
   const voices = options.voices;
-  if (!Number.isInteger(voices) || voices < 1 || voices > 5) {
-    throw new Error('Voice budget must be 1–5');
+  if (!Number.isInteger(voices) || voices < 1 || voices > VOICES) {
+    throw new Error(`Voice budget must be 1–${String(VOICES)}`);
   }
   if (!/^[a-zA-Z0-9_-]{1,40}$/.test(options.prefix)) {
     throw new Error('Invalid prefix');
   }
   const steady = parsed.steadyBpm !== undefined;
   const bpm = Math.round(options.bpm ?? parsed.steadyBpm ?? parsed.bpm);
-  if (bpm < 40 || bpm > 240) {
-    throw new Error('Tempo is outside the editor range (40–240 BPM)');
+  const { min, max } = PATTERN_BOUNDS.bpm;
+  if (bpm < min || bpm > max) {
+    throw new Error(`Tempo is outside the editor range (${String(min)}–${String(max)} BPM)`);
   }
   const chosen = parsed.tracks.filter(
     (track) => track.notes.length && (!options.tracks || options.tracks.includes(track.index)),
@@ -546,7 +526,7 @@ export function convertMidi(parsed: ParsedMidi, options: MidiImportOptions): Mid
   }
 
   const stepsPerSecond = (bpm / 60) * 4;
-  const instruments: MidiInstrument[] = [];
+  const instruments: Instrument[] = [];
   let percussionNotes = 0;
   interface Candidate {
     step: number;

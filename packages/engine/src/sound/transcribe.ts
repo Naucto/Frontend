@@ -9,6 +9,7 @@
  * so it is fast and predictable and loses a lot on dense mixes. The quality figure says how much.
  */
 import type { MidiImport, MidiNote, MidiTrack, ParsedMidi } from './midi';
+import { midiToFrequency } from './model';
 
 /** Everything is analysed at this rate: enough for pitches and drum colour, cheap to process. */
 export const ANALYSIS_RATE = 16000;
@@ -165,7 +166,6 @@ function fft(re: Float64Array, im: Float64Array): void {
   }
 }
 
-const frequencyOf = (pitch: number): number => 440 * Math.pow(2, (pitch - 69) / 12);
 const pitchClassOf = (pitch: number): number => ((Math.round(pitch) % 12) + 12) % 12;
 
 // ---------------------------------------------------------------------------------- analysis
@@ -198,7 +198,7 @@ function analyse(signal: Float32Array, lowest: number, highest: number, voices: 
   });
   // Bins each harmonic of each note may fall in: a quarter-tone either side.
   const bands = Array.from({ length: highest - lowest + 1 }, (_, i) => {
-    const f0 = frequencyOf(lowest + i);
+    const f0 = midiToFrequency(lowest + i);
     const out: [number, number, number][] = [];
     for (let hop = 1; hop <= HARMONICS; hop++) {
       const frame3 = f0 * hop;
