@@ -145,7 +145,7 @@
     "joinPolicy": "Who can join my sessions",
     "joinPolicyHint": "Applies to every game you host",
     "emailNotifications": "Notifications by email",
-    "emailNotificationsHint": "Friend requests, invitations and the rest, also sent to your address",
+    "emailNotificationsHint": "Mail you when your game is featured or when moderation acts on your content",
     "policies": {
       "ANYONE": "Anyone",
       "FRIENDS": "Friends",
