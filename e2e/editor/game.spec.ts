@@ -2,6 +2,7 @@ import type { Locator, Page, Request } from '@playwright/test';
 
 import { uuidOf } from '../../packages/api-client/testing';
 import { BUBBLEGUM_16 } from '../../packages/engine/src/game/defaults';
+import { SCREEN_WIDTH } from '../../packages/engine/src/game/keys';
 import { editorUrl, mockEditor, PROJECT_ID, projectRoute, SEED_KEY } from '../editor-mocks';
 import { expect, test } from '../fixtures';
 import { boxOf } from './helpers';
@@ -10,6 +11,9 @@ test.use({ viewport: { width: 1920, height: 1030 } });
 
 /** The size the API refuses a clip past. */
 const CLIP_MAX_BYTES = 4 * 1024 * 1024;
+
+/** How many times the game screen a clip is recorded at, so pixel art survives the encoder. */
+const CLIP_SCALE = 2;
 
 /** A game that draws something moving, so a recording of it has frames that differ. */
 const MOVING_GAME = [
@@ -242,7 +246,7 @@ test('a clip is recorded from the running game, played back, and deleted', async
   await expect(preview).toHaveJSProperty('loop', true);
   await expect
     .poll(() => preview.evaluate((video: HTMLVideoElement) => video.videoWidth))
-    .toBe(320);
+    .toBe(SCREEN_WIDTH * CLIP_SCALE);
   await expect(block.getByText(/^\d+(\.\d+)? KB$/)).toBeVisible();
   await expect(sidebar(page).getByRole('status')).toHaveCount(0);
 
