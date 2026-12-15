@@ -45,8 +45,8 @@
         [label]="t('editor.sound.bpm')"
         [ariaLabel]="t('editor.sound.bpm')"
         [value]="sheet().bpm"
-        [min]="BPM_MIN"
-        [max]="BPM_MAX"
+        [min]="BPM.min"
+        [max]="BPM.max"
         (requested)="bpmChange.emit($event)" />
       <nc-toggle-button
         ncLooksOnly

@@ -54,7 +54,7 @@ export const INSTRUMENT_BOUNDS = {
  * shortening a loop for a moment is not cutting a pattern for good.
  */
 export const PATTERN_BOUNDS = {
-  bpm: { min: 40, max: 240 },
+  bpm: { min: 20, max: 240 },
   steps: { min: 1, max: 128 },
 } as const satisfies Record<'bpm' | 'steps', Bound>;
 

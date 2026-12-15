@@ -14,6 +14,7 @@ import { TranslocoDirective } from '@jsverse/transloco';
 import {
   defaultSong,
   type Pattern,
+  PATTERN_BOUNDS,
   patternBars,
   type Song,
   type SongBlock,
@@ -48,7 +49,6 @@ import { BAR_DIVISIONS, MAX_BAR_ZOOM, MIN_BAR_ZOOM, SIDE_WIDTH } from '../sound.
 import { SoundDeck } from '../sound-deck';
 import { pad2, patternLabel, patternTint } from '../sound-library';
 import { SoundPeersComponent } from '../sound-peers.component';
-import { BPM_MAX, BPM_MIN } from './note-sheet-editor.component';
 import { TimelineEdits } from './timeline-edits';
 import { TimelineGestures } from './timeline-gestures';
 
@@ -102,8 +102,7 @@ export class TimelineEditorComponent {
   private pointer: { x: number; y: number } | null = null;
   protected readonly pad = pad2;
   protected readonly label = patternLabel;
-  protected readonly BPM_MIN = BPM_MIN;
-  protected readonly BPM_MAX = BPM_MAX;
+  protected readonly BPM = PATTERN_BOUNDS.bpm;
 
   protected readonly edits = new TimelineEdits(
     this.deck,

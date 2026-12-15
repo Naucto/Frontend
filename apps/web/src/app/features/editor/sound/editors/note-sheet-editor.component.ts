@@ -9,7 +9,7 @@ import {
   untracked,
 } from '@angular/core';
 import { TranslocoDirective } from '@jsverse/transloco';
-import { type Note, type Pattern } from '@naucto/engine';
+import { type Note, type Pattern, PATTERN_BOUNDS } from '@naucto/engine';
 import {
   ButtonDirective,
   EmptyStateComponent,
@@ -34,9 +34,6 @@ import { MAX_ZOOM, MIN_ZOOM, SNAP_DIVISIONS, type SnapDivision } from '../sound.
 import { SoundDeck } from '../sound-deck';
 import { SoundPeersComponent } from '../sound-peers.component';
 import { VoicesLaneComponent } from '../voices-lane.component';
-
-export const BPM_MIN = 40;
-export const BPM_MAX = 240;
 
 @Component({
   selector: 'nc-note-sheet-editor',
@@ -81,8 +78,7 @@ export class NoteSheetEditorComponent {
 
   protected readonly deck = inject(SoundDeck);
   protected readonly store = this.deck.store;
-  protected readonly BPM_MIN = BPM_MIN;
-  protected readonly BPM_MAX = BPM_MAX;
+  protected readonly BPM = PATTERN_BOUNDS.bpm;
 
   protected readonly playing = computed(() => this.deck.playing() === this.source());
   protected readonly head = computed(() => this.deck.heads[this.source()]());
