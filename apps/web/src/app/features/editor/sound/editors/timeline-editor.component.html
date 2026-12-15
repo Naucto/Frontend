@@ -22,7 +22,9 @@
         <div
           role="listitem"
           tabindex="0"
-          class="group flex touch-none items-center gap-1 border-l-[3px] border-transparent px-1.5 py-[7px] select-none hover:bg-raised aria-[current=true]:border-gold aria-[current=true]:bg-raised"
+          ncOption
+          [current]="pattern.slot === store.patternSlot()"
+          class="group touch-none items-center"
           [class.cursor-grab]="deck.mode.canWrite()"
           [attr.aria-current]="pattern.slot === store.patternSlot()"
           (pointerdown)="gestures.onListDown($event, pattern)"

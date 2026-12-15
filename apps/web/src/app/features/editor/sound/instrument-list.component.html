@@ -22,8 +22,10 @@
       <div
         role="listitem"
         tabindex="0"
+        ncOption
+        [current]="instrument.id === deck.instrument()?.id"
         [attr.aria-current]="instrument.id === deck.instrument()?.id"
-        class="group flex cursor-pointer items-center gap-1 border-l-3 border-transparent px-[14px] py-[9px] hover:bg-raised aria-[current=true]:border-gold aria-[current=true]:bg-raised"
+        class="group items-center"
         [style.color]="deck.palette()[instrument.colour]"
         (mousedown)="$event.preventDefault()"
         (click)="store.selectInstrument(instrument.id)"

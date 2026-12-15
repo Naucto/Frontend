@@ -28,6 +28,7 @@ import {
   LooksOnlyDirective,
   MarkComponent,
   NumberFieldComponent,
+  OptionDirective,
   PanelColumnComponent,
   PRESENCE_FRAMES,
   PresenceDotsComponent,
@@ -65,6 +66,7 @@ interface Mini {
 @Component({
   selector: 'nc-timeline-editor',
   imports: [
+    OptionDirective,
     TranslocoDirective,
     ButtonDirective,
     PanelColumnComponent,

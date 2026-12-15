@@ -3,6 +3,7 @@ import { TranslocoDirective } from '@jsverse/transloco';
 import {
   ButtonDirective,
   MarkComponent,
+  OptionDirective,
   PanelColumnComponent,
   PresenceDotsComponent,
   TooltipDirective,
@@ -16,6 +17,7 @@ import { WaveGlyphComponent } from './wave-glyph.component';
 @Component({
   selector: 'nc-instrument-list',
   imports: [
+    OptionDirective,
     TranslocoDirective,
     ButtonDirective,
     MarkComponent,
