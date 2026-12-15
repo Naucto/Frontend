@@ -972,7 +972,7 @@
         </div>
       </div>
       <div class="flat-lg bevel-fill-panel grid content-start gap-[14px] px-2.5 py-[18px]">
-        <div class="label">Panel column, section, setting row</div>
+        <div class="label">Panel column, option, section, setting row</div>
         <!-- A region holding one column and the second that unfolds beside it. Its own height,
              because a region takes the one it is given and there is no editor here to give it. -->
         <div class="flat-sm h-[168px]">
@@ -993,6 +993,31 @@
               <p class="p-1.5 text-meta text-ink-3">The grip folds the other one out.</p>
             </nc-panel-column>
           </nc-panel-region>
+        </div>
+        <div class="flat-sm flex h-[168px]">
+          <nc-panel-column
+            edge="right"
+            title="Instruments"
+            [width]="140"
+            [folded]="columnFolded()"
+            [foldLabel]="columnFolded() ? 'Show the instruments' : 'Hide the instruments'"
+            (foldToggled)="columnFolded.set(!columnFolded())">
+            <div role="group" aria-label="Instruments">
+              @for (name of optionRows; track name) {
+                <button
+                  type="button"
+                  ncOption
+                  [current]="name === optionCurrent()"
+                  [attr.aria-pressed]="name === optionCurrent()"
+                  (click)="optionCurrent.set(name)">
+                  {{ name }}
+                </button>
+              }
+            </div>
+          </nc-panel-column>
+          <p class="p-1.5 text-meta text-ink-3">
+            The current entry stays marked while another is hovered.
+          </p>
         </div>
         <nc-section title="Section">
           <nc-help-dot actions title="Section" text="A heading over a group of rows." />
