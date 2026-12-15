@@ -1,12 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { TranslocoDirective } from '@jsverse/transloco';
-import {
-  ButtonDirective,
-  EdgeHandleComponent,
-  EmptyStateComponent,
-  IconComponent,
-  TooltipDirective,
-} from '@naucto/ui';
+import { ButtonDirective, EmptyStateComponent, IconComponent, TooltipDirective } from '@naucto/ui';
 
 import { SoundHelpComponent } from '../controls/sound-help.component';
 import { SoundUndoComponent } from '../controls/sound-undo.component';
@@ -23,7 +17,6 @@ import { WaveGlyphComponent } from '../wave-glyph.component';
   imports: [
     TranslocoDirective,
     ButtonDirective,
-    EdgeHandleComponent,
     EmptyStateComponent,
     IconComponent,
     InstrumentInspectorComponent,
@@ -43,7 +36,6 @@ import { WaveGlyphComponent } from '../wave-glyph.component';
 export class InstrumentEditorComponent {
   protected readonly deck = inject(SoundDeck);
   protected readonly store = this.deck.store;
-  protected readonly folded = computed(() => this.store.folded().includes('instruments'));
 
   protected press(pitch: number): void {
     const inst = this.deck.instrument();

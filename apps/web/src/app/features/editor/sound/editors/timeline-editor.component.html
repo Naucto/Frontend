@@ -1,88 +1,81 @@
 <ng-container *transloco="let t">
-  @if (!folded()) {
-    <aside class="flex w-[200px] shrink-0 flex-col border-r-3 border-line bg-panel">
-      <div class="flex h-(--nc-h-bar) shrink-0 items-center border-b-3 border-line px-1.5">
-        <span class="label text-ink-3">{{ t('editor.sound.patterns') }}</span>
-        <span class="flex-1"></span>
-        <button
-          ncButton
-          variant="ghost"
-          size="sm"
-          iconOnly
-          [attr.aria-label]="t('editor.sound.newPattern')"
-          [ncTooltip]="t('editor.sound.newPattern')"
-          (click)="deck.createPattern()">
-          <nc-mark name="plus" />
-        </button>
-      </div>
-      <div
-        class="min-h-0 flex-1 overflow-y-auto"
-        role="list"
-        [attr.aria-label]="t('editor.sound.patterns')">
-        @for (pattern of patterns(); track pattern.id) {
-          <div
-            role="listitem"
-            tabindex="0"
-            class="group flex touch-none items-center gap-1 border-l-[3px] border-transparent px-1.5 py-[7px] select-none hover:bg-raised aria-[current=true]:border-gold aria-[current=true]:bg-raised"
-            [class.cursor-grab]="deck.mode.canWrite()"
-            [attr.aria-current]="pattern.slot === store.patternSlot()"
-            (pointerdown)="gestures.onListDown($event, pattern)"
-            (dblclick)="deck.mode.canWrite() && deck.askPatternName(pattern)"
-            (keydown.enter)="store.selectPattern(pattern.slot)">
-            <span class="size-1.5 shrink-0" [style.background]="tint(pattern)"></span>
-            <span class="font-mono text-gold-ink">{{ pad(pattern.slot) }}</span>
-            <span class="min-w-0 flex-1 truncate text-body text-ink">{{ label(pattern) }}</span>
-            <nc-presence-dots
-              class="group-focus-within:hidden group-hover:hidden"
-              [peers]="deck.patternPeers(pattern.slot)" />
-            <span class="hidden gap-0 group-focus-within:flex group-hover:flex">
-              <button
-                ncButton
-                variant="ghost"
-                size="sm"
-                iconOnly
-                [attr.aria-label]="t('editor.sound.rename')"
-                [ncTooltip]="t('editor.sound.rename')"
-                (pointerdown)="$event.stopPropagation()"
-                (click)="deck.askPatternName(pattern)">
-                <nc-mark name="edit" />
-              </button>
-              <button
-                ncButton
-                variant="ghost"
-                size="sm"
-                iconOnly
-                [attr.aria-label]="t('editor.sound.duplicate')"
-                [ncTooltip]="t('editor.sound.duplicate')"
-                (pointerdown)="$event.stopPropagation()"
-                (click)="deck.duplicatePattern(pattern.id)">
-                <nc-mark name="copy" />
-              </button>
-              <button
-                ncButton
-                variant="ghost"
-                size="sm"
-                iconOnly
-                [attr.aria-label]="t('editor.sound.remove')"
-                [ncTooltip]="t('editor.sound.remove')"
-                (pointerdown)="$event.stopPropagation()"
-                (click)="deck.removePattern(pattern.id)">
-                <nc-mark name="trash" />
-              </button>
-            </span>
-          </div>
-        } @empty {
-          <p class="label p-1.5 text-ink-4">{{ t('editor.sound.noPatterns') }}</p>
-        }
-      </div>
-    </aside>
-  }
+  <nc-panel-column
+    edge="right"
+    [title]="t('editor.sound.patterns')"
+    [width]="SIDE_WIDTH"
+    [folded]="folded()"
+    [foldLabel]="folded() ? t('editor.sound.showPatterns') : t('editor.sound.hidePatterns')"
+    (foldToggled)="store.toggleSide('timeline')">
+    <button
+      actions
+      ncButton
+      variant="ghost"
+      size="sm"
+      iconOnly
+      [attr.aria-label]="t('editor.sound.newPattern')"
+      [ncTooltip]="t('editor.sound.newPattern')"
+      (click)="deck.createPattern()">
+      <nc-mark name="plus" />
+    </button>
+    <div role="list" [attr.aria-label]="t('editor.sound.patterns')">
+      @for (pattern of patterns(); track pattern.id) {
+        <div
+          role="listitem"
+          tabindex="0"
+          class="group flex touch-none items-center gap-1 border-l-[3px] border-transparent px-1.5 py-[7px] select-none hover:bg-raised aria-[current=true]:border-gold aria-[current=true]:bg-raised"
+          [class.cursor-grab]="deck.mode.canWrite()"
+          [attr.aria-current]="pattern.slot === store.patternSlot()"
+          (pointerdown)="gestures.onListDown($event, pattern)"
+          (dblclick)="deck.mode.canWrite() && deck.askPatternName(pattern)"
+          (keydown.enter)="store.selectPattern(pattern.slot)">
+          <span class="size-1.5 shrink-0" [style.background]="tint(pattern)"></span>
+          <span class="font-mono text-gold-ink">{{ pad(pattern.slot) }}</span>
+          <span class="min-w-0 flex-1 truncate text-body text-ink">{{ label(pattern) }}</span>
+          <nc-presence-dots
+            class="group-focus-within:hidden group-hover:hidden"
+            [peers]="deck.patternPeers(pattern.slot)" />
+          <span class="hidden gap-0 group-focus-within:flex group-hover:flex">
+            <button
+              ncButton
+              variant="ghost"
+              size="sm"
+              iconOnly
+              [attr.aria-label]="t('editor.sound.rename')"
+              [ncTooltip]="t('editor.sound.rename')"
+              (pointerdown)="$event.stopPropagation()"
+              (click)="deck.askPatternName(pattern)">
+              <nc-mark name="edit" />
+            </button>
+            <button
+              ncButton
+              variant="ghost"
+              size="sm"
+              iconOnly
+              [attr.aria-label]="t('editor.sound.duplicate')"
+              [ncTooltip]="t('editor.sound.duplicate')"
+              (pointerdown)="$event.stopPropagation()"
+              (click)="deck.duplicatePattern(pattern.id)">
+              <nc-mark name="copy" />
+            </button>
+            <button
+              ncButton
+              variant="ghost"
+              size="sm"
+              iconOnly
+              [attr.aria-label]="t('editor.sound.remove')"
+              [ncTooltip]="t('editor.sound.remove')"
+              (pointerdown)="$event.stopPropagation()"
+              (click)="deck.removePattern(pattern.id)">
+              <nc-mark name="trash" />
+            </button>
+          </span>
+        </div>
+      } @empty {
+        <p class="label p-1.5 text-ink-4">{{ t('editor.sound.noPatterns') }}</p>
+      }
+    </div>
+  </nc-panel-column>
   <section class="@container relative flex min-h-0 min-w-0 flex-1 flex-col">
-    <nc-edge-handle
-      class="left-0! z-30!"
-      [mark]="folded() ? 'chevron-right' : 'chevron-left'"
-      [label]="folded() ? t('editor.sound.showPatterns') : t('editor.sound.hidePatterns')"
-      (pressed)="store.toggleSide('timeline')" />
     <header
       class="flex shrink-0 flex-wrap items-center gap-1 border-b-3 border-line bg-panel px-2 py-[6px]">
       <nc-sound-picker
@@ -229,6 +222,9 @@
             #lane
             data-lane
             class="relative h-[72px] touch-none"
+            role="group"
+            tabindex="0"
+            [attr.aria-label]="t('editor.sound.sequence')"
             [style.background-image]="'linear-gradient(to right, var(--color-line-strong) 3px, transparent 3px), linear-gradient(to right, var(--color-line-faint) 3px, transparent 3px)'"
             [style.background-size]="barWidth() * 4 + 'px 100%, ' + barWidth() + 'px 100%'"
             (pointerdown)="gestures.onLaneDown($event)">
@@ -248,8 +244,17 @@
                 [style.background]="item.leaving ? null : item.colour"
                 [style.translate]="item.leaving ? item.shift.x + 'px ' + item.shift.y + 'px' : null"
                 [class.z-30]="item.leaving"
-                [attr.aria-label]="label(item.pattern)"
+                role="button"
+                tabindex="0"
+                [attr.aria-label]="
+                  t('editor.sound.blockLabel', {
+                    name: label(item.pattern),
+                    bar: item.block.start + 1,
+                  })
+                "
+                [attr.aria-pressed]="selected().has(item.block.id)"
                 [attr.data-block]="item.block.id"
+                (focus)="onBlockFocus($event, item.block)"
                 [attr.data-leaving]="item.leaving ? '' : null"
                 (pointerdown)="gestures.onBlockDown($event, item.block)"
                 (dblclick)="openPattern(item.pattern)">

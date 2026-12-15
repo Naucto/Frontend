@@ -12,7 +12,6 @@ import { TranslocoDirective } from '@jsverse/transloco';
 import { type Note, type Pattern } from '@naucto/engine';
 import {
   ButtonDirective,
-  EdgeHandleComponent,
   EmptyStateComponent,
   IconComponent,
   type IconName,
@@ -44,7 +43,6 @@ export const BPM_MAX = 240;
   imports: [
     TranslocoDirective,
     ButtonDirective,
-    EdgeHandleComponent,
     EmptyStateComponent,
     IconComponent,
     NumberFieldComponent,
@@ -88,7 +86,6 @@ export class NoteSheetEditorComponent {
 
   protected readonly playing = computed(() => this.deck.playing() === this.source());
   protected readonly head = computed(() => this.deck.heads[this.source()]());
-  protected readonly folded = computed(() => this.store.folded().includes(this.source()));
   protected readonly zoom = computed(() =>
     this.source() === 'sfx' ? this.store.sfxZoom() : this.store.zoom(),
   );

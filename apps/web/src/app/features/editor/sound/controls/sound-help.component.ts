@@ -55,6 +55,8 @@ const HELP: Record<SoundWindow, Help> = {
     ],
     keyboard: [
       { keys: ['Enter'], action: 'insertAtHead' },
+      { keys: ['Arrows'], action: 'moveSelection' },
+      { keys: ['Shift', 'Arrows'], action: 'moveSelectionBar' },
       { keys: ['Ctrl', 'D'], action: 'duplicate' },
       { keys: ['Ctrl', 'C'], action: 'copy' },
       { keys: ['Ctrl', 'V'], action: 'paste' },

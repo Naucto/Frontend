@@ -379,3 +379,31 @@ test('timeline blocks move, duplicate, paste and leave the lane', async ({ page 
   await expect(blocks).toHaveCount(2);
   await expect(page.locator('[data-leaving]')).toHaveCount(0);
 });
+
+test('timeline blocks are reached, moved and removed from the keyboard', async ({ page }) => {
+  await page.goto(editorUrl('sound'));
+  await addInstrument(page);
+  const roll = await boxOf(page.getByRole('img', { name: 'Piano roll' }));
+  await page.mouse.click(roll.x + FIRST_NOTE_X, roll.y + roll.height / 2);
+
+  await tab(page, 'Timeline').click();
+  await page.getByRole('group', { name: 'Sequence' }).focus();
+  await page.keyboard.press('Enter');
+  const block = page.locator('[data-block]');
+  await expect(block).toHaveCount(1);
+
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Tab');
+  await expect(block).toBeFocused();
+  await expect(block).toHaveAttribute('aria-pressed', 'true');
+  await expect(block).toHaveAccessibleName(/, bar 1$/);
+
+  await page.keyboard.press('ArrowRight');
+  await expect(block).toHaveAccessibleName(/, bar 2$/);
+  await expect(block).toBeFocused();
+  await page.keyboard.press('Shift+ArrowLeft');
+  await expect(block).toHaveAccessibleName(/, bar 1$/);
+
+  await page.keyboard.press('Delete');
+  await expect(block).toHaveCount(0);
+});

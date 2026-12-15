@@ -16,17 +16,18 @@ import {
   type Pattern,
   patternBars,
   type Song,
+  type SongBlock,
   songEnd,
   songLoopEnd,
 } from '@naucto/engine';
 import {
   ButtonDirective,
-  EdgeHandleComponent,
   focus,
   IconComponent,
   LooksOnlyDirective,
   MarkComponent,
   NumberFieldComponent,
+  PanelColumnComponent,
   PRESENCE_FRAMES,
   PresenceDotsComponent,
   PresenceLayerComponent,
@@ -43,7 +44,7 @@ import { type PickerItem, SoundPickerComponent } from '../controls/sound-picker.
 import { SoundUndoComponent } from '../controls/sound-undo.component';
 import { SoundZoomComponent } from '../controls/sound-zoom.component';
 import { OscilloscopeComponent } from '../oscilloscope.component';
-import { BAR_DIVISIONS, MAX_BAR_ZOOM, MIN_BAR_ZOOM } from '../sound.store';
+import { BAR_DIVISIONS, MAX_BAR_ZOOM, MIN_BAR_ZOOM, SIDE_WIDTH } from '../sound.store';
 import { SoundDeck } from '../sound-deck';
 import { pad2, patternLabel, patternTint } from '../sound-library';
 import { SoundPeersComponent } from '../sound-peers.component';
@@ -66,7 +67,7 @@ interface Mini {
   imports: [
     TranslocoDirective,
     ButtonDirective,
-    EdgeHandleComponent,
+    PanelColumnComponent,
     IconComponent,
     NumberFieldComponent,
     ToggleButtonComponent,
@@ -117,9 +118,6 @@ export class TimelineEditorComponent {
     loopEnd: computed(() => this.loopEnd()),
     lane: () => this.lane()?.nativeElement,
     ruler: () => this.ruler()?.nativeElement,
-    takeFocus: () => {
-      this.takeFocus();
-    },
   });
   protected readonly gesture = this.gestures.gesture;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -152,6 +150,7 @@ export class TimelineEditorComponent {
   });
   protected readonly selected = this.edits.selected;
   protected readonly folded = computed(() => this.store.folded().includes('timeline'));
+  protected readonly SIDE_WIDTH = SIDE_WIDTH;
   protected readonly barWidth = computed(() => Math.round(BAR_WIDTH * this.store.barZoom()));
   protected readonly songs = computed(() =>
     [...this.library.songs()]
@@ -449,6 +448,12 @@ export class TimelineEditorComponent {
     }
   }
 
+  protected onBlockFocus(event: FocusEvent, block: SongBlock): void {
+    if ((event.target as HTMLElement).matches(':focus-visible') && !this.selected().has(block.id)) {
+      this.store.selectBlocks([block.id]);
+    }
+  }
+
   // ---- patterns list --------------------------------------------------------
 
   protected openPattern(pattern: Pattern): void {
@@ -497,10 +502,6 @@ export class TimelineEditorComponent {
           }
         : null,
     );
-  }
-
-  private takeFocus(): void {
-    this.scroller()?.nativeElement.focus({ preventScroll: true });
   }
 
   // ---- keyboard -------------------------------------------------------------

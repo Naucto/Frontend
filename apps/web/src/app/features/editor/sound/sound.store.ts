@@ -35,6 +35,8 @@ export const MAX_BAR_ZOOM = 2.25;
 
 export type SoundSide = 'timeline' | 'patterns' | 'instruments' | 'sfx';
 
+export const SIDE_WIDTH = 240;
+
 export const METRONOME_DIVISIONS = [1, 2, 4] as const;
 export type MetronomeDivision = (typeof METRONOME_DIVISIONS)[number];
 
