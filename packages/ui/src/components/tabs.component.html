@@ -1,15 +1,17 @@
 <div class="flex items-end" [class]="look().frame">
-  @if (canScrollBack()) {
+  @if (strip.canScrollBack()) {
     <button
       type="button"
       class="flex h-full shrink-0 items-center px-0.5 pb-[3px] text-ink-3 hover:text-active-ink"
       [attr.aria-label]="backLabel()"
-      (click)="page(-1)">
+      (click)="strip.page(-1)">
       <nc-mark name="chevron-left" />
     </button>
   }
   <div
     #scroller
+    ncScrollStrip
+    #strip="ncScrollStrip"
     role="tablist"
     [attr.aria-label]="label()"
     class="flex h-full min-w-0 flex-1 items-end overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
@@ -17,8 +19,7 @@
     cdkDropList
     cdkDropListOrientation="horizontal"
     [cdkDropListDisabled]="!reorderable() || closed()"
-    (cdkDropListDropped)="dropped($event)"
-    (scroll)="measure()">
+    (cdkDropListDropped)="dropped($event)">
     @for (tabItem of tabs(); track tabItem.value; let i = $index) {
       <div
         #tab
@@ -80,12 +81,12 @@
       </div>
     }
   </div>
-  @if (canScrollOn()) {
+  @if (strip.canScrollOn()) {
     <button
       type="button"
       class="flex h-full shrink-0 items-center px-0.5 pb-[3px] text-ink-3 hover:text-active-ink"
       [attr.aria-label]="onLabel()"
-      (click)="page(1)">
+      (click)="strip.page(1)">
       <nc-mark name="chevron-right" />
     </button>
   }
