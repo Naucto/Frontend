@@ -14,6 +14,7 @@ async function renderPage(
   const shown: string[] = [];
   await render(ResetPasswordPage, {
     inputs: { token: 'the-token' },
+    routes: [{ path: 'hub', children: [] }],
     providers: [
       ...testProviders(),
       { provide: AuthStore, useValue: { resetPassword } },

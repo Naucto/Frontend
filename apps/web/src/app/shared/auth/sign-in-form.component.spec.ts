@@ -87,7 +87,7 @@ describe('SignInFormComponent, waiting on a mailed link', () => {
     expect(await screen.findByText(/we sent a link to ada@example\.com/i)).toBeInTheDocument();
   });
 
-  it('keeps the resend button down for as long as the server would refuse it', async () => {
+  it('resends at once after registering, then keeps the button down for as long as the server would refuse it', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
@@ -100,12 +100,12 @@ describe('SignInFormComponent, waiting on a mailed link', () => {
       await user.click(screen.getByRole('button', { name: /make one/i }));
       await user.click(screen.getByRole('button', { name: /create account/i }));
 
-      expect(await screen.findByRole('button', { name: /send again in \d+ s/i })).toBeDisabled();
-
-      await vi.advanceTimersByTimeAsync(RESEND_COOLDOWN_SECONDS * 1000);
       await user.click(await screen.findByRole('button', { name: /send the link again/i }));
       expect(resendVerification).toHaveBeenCalledWith('ada@example.com');
       expect(await screen.findByRole('button', { name: /send again in \d+ s/i })).toBeDisabled();
+
+      await vi.advanceTimersByTimeAsync(RESEND_COOLDOWN_SECONDS * 1000);
+      expect(await screen.findByRole('button', { name: /send the link again/i })).toBeEnabled();
     } finally {
       vi.useRealTimers();
     }
