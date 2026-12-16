@@ -1,8 +1,12 @@
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
 import { client } from '@naucto/api-client';
+import { ToastService } from '@naucto/ui';
 import { render, screen } from '@testing-library/angular';
 import userEvent from '@testing-library/user-event';
 
+import { AuthStore } from '../../core/auth/auth.store';
 import { testProviders } from '../../testing/providers';
 import { ChangePasswordDialog } from './change-password.dialog';
 
@@ -26,11 +30,16 @@ const serve = (answer: { status: number; body: unknown }): void => {
   }) as unknown as typeof fetch;
 };
 
-const mount = async (hasPassword: boolean): Promise<{ close: ReturnType<typeof vi.fn> }> => {
+/** `signedIn` false stands for a session whose refresh failed while the change was in flight. */
+const mount = async (
+  hasPassword: boolean,
+  signedIn = true,
+): Promise<{ close: ReturnType<typeof vi.fn> }> => {
   const close = vi.fn();
   await render(ChangePasswordDialog, {
     providers: [
       ...testProviders(),
+      { provide: AuthStore, useValue: { isAuthenticated: signal(signedIn) } },
       { provide: DialogRef, useValue: { close } },
       { provide: DIALOG_DATA, useValue: { hasPassword } },
     ],
@@ -106,5 +115,48 @@ describe('ChangePasswordDialog', () => {
 
     expect(sent).toEqual([{ newPassword: 'correcthorse42' }]);
     expect(close).toHaveBeenCalledWith(true);
+  });
+
+  it('leaves a lapsed session to the sign-in prompt instead of calling the password wrong', async () => {
+    serve({ status: 401, body: { statusCode: 401, message: 'Unauthorized' } });
+    const { close } = await mount(true, false);
+
+    await userEvent.type(await screen.findByLabelText('Current password'), 'hunter2hunter');
+    await userEvent.type(screen.getByLabelText('New password'), 'correcthorse42');
+    await userEvent.click(screen.getByRole('button', { name: 'Change password' }));
+
+    await vi.waitFor(() => {
+      expect(close).toHaveBeenCalledWith();
+    });
+    expect(screen.queryByText('That is not your current password.')).toBeNull();
+  });
+
+  it('leaves a lapsed session to the sign-in prompt when setting a first password', async () => {
+    serve({ status: 401, body: { statusCode: 401, message: 'Unauthorized' } });
+    const { close } = await mount(false, false);
+
+    await userEvent.type(await screen.findByLabelText('New password'), 'correcthorse42');
+    await userEvent.click(screen.getByRole('button', { name: 'Set password' }));
+
+    await vi.waitFor(() => {
+      expect(close).toHaveBeenCalledWith();
+    });
+  });
+
+  it('says the change failed when a first password is refused on a live session', async () => {
+    serve({ status: 401, body: { statusCode: 401, message: 'Unauthorized' } });
+    const { close } = await mount(false);
+    const show = vi.spyOn(TestBed.inject(ToastService), 'show');
+
+    await userEvent.type(await screen.findByLabelText('New password'), 'correcthorse42');
+    await userEvent.click(screen.getByRole('button', { name: 'Set password' }));
+
+    await vi.waitFor(() => {
+      expect(show).toHaveBeenCalledWith(
+        'Could not change the password. Try again in a moment.',
+        'error',
+      );
+    });
+    expect(close).not.toHaveBeenCalled();
   });
 });

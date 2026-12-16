@@ -15,7 +15,8 @@ const RETRIED = new WeakSet<Request>();
 /**
  * The sign-in flow itself, whose 401 is an answer about credentials, not an expired token: refreshing
  * on it would loop on a dead session. Changing the password is under `/auth/` too but needs a
- * session, so it refreshes like any other call, and its 401 then only means a wrong current password.
+ * session, so it refreshes like any other call; its 401 then means a wrong current password, unless
+ * the refresh failed and the session ended with it.
  */
 const isSignInFlow = (url: string): boolean => {
   const path = new URL(url).pathname;

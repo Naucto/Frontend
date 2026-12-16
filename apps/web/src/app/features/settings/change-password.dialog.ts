@@ -11,6 +11,7 @@ import {
 } from '@naucto/ui';
 
 import { ApiError, unwrap, violationsOf } from '../../core/api/api-errors';
+import { AuthStore } from '../../core/auth/auth.store';
 import { injectPasswordPolicy } from '../../shared/queries/user.queries';
 
 export interface ChangePasswordDialogData {
@@ -38,6 +39,7 @@ export interface ChangePasswordDialogData {
 export class ChangePasswordDialog {
   protected readonly data = inject<ChangePasswordDialogData>(DIALOG_DATA);
   protected readonly ref = inject<DialogRef<boolean>>(DialogRef);
+  private readonly auth = inject(AuthStore);
   private readonly i18n = inject(TranslocoService);
   private readonly toasts = inject(ToastService);
   private readonly policy = injectPasswordPolicy(() => true);
@@ -87,13 +89,21 @@ export class ChangePasswordDialog {
   }
 
   /**
-   * A 401 here means the current password is not the account's: an expired token is refreshed and
-   * the change sent again before this answer is read (`api-client.provider.ts`).
+   * An expired token is refreshed and the change sent again before this answer is read
+   * (`api-client.provider.ts`), so a 401 on a session still signed in is the current password
+   * refused. One that ended the session is not: the app-wide prompt says so and offers to sign in
+   * again, and this dialog steps aside for it.
    */
   private explain(error: unknown): void {
     if (error instanceof ApiError && error.status === 401) {
-      this.currentError.set(this.i18n.translate('settings.passwordWrong'));
-      return;
+      if (!this.auth.isAuthenticated()) {
+        this.ref.close();
+        return;
+      }
+      if (this.data.hasPassword) {
+        this.currentError.set(this.i18n.translate('settings.passwordWrong'));
+        return;
+      }
     }
     for (const violation of violationsOf(error)) {
       const key = `auth.errors.${violation.code}`;
