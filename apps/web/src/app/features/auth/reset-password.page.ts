@@ -9,7 +9,6 @@ import {
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
-import { authControllerGetPasswordPolicy, type PasswordPolicyDto } from '@naucto/api-client';
 import {
   ButtonDirective,
   FieldComponent,
@@ -18,8 +17,9 @@ import {
   ToastService,
 } from '@naucto/ui';
 
-import { ApiError, unwrap, violationsOf } from '../../core/api/api-errors';
+import { ApiError, violationsOf } from '../../core/api/api-errors';
 import { AuthStore } from '../../core/auth/auth.store';
+import { injectPasswordPolicy } from '../../shared/queries/user.queries';
 
 /**
  * Where the password reset link lands: a new password, which ends every other session and signs
@@ -47,25 +47,17 @@ export default class ResetPasswordPage implements OnInit {
   private readonly i18n = inject(TranslocoService);
   protected readonly busy = signal(false);
   protected readonly expired = signal(false);
-  protected readonly policy = signal<PasswordPolicyDto | null>(null);
+  protected readonly policy = injectPasswordPolicy(() => !!this.token());
   protected password = '';
 
   ngOnInit(): void {
     if (!this.token()) {
       this.expired.set(true);
-      return;
     }
-    // A failure leaves the hint empty; the server still enforces the rule.
-    void authControllerGetPasswordPolicy()
-      .then(unwrap)
-      .then((policy) => {
-        this.policy.set(policy);
-      })
-      .catch(() => undefined);
   }
 
   protected passwordHint(): string {
-    const policy = this.policy();
+    const policy = this.policy.data();
     return policy
       ? this.i18n.translate('auth.passwordHint', {
           length: policy.minLength,
