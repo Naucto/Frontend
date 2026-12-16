@@ -35,13 +35,10 @@
           @for (shelfOption of shelves; track shelfOption) {
             <button
               type="button"
+              ncOption
+              shape="menu"
+              [current]="shelf() === shelfOption"
               [attr.aria-pressed]="shelf() === shelfOption"
-              class="flex h-(--nc-h-sm) shrink-0 cursor-pointer items-center raised-sm px-1 text-left text-label tracking-tag uppercase active:bevel-down"
-              [class]="
-                shelf() === shelfOption
-                  ? 'bevel-down bevel-lit text-active-ink'
-                  : 'bevel-bare text-ink-3 hover:bevel-lit hover:bevel-fill-raised hover:text-active-ink'
-              "
               (click)="shelf.set(shelfOption)">
               {{ t('editor.sound.family.' + shelfOption) }}
             </button>

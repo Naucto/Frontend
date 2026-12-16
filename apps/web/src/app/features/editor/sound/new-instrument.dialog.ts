@@ -9,7 +9,7 @@ import {
   PRESET_FAMILIES,
   type PresetFamily,
 } from '@naucto/engine';
-import { ButtonDirective, DialogShellComponent, IconComponent } from '@naucto/ui';
+import { ButtonDirective, DialogShellComponent, IconComponent, OptionDirective } from '@naucto/ui';
 
 import { WaveGlyphComponent } from './wave-glyph.component';
 
@@ -57,6 +57,7 @@ const envelopePoints = (env: Envelope): string => {
 @Component({
   selector: 'nc-new-instrument-dialog',
   imports: [
+    OptionDirective,
     TranslocoDirective,
     ButtonDirective,
     DialogShellComponent,

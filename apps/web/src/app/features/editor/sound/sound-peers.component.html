@@ -1,0 +1,12 @@
+@if (here().length) {
+  <div class="absolute inset-0 border-3" [class]="frame()"></div>
+  <div class="absolute bottom-1 left-1 flex flex-wrap gap-0.5">
+    @for (peer of here(); track peer.clientId) {
+      <nc-presence-tag [name]="peer.name" [colour]="peer.colour">
+        @if (placeOf(peer); as place) {
+          <span class="normal-case">{{ place }}</span>
+        }
+      </nc-presence-tag>
+    }
+  </div>
+}

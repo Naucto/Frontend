@@ -1,4 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+
+import { type MarkName } from '../icons/glyphs';
+import { EdgeHandleComponent } from './edge-handle.component';
 
 /** Which side of the column draws the line that separates it from what it sits beside. */
 export type PanelEdge = 'left' | 'right' | 'none';
@@ -21,11 +24,12 @@ const EDGE: Record<PanelEdge, string> = {
  */
 @Component({
   selector: 'nc-panel-column',
+  imports: [EdgeHandleComponent],
   templateUrl: './panel-column.component.html',
   host: {
-    class: 'relative flex min-h-0 flex-col overflow-auto bg-panel',
+    class: 'relative flex min-h-0 flex-col bg-panel',
     '[class]': 'edgeClass()',
-    '[style.width.px]': 'width()',
+    '[style.width.px]': 'folded() ? 0 : width()',
   },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -33,6 +37,12 @@ export class PanelColumnComponent {
   readonly title = input<string>();
   readonly width = input<number>();
   readonly edge = input<PanelEdge>('left');
+  readonly folded = input(false);
+  readonly foldLabel = input('');
+  readonly foldToggled = output();
 
   protected readonly edgeClass = computed(() => EDGE[this.edge()]);
+  protected readonly foldMark = computed<MarkName>(() =>
+    this.folded() === (this.edge() === 'left') ? 'chevron-left' : 'chevron-right',
+  );
 }
