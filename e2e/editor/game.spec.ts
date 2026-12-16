@@ -819,7 +819,8 @@ test('at the cap, a save says which named version it lets go', async ({ page }) 
   await name.fill('v2');
   await expect(dialog.getByText('Overwrites the version "v2"')).toBeVisible();
   await expect(dialog.getByText('May make room by letting go of "v1"')).toBeVisible();
-  // The version being rewritten is never the one said to go.
+  // Rewriting the oldest lets nothing else go: the server drops it before writing it again.
   await name.fill('v1');
-  await expect(dialog.getByText('May make room by letting go of "v2"')).toBeVisible();
+  await expect(dialog.getByText('Overwrites the version "v1"')).toBeVisible();
+  await expect(dialog.getByText(/May make room/)).toHaveCount(0);
 });

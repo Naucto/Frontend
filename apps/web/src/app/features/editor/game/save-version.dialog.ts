@@ -66,18 +66,18 @@ export class SaveVersionDialog {
    * first and keeps the newest, so a named one goes only once a single autosave is left. Saving a
    * version saves the game first, which may open a new autosave, so that holds even for a name that
    * is only rewritten; it is "may" because whether a new autosave opens is the server's to decide.
+   * Rewriting the oldest itself lets nothing else go: the server drops it before the save writes it
+   * again.
    */
   protected readonly pushedOut = computed(() => {
     const max = this.maxVersions();
     if (max === undefined || this.count() < max || (this.autosaves.data() ?? []).length > 1) {
       return null;
     }
-    const name = this.name().trim();
-    return (
-      [...this.releases()]
-        .filter((release) => release.name !== name)
-        .sort((a, b) => (a.when ?? '').localeCompare(b.when ?? ''))[0]?.name ?? null
+    const [oldest] = [...this.releases()].sort((a, b) =>
+      (a.when ?? '').localeCompare(b.when ?? ''),
     );
+    return oldest && oldest.name !== this.name().trim() ? oldest.name : null;
   });
   protected readonly canSave = computed(() => !!this.name().trim() && !this.saving());
 
