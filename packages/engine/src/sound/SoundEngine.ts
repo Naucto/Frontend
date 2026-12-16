@@ -198,7 +198,9 @@ export class SoundEngine implements SoundPort {
       song: {
         name: '',
         bpm: sheet.bpm,
-        blocks: [{ id: PREVIEW_ID, pattern: PREVIEW_ID, start: 0, repeat: 1 }],
+        blocks: [{ id: PREVIEW_ID, pattern: PREVIEW_ID, start: 0, repeat: 1, track: 0 }],
+        tracks: [''],
+        sfxVoices: 0,
         loop,
         loopStart: 0,
       },
@@ -221,7 +223,7 @@ export class SoundEngine implements SoundPort {
     this.resend();
   }
 
-  previewSong(song: Song, loop: boolean, fromBar = 0): void {
+  previewSong(song: Song, loop: boolean, fromBar = 0, silenced: readonly number[] = []): void {
     this.syncLibrary();
     this.playing = true;
     this.playingSong = null;
@@ -231,6 +233,7 @@ export class SoundEngine implements SoundPort {
       loop,
       fadeIn: 0,
       from: fromBar * BEATS_PER_BAR,
+      silenced,
     });
   }
 
