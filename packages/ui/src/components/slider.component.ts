@@ -37,7 +37,11 @@ const FILL: Record<SliderAccent, string> = {
 @Component({
   selector: 'nc-slider',
   templateUrl: './slider.component.html',
-  host: { class: 'flex items-center gap-[14px]' },
+  host: {
+    class: 'flex items-center',
+    '[class]':
+      "was() === null ? 'gap-[14px]' : '-mx-1 gap-1 bg-wash-orange px-1 shadow-[inset_4px_0_0_var(--nc-orange)]'",
+  },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SliderComponent {
@@ -51,6 +55,12 @@ export class SliderComponent {
   readonly disabled = input(false, { transform: booleanAttribute });
   protected readonly closed = closedBy(() => this.disabled());
   readonly compact = input(false, { transform: booleanAttribute });
+  /**
+   * What it was, where diff mode marks it as changed: a tick on the track, the old readout struck
+   * beside the new, and room at the end of the row for the decision.
+   */
+  readonly was = input<number | null>(null);
+  readonly wasReadout = input('');
   readonly hideLabel = input(false, { transform: booleanAttribute });
 
   protected readonly track = RANGE_TRACK;
@@ -67,6 +77,14 @@ export class SliderComponent {
     }
     const pct = ((this.value() - this.min()) / span) * 100;
     return Math.min(100, Math.max(0, pct));
+  });
+
+  protected readonly wasAt = computed(() => {
+    const was = this.was();
+    const span = this.max() - this.min();
+    return was === null || span <= 0
+      ? null
+      : Math.min(100, Math.max(0, ((was - this.min()) / span) * 100));
   });
 
   protected onInput(event: Event): void {

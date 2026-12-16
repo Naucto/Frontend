@@ -118,6 +118,12 @@ export const routes: Routes = [
         title: 'Sign in — Naucto',
       },
       {
+        path: 'assistant/connect',
+        loadComponent: () => import('./features/assistant/connect.page'),
+        canActivate: [authGuard],
+        title: 'Connect an assistant — Naucto',
+      },
+      {
         path: 'verify-email',
         loadComponent: () => import('./features/auth/verify-email.page'),
         title: 'Confirm your email — Naucto',

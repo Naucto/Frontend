@@ -90,6 +90,15 @@ export const GFX_API = defineLuaNamespace<GfxAPI>('gfx', {
     },
     'drawRegion',
   ),
+  sheet: luaFn(
+    {
+      summary:
+        'First sprite number of the sheet that goes by this name; an error when none or several do.',
+      params: [param.string('name')],
+      returns: 'number',
+    },
+    'sheet',
+  ),
   pixel: luaFn(
     {
       summary: 'Set one screen pixel.',
@@ -314,6 +323,18 @@ export class GfxAPI extends EngineModule {
     key: number | null,
   ): void {
     this.ctx.gfx.drawSprite(sprite, x, y, width, height, flipH, flipV, scale, key);
+  }
+
+  sheet(name: string): number {
+    const bases = this.ctx.data.sheetBases(name);
+    const [base] = bases;
+    if (base === undefined) {
+      throw new Error(`gfx.sheet: no sheet is named "${name}"`);
+    }
+    if (bases.length > 1) {
+      throw new Error(`gfx.sheet: ${String(bases.length)} sheets are named "${name}"`);
+    }
+    return base;
   }
 
   drawRegion(

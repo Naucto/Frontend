@@ -53,6 +53,8 @@ export class SwatchPickerComponent {
   protected readonly closed = closedBy(() => this.disabled());
   readonly slotLabel = input('Palette slot');
   readonly noneLabel = input('No colour');
+  /** The slots that differ in diff mode, each with a corner in the colour of an edit. */
+  readonly changed = input<readonly number[]>([]);
   /** Swatches to a row. */
   readonly columns = input(8);
   /** Stretch the cells across the width of the container, keeping their height. */

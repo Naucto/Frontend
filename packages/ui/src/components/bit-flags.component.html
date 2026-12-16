@@ -12,7 +12,24 @@
       [disabled]="closed()"
       (click)="toggle(bit)"
       [class]="bitClass(bit, $first, $last)">
-      {{ bit }}
+      @switch (turned(bit)) {
+        @case ('on') {
+          <span class="absolute inset-0 flex items-center justify-center bg-jade text-on-accent">
+            {{ bit }}
+            <span class="absolute top-[3px] right-[5px] text-micro leading-none">+</span>
+          </span>
+        }
+        @case ('off') {
+          <span
+            class="absolute inset-0 flex items-center justify-center text-hot-ink line-through shadow-[inset_0_0_0_3px_var(--nc-hot)]">
+            {{ bit }}
+            <span class="absolute top-[3px] right-[5px] text-micro leading-none">−</span>
+          </span>
+        }
+        @default {
+          {{ bit }}
+        }
+      }
     </button>
   }
 </div>

@@ -75,6 +75,8 @@ export class NumberFieldComponent {
   readonly unit = input('');
   /** The name to announce where the box carries no printed label. */
   readonly ariaLabel = input('');
+  /** What it was, struck beside the value, where diff mode marks it as changed. */
+  readonly was = input<number | null>(null);
   readonly min = input(0);
   /** `Infinity` leaves it without a ceiling, and the box then widens with the number it shows. */
   readonly max = input(100);
@@ -119,7 +121,7 @@ export class NumberFieldComponent {
   /** Disabled, the frame and the number are drawn as a disabled well is, whatever the tone. */
   protected readonly frameClass = computed(
     () =>
-      `${WELL} flex items-stretch ${this.closed() ? UNAVAILABLE.frame : TONE[this.tone()].frame} ${this.fill() ? 'h-full' : SIZE[this.size()].frame}`,
+      `${WELL} flex items-stretch ${this.was() !== null ? 'bevel-edge-orange bevel-lo-orange' : this.closed() ? UNAVAILABLE.frame : TONE[this.tone()].frame} ${this.fill() ? 'h-full' : SIZE[this.size()].frame}`,
   );
   /** Lifted a pixel so its ground, once held, reaches the rim instead of stopping under it. */
   protected readonly buttonClass = computed(
@@ -132,7 +134,7 @@ export class NumberFieldComponent {
   );
   protected readonly inputClass = computed(
     () =>
-      `flex-1 outline-none placeholder:text-ink-4 disabled:cursor-not-allowed ${this.label() || this.unit() ? 'text-right' : 'text-center'} ${this.closed() ? UNAVAILABLE.value : TONE[this.tone()].value} ${SIZE[this.size()].value}`,
+      `flex-1 outline-none placeholder:text-ink-4 disabled:cursor-not-allowed ${this.label() || this.unit() ? 'text-right' : 'text-center'} ${this.was() !== null ? 'text-orange-ink!' : this.closed() ? UNAVAILABLE.value : TONE[this.tone()].value} ${SIZE[this.size()].value}`,
   );
   protected readonly shown = computed(() => this.print(this.value()));
   /** Wide enough for the largest number it may hold; a box that fills its cell grows from there. */

@@ -22,6 +22,10 @@ export const qk = {
   me: () => ['me'] as const,
   myAnalytics: () => ['me', 'analytics'] as const,
   feedbackPrompt: () => ['me', 'feedback-prompt'] as const,
+  /** The assistants connected to the account. */
+  aiGrants: () => ['me', 'ai-grants'] as const,
+  /** What asks to connect with a code, while it waits for an answer. */
+  aiDevice: (code: string) => ['ai-device', code] as const,
   /** Every page of the account's standing, which a moderation notice invalidates at once. */
   standingAll: () => ['me', 'standing'] as const,
   standing: (page: number) => ['me', 'standing', page] as const,

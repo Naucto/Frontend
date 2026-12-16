@@ -1,9 +1,10 @@
-import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
+import { computed, DestroyRef, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { TranslocoService } from '@jsverse/transloco';
 import {
   BEATS_PER_BAR,
   C4,
   defaultInstrument,
+  EditableGame,
   type Note,
   type NoteSheet,
   type Pattern,
@@ -14,8 +15,10 @@ import {
 } from '@naucto/engine';
 import { DialogService, type PresenceDot, ToastService } from '@naucto/ui';
 import { firstValueFrom } from 'rxjs';
+import * as Y from 'yjs';
 
 import { ySignal } from '../../../shared/yjs/y-signal';
+import { DiffStore } from '../diff/diff.store';
 import { EditorModeService } from '../state/editor-mode.service';
 import { injectUndo } from '../state/undo-scope';
 import {
@@ -67,6 +70,7 @@ export class SoundDeck {
   readonly transloco = inject(TranslocoService);
   private readonly toasts = inject(ToastService);
   private undoToast: { id: number; item: unknown } | null = null;
+  private readonly diff = inject(DiffStore);
   readonly library = new SoundLibrary(this.session.game);
   readonly undo = injectUndo(
     [
@@ -83,7 +87,17 @@ export class SoundDeck {
     (cb) => this.session.game.onPaletteChange(cb),
   );
   private readonly backend = new WebAudioBackend();
-  private readonly engine = new SoundEngine(this.backend, this.session.game);
+  private readonly projectEngine = new SoundEngine(this.backend, this.session.game);
+  /** What diff mode plays: the project with the changes one chose to hear. */
+  private readonly heard = new EditableGame(new Y.Doc());
+  private heardEngine: SoundEngine | null = null;
+  private get engine(): SoundEngine {
+    if (!this.diff.on()) {
+      return this.projectEngine;
+    }
+    this.heardEngine ??= new SoundEngine(this.backend, this.heard);
+    return this.heardEngine;
+  }
 
   readonly playing = signal<SoundSource | null>(null);
   readonly heads = {
@@ -149,6 +163,18 @@ export class SoundDeck {
   private hold = 0;
 
   constructor() {
+    // What is heard is worked out when it starts: choosing to hear something else stops it.
+    effect(() => {
+      this.diff.on();
+      this.diff.listen();
+      untracked(() => {
+        if (this.playing()) {
+          this.projectEngine.stopMusic(0);
+          this.heardEngine?.stopMusic(0);
+          this.halt();
+        }
+      });
+    });
     const stale = (): void => {
       if (this.undoToast && this.undo.manager.undoStack.at(-1) !== this.undoToast.item) {
         this.toasts.dismiss(this.undoToast.id);
@@ -162,7 +188,9 @@ export class SoundDeck {
         this.toasts.dismiss(this.undoToast.id);
       }
       cancelAnimationFrame(this.raf);
-      this.engine.destroy();
+      this.projectEngine.destroy();
+      this.heardEngine?.destroy();
+      this.heard.destroy();
       this.backend.destroy();
       this.library.destroy();
       this.presence.setCursor(null);
@@ -181,19 +209,35 @@ export class SoundDeck {
     if (!(await this.countIn(source, sheet.bpm))) {
       return;
     }
-    this.sheet = sheet;
-    this.engine.previewPattern(sheet, loop, head < sheet.steps ? head : 0);
+    this.sheet = this.heardSheet(source, sheet);
+    this.engine.previewPattern(this.sheet, loop, head < sheet.steps ? head : 0);
     this.playing.set(source);
     this.tick();
   }
 
+  /** The sheet as diff mode was asked to play it, or the one on screen. */
+  private heardSheet(source: 'patterns' | 'sfx', sheet: NoteSheet): NoteSheet {
+    if (!this.diff.on()) {
+      return sheet;
+    }
+    this.diff.listenInto(this.heard);
+    const id = (sheet as { id?: string }).id ?? '';
+    return source === 'patterns'
+      ? (this.heard.getPatterns().get(id) ?? { ...sheet, notes: [] })
+      : (this.heard.getSfx().get(String(this.store.sfxSlot())) ?? { ...sheet, notes: [] });
+  }
+
   async playSong(
-    song: Song,
+    shown: Song,
     loop: boolean,
     end: number,
     silenced: readonly number[],
   ): Promise<void> {
-    if (!song.blocks.length) {
+    if (this.diff.on()) {
+      this.diff.listenInto(this.heard);
+    }
+    const song = this.diff.on() ? this.heard.getSongs().get(String(this.store.songSlot())) : shown;
+    if (!song?.blocks.length) {
       return;
     }
     await this.ready();
@@ -210,7 +254,7 @@ export class SoundDeck {
   }
 
   refreshSheet(source: 'patterns' | 'sfx', sheet: NoteSheet): void {
-    if (this.playing() !== source) {
+    if (this.playing() !== source || this.diff.on()) {
       return;
     }
     this.sheet = sheet;
@@ -219,7 +263,12 @@ export class SoundDeck {
 
   refreshSong(song: Song, silenced: readonly number[]): void {
     const sent = JSON.stringify([song, silenced]);
-    if (this.playing() !== 'timeline' || !song.blocks.length || sent === this.songSent) {
+    if (
+      this.diff.on() ||
+      this.playing() !== 'timeline' ||
+      !song.blocks.length ||
+      sent === this.songSent
+    ) {
       return;
     }
     this.songSent = sent;

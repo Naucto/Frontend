@@ -14,9 +14,13 @@ import {
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { FIRST_SHEET_ID, MAX_SHEET_SIZE, type ResizePreview, SIZE_STEP } from '@naucto/engine';
 import { BUBBLEGUM_16, PICO8_PALETTE, SPRITE_SIZE } from '@naucto/engine';
+import { type Transform } from '@naucto/engine';
+import { type GridSizeChange, type PaletteChange, type SheetFlagsChange } from '@naucto/engine';
 import {
   BitFlagsComponent,
   ButtonDirective,
+  ChangeChipComponent,
+  type ChangeKind,
   DialogService,
   HelpDotComponent,
   IconComponent,
@@ -26,6 +30,8 @@ import {
   PopoverDirective,
   PopoverPanelComponent,
   SectionComponent,
+  SegmentedComponent,
+  type SegmentOption,
   SliderComponent,
   SwatchPickerComponent,
   type TabItem,
@@ -37,10 +43,17 @@ import {
 
 import { collectionsSignal } from '../../../shared/pixel/collections.signal';
 import { geometrySignal } from '../../../shared/pixel/geometry.signal';
-import { type Pt, type Transform } from '../../../shared/pixel/pixel-tools';
+import { type Pt } from '../../../shared/pixel/pixel-tools';
 import { SheetPainter } from '../../../shared/pixel/sheet-painter';
 import { TransformBarComponent } from '../../../shared/pixel/transform-bar.component';
 import { injectCollectionActions } from '../collection-actions';
+import { type DiffLens, DiffStore } from '../diff/diff.store';
+import { DiffChangeComponent } from '../diff/diff-change.component';
+import { DiffValueComponent } from '../diff/diff-value.component';
+import { fieldsOf } from '../diff/grid-fields';
+import { SheetDiffLayerComponent } from '../diff/sheet-diff-layer.component';
+import { SizeMarkComponent } from '../diff/size-mark.component';
+import { WholeMarkComponent } from '../diff/whole-mark.component';
 import { logZoomScale } from '../log-zoom-scale';
 import {
   type SizeCost,
@@ -70,6 +83,13 @@ const PRESETS: { name: string; colours: readonly string[] }[] = [
 @Component({
   selector: 'nc-art-tab-page',
   imports: [
+    ChangeChipComponent,
+    DiffChangeComponent,
+    DiffValueComponent,
+    SizeMarkComponent,
+    WholeMarkComponent,
+    SegmentedComponent,
+    SheetDiffLayerComponent,
     UpperCasePipe,
     TranslocoDirective,
     ButtonDirective,
@@ -107,6 +127,105 @@ export default class ArtTabPage {
   private readonly i18n = inject(TranslocoService);
   private readonly dialogs = inject(DialogService);
   protected readonly painter = new SheetPainter(this.session.game);
+  protected readonly diff = inject(DiffStore);
+  /** The same sheet, drawn from what diff mode shows: the changes as they would land. */
+  private readonly viewPainter = new SheetPainter(this.diff.viewGame);
+  protected readonly shownPainter = computed(() =>
+    this.diff.shown() === this.diff.viewGame ? this.viewPainter : this.painter,
+  );
+  /** The whole sheet in hand, which the small sheet map always shows. */
+  protected readonly sheetFrame = computed(() => {
+    const sheet = this.sheet();
+    return { x: 0, y: 0, w: sheet?.width ?? 128, h: sheet?.height ?? 128 };
+  });
+  private readonly ownChanges = computed(() =>
+    this.diff.itemsOf('art').filter((change) => change.container === `art:${this.art.sheetId()}`),
+  );
+  /** The sheet in hand, where it is added or removed whole. */
+  protected readonly whole = computed(() => this.diff.gridWhole(`art:${this.art.sheetId()}`));
+  /** Its changes, where it is on both sides: they are decided together in the panel. */
+  protected readonly entryChanges = computed(() => (this.whole() ? [] : this.ownChanges()));
+  protected readonly wholeKind = computed(() => {
+    const whole = this.whole();
+    return whole && this.diff.isOpen(whole) ? whole.kind : null;
+  });
+  protected readonly sizeChange = computed(() =>
+    this.ownChanges().find(
+      (change): change is GridSizeChange =>
+        change.type === 'sheet-size' && this.diff.isOpen(change),
+    ),
+  );
+  /** The size and the name of the sheet in hand, where they change. */
+  protected readonly sheetFields = computed(() => fieldsOf(this.ownChanges()));
+  /** The flags of the sprite in hand, where they change: shown in the panel, beside the sheet. */
+  protected readonly flagsChange = computed(() =>
+    this.ownChanges().find(
+      (change): change is SheetFlagsChange =>
+        change.type === 'sheet-flags' &&
+        change.col === this.art.region().x &&
+        change.row === this.art.region().y,
+    ),
+  );
+  protected readonly flagsWas = computed(() => {
+    const change = this.flagsChange();
+    return change && this.diff.isOpen(change) ? change.before : null;
+  });
+  protected readonly changedBits = computed(() => {
+    const change = this.flagsChange();
+    return change
+      ? [0, 1, 2, 3, 4, 5, 6, 7]
+          .filter((bit) => (change.before ^ change.after) & (1 << bit))
+          .map((bit) => ({ n: bit, on: (change.after & (1 << bit)) !== 0 }))
+      : [];
+  });
+  protected readonly lenses = computed<SegmentOption<DiffLens>[]>(() => [
+    { value: 'before', label: this.i18n.translate('editor.diff.before') },
+    { value: 'after', label: this.i18n.translate('editor.diff.after') },
+    { value: 'diff', label: this.i18n.translate('editor.diff.toggle') },
+  ]);
+  protected readonly colourSides = computed<SegmentOption<'before' | 'after'>[]>(() => [
+    { value: 'before', label: this.i18n.translate('editor.diff.before') },
+    { value: 'after', label: this.i18n.translate('editor.diff.after') },
+  ]);
+
+  protected colourSide(change: PaletteChange): 'before' | 'after' {
+    return this.diff.colourBefore().has(change.index) ? 'before' : 'after';
+  }
+
+  protected setColourSide(change: PaletteChange, side: 'before' | 'after' | undefined): void {
+    this.diff.colourBefore.update((held) => {
+      const next = new Set(held);
+      if (side === 'before') {
+        next.add(change.index);
+      } else {
+        next.delete(change.index);
+      }
+      return next;
+    });
+  }
+
+  protected pickCell(cell: { col: number; row: number }): void {
+    this.art.setRegion({ x: cell.col, y: cell.row, w: 1, h: 1 });
+  }
+
+  private readonly paletteChanges = computed(
+    () =>
+      new Map(
+        this.diff
+          .itemsOf('art')
+          .flatMap((change) =>
+            change.type === 'palette' ? [[change.index, change] as const] : [],
+          ),
+      ),
+  );
+  protected readonly allColours = computed(() => [...this.paletteChanges().values()]);
+  /** The change of the colour in hand. */
+  protected readonly paletteChange = computed(() => this.paletteChanges().get(this.art.colour()));
+  protected readonly paletteChanged = computed(() =>
+    [...this.paletteChanges().values()]
+      .filter((change) => this.diff.decisionOf(change.key) === 'pending')
+      .map((change) => change.index),
+  );
   protected readonly geometry = geometrySignal(signal(this.session.game));
   /** Ticks when the document's sheets change, so everything derived from them agrees. */
   private readonly sheetsVersion = collectionsSignal(signal(this.session.game));
@@ -133,18 +252,28 @@ export default class ArtTabPage {
   protected readonly sheetTabs = computed<TabItem<string>[]>(() => {
     this.geometry();
     this.sheetsVersion();
-    return this.session.game.sheets.map((sheet, i) => ({
+    const game = this.diff.shown();
+    const changes = this.diff.itemsOf('art');
+    const kindOf = (id: string): ChangeKind | undefined => {
+      const own = changes.filter((change) => change.container === `art:${id}`);
+      return (
+        own.find((change) => change.type === 'sheet')?.kind ?? (own.length ? 'EDIT' : undefined)
+      );
+    };
+    return game.sheets.map((sheet, i) => ({
       value: sheet.id,
       label: sheet.name,
       index: i + 1,
-      colour: sheet.colour === null ? undefined : this.session.game.palette[sheet.colour],
+      colour: sheet.colour === null ? undefined : game.palette[sheet.colour],
+      change: kindOf(sheet.id),
     }));
   });
   /** The sheet the tabs chose. Everything the panel shows is about this one. */
   protected readonly sheet = computed(() => {
     this.geometry();
     this.sheetsVersion();
-    const sheets = this.session.game.sheets;
+    this.diff.decisions();
+    const sheets = this.diff.shown().sheets;
     return sheets.find((sheet) => sheet.id === this.art.sheetId()) ?? sheets[0];
   });
   /** Sheets keep their pixels and flags nested under the sheet collection, and an undo manager
@@ -215,7 +344,8 @@ export default class ArtTabPage {
   });
   protected readonly palette = computed(() => {
     this.painter.version();
-    return this.session.game.palette;
+    this.diff.decisions();
+    return this.diff.shown().palette;
   });
   protected readonly paletteSlots = computed(() => this.palette().map((_, slot) => slot));
   protected readonly flags = computed(() => {
@@ -276,6 +406,24 @@ export default class ArtTabPage {
       untracked(() => {
         this.painter.sheetId.set(id);
         this.painter.follow();
+        this.viewPainter.sheetId.set(id);
+        this.viewPainter.follow();
+      });
+    });
+    // A change stepped to is shown where it is.
+    effect(() => {
+      const change = this.diff.current();
+      const canvas = this.canvas();
+      untracked(() => {
+        if (change?.type === 'palette') {
+          this.art.setColour(change.index);
+        } else if (change?.editor === 'art') {
+          this.art.setSheet(change.container.slice('art:'.length));
+          if (change.type === 'sheet-cell' || change.type === 'sheet-flags') {
+            this.pickCell(change);
+            canvas?.scrollToCell(change.col, change.row);
+          }
+        }
       });
     });
     // The store clamps the region against the sheet, so it has to be told when the sheet changes.
@@ -295,12 +443,14 @@ export default class ArtTabPage {
       this.flagsVersion.update((version) => version + 1);
     });
     inject(DestroyRef).onDestroy(() => {
+      this.diff.lens.set('diff');
       unsubFlags();
       this.painter.destroy();
+      this.viewPainter.destroy();
       this.presence.setCursor(null);
     });
     effect(() => {
-      this.painter.version();
+      this.shownPainter().version();
       this.art.region();
       this.preview();
       untracked(() => {
@@ -515,7 +665,7 @@ export default class ArtTabPage {
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, region.w, region.h);
     ctx.drawImage(
-      this.painter.canvas,
+      this.shownPainter().canvas,
       region.x,
       region.y,
       region.w,

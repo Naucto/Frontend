@@ -10,8 +10,12 @@ import type { SheetShape } from './Sheet';
  */
 export type SpriteRemap = ReadonlyMap<number, number>;
 
+/** A tile of a map with nothing on it. */
+const NOTHING = 0;
+
 /** The shape a sheet is, before or after: enough to say where each of its cells sits. */
-type Shape = Pick<SheetShape, 'id' | 'width' | 'height' | 'base'>;
+export type SpriteShape = Pick<SheetShape, 'id' | 'width' | 'height' | 'base'>;
+type Shape = SpriteShape;
 
 const cellsOf = (shape: Shape): { cols: number; rows: number } => ({
   cols: shape.width / SPRITE_SIZE,
@@ -74,6 +78,45 @@ export function survives(
   return local % old.cols < next.cols && Math.floor(local / old.cols) < next.rows;
 }
 
+/** The numbers of one set of sheets, read as the numbers of another. */
+export interface Renumbering {
+  moves: SpriteRemap;
+  /** Whether a number names a cell that is not there any more. */
+  gone: (spriteNumber: number) => boolean;
+  /** A tile of a map: one whose sprite is gone is left empty. */
+  tile: (spriteNumber: number) => number;
+  /** A source, with the numbers written in it. */
+  text: (source: string) => string;
+}
+
+/** Shapes held as they are now: those of a game follow it. */
+export const heldShapes = (sheets: readonly Shape[]): Shape[] =>
+  sheets.map(({ id, width, height, base }) => ({ id, width, height, base }));
+
+export function renumbering(from: readonly Shape[], to: readonly Shape[]): Renumbering {
+  const before = heldShapes(from);
+  const after = heldShapes(to);
+  const moves = remapSprites(before, after);
+  const gone = (spriteNumber: number): boolean =>
+    before.some(
+      (shape) =>
+        spriteNumber >= shape.base &&
+        spriteNumber < shape.base + cellsOf(shape).cols * cellsOf(shape).rows,
+    ) && !survives(spriteNumber, before, after);
+
+  return {
+    moves,
+    gone,
+    tile: (spriteNumber) => {
+      if (spriteNumber === NOTHING) {
+        return NOTHING;
+      }
+      return moves.get(spriteNumber) ?? (gone(spriteNumber) ? NOTHING : spriteNumber);
+    },
+    text: (source) => (moves.size ? rewriteSpriteNumbers(source, moves).text : source),
+  };
+}
+
 /** The calls that take a sprite number, and the argument it sits at. */
 const CALLS: readonly { name: string; arg: number }[] = [
   { name: 'gfx.draw_sprite', arg: 0 },
@@ -92,7 +135,14 @@ export interface Rewrite {
    * rewritten.
    */
   unsure: number;
+  /** Where each of those calls starts in the source. */
+  unsureAt: number[];
+  /** The numbers written out, as they were, and where the call of each starts in the source. */
+  written: { at: number; number: number }[];
 }
+
+/** An expression that asks for the sheet by its name: its number is right whatever moved. */
+const asksByName = (source: string): boolean => /(?<![\w.])gfx\.sheet\s*\(/.test(source);
 
 /**
  * Rewrites the sprite numbers written as literals into a Lua source, scanning so a half-typed file
@@ -101,7 +151,8 @@ export interface Rewrite {
 export function rewriteSpriteNumbers(source: string, remap: SpriteRemap): Rewrite {
   let out = '';
   let changed = 0;
-  let unsure = 0;
+  const unsureAt: number[] = [];
+  const written: Rewrite['written'] = [];
   let i = 0;
   while (i < source.length) {
     const skipped = skipDead(source, i);
@@ -116,6 +167,7 @@ export function rewriteSpriteNumbers(source: string, remap: SpriteRemap): Rewrit
       i += 1;
       continue;
     }
+    const callAt = i;
     const open = source.indexOf('(', i + call.name.length);
     out += source.slice(i, open + 1);
     i = open + 1;
@@ -131,13 +183,16 @@ export function rewriteSpriteNumbers(source: string, remap: SpriteRemap): Rewrit
     }
     const literal = /^\s*(\d+)\s*$/.exec(wanted);
     if (!literal) {
-      unsure += 1;
+      if (!asksByName(wanted)) {
+        unsureAt.push(callAt);
+      }
       out += source.slice(i, args.end);
       i = args.end;
       continue;
     }
     const from = Number(literal[1]);
     const to = remap.get(from);
+    written.push({ at: callAt, number: from });
     if (to !== undefined) {
       changed += 1;
       args.parts[call.arg] = wanted.replace(String(from), String(to));
@@ -146,5 +201,5 @@ export function rewriteSpriteNumbers(source: string, remap: SpriteRemap): Rewrit
     i = args.end;
   }
 
-  return { text: out, changed, unsure };
+  return { text: out, changed, unsure: unsureAt.length, unsureAt, written };
 }

@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { TranslocoDirective } from '@jsverse/transloco';
 import {
   encodeSample,
@@ -8,6 +16,8 @@ import {
   midiToNoteName,
   type OscType,
   SAMPLE_RATE,
+  type SoundChange,
+  type SoundFieldChange,
   toSampleBytes,
 } from '@naucto/engine';
 import {
@@ -20,6 +30,9 @@ import {
   TooltipDirective,
 } from '@naucto/ui';
 
+import { DiffStore } from '../diff/diff.store';
+import { DiffChangeComponent } from '../diff/diff-change.component';
+import { DiffValueComponent } from '../diff/diff-value.component';
 import { PresenceSurfaceComponent } from '../work-session/presence-surface.component';
 import { EnvelopeGraphComponent } from './envelope-graph.component';
 import { pad2 } from './sound-library';
@@ -49,12 +62,31 @@ const FILTERS = [
   { value: 'bp', label: 'BP' },
 ];
 
+/** The settings each card holds, for the card to say that one of them changed. */
+const CARD_FIELDS = {
+  osc: ['osc', 'duty', 'detune', 'glide', 'sampleId', 'sampleRoot'],
+  env: ['env.attack', 'env.decay', 'env.sustain', 'env.release'],
+  mod: [
+    'vibrato.depth',
+    'vibrato.rate',
+    'vibrato.delay',
+    'arp.rate',
+    'filter.type',
+    'filter.cutoff',
+    'filter.resonance',
+    'filter.envAmount',
+  ],
+  mix: ['volume', 'pan'],
+} as const;
+
 /** Right panel of the SOUND tab: everything about one instrument. */
 @Component({
   selector: 'nc-instrument-inspector',
   imports: [
     TranslocoDirective,
     ButtonDirective,
+    DiffChangeComponent,
+    DiffValueComponent,
     HelpDotComponent,
     MarkComponent,
     SegmentedComponent,
@@ -70,6 +102,13 @@ const FILTERS = [
 })
 export class InstrumentInspectorComponent {
   readonly inst = input.required<Instrument>();
+  /** What diff mode found changed in it, and in the sample it plays. */
+  readonly changes = input<readonly SoundFieldChange[]>([]);
+  readonly sample = input<SoundChange>();
+  private readonly diff = inject(DiffStore);
+  private readonly byField = computed(
+    () => new Map(this.changes().map((change) => [change.field, change])),
+  );
   readonly patched = output<Partial<Instrument>>();
   /** Base64 PCM keyed by sample id — the game document's own `samples` map. */
   readonly samples = input.required<Map<string, string>>();
@@ -97,6 +136,56 @@ export class InstrumentInspectorComponent {
     const bytes = Math.floor((encoded.length * 3) / 4);
     return [`${(bytes / SAMPLE_RATE).toFixed(1)} s`, `${(bytes / 1024).toFixed(1)} KB`];
   });
+
+  protected changeOf(field: string): SoundFieldChange | undefined {
+    return this.byField().get(field);
+  }
+
+  /** Whether a setting is marked; one decided is drawn as it was decided. */
+  protected isOpen(change: SoundFieldChange | undefined): boolean {
+    return !!change && this.diff.isOpen(change);
+  }
+
+  protected was(field: string): number {
+    const before = this.changeOf(field)?.before;
+    return typeof before === 'number' ? before : 0;
+  }
+
+  protected cardOpen(card: keyof typeof CARD_FIELDS): boolean {
+    return CARD_FIELDS[card].some((field) => this.isOpen(this.changeOf(field)));
+  }
+
+  protected cardClass(card: keyof typeof CARD_FIELDS): string {
+    return this.cardOpen(card) ? 'bevel-edge-orange bevel-lo-orange' : '';
+  }
+
+  protected wasOsc(osc: OscType): boolean {
+    const change = this.changeOf('osc');
+    return this.isOpen(change) && change?.before === osc;
+  }
+
+  protected oscClass(osc: OscType): string {
+    const change = this.changeOf('osc');
+    if (!this.isOpen(change)) {
+      return '';
+    }
+    if (change?.before === osc) {
+      return 'shadow-[inset_0_0_0_3px_var(--nc-hot)] text-hot-ink!';
+    }
+    return change?.after === osc ? 'outline-3 outline-offset-3 outline-orange' : '';
+  }
+
+  protected oscName(osc: unknown): string {
+    return OSCS.find((each) => each.value === osc)?.label ?? String(osc);
+  }
+
+  protected sampleText(sample: unknown): string {
+    return typeof sample === 'string' ? sample : '-';
+  }
+
+  protected seconds(value: number): string {
+    return value >= 1 ? `${value.toFixed(2)} s` : `${String(Math.round(value * 1000))} ms`;
+  }
 
   protected noteName(midi: number): string {
     return midiToNoteName(midi);
@@ -205,7 +294,7 @@ export class InstrumentInspectorComponent {
     if (key === 'sustain') {
       return this.pct(value);
     }
-    return value >= 1 ? `${value.toFixed(2)} s` : `${String(Math.round(value * 1000))} ms`;
+    return this.seconds(value);
   }
   /** Seconds → 0..100 on a square curve so short times get room. */
   protected toSlider(seconds: number, max: number): number {

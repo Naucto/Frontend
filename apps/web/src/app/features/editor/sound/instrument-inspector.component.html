@@ -2,9 +2,27 @@
   *transloco="let t"
   class="relative grid grid-cols-[repeat(auto-fill,minmax(380px,1fr))] items-start gap-1 p-1">
   <nc-presence-surface surface="sound:inspector" />
-  <section class="flat-lg bevel-fill-panel p-1.5">
-    <div class="mb-1 flex items-center justify-between">
-      <span class="label text-ink-3">{{ t('editor.sound.oscillator') }}</span>
+  <section class="flat-lg bevel-fill-panel p-1.5" [class]="cardClass('osc')">
+    <div class="mb-1 flex items-center justify-between gap-1">
+      <span class="label" [class]="cardOpen('osc') ? 'text-orange-ink' : 'text-ink-3'">
+        {{ t('editor.sound.oscillator') }}
+      </span>
+      <span class="flex-1"></span>
+      @if (changeOf('osc'); as change) {
+        @if (isOpen(change)) {
+          <nc-diff-value [before]="oscName(change.before)" [after]="oscName(change.after)" />
+        }
+        <nc-diff-change [items]="[change]" />
+      }
+      @if (changeOf('sampleId'); as change) {
+        @if (isOpen(change)) {
+          <nc-diff-value [before]="sampleText(change.before)" [after]="sampleText(change.after)" />
+        }
+        <nc-diff-change [items]="[change]" />
+      }
+      @if (sample(); as change) {
+        <nc-diff-change [items]="[change]" />
+      }
       <nc-help-dot [title]="t('editor.sound.oscillator')" [text]="t('editor.sound.oscHelp')" />
     </div>
     <div
@@ -20,24 +38,34 @@
           [attr.aria-checked]="inst().osc === osc.value"
           [attr.tabindex]="inst().osc === osc.value ? 0 : -1"
           class="flex h-[57px] cursor-pointer flex-col items-center justify-center gap-0.5 raised-sm text-ink-3 enabled:hover:bevel-lit enabled:hover:text-active-ink enabled:aria-checked:bevel-down enabled:aria-checked:bevel-lit enabled:aria-checked:text-active-ink disabled:cursor-not-allowed disabled:bevel-level disabled:bevel-edge-line disabled:bevel-fill-transparent disabled:text-ink-4 disabled:aria-checked:bevel-fill-line"
+          [class]="oscClass(osc.value)"
           [disabled]="closed()"
           (click)="patched.emit({ osc: osc.value })">
           <nc-wave-glyph [type]="osc.value" [width]="44" />
           <!-- Type utilities, not the label class: that class sets its own colour and would
                override the card's state colour. -->
-          <span class="text-micro tracking-wide uppercase">{{ osc.label }}</span>
+          <span class="text-micro tracking-wide uppercase" [class.line-through]="wasOsc(osc.value)">
+            {{ osc.label }}
+          </span>
         </button>
       }
     </div>
     <div class="mt-1 grid gap-0.5">
-      @if (inst().osc === 'square') {
+      @if (inst().osc === 'square' || changeOf('duty')) {
+        @let duty = changeOf('duty');
         <nc-slider
           label="DUTY"
           [min]="5"
           [max]="95"
           [value]="inst().duty * 100"
           [readout]="pct(inst().duty)"
-          (valueChange)="patched.emit({ duty: $event / 100 })" />
+          (valueChange)="patched.emit({ duty: $event / 100 })"
+          [was]="isOpen(duty) ? was('duty') * 100 : null"
+          [wasReadout]="pct(was('duty'))">
+          @if (duty; as change) {
+            <nc-diff-change [items]="[change]" />
+          }
+        </nc-slider>
       }
       @if (inst().osc === 'sample') {
         <div class="flat-sm bevel-fill-inset p-1">
@@ -71,14 +99,24 @@
             </p>
           }
         </div>
+      }
+      @if (inst().osc === 'sample' || changeOf('sampleRoot')) {
+        @let sampleRoot = changeOf('sampleRoot');
         <nc-slider
           label="ROOT"
           [min]="24"
           [max]="95"
           [value]="inst().sampleRoot ?? 60"
           [readout]="noteName(inst().sampleRoot ?? 60)"
-          (valueChange)="patched.emit({ sampleRoot: $event })" />
+          (valueChange)="patched.emit({ sampleRoot: $event })"
+          [was]="isOpen(sampleRoot) ? was('sampleRoot') : null"
+          [wasReadout]="noteName(was('sampleRoot'))">
+          @if (sampleRoot; as change) {
+            <nc-diff-change [items]="[change]" />
+          }
+        </nc-slider>
       }
+      @let detune = changeOf('detune');
       <nc-slider
         label="DETUNE"
         [min]="-12"
@@ -86,7 +124,14 @@
         [value]="inst().detune"
         [readout]="semis(inst().detune)"
         accent="sky"
-        (valueChange)="patched.emit({ detune: $event })" />
+        (valueChange)="patched.emit({ detune: $event })"
+        [was]="isOpen(detune) ? was('detune') : null"
+        [wasReadout]="semis(was('detune'))">
+        @if (detune; as change) {
+          <nc-diff-change [items]="[change]" />
+        }
+      </nc-slider>
+      @let glide = changeOf('glide');
       <nc-slider
         label="GLIDE"
         [max]="500"
@@ -94,13 +139,22 @@
         [value]="inst().glide * 1000"
         [readout]="ms(inst().glide)"
         accent="sky"
-        (valueChange)="patched.emit({ glide: $event / 1000 })" />
+        (valueChange)="patched.emit({ glide: $event / 1000 })"
+        [was]="isOpen(glide) ? was('glide') * 1000 : null"
+        [wasReadout]="ms(was('glide'))">
+        @if (glide; as change) {
+          <nc-diff-change [items]="[change]" />
+        }
+      </nc-slider>
     </div>
   </section>
 
-  <section class="flat-lg bevel-fill-panel p-1.5">
-    <div class="mb-1 flex items-center justify-between">
-      <span class="label text-ink-3">{{ t('editor.sound.envelope') }}</span>
+  <section class="flat-lg bevel-fill-panel p-1.5" [class]="cardClass('env')">
+    <div class="mb-1 flex items-center justify-between gap-1">
+      <span class="label" [class]="cardOpen('env') ? 'text-orange-ink' : 'text-ink-3'">
+        {{ t('editor.sound.envelope') }}
+      </span>
+      <span class="flex-1"></span>
       <nc-help-dot [title]="t('editor.sound.envelope')" [text]="t('editor.sound.envHelp')" />
     </div>
     <nc-envelope-graph
@@ -110,12 +164,17 @@
     <div class="mt-1 grid grid-cols-4 gap-1 text-center">
       @for (key of envKeys; track key) {
         <div>
-          <div class="text-meta text-ink">{{ envReadout(key) }}</div>
+          <div
+            class="text-meta"
+            [class]="isOpen(changeOf('env.' + key)) ? 'text-orange-ink' : 'text-ink'">
+            {{ envReadout(key) }}
+          </div>
           <div class="label mt-0.75 text-ink-4">{{ key }}</div>
         </div>
       }
     </div>
     <div class="mt-1 grid gap-0.5">
+      @let env_attack = changeOf('env.attack');
       <nc-slider
         label="A"
         compact
@@ -123,7 +182,14 @@
         [max]="100"
         [value]="toSlider(inst().env.attack, ENV_MAX)"
         (valueChange)="env({ attack: fromSlider($event, ENV_MAX) })"
-        accent="jade" />
+        accent="jade"
+        [was]="isOpen(env_attack) ? toSlider(was('env.attack'), ENV_MAX) : null"
+        [wasReadout]="seconds(was('env.attack'))">
+        @if (env_attack; as change) {
+          <nc-diff-change [items]="[change]" />
+        }
+      </nc-slider>
+      @let env_decay = changeOf('env.decay');
       <nc-slider
         label="D"
         compact
@@ -131,7 +197,14 @@
         [max]="100"
         [value]="toSlider(inst().env.decay, ENV_MAX)"
         (valueChange)="env({ decay: fromSlider($event, ENV_MAX) })"
-        accent="jade" />
+        accent="jade"
+        [was]="isOpen(env_decay) ? toSlider(was('env.decay'), ENV_MAX) : null"
+        [wasReadout]="seconds(was('env.decay'))">
+        @if (env_decay; as change) {
+          <nc-diff-change [items]="[change]" />
+        }
+      </nc-slider>
+      @let env_sustain = changeOf('env.sustain');
       <nc-slider
         label="S"
         compact
@@ -139,7 +212,14 @@
         [max]="100"
         [value]="inst().env.sustain * 100"
         (valueChange)="env({ sustain: $event / 100 })"
-        accent="jade" />
+        accent="jade"
+        [was]="isOpen(env_sustain) ? was('env.sustain') * 100 : null"
+        [wasReadout]="pct(was('env.sustain'))">
+        @if (env_sustain; as change) {
+          <nc-diff-change [items]="[change]" />
+        }
+      </nc-slider>
+      @let env_release = changeOf('env.release');
       <nc-slider
         label="R"
         compact
@@ -147,16 +227,34 @@
         [max]="100"
         [value]="toSlider(inst().env.release, ENV_MAX)"
         (valueChange)="env({ release: fromSlider($event, ENV_MAX) })"
-        accent="jade" />
+        accent="jade"
+        [was]="isOpen(env_release) ? toSlider(was('env.release'), ENV_MAX) : null"
+        [wasReadout]="seconds(was('env.release'))">
+        @if (env_release; as change) {
+          <nc-diff-change [items]="[change]" />
+        }
+      </nc-slider>
     </div>
   </section>
 
-  <section class="flat-lg bevel-fill-panel p-1.5">
-    <div class="mb-1 flex items-center justify-between">
-      <span class="label text-ink-3">{{ t('editor.sound.modFilter') }}</span>
+  <section class="flat-lg bevel-fill-panel p-1.5" [class]="cardClass('mod')">
+    <div class="mb-1 flex items-center justify-between gap-1">
+      <span class="label" [class]="cardOpen('mod') ? 'text-orange-ink' : 'text-ink-3'">
+        {{ t('editor.sound.modFilter') }}
+      </span>
+      <span class="flex-1"></span>
+      @if (changeOf('filter.envAmount'); as change) {
+        @if (isOpen(change)) {
+          <nc-diff-value
+            [before]="'ENV ' + dec(was('filter.envAmount'))"
+            [after]="dec(inst().filter.envAmount)" />
+        }
+        <nc-diff-change [items]="[change]" />
+      }
       <nc-help-dot [title]="t('editor.sound.modFilter')" [text]="t('editor.sound.modHelp')" />
     </div>
     <div class="grid gap-0.5">
+      @let vibrato_depth = changeOf('vibrato.depth');
       <nc-slider
         label="VIB"
         [min]="0"
@@ -164,7 +262,14 @@
         [value]="inst().vibrato.depth * 100"
         [readout]="dec(inst().vibrato.depth)"
         accent="hot"
-        (valueChange)="vib({ depth: $event / 100 })" />
+        (valueChange)="vib({ depth: $event / 100 })"
+        [was]="isOpen(vibrato_depth) ? was('vibrato.depth') * 100 : null"
+        [wasReadout]="dec(was('vibrato.depth'))">
+        @if (vibrato_depth; as change) {
+          <nc-diff-change [items]="[change]" />
+        }
+      </nc-slider>
+      @let vibrato_rate = changeOf('vibrato.rate');
       <nc-slider
         label="RATE"
         [min]="1"
@@ -172,7 +277,14 @@
         [value]="inst().vibrato.rate"
         [readout]="inst().vibrato.rate + ' Hz'"
         accent="hot"
-        (valueChange)="vib({ rate: $event })" />
+        (valueChange)="vib({ rate: $event })"
+        [was]="isOpen(vibrato_rate) ? was('vibrato.rate') : null"
+        [wasReadout]="was('vibrato.rate') + ' Hz'">
+        @if (vibrato_rate; as change) {
+          <nc-diff-change [items]="[change]" />
+        }
+      </nc-slider>
+      @let vibrato_delay = changeOf('vibrato.delay');
       <nc-slider
         label="DELAY"
         [min]="0"
@@ -180,7 +292,14 @@
         [value]="inst().vibrato.delay * 1000"
         [readout]="ms(inst().vibrato.delay)"
         accent="hot"
-        (valueChange)="vib({ delay: $event / 1000 })" />
+        (valueChange)="vib({ delay: $event / 1000 })"
+        [was]="isOpen(vibrato_delay) ? was('vibrato.delay') * 1000 : null"
+        [wasReadout]="ms(was('vibrato.delay'))">
+        @if (vibrato_delay; as change) {
+          <nc-diff-change [items]="[change]" />
+        }
+      </nc-slider>
+      @let arp_rate = changeOf('arp.rate');
       <nc-slider
         label="ARP"
         [min]="0"
@@ -188,7 +307,13 @@
         [value]="inst().arp.rate"
         [readout]="inst().arp.rate ? inst().arp.rate + ' Hz' : 'OFF'"
         accent="hot"
-        (valueChange)="arp($event)" />
+        (valueChange)="arp($event)"
+        [was]="isOpen(arp_rate) ? was('arp.rate') : null"
+        [wasReadout]="was('arp.rate') ? was('arp.rate') + ' Hz' : 'OFF'">
+        @if (arp_rate; as change) {
+          <nc-diff-change [items]="[change]" />
+        }
+      </nc-slider>
       <!-- Laid out as nc-slider lays out its own row, so this label lines up with the sliders
            around it. -->
       <div class="flex items-center gap-1.5">
@@ -199,7 +324,14 @@
           (valueChange)="filter({ type: asFilter($event) })"
           size="sm"
           fill />
+        @if (changeOf('filter.type'); as change) {
+          @if (isOpen(change)) {
+            <del class="font-mono text-micro text-ink-4 uppercase">{{ change.before }}</del>
+          }
+          <nc-diff-change [items]="[change]" />
+        }
       </div>
+      @let filter_cutoff = changeOf('filter.cutoff');
       <nc-slider
         label="CUT"
         [min]="0"
@@ -207,7 +339,14 @@
         [value]="cutToSlider(inst().filter.cutoff)"
         [readout]="hz(inst().filter.cutoff)"
         accent="sky"
-        (valueChange)="filter({ cutoff: cutFromSlider($event) })" />
+        (valueChange)="filter({ cutoff: cutFromSlider($event) })"
+        [was]="isOpen(filter_cutoff) ? cutToSlider(was('filter.cutoff')) : null"
+        [wasReadout]="hz(was('filter.cutoff'))">
+        @if (filter_cutoff; as change) {
+          <nc-diff-change [items]="[change]" />
+        }
+      </nc-slider>
+      @let filter_resonance = changeOf('filter.resonance');
       <nc-slider
         label="RES"
         [min]="0"
@@ -215,30 +354,53 @@
         [value]="inst().filter.resonance * 100"
         [readout]="dec(inst().filter.resonance)"
         accent="sky"
-        (valueChange)="filter({ resonance: $event / 100 })" />
+        (valueChange)="filter({ resonance: $event / 100 })"
+        [was]="isOpen(filter_resonance) ? was('filter.resonance') * 100 : null"
+        [wasReadout]="dec(was('filter.resonance'))">
+        @if (filter_resonance; as change) {
+          <nc-diff-change [items]="[change]" />
+        }
+      </nc-slider>
     </div>
   </section>
 
-  <section class="flat-lg bevel-fill-panel p-1.5">
-    <div class="mb-1 flex items-center justify-between">
-      <span class="label text-ink-3">{{ t('editor.sound.mix') }}</span>
+  <section class="flat-lg bevel-fill-panel p-1.5" [class]="cardClass('mix')">
+    <div class="mb-1 flex items-center justify-between gap-1">
+      <span class="label" [class]="cardOpen('mix') ? 'text-orange-ink' : 'text-ink-3'">
+        {{ t('editor.sound.mix') }}
+      </span>
+      <span class="flex-1"></span>
       <nc-help-dot [title]="t('editor.sound.mix')" [text]="t('editor.sound.mixHelp')" />
     </div>
     <div class="grid gap-0.5">
+      @let volume = changeOf('volume');
       <nc-slider
         label="VOL"
         [min]="0"
         [max]="100"
         [value]="inst().volume * 100"
         [readout]="db(inst().volume)"
-        (valueChange)="patched.emit({ volume: $event / 100 })" />
+        (valueChange)="patched.emit({ volume: $event / 100 })"
+        [was]="isOpen(volume) ? was('volume') * 100 : null"
+        [wasReadout]="db(was('volume'))">
+        @if (volume; as change) {
+          <nc-diff-change [items]="[change]" />
+        }
+      </nc-slider>
+      @let pan = changeOf('pan');
       <nc-slider
         label="PAN"
         [min]="-100"
         [max]="100"
         [value]="inst().pan * 100"
         [readout]="panLabel(inst().pan)"
-        (valueChange)="patched.emit({ pan: $event / 100 })" />
+        (valueChange)="patched.emit({ pan: $event / 100 })"
+        [was]="isOpen(pan) ? was('pan') * 100 : null"
+        [wasReadout]="panLabel(was('pan'))">
+        @if (pan; as change) {
+          <nc-diff-change [items]="[change]" />
+        }
+      </nc-slider>
     </div>
   </section>
 </div>

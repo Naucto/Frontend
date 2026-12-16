@@ -15,6 +15,7 @@ import {
 } from '@angular/core';
 
 import { ButtonDirective } from '../components/button.directive';
+import { CountBadgeComponent } from '../components/count-badge.component';
 import { IconComponent } from '../components/icon.component';
 import { MarkComponent } from '../components/mark.component';
 import { NoticeComponent } from '../components/notice.component';
@@ -51,6 +52,8 @@ export interface DockWindow {
   title: string;
   icon: IconName;
   peers?: readonly PresenceDot[];
+  /** How many changes of diff mode it holds, counted as the rail counts them. */
+  count?: number;
 }
 
 export interface DockLabels {
@@ -160,6 +163,7 @@ const COMPASS_ZONES: readonly DockZone[] = ['top', 'left', 'tab', 'right', 'bott
   imports: [
     NgTemplateOutlet,
     ButtonDirective,
+    CountBadgeComponent,
     IconComponent,
     MarkComponent,
     NoticeComponent,

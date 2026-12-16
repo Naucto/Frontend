@@ -17,6 +17,9 @@
         (fill() ? 'w-full ' : 'w-[26px] ') +
         (cell.sinks ? 'group-enabled:group-data-on:h-[21px]' : '')
       ">
+      @if (cell.slot !== null && changed().includes(cell.slot)) {
+        <span class="absolute top-0 right-0 size-[9px] bg-orange" aria-hidden="true"></span>
+      }
       @if (cell.slot === null) {
         <nc-mark name="close" />
       } @else {

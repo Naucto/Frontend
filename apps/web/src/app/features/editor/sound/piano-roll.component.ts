@@ -54,6 +54,20 @@ export interface NoteSpan {
   length: number;
 }
 
+/** A note that differs: where it was, and where it is. */
+export interface NoteMark {
+  key: string;
+  before: Note | null;
+  after: Note | null;
+}
+
+/** A marked note pressed, and where its card opens over the roll. */
+export interface NotePick {
+  key: string;
+  x: number;
+  y: number;
+}
+
 /**
  * The cell a pointer is in, as the step it starts on: floored to the snap unit, or to the finest
  * position the sequencer can sound when snapping is off. Floored, not rounded to the nearest line:
@@ -112,6 +126,9 @@ export class PianoRollComponent {
   readonly collaborators = input<readonly Collaborator[]>([]);
   readonly label = input.required<string>();
   readonly endLabel = input('END');
+  /** The notes diff mode marks, which a press picks out. */
+  readonly marks = input<readonly NoteMark[]>([]);
+  readonly markPicked = output<NotePick | null>();
   readonly notesChange = output<Note[]>();
   readonly stepsChange = output<number>();
   readonly audition = output<{ instrument: string; pitch: number }>();
@@ -177,7 +194,7 @@ export class PianoRollComponent {
     ),
   );
   protected readonly height = computed(() => RULER_H + (PITCH_MAX - PITCH_MIN + 1) * ROW_H);
-  protected readonly marks = computed<PresenceMark[]>(() =>
+  protected readonly peerMarks = computed<PresenceMark[]>(() =>
     this.collaborators()
       .filter(
         (collaborator) =>
@@ -257,8 +274,27 @@ export class PianoRollComponent {
       this.hoverCell();
       this.scrollY();
       this.dpr();
+      this.marks();
       untracked(() => {
         this.requestRedraw();
+      });
+    });
+    // A sheet opened on changes out of view is scrolled to the first of them.
+    let shown = '';
+    effect(() => {
+      const id = this.pattern().id;
+      const first = this.marks()[0];
+      const note = first?.after ?? first?.before;
+      untracked(() => {
+        if (!note || id === shown) {
+          return;
+        }
+        shown = id;
+        const el = this.host.nativeElement;
+        const at = RULER_H + (PITCH_MAX - note.pitch) * ROW_H;
+        if (at < el.scrollTop + RULER_H || at > el.scrollTop + el.clientHeight - ROW_H) {
+          el.scrollTop = at - el.clientHeight / 2;
+        }
       });
     });
     // Start around C4 so the useful octaves are in view.
@@ -373,6 +409,9 @@ export class PianoRollComponent {
       }
       return;
     }
+    if (this.marks().length) {
+      this.pickMark(event, step, pitch);
+    }
     // Past the ruler every press places, moves, stretches or removes a note.
     if (!this.mode.canWrite()) {
       return;
@@ -424,6 +463,24 @@ export class PianoRollComponent {
     };
     this.working.set(notes);
     this.audition.emit({ instrument: inst, pitch });
+  }
+
+  private pickMark(event: PointerEvent, step: number, pitch: number): void {
+    const held = this.marks().find((mark) =>
+      [mark.after, mark.before].some(
+        (note) => note?.pitch === pitch && step >= note.step && step < note.step + note.length,
+      ),
+    );
+    if (!held) {
+      return;
+    }
+    event.stopPropagation();
+    const box = this.host.nativeElement.getBoundingClientRect();
+    this.markPicked.emit({
+      key: held.key,
+      x: Math.min(event.clientX - box.left + 12, Math.max(0, box.width - 250)),
+      y: Math.min(event.clientY - box.top + 12, Math.max(0, box.height - 130)),
+    });
   }
 
   protected onMove(event: PointerEvent): void {
@@ -533,6 +590,48 @@ export class PianoRollComponent {
     });
   }
 
+  /** What was is hatched where it was; what is, framed in the colour of its kind. */
+  private drawMarks(ctx: CanvasRenderingContext2D, el: HTMLElement): void {
+    const sw = this.stepW();
+    const box = (note: Note): [number, number, number, number] => [
+      note.step * sw + 1,
+      RULER_H + (PITCH_MAX - note.pitch) * ROW_H + 1,
+      Math.max(3, note.length * sw - 2),
+      ROW_H - 2,
+    ];
+    const hot = cssVar(el, '--nc-hot');
+    ctx.lineWidth = 3;
+    for (const { before, after } of this.marks()) {
+      const moved = before && after && (before.step !== after.step || before.pitch !== after.pitch);
+      if (before && (!after || moved)) {
+        const [x, y, width, height] = box(before);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(x, y, width, height);
+        ctx.clip();
+        ctx.globalAlpha = 0.55;
+        ctx.fillStyle = hot;
+        // Squares of three pixels, a step each row: the hatch of everything that goes.
+        for (let row = 0; row * 3 < height; row++) {
+          for (let at = -row * 3; at < width; at += 9) {
+            ctx.fillRect(x + at, y + row * 3, 3, 3);
+          }
+        }
+        ctx.restore();
+        ctx.setLineDash([3, 3]);
+        ctx.strokeStyle = hot;
+        ctx.strokeRect(x + 0.5, y + 0.5, width - 1, height - 1);
+        ctx.setLineDash([]);
+      }
+      if (after) {
+        const [x, y, width, height] = box(after);
+        ctx.strokeStyle = cssVar(el, before ? '--nc-orange' : '--nc-jade');
+        ctx.strokeRect(x + 1, y + 1, Math.max(1, width - 2), height - 2);
+      }
+    }
+    ctx.lineWidth = 1;
+  }
+
   private draw(): void {
     const el = this.canvas()?.nativeElement;
     if (!el) {
@@ -626,6 +725,8 @@ export class PianoRollComponent {
       ctx.fillRect(x + 1, y + 1, Math.max(3, note.length * sw - 2), ROW_H - 2);
       ctx.globalAlpha = 1;
     }
+
+    this.drawMarks(ctx, el);
 
     // The ruler is drawn at the current scroll offset, so it stays pinned while the grid scrolls
     // under it.

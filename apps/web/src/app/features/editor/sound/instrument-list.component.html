@@ -26,6 +26,7 @@
         [current]="instrument.id === deck.instrument()?.id"
         [attr.aria-current]="instrument.id === deck.instrument()?.id"
         class="group items-center"
+        [class]="rowClass(instrument.id)"
         [style.color]="deck.palette()[instrument.colour]"
         (mousedown)="$event.preventDefault()"
         (click)="store.selectInstrument(instrument.id)"
@@ -33,11 +34,18 @@
         (keydown.space)="$event.preventDefault(); store.selectInstrument(instrument.id)">
         <!-- Inherits the row's colour, which is the instrument's own. -->
         <nc-wave-glyph [type]="instrument.osc" class="mr-1" />
-        <div class="min-w-0 flex-1 truncate text-body text-ink">{{ instrument.name }}</div>
+        <div class="min-w-0 flex-1 truncate text-body" [class]="nameClass(instrument.id)">
+          {{ instrument.name }}
+        </div>
+        @if (diff.soundKind('instruments', instrument.id); as kind) {
+          <nc-change-chip [kind]="kind" />
+        }
         <nc-presence-dots
           class="group-focus-within:hidden group-hover:hidden"
           [peers]="deck.instrumentPeers(instrument.id)" />
-        <span class="hidden shrink-0 group-focus-within:flex group-hover:flex">
+        <span
+          class="hidden shrink-0"
+          [class]="diff.on() ? '' : 'group-focus-within:flex group-hover:flex'">
           <button
             ncButton
             variant="ghost"

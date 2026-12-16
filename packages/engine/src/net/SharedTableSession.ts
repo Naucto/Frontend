@@ -1,6 +1,7 @@
 import type { Destroyable } from '../types';
 import type { NetPermissions } from './NetPermissions';
 import { ALLOW_ALL } from './NetPermissions';
+import { NET_OBJECT_MARK } from './rules';
 import type { PlayerNumber, SessionTransport } from './SessionTransport';
 
 export type TableScalar = number | string | boolean;
@@ -41,8 +42,7 @@ type StatePayload =
 // child branch `P.__netobj__.*`. Because that branch sits inside P's own dotted
 // namespace, the ordinary store machinery replicates, snapshots, and deletes it
 // for free; the proxy simply hides the reserved segment from user-facing reads.
-const OBJECT_MARK = '__netobj__';
-const RESERVED_INFIX = '.' + OBJECT_MARK;
+const RESERVED_INFIX = '.' + NET_OBJECT_MARK;
 const TYPE_SUFFIX = RESERVED_INFIX + '.type';
 const OWNER_SUFFIX = RESERVED_INFIX + '.owner';
 const QUEUE_SUFFIX = RESERVED_INFIX + '.q';
@@ -235,6 +235,28 @@ export class SharedTableSession implements Destroyable {
     return this.store.get(path)?.value;
   }
 
+  /** Every value held, locks and queues shown as what they are, by path. */
+  values(): Record<string, unknown> {
+    const out: Record<string, unknown> = {};
+    for (const [key, { value }] of this.store) {
+      if (!isReserved(key)) {
+        out[key] = value;
+      } else if (key.endsWith(TYPE_SUFFIX)) {
+        const path = ownerPathOf(key);
+        out[path] =
+          value === 'queue'
+            ? { queue: this.queueArray(path) }
+            : { lock: this.getValue(path + OWNER_SUFFIX) ?? null };
+      }
+    }
+    return out;
+  }
+
+  /** Whether a client may see what is at `path`. */
+  readableByClients(path: string): boolean {
+    return this.permissions.canClientRead(path);
+  }
+
   isContainer(path: string): boolean {
     const prefix = path === '' ? '' : path + '.';
 
@@ -265,7 +287,7 @@ export class SharedTableSession implements Destroyable {
       const child = dot === -1 ? rest : rest.slice(0, dot);
 
       // Never surface an object's internal branch as a user-visible key.
-      if (child === OBJECT_MARK) {
+      if (child === NET_OBJECT_MARK) {
         continue;
       }
 
