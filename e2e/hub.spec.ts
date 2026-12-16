@@ -2,7 +2,7 @@ import { uuidOf } from '../packages/api-client/testing';
 import { expect, test } from './fixtures';
 import { collection, mockCollections } from './mocks/collections';
 import { serveGame } from './mocks/game';
-import { FEED, games, hubGame, mockHub, POPULAR, SESSION } from './mocks/hub';
+import { FEED, games, hubGame, mockHub, POPULAR, POPULAR_THIS_WEEK, SESSION } from './mocks/hub';
 import { JOINS_FROM_INIT, mockRoom } from './mocks/netplay';
 import { answer, mockSignedIn } from './mocks/session';
 
@@ -15,7 +15,7 @@ test.describe('the hub', () => {
     const hero = page.locator('nc-hero-pile');
 
     await expect(hero.getByRole('status')).toContainText('1 of 4: Orbit Run');
-    await expect(hero.getByText('Game of the week')).toBeVisible();
+    await expect(hero.getByText('New and rising')).toBeVisible();
     await expect(hero.locator('h2')).toHaveText('Orbit Run');
 
     await hero.getByRole('tab', { name: 'Ferry Click' }).click();
@@ -30,7 +30,7 @@ test.describe('the hub', () => {
     await page.goto('/hub');
 
     await expect(page.getByRole('heading', { level: 3 })).toHaveText([
-      'Popular',
+      'Popular this month',
       'Trending this week',
       'Collections',
     ]);
@@ -60,7 +60,7 @@ test.describe('the hub', () => {
     });
     await page.goto('/hub');
 
-    await expect(page.getByRole('heading', { level: 3 })).toHaveText(['Popular']);
+    await expect(page.getByRole('heading', { level: 3 })).toHaveText(['Popular this month']);
     await expect(page.locator('nc-hero-pile')).toHaveCount(0);
   });
 
@@ -131,7 +131,7 @@ test.describe('the hub', () => {
     await expect(page.getByRole('heading', { level: 3 })).toHaveText([
       'Your games',
       'Open sessions',
-      'Popular',
+      'Popular this month',
       'Trending this week',
       'Collections',
     ]);
@@ -177,7 +177,8 @@ test.describe('the results view', () => {
     await expect(page.getByText('Shelf', { exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { level: 2 })).toHaveText('Popular');
     await expect(page.getByTestId('results-count')).toHaveText('30');
-    await expect(page.getByRole('radio', { name: 'Hub order' })).toBeChecked();
+    await expect(page.getByRole('radio', { name: 'This month' })).toBeChecked();
+    await expect(page.getByRole('radio', { name: 'Hub order' })).toHaveCount(0);
 
     const arcade = page.getByRole('region', { name: 'Arcade' });
     await expect(arcade.locator('[role="listitem"]')).toHaveCount(12);
@@ -204,6 +205,39 @@ test.describe('the results view', () => {
     await page.getByRole('link', { name: 'Back to the hub' }).click();
     await expect(page).toHaveURL(/\/hub$/);
     await expect(page.locator('nc-hero-pile')).toBeVisible();
+  });
+
+  test('ranks the popular shelf over the period picked, or lists every game by plays', async ({
+    page,
+  }) => {
+    await mockHub(page);
+    await page.goto('/hub?shelf=popular');
+    await expect(page.getByRole('radio', { name: 'This month' })).toBeChecked();
+
+    const week = page.waitForRequest(/\/hub\/shelves\/popular\?.*period=7d/);
+    await page.getByRole('radio', { name: 'This week' }).click();
+    expect(new URL((await week).url()).searchParams.has('sort')).toBe(false);
+    await expect(page.getByTestId('results-count')).toHaveText(String(POPULAR_THIS_WEEK));
+    await expect(page.getByRole('radio', { name: 'This week' })).toBeChecked();
+    await expect(page.locator('[role="listitem"]')).toHaveCount(POPULAR_THIS_WEEK);
+
+    const year = page.waitForRequest(/\/hub\/shelves\/popular\?.*period=365d/);
+    await page.getByRole('radio', { name: 'This year' }).click();
+    await year;
+    await expect(page.getByTestId('results-count')).toHaveText('30');
+
+    const allTime = page.waitForRequest(/\/hub\/shelves\/popular\?.*sort=popular/);
+    await page.getByRole('radio', { name: 'All time' }).click();
+    expect(new URL((await allTime).url()).searchParams.has('period')).toBe(false);
+    await expect(page.getByRole('radio', { name: 'All time' })).toBeChecked();
+  });
+
+  test('keeps the one order of a shelf that is not ranked over a period', async ({ page }) => {
+    await mockHub(page);
+    await page.goto('/hub?shelf=trending');
+
+    await expect(page.getByRole('radio')).toHaveText(['Hub order', 'Most played', 'Newest']);
+    await expect(page.getByRole('radio', { name: 'Hub order' })).toBeChecked();
   });
 
   test('lists what the top bar search finds, and sorts it on the server', async ({ page }) => {

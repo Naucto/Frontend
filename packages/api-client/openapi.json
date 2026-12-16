@@ -3156,80 +3156,6 @@
         "tags": ["users"]
       }
     },
-    "/releases/featured": {
-      "get": {
-        "operationId": "FeaturedReleaseController_getFeatured",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "The featured release, or null when none is set",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FeaturedReleaseResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Get the current featured release (game of the week)",
-        "tags": ["releases"],
-        "security": [
-          {},
-          {
-            "JWT-auth": []
-          }
-        ]
-      }
-    },
-    "/admin/featured-release/history": {
-      "get": {
-        "operationId": "AdminFeaturedReleaseController_getHistory",
-        "parameters": [
-          {
-            "name": "page",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "number"
-            }
-          },
-          {
-            "name": "limit",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "number"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Featured releases, newest first",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FeaturedReleaseHistoryDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required, through the staff sign-in (STAFF_SESSION_REQUIRED)"
-          },
-          "403": {
-            "description": "Admin role required"
-          }
-        },
-        "security": [
-          {
-            "JWT-auth": []
-          }
-        ],
-        "summary": "List past and current featured releases",
-        "tags": ["admin"]
-      }
-    },
     "/hub": {
       "get": {
         "operationId": "HubFeedController_getHub",
@@ -3336,10 +3262,20 @@
             "name": "sort",
             "required": false,
             "in": "query",
-            "description": "Defaults to the shelf's own order: the draw of the day, or the most played",
+            "description": "Defaults to the shelf's own order: its ranking or its draw of the day, or the most played. A sorted `popular` lists every game on the hub",
             "schema": {
               "type": "string",
               "enum": ["fresh", "popular", "liked", "discussed", "name"]
+            }
+          },
+          {
+            "name": "period",
+            "required": false,
+            "in": "query",
+            "description": "The span of days `popular` is ranked over, 30d when left out. Refused on another shelf, and with a sort",
+            "schema": {
+              "type": "string",
+              "enum": ["7d", "30d", "90d", "365d"]
             }
           }
         ],
@@ -3355,7 +3291,7 @@
             }
           },
           "400": {
-            "description": "The key names no shelf"
+            "description": "The key names no shelf, or a period is asked of a shelf that has none"
           }
         },
         "summary": "One page of everything a shelf lists",
@@ -4501,6 +4437,110 @@
           }
         ],
         "summary": "From first visit to a published game, within the raw window",
+        "tags": ["admin"]
+      }
+    },
+    "/admin/analytics/first-action": {
+      "get": {
+        "operationId": "AdminAnalyticsController_firstAction",
+        "parameters": [
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "description": "First day, UTC, as YYYY-MM-DD",
+            "schema": {
+              "example": "2026-09-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "description": "Last day, UTC, as YYYY-MM-DD, included",
+            "schema": {
+              "example": "2026-09-30",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyticsFirstActionDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required, through the staff sign-in (STAFF_SESSION_REQUIRED)"
+          },
+          "403": {
+            "description": "Admin role required"
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "How long after their first visit browsers first played, signed up, created, commented or liked",
+        "tags": ["admin"]
+      }
+    },
+    "/admin/analytics/drop-off": {
+      "get": {
+        "operationId": "AdminAnalyticsController_dropOff",
+        "parameters": [
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "description": "First day, UTC, as YYYY-MM-DD",
+            "schema": {
+              "example": "2026-09-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "description": "Last day, UTC, as YYYY-MM-DD, included",
+            "schema": {
+              "example": "2026-09-30",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyticsDropOffDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required, through the staff sign-in (STAFF_SESSION_REQUIRED)"
+          },
+          "403": {
+            "description": "Admin role required"
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Of the browsers first seen in a range, which left, how far they had got, after how long and on which page",
         "tags": ["admin"]
       }
     },
@@ -6149,6 +6189,41 @@
           }
         ],
         "summary": "Set the status of a report or the note of the team",
+        "tags": ["admin"]
+      },
+      "delete": {
+        "operationId": "AdminReportsController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "401": {
+            "description": "Authentication required, through the staff sign-in (STAFF_SESSION_REQUIRED)"
+          },
+          "403": {
+            "description": "Admin role required"
+          },
+          "404": {
+            "description": "No such report"
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Delete a report for good, with its screenshot",
         "tags": ["admin"]
       }
     },
@@ -11290,171 +11365,6 @@
           "since"
         ]
       },
-      "FeaturedCuratorDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "example": "3f2b8c1e-9d4a-4e6f-8a7b-1c2d3e4f5a6b"
-          },
-          "username": {
-            "type": "string",
-            "example": "admin"
-          }
-        },
-        "required": ["id", "username"]
-      },
-      "FeaturedReleaseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "example": "5a1c3e7b-2d4f-4a6b-9c8d-0e1f2a3b4c5d",
-            "description": "Featured entry ID"
-          },
-          "projectId": {
-            "type": "string",
-            "format": "uuid",
-            "example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
-            "description": "Featured project ID"
-          },
-          "note": {
-            "type": "string",
-            "nullable": true,
-            "description": "What a curator wrote about the pick; null for a pick the hub made itself"
-          },
-          "startsAt": {
-            "format": "date-time",
-            "type": "string",
-            "example": "2026-08-17T09:00:00Z"
-          },
-          "endsAt": {
-            "type": "string",
-            "nullable": true
-          },
-          "featuredBy": {
-            "nullable": true,
-            "description": "The curator of a pick made by hand; null for a pick the hub made itself",
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/FeaturedCuratorDto"
-              }
-            ]
-          },
-          "project": {
-            "description": "Release metadata of the featured project",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ProjectExResponseDto"
-              }
-            ]
-          }
-        },
-        "required": ["id", "projectId", "startsAt", "project"]
-      },
-      "FeaturedReleaseResponseDto": {
-        "type": "object",
-        "properties": {
-          "featured": {
-            "nullable": true,
-            "description": "The current featured release, or null when none is set",
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/FeaturedReleaseDto"
-              }
-            ]
-          }
-        },
-        "required": ["featured"]
-      },
-      "FeaturedProjectSummaryDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "example": "7c9e6679-7425-40de-944b-e07fc1f90ae7"
-          },
-          "name": {
-            "type": "string",
-            "example": "Moon Lander"
-          }
-        },
-        "required": ["id", "name"]
-      },
-      "FeaturedReleaseHistoryEntryDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "example": "5a1c3e7b-2d4f-4a6b-9c8d-0e1f2a3b4c5d",
-            "description": "Featured entry ID"
-          },
-          "projectId": {
-            "type": "string",
-            "format": "uuid",
-            "example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
-            "description": "Featured project ID"
-          },
-          "note": {
-            "type": "string",
-            "nullable": true,
-            "description": "What a curator wrote about the pick; null for a pick the hub made itself"
-          },
-          "startsAt": {
-            "format": "date-time",
-            "type": "string",
-            "example": "2026-08-17T09:00:00Z"
-          },
-          "endsAt": {
-            "type": "string",
-            "nullable": true
-          },
-          "featuredBy": {
-            "nullable": true,
-            "description": "The curator of a pick made by hand; null for a pick the hub made itself",
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/FeaturedCuratorDto"
-              }
-            ]
-          },
-          "project": {
-            "$ref": "#/components/schemas/FeaturedProjectSummaryDto"
-          }
-        },
-        "required": ["id", "projectId", "startsAt", "project"]
-      },
-      "FeaturedReleaseHistoryDto": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/FeaturedReleaseHistoryEntryDto"
-            }
-          },
-          "total": {
-            "type": "number",
-            "example": 12
-          },
-          "page": {
-            "type": "number",
-            "example": 1
-          },
-          "limit": {
-            "type": "number",
-            "example": 20
-          }
-        },
-        "required": ["items", "total", "page", "limit"]
-      },
       "HubReasonGameDto": {
         "type": "object",
         "properties": {
@@ -11658,7 +11568,6 @@
           "reason": {
             "type": "string",
             "enum": [
-              "GAME_OF_THE_WEEK",
               "CONTINUE",
               "TRENDING",
               "NEW_AND_RISING",
@@ -11774,6 +11683,11 @@
             "description": "The tag of a TAG shelf",
             "example": "Platformer"
           },
+          "period": {
+            "type": "string",
+            "enum": ["7d", "30d", "90d", "365d"],
+            "description": "The span of days a POPULAR shelf is ranked over. Absent once it is sorted"
+          },
           "total": {
             "type": "number",
             "description": "Games, or collections, its \"see all\" lists",
@@ -11860,6 +11774,11 @@
             "type": "string",
             "description": "The tag of a TAG shelf",
             "example": "Platformer"
+          },
+          "period": {
+            "type": "string",
+            "enum": ["7d", "30d", "90d", "365d"],
+            "description": "The span of days a POPULAR shelf is ranked over. Absent once it is sorted"
           },
           "total": {
             "type": "number",
@@ -13017,6 +12936,212 @@
           }
         },
         "required": ["from", "to", "population", "steps"]
+      },
+      "AnalyticsFirstActionKind": {
+        "type": "string",
+        "enum": ["PLAY", "SIGNUP", "PROJECT_CREATED", "COMMENT", "LIKE"]
+      },
+      "AnalyticsFirstActionKindDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AnalyticsFirstActionKind"
+              }
+            ]
+          },
+          "visitors": {
+            "type": "number",
+            "description": "Browsers that did it at least once since their first visit"
+          },
+          "medianSeconds": {
+            "type": "number",
+            "nullable": true,
+            "description": "Median seconds from the first visit to the first time they did it; null when nobody did"
+          },
+          "firstByBucket": {
+            "description": "Browsers whose first action it was, one count per bucket of `bucketEdges`",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "required": ["kind", "visitors", "medianSeconds", "firstByBucket"]
+      },
+      "AnalyticsFirstActionDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "population": {
+            "type": "string",
+            "description": "Consenting browsers first seen in the range. A play is the browser's own; the rest is what its linked account did since that first visit"
+          },
+          "arrived": {
+            "type": "number",
+            "description": "Browsers first seen in the range"
+          },
+          "acted": {
+            "type": "number",
+            "description": "Those that did at least one action since"
+          },
+          "medianSeconds": {
+            "type": "number",
+            "nullable": true,
+            "description": "Median seconds from the first visit to the first action; null when nobody acted"
+          },
+          "bucketEdges": {
+            "description": "Seconds where one bucket ends and the next starts. The first bucket starts at 0 and the last has no end, so there is one more bucket than edges",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "kinds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsFirstActionKindDto"
+            }
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "population",
+          "arrived",
+          "acted",
+          "medianSeconds",
+          "bucketEdges",
+          "kinds"
+        ]
+      },
+      "AnalyticsDropOffStage": {
+        "type": "string",
+        "enum": ["ONE_PAGE", "BROWSED", "PLAYED", "SIGNED_UP", "CREATED", "PUBLISHED"],
+        "description": "The furthest a browser got: one page and nothing else, several pages, a play, a sign-up, a project, a published game"
+      },
+      "AnalyticsDropOffStageDto": {
+        "type": "object",
+        "properties": {
+          "stage": {
+            "description": "The furthest a browser got: one page and nothing else, several pages, a play, a sign-up, a project, a published game",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AnalyticsDropOffStage"
+              }
+            ]
+          },
+          "arrived": {
+            "type": "number",
+            "description": "Browsers first seen in the range that got this far and no further"
+          },
+          "left": {
+            "type": "number",
+            "description": "Those of them that have left"
+          },
+          "medianSeconds": {
+            "type": "number",
+            "nullable": true,
+            "description": "Median seconds between the first and the last sighting of those that left; null when none did"
+          },
+          "leftByBucket": {
+            "description": "Those that left, one count per bucket of `bucketEdges`",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "required": ["stage", "arrived", "left", "medianSeconds", "leftByBucket"]
+      },
+      "AnalyticsLastPageDto": {
+        "type": "object",
+        "properties": {
+          "route": {
+            "type": "string",
+            "description": "The route of the page, `(none)` for a browser that reported none"
+          },
+          "visitors": {
+            "type": "number",
+            "description": "Browsers that left with this page as the last one they opened"
+          }
+        },
+        "required": ["route", "visitors"]
+      },
+      "AnalyticsDropOffDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "population": {
+            "type": "string",
+            "description": "Consenting browsers first seen in the range"
+          },
+          "inactiveDays": {
+            "type": "number",
+            "description": "Days without a sighting after which a browser has left"
+          },
+          "arrived": {
+            "type": "number",
+            "description": "Browsers first seen in the range"
+          },
+          "left": {
+            "type": "number",
+            "description": "Those not seen for `inactiveDays` days or more"
+          },
+          "leftAfterOneVisit": {
+            "type": "number",
+            "description": "Those that left without ever starting a second session"
+          },
+          "medianSeconds": {
+            "type": "number",
+            "nullable": true,
+            "description": "Median seconds between the first and the last sighting of those that left; null when none did"
+          },
+          "bucketEdges": {
+            "description": "Seconds where one bucket ends and the next starts. The first bucket starts at 0 and the last has no end, so there is one more bucket than edges",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "stages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsDropOffStageDto"
+            }
+          },
+          "lastPages": {
+            "description": "The pages most often opened last by those that left, most frequent first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsLastPageDto"
+            }
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "population",
+          "inactiveDays",
+          "arrived",
+          "left",
+          "leftAfterOneVisit",
+          "medianSeconds",
+          "bucketEdges",
+          "stages",
+          "lastPages"
+        ]
       },
       "AnalyticsGameDto": {
         "type": "object",

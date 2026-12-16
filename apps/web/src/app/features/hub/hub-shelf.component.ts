@@ -34,5 +34,7 @@ export class HubShelfComponent {
   readonly shelf = input.required<HubShelfDto>();
 
   private readonly transloco = inject(TranslocoService);
-  protected readonly title = computed(() => shelfTitle(this.shelf().key, this.transloco));
+  protected readonly title = computed(() =>
+    shelfTitle(this.shelf().key, this.transloco, this.shelf().period),
+  );
 }
