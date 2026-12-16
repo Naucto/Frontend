@@ -19,7 +19,7 @@ import {
 
 import { ApiError, violationsOf } from '../../core/api/api-errors';
 import { AuthStore } from '../../core/auth/auth.store';
-import { injectPasswordPolicy } from '../../shared/queries/user.queries';
+import { injectPasswordPolicy, passwordHint } from '../../shared/queries/user.queries';
 
 /**
  * Where the password reset link lands: a new password, which ends every other session and signs
@@ -57,13 +57,7 @@ export default class ResetPasswordPage implements OnInit {
   }
 
   protected passwordHint(): string {
-    const policy = this.policy.data();
-    return policy
-      ? this.i18n.translate('auth.passwordHint', {
-          length: policy.minLength,
-          classes: policy.minCharacterClasses,
-        })
-      : '';
+    return passwordHint(this.policy.data(), this.i18n);
   }
 
   protected async submit(): Promise<void> {

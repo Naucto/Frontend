@@ -1,3 +1,4 @@
+import { type TranslocoService } from '@jsverse/transloco';
 import {
   authControllerGetPasswordPolicy,
   type PasswordPolicyDto,
@@ -37,4 +38,17 @@ export function injectPasswordPolicy(wanted: () => boolean): CreateQueryResult<P
     retry: false,
     queryFn: async () => unwrap(await authControllerGetPasswordPolicy()),
   }));
+}
+
+/** The policy put into words for a form's hint; empty until it is known. */
+export function passwordHint(
+  policy: PasswordPolicyDto | undefined,
+  i18n: TranslocoService,
+): string {
+  return policy
+    ? i18n.translate('auth.passwordHint', {
+        length: policy.minLength,
+        classes: policy.minCharacterClasses,
+      })
+    : '';
 }

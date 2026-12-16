@@ -12,7 +12,7 @@ import {
 
 import { ApiError, unwrap, violationsOf } from '../../core/api/api-errors';
 import { AuthStore } from '../../core/auth/auth.store';
-import { injectPasswordPolicy } from '../../shared/queries/user.queries';
+import { injectPasswordPolicy, passwordHint } from '../../shared/queries/user.queries';
 
 export interface ChangePasswordDialogData {
   /** An account that signs in only through an outside provider has none to give first. */
@@ -50,15 +50,7 @@ export class ChangePasswordDialog {
   protected readonly currentError = signal('');
   protected readonly nextError = signal('');
 
-  protected readonly policyHint = computed(() => {
-    const policy = this.policy.data();
-    return policy
-      ? this.i18n.translate('auth.passwordHint', {
-          length: policy.minLength,
-          classes: policy.minCharacterClasses,
-        })
-      : '';
-  });
+  protected readonly policyHint = computed(() => passwordHint(this.policy.data(), this.i18n));
   protected readonly canSubmit = computed(
     () => !this.busy() && !!this.next() && (!this.data.hasPassword || !!this.current()),
   );

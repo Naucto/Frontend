@@ -23,7 +23,7 @@ import { ApiError, violationsOf } from '../../core/api/api-errors';
 import { AuthStore } from '../../core/auth/auth.store';
 import { OAuthService } from '../../core/auth/oauth/oauth.service';
 import { type OAuthProviderFlow } from '../../core/auth/oauth/oauth-provider';
-import { injectPasswordPolicy } from '../queries/user.queries';
+import { injectPasswordPolicy, passwordHint } from '../queries/user.queries';
 
 /**
  * How long the resend button stays down after a link is mailed. It mirrors the backend's
@@ -95,13 +95,7 @@ export class SignInFormComponent {
 
   /** The rule as the API states it, so this form never keeps a second copy of the numbers. */
   protected passwordHint(): string {
-    const policy = this.policy.data();
-    return policy
-      ? this.i18n.translate('auth.passwordHint', {
-          length: policy.minLength,
-          classes: policy.minCharacterClasses,
-        })
-      : '';
+    return passwordHint(this.policy.data(), this.i18n);
   }
 
   protected register(): void {
