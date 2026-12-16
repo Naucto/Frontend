@@ -40,13 +40,23 @@
         icon="users"
         [title]="t('settings.joinPolicy')"
         [hint]="t('settings.joinPolicyHint')">
-        <nc-segmented
-          [options]="policies()"
-          [value]="me.data()?.sessionJoinPolicy ?? 'ANYONE'"
-          (valueChange)="setPolicy($event)" />
+        <nc-segmented [options]="policies()" [(value)]="policy" (valueChange)="setPolicy($event)" />
       </nc-setting-row>
     }
   </nc-settings-group>
+  @if (!me.isError()) {
+    <nc-settings-group [title]="t('settings.groups.notifications')">
+      <nc-setting-row
+        icon="notification"
+        [title]="t('settings.emailNotifications')"
+        [hint]="t('settings.emailNotificationsHint')">
+        <nc-toggle
+          [(checked)]="emailNotifications"
+          (checkedChange)="setEmailNotifications($event)"
+          [label]="t('settings.emailNotifications')" />
+      </nc-setting-row>
+    </nc-settings-group>
+  }
   <nc-settings-group [title]="t('settings.groups.appearance')">
     <nc-setting-row icon="moon" [title]="t('settings.theme')" [hint]="t('settings.themeHint')">
       <nc-segmented [options]="themes()" [value]="theme.theme()" (valueChange)="setTheme($event)" />

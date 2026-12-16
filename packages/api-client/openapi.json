@@ -39,21 +39,21 @@
             }
           },
           {
-            "name": "releaseWindow",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "enum": ["all", "365d", "30d", "7d"],
-              "type": "string"
-            }
-          },
-          {
             "name": "sort",
             "required": false,
             "in": "query",
             "description": "Shelf ordering; defaults to newest first",
             "schema": {
               "enum": ["fresh", "popular", "liked", "discussed", "name"],
+              "type": "string"
+            }
+          },
+          {
+            "name": "releaseWindow",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": ["all", "365d", "30d", "7d"],
               "type": "string"
             }
           }
@@ -6597,20 +6597,20 @@
         "operationId": "AdminCaseController_detail",
         "parameters": [
           {
-            "name": "targetType",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "$ref": "#/components/schemas/ModerationTargetType"
-            }
-          },
-          {
             "name": "targetId",
             "required": true,
             "in": "path",
             "schema": {
               "format": "uuid",
               "type": "string"
+            }
+          },
+          {
+            "name": "targetType",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "$ref": "#/components/schemas/ModerationTargetType"
             }
           }
         ],
@@ -6649,20 +6649,20 @@
         "operationId": "AdminCaseController_dismiss",
         "parameters": [
           {
-            "name": "targetType",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "$ref": "#/components/schemas/ModerationTargetType"
-            }
-          },
-          {
             "name": "targetId",
             "required": true,
             "in": "path",
             "schema": {
               "format": "uuid",
               "type": "string"
+            }
+          },
+          {
+            "name": "targetType",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "$ref": "#/components/schemas/ModerationTargetType"
             }
           }
         ],
@@ -8060,6 +8060,16 @@
           },
           "401": {
             "description": "Invalid credentials"
+          },
+          "403": {
+            "description": "Email address not confirmed (code EMAIL_NOT_VERIFIED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthErrorResponseDto"
+                }
+              }
+            }
           }
         },
         "summary": "Authenticate a user and return an access token",
@@ -8100,6 +8110,7 @@
     },
     "/auth/register": {
       "post": {
+        "description": "Nobody is signed in: the account signs in once the mailed link is followed.",
         "operationId": "AuthController_register",
         "parameters": [],
         "requestBody": {
@@ -8114,11 +8125,11 @@
         },
         "responses": {
           "201": {
-            "description": "User registered successfully",
+            "description": "User registered, confirmation link mailed",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AccessTokenResponseDto"
+                  "$ref": "#/components/schemas/RegisterResponseDto"
                 }
               }
             }
@@ -8142,9 +8153,173 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too many requests"
           }
         },
-        "summary": "Register a new user and return an access token",
+        "summary": "Register a new user and mail them the link that confirms their address",
+        "tags": ["auth"],
+        "security": [
+          {},
+          {
+            "JWT-auth": []
+          }
+        ]
+      }
+    },
+    "/auth/verify-email": {
+      "post": {
+        "operationId": "AuthController_verifyEmail",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyEmailDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Address confirmed"
+          },
+          "400": {
+            "description": "Link invalid, already used or expired (code INVALID_EMAIL_TOKEN)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests"
+          }
+        },
+        "summary": "Confirm an email address from the mailed link, without signing anyone in",
+        "tags": ["auth"],
+        "security": [
+          {},
+          {
+            "JWT-auth": []
+          }
+        ]
+      }
+    },
+    "/auth/resend-verification": {
+      "post": {
+        "description": "Answers 204 whether or not the address has an account, and sends at most one a minute.",
+        "operationId": "AuthController_resendVerification",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailAddressDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Sent if the address has an unconfirmed account"
+          },
+          "429": {
+            "description": "Too many requests"
+          }
+        },
+        "summary": "Mail a new confirmation link to an unconfirmed account",
+        "tags": ["auth"],
+        "security": [
+          {},
+          {
+            "JWT-auth": []
+          }
+        ]
+      }
+    },
+    "/auth/forgot-password": {
+      "post": {
+        "description": "Answers 204 whether or not the address has an account, and sends at most one a minute.",
+        "operationId": "AuthController_forgotPassword",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailAddressDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Sent if the address has an account"
+          },
+          "429": {
+            "description": "Too many requests"
+          }
+        },
+        "summary": "Mail a password reset link",
+        "tags": ["auth"],
+        "security": [
+          {},
+          {
+            "JWT-auth": []
+          }
+        ]
+      }
+    },
+    "/auth/reset-password": {
+      "post": {
+        "operationId": "AuthController_resetPassword",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetPasswordDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Password changed, signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessTokenResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Password rejected (violations), or link invalid, already used or expired (code INVALID_EMAIL_TOKEN)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponseDto"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AuthErrorResponseDto"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "summary": "Set a new password from the mailed link, ending every other session",
         "tags": ["auth"],
         "security": [
           {},
@@ -16868,6 +17043,79 @@
         },
         "required": ["items", "total", "page", "limit"]
       },
+      "AuthErrorCode": {
+        "type": "string",
+        "enum": ["EMAIL_NOT_VERIFIED", "INVALID_EMAIL_TOKEN"]
+      },
+      "AuthErrorResponseDto": {
+        "type": "object",
+        "properties": {
+          "statusCode": {
+            "type": "number",
+            "example": 400
+          },
+          "error": {
+            "type": "string",
+            "example": "Bad Request"
+          },
+          "message": {
+            "type": "string",
+            "example": "This link is invalid or has expired"
+          },
+          "code": {
+            "example": "INVALID_EMAIL_TOKEN",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AuthErrorCode"
+              }
+            ]
+          }
+        },
+        "required": ["statusCode", "error", "message", "code"]
+      },
+      "ViolationDto": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "description": "Dotted path of the rejected field, array indices included",
+            "example": "password"
+          },
+          "code": {
+            "type": "string",
+            "description": "Stable identifier for the rule it broke",
+            "example": "PASSWORD_TOO_SHORT"
+          }
+        },
+        "required": ["field", "code"]
+      },
+      "ValidationErrorResponseDto": {
+        "type": "object",
+        "properties": {
+          "statusCode": {
+            "type": "number",
+            "example": 400
+          },
+          "error": {
+            "type": "string",
+            "example": "Bad Request"
+          },
+          "message": {
+            "example": ["Password must be at least 8 characters"],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "violations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ViolationDto"
+            }
+          }
+        },
+        "required": ["statusCode", "error", "message", "violations"]
+      },
       "LoginDto": {
         "type": "object",
         "properties": {
@@ -16950,48 +17198,16 @@
         },
         "required": ["email", "username", "password"]
       },
-      "ViolationDto": {
+      "RegisterResponseDto": {
         "type": "object",
         "properties": {
-          "field": {
+          "email": {
             "type": "string",
-            "description": "Dotted path of the rejected field, array indices included",
-            "example": "password"
-          },
-          "code": {
-            "type": "string",
-            "description": "Stable identifier for the rule it broke",
-            "example": "PASSWORD_TOO_SHORT"
+            "description": "Address the confirmation link was sent to; the account signs in once it is followed",
+            "example": "user@example.com"
           }
         },
-        "required": ["field", "code"]
-      },
-      "ValidationErrorResponseDto": {
-        "type": "object",
-        "properties": {
-          "statusCode": {
-            "type": "number",
-            "example": 400
-          },
-          "error": {
-            "type": "string",
-            "example": "Bad Request"
-          },
-          "message": {
-            "example": ["Password must be at least 8 characters"],
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "violations": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ViolationDto"
-            }
-          }
-        },
-        "required": ["statusCode", "error", "message", "violations"]
+        "required": ["email"]
       },
       "ConflictErrorResponseDto": {
         "type": "object",
@@ -17016,6 +17232,42 @@
           }
         },
         "required": ["statusCode", "error", "message", "violations"]
+      },
+      "VerifyEmailDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "Token from the link mailed at registration"
+          }
+        },
+        "required": ["token"]
+      },
+      "EmailAddressDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "Address of the account",
+            "example": "user@example.com"
+          }
+        },
+        "required": ["email"]
+      },
+      "ResetPasswordDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "Token from the link mailed by forgot-password"
+          },
+          "newPassword": {
+            "type": "string",
+            "description": "New password",
+            "minLength": 8
+          }
+        },
+        "required": ["token", "newPassword"]
       },
       "GoogleCodeDto": {
         "type": "object",
@@ -17327,9 +17579,13 @@
           "hasPassword": {
             "type": "boolean",
             "description": "Whether the account signs in with a password, which deleting it then has to be given"
+          },
+          "emailNotifications": {
+            "type": "boolean",
+            "description": "Whether notifications are also sent by mail"
           }
         },
-        "required": ["friendCode", "sessionJoinPolicy", "hasPassword"]
+        "required": ["friendCode", "sessionJoinPolicy", "hasPassword", "emailNotifications"]
       },
       "UpdateMeDto": {
         "type": "object",
@@ -17340,6 +17596,10 @@
                 "$ref": "#/components/schemas/SessionJoinPolicy"
               }
             ]
+          },
+          "emailNotifications": {
+            "type": "boolean",
+            "description": "Whether notifications are also sent by mail"
           }
         }
       },

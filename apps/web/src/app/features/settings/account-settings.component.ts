@@ -88,10 +88,23 @@ export class AccountSettingsComponent {
       label: this.transloco.translate(`settings.policies.${value}`),
     })),
   );
+
+  protected readonly emailNotifications = linkedSignal(
+    () => this.me.data()?.emailNotifications ?? false,
+  );
+  protected readonly policy = linkedSignal(() => this.me.data()?.sessionJoinPolicy ?? 'ANYONE');
+
   private readonly update = injectMutation(() => ({
-    mutationFn: async (policy: SessionJoinPolicy) =>
-      unwrap(await userControllerUpdateMe({ body: { sessionJoinPolicy: policy } })),
+    mutationFn: async (body: {
+      sessionJoinPolicy?: SessionJoinPolicy;
+      emailNotifications?: boolean;
+    }) => unwrap(await userControllerUpdateMe({ body })),
     onSuccess: () => this.qc.invalidateQueries({ queryKey: qk.me() }),
+    onError: () => {
+      this.emailNotifications.set(this.me.data()?.emailNotifications ?? false);
+      this.policy.set(this.me.data()?.sessionJoinPolicy ?? 'ANYONE');
+      this.toasts.show(this.transloco.translate('settings.saveFailed'), 'error');
+    },
   }));
 
   protected setTheme(value: string | undefined): void {
@@ -102,8 +115,12 @@ export class AccountSettingsComponent {
 
   protected setPolicy(value: string | undefined): void {
     if (POLICIES.includes(value as SessionJoinPolicy)) {
-      this.update.mutate(value as SessionJoinPolicy);
+      this.update.mutate({ sessionJoinPolicy: value as SessionJoinPolicy });
     }
+  }
+
+  protected setEmailNotifications(value: boolean): void {
+    this.update.mutate({ emailNotifications: value });
   }
 
   protected confirmDelete(): void {
