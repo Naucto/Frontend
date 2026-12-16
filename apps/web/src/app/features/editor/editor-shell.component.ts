@@ -8,7 +8,6 @@ import {
   inject,
   input,
   linkedSignal,
-  numberAttribute,
   type OnInit,
   signal,
 } from '@angular/core';
@@ -19,10 +18,12 @@ import { computeSizeReport, KEYS } from '@naucto/engine';
 import {
   ButtonDirective,
   DialogService,
+  DisabledScopeDirective,
   ErrorStateComponent,
   IconComponent,
   LcdComponent,
   LogoComponent,
+  NoticeComponent,
   PanelRegionComponent,
   RailComponent,
   type RailItem,
@@ -32,11 +33,16 @@ import { filter } from 'rxjs';
 
 import { ActivityService } from '../../core/analytics/activity.service';
 import { PresenceStore } from '../../core/presence/presence.store';
+import { FeedbackStore } from '../../shared/feedback/feedback.store';
+import { ReportProblemButtonComponent } from '../../shared/feedback/report-problem-button.component';
 import { RuntimeHostService } from '../../shared/game-screen/runtime-host.service';
+import { SuspensionBandComponent } from '../../shared/moderation/suspension-band.component';
 import { UserAvatarComponent } from '../../shared/user-avatar.component';
 import { yTextField } from '../../shared/yjs/y-signal';
 import { AccountMenuComponent } from '../shell/account-menu.component';
+import { CommandPaletteShortcutDirective } from '../shell/command-palette-shortcut.directive';
 import { NotificationsBellComponent } from '../shell/notifications-bell.component';
+import { ThemeSwitchComponent } from '../shell/theme-switch.component';
 import { ArtStore } from './art/art.store';
 import { ConsoleColumnComponent } from './console/console-column.component';
 import { DocPaneComponent } from './docs/doc-pane.component';
@@ -46,8 +52,10 @@ import { ShareDialogComponent } from './game/share.dialog';
 import { VersionsPopoverComponent } from './game/versions-popover.component';
 import { MapStore } from './map/map.store';
 import { OpenOnDesktopComponent } from './open-on-desktop.component';
+import { ReadOnlyBandComponent } from './read-only-band.component';
 import { SoundStore } from './sound/sound.store';
 import { ClipboardStore } from './state/clipboard.store';
+import { EditorModeService } from './state/editor-mode.service';
 import { EditorRuntimeService } from './state/editor-runtime.service';
 import {
   CONSOLE_WIDTH,
@@ -86,9 +94,11 @@ const RAIL: Omit<RailItem<EditorTab>, 'label'>[] = [
     TranslocoDirective,
     UserAvatarComponent,
     ButtonDirective,
+    DisabledScopeDirective,
     ErrorStateComponent,
     IconComponent,
     LcdComponent,
+    NoticeComponent,
     PanelRegionComponent,
     RailComponent,
     AccountMenuComponent,
@@ -98,8 +108,13 @@ const RAIL: Omit<RailItem<EditorTab>, 'label'>[] = [
     DocPaneComponent,
     VersionsPopoverComponent,
     LogoComponent,
+    ReadOnlyBandComponent,
+    ReportProblemButtonComponent,
+    SuspensionBandComponent,
+    ThemeSwitchComponent,
   ],
   providers: [
+    EditorModeService,
     WorkSessionService,
     SessionSaveService,
     HostElectionService,
@@ -113,12 +128,11 @@ const RAIL: Omit<RailItem<EditorTab>, 'label'>[] = [
     SoundStore,
   ],
   templateUrl: './editor-shell.component.html',
+  hostDirectives: [CommandPaletteShortcutDirective],
   // `block` is load-bearing: a ResizeObserver reports a 0-wide content box for an inline element,
   // so an inline host measures 0 into the store whatever the window is.
-  // The editor asks for the big density; the hub and the pages around it match the artboards and
-  // are left at the default. Named here rather than at the root so it is a choice, not a setting.
   host: {
-    class: 'nc-density-big block',
+    class: 'block',
     '(document:keydown)': 'onShortcut($event)',
     '(window:beforeunload)': 'session.onBeforeUnload($event)',
     '(window:pagehide)': 'session.onPageHide($event)',
@@ -126,13 +140,14 @@ const RAIL: Omit<RailItem<EditorTab>, 'label'>[] = [
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export default class EditorShellComponent implements OnInit {
-  readonly id = input.required({ transform: numberAttribute });
-  protected readonly String = String;
+  readonly id = input.required<string>();
   private readonly presence = inject(PresenceStore);
   private readonly activity = inject(ActivityService);
+  private readonly feedback = inject(FeedbackStore);
   private readonly docRequests = inject(DocRequestService);
   private readonly editorRuntime = inject(EditorRuntimeService);
   protected readonly session = inject(WorkSessionService);
+  protected readonly mode = inject(EditorModeService);
   private readonly saves = inject(SessionSaveService);
   private readonly sessionPresence = inject(SessionPresenceService);
   protected readonly ui = inject(EditorUiStore);
@@ -142,7 +157,13 @@ export default class EditorShellComponent implements OnInit {
   private readonly transloco = inject(TranslocoService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly rail = computed<RailItem<EditorTab>[]>(() =>
-    RAIL.map((item) => ({ ...item, label: this.transloco.translate(`editor.rail.${item.value}`) })),
+    RAIL.map((item) => ({
+      ...item,
+      label: this.transloco.translate(`editor.rail.${item.value}`),
+      peers: this.sessionPresence
+        .peersIn(item.value)
+        .map((peer) => ({ id: peer.clientId, name: peer.name, colour: peer.colour })),
+    })),
   );
   /**
    * The name and the summary as the GAME tab edits them.
@@ -150,8 +171,14 @@ export default class EditorShellComponent implements OnInit {
    * They live in the document long before they reach the server, so a gate reading the server's
    * copy called a summary missing while its author was looking at the one they had just typed.
    */
-  private readonly draftName = yTextField(this.session.doc.getText(KEYS.projectName));
-  private readonly draftSummary = yTextField(this.session.doc.getText(KEYS.shortDescription));
+  private readonly draftName = yTextField(
+    this.session.game,
+    this.session.doc.getText(KEYS.projectName),
+  );
+  private readonly draftSummary = yTextField(
+    this.session.game,
+    this.session.doc.getText(KEYS.shortDescription),
+  );
   /** Moves, debounced, with any change to the document, which no signal reports by itself. */
   private readonly docTick = signal(0);
   /**
@@ -190,7 +217,8 @@ export default class EditorShellComponent implements OnInit {
 
   /**
    * F1 shows the docs for the symbol under the caret; Ctrl/⌘-K focuses the doc search. Bound on the
-   * document, so on a tab with no reference the keystroke is left to the browser.
+   * document, so on a tab with no reference the keystroke goes on to the window, where the command
+   * palette answers it.
    */
   protected onShortcut(event: KeyboardEvent): void {
     if (this.ui.activeTab() !== 'code') {
@@ -218,15 +246,37 @@ export default class EditorShellComponent implements OnInit {
   }
 
   constructor() {
+    const openedAt = Date.now();
+    inject(DestroyRef).onDestroy(() => {
+      // Looking at a game is not a session of making one, so it earns no rating prompt.
+      if (!this.session.preview()) {
+        this.feedback.noteEditorLeft(Date.now() - openedAt);
+      }
+    });
     // BUILDING presence, so a friend sees "building Ferry Click" while the editor is open.
     effect((onCleanup) => {
       const projectId = this.id();
+      // Only a live session builds: until it is open it may still turn out to be a game looked
+      // at, which tells no friend and claims no activity.
+      if (!this.live()) {
+        return;
+      }
       this.presence.announce({ kind: 'BUILDING', projectId });
       const release = this.activity.claim({ state: 'BUILDING' });
       onCleanup(() => {
         this.presence.announce({ kind: 'IDLE' });
         release();
       });
+    });
+    // The room is told which player this editor's game is at the table, for as long as it is.
+    effect(() => {
+      this.sessionPresence.setPlayer(this.editorRuntime.bridge()?.session()?.selfPlayer ?? null);
+    });
+    effect(() => {
+      const tab = this.ui.activeTab();
+      if (tab !== 'sound') {
+        this.sessionPresence.setView({ tab });
+      }
     });
     this.ui.setViewportWidth(window.innerWidth);
     this.ui.setViewportHeight(window.innerHeight);
@@ -288,12 +338,18 @@ export default class EditorShellComponent implements OnInit {
     });
   }
 
+  /** Whether moderation withholds the game: it still opens and saves, and cannot be published. */
+  protected readonly hidden = computed(() => !!this.session.project()?.hiddenAt);
+
   /**
    * The name and the summary as the GAME tab edits them: they live in the document long before they
    * reach the server.
    */
   protected readonly publishBlockedBy = computed<string | null>(() => {
     this.docTick();
+    if (this.hidden()) {
+      return 'editor.publishBlockedHidden';
+    }
     const game = this.session.game;
     if (computeSizeReport(game).total > PUBLISH_CEILING) {
       return 'editor.publishBlockedSize';
@@ -304,7 +360,9 @@ export default class EditorShellComponent implements OnInit {
   });
 
   /** Whether the session opened at all: the header offers SHARE and PUBLISH only then. */
-  protected readonly live = computed(() => this.session.status() === 'ready');
+  protected readonly live = computed(
+    () => this.session.status() === 'ready' && !this.session.preview(),
+  );
 
   /** Collaborators other than us, for the presence stack. */
   protected readonly others = computed(() =>

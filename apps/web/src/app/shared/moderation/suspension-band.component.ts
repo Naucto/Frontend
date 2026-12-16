@@ -1,0 +1,24 @@
+import { DatePipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { TranslocoDirective } from '@jsverse/transloco';
+import { ButtonDirective, NoticeComponent } from '@naucto/ui';
+
+import { AuthStore } from '../../core/auth/auth.store';
+import { FeaturesService } from '../../core/config/features.service';
+
+/**
+ * Tells a suspended account, on every page, that it is suspended and until when. Draws nothing
+ * for anyone else.
+ */
+@Component({
+  selector: 'nc-suspension-band',
+  imports: [DatePipe, RouterLink, TranslocoDirective, ButtonDirective, NoticeComponent],
+  templateUrl: './suspension-band.component.html',
+  host: { class: 'block' },
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class SuspensionBandComponent {
+  protected readonly auth = inject(AuthStore);
+  protected readonly features = inject(FeaturesService);
+}

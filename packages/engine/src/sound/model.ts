@@ -60,15 +60,41 @@ export interface Pattern {
   stepsPerBeat: 1 | 2 | 4 | 8;
   steps: number;
   notes: Note[];
+  colour?: number;
+}
+
+export type NoteSheet = Pick<Pattern, 'bpm' | 'stepsPerBeat' | 'steps' | 'notes'>;
+
+export interface Sfx extends NoteSheet {
+  name: string;
+}
+
+export interface SongBlock {
+  id: string;
+  pattern: string;
+  start: number;
+  repeat: number;
+  /** Index of the track the block sits on in its song's `tracks`. */
+  track: number;
 }
 
 export interface Song {
   name: string;
-  /** Pattern ids played in order; `null` is an empty place, where the music ends. */
-  sequence: (string | null)[];
+  bpm: number;
+  blocks: SongBlock[];
+  /**
+   * The names of its tracks, one at least; a music nobody split has one, unnamed. The voices of
+   * each are worked out from its patterns (`voicePlan`).
+   */
+  tracks: string[];
+  /** Voices kept for the sound effects while this music plays, which the music never takes. */
+  sfxVoices: number;
   loop: boolean;
   loopStart: number;
+  loopEnd?: number;
 }
+
+export const BEATS_PER_BAR = 4;
 
 /**
  * Positions a step is divided into for playback, and so the finest position a note's fractional
@@ -77,6 +103,8 @@ export interface Song {
 export const SUBSTEPS = 8;
 
 export const VOICES = 5;
+
+export const maxSfxVoices = (tracks: readonly string[]): number => VOICES - tracks.length;
 export const MAX_SAMPLE_BYTES = 8 * 1024;
 
 export const NOTE_NAMES = [
@@ -135,13 +163,24 @@ export const defaultPattern = (id: string, slot = 0, name = 'pattern 00'): Patte
   name,
   bpm: 124,
   stepsPerBeat: 4,
-  steps: 32,
+  steps: 16,
   notes: [],
 });
 
-export const defaultSong = (): Song => ({
+export const defaultSong = (bpm = 124): Song => ({
   name: '',
-  sequence: [],
+  bpm,
+  blocks: [],
+  tracks: [''],
+  sfxVoices: 0,
   loop: true,
   loopStart: 0,
+});
+
+export const defaultSfx = (name = ''): Sfx => ({
+  name,
+  bpm: 240,
+  stepsPerBeat: 4,
+  steps: 16,
+  notes: [],
 });

@@ -1,69 +1,40 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
-import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
-import { type Instrument } from '@naucto/engine';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { TranslocoDirective } from '@jsverse/transloco';
 import {
   ButtonDirective,
-  HelpDotComponent,
-  IconComponent,
-  type SlotCell,
-  SlotGridComponent,
-  slotRange,
+  MarkComponent,
+  OptionDirective,
+  PanelColumnComponent,
+  PresenceDotsComponent,
   TooltipDirective,
 } from '@naucto/ui';
 
+import { SIDE_WIDTH, type SoundSide } from './sound.store';
+import { SoundDeck } from './sound-deck';
 import { WaveGlyphComponent } from './wave-glyph.component';
 
-const COLUMNS = 4;
-
-/** Left column of the SOUND tab: the instruments and the bank of sound effects. */
+/** The instruments, listed beside the editors that paint or tune with them. */
 @Component({
   selector: 'nc-instrument-list',
   imports: [
+    OptionDirective,
     TranslocoDirective,
     ButtonDirective,
-    IconComponent,
-    HelpDotComponent,
+    MarkComponent,
+    PanelColumnComponent,
+    PresenceDotsComponent,
     TooltipDirective,
-    SlotGridComponent,
     WaveGlyphComponent,
   ],
   templateUrl: './instrument-list.component.html',
-  host: { class: 'block min-h-0' },
+  host: { class: 'contents' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class InstrumentListComponent {
-  readonly list = input.required<Instrument[]>();
-  readonly selectedId = input<string | null>(null);
-  readonly palette = input.required<readonly string[]>();
-  readonly sfx = input.required<Map<string, string>>();
-  readonly patternId = input<string | null>(null);
-  readonly selected = output<string>();
-  readonly add = output();
-  readonly remove = output<string>();
-  readonly duplicate = output<string>();
-  readonly edit = output<string>();
-  readonly sfxToggle = output<number>();
-  private readonly transloco = inject(TranslocoService);
+  readonly side = input.required<SoundSide>();
 
-  /**
-   * The bank, which reaches as far as the highest slot anybody has used and one row further.
-   *
-   * There is no last slot: a game may put a sound effect at any number it likes, and the row of
-   * free cells at the end is where the next one goes.
-   */
-  protected readonly cells = computed<SlotCell[]>(() => {
-    const assigned = this.sfx();
-    const current = this.patternId();
-    const taken = [...assigned.keys()]
-      .map(Number)
-      .filter((slot) => Number.isInteger(slot) && slot >= 0);
-    return slotRange(taken, COLUMNS).map((slot) => {
-      const pid = assigned.get(String(slot));
-      return {
-        n: slot,
-        state: !pid ? 'empty' : pid === current ? 'current' : 'filled',
-        label: this.transloco.translate('editor.sound.sfxSlot', { n: slot }),
-      };
-    });
-  });
+  protected readonly deck = inject(SoundDeck);
+  protected readonly store = this.deck.store;
+  protected readonly folded = computed(() => this.store.folded().includes(this.side()));
+  protected readonly SIDE_WIDTH = SIDE_WIDTH;
 }

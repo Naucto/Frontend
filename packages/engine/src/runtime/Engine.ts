@@ -9,17 +9,18 @@ import { SoundAPI } from '../api/SoundAPI';
 import { SysAPI } from '../api/SysAPI';
 import type { Game } from '../game/Game';
 import type { GameMap } from '../game/GameMap';
-import type { DeclaredAction } from '../input/ActionMap';
+import { buildActionTable } from '../input/ActionTable';
 import type { InputSource } from '../input/InputSource';
 import { InputState } from '../input/InputState';
 import { ConsoleBuffer } from '../loop/ConsoleBuffer';
 import { GameLoop, type LoopDriver, STEP_MS } from '../loop/GameLoop';
 import { Stats } from '../loop/Stats';
 import type { NetPermissions } from '../net/NetPermissions';
-import type { NetUi } from '../net/NetUi';
+import type { NetInvite, NetUi } from '../net/NetUi';
 import type { SharedTableSession } from '../net/SharedTableSession';
 import { LuaEnvironment, LuaError } from '../vm/LuaEnvironment';
 import type { EngineError, EnginePhase } from './EngineError';
+import { type FaultListener, faultOf } from './EngineFault';
 
 export type EngineState = 'idle' | 'running' | 'paused' | 'halted';
 
@@ -67,8 +68,7 @@ export interface EngineOptions {
   /** Element that receives keyboard/mouse focus (the canvas). */
   inputTarget?: HTMLElement;
   netUi?: NetUi;
-  /** Called on each load with the names the game document gives its actions, for the app to show. */
-  onActionsDeclared?: (actions: readonly DeclaredAction[]) => void;
+  netInvite?: () => NetInvite | null;
   netPermissions?: NetPermissions;
   driver?: LoopDriver;
   consoleCapacity?: number;
@@ -84,8 +84,7 @@ export class Engine {
   readonly input = new InputState();
   /** Attached input devices; sources may be added or removed while the game runs. */
   private readonly sources = new Set<InputSource>();
-  /** Action names the game document gives its actions, as of the last load. */
-  declaredActions: readonly DeclaredAction[] = [];
+  private readonly stopFollowingActions: () => void;
 
   private lua: LuaEnvironment | null = null;
   private modules: EngineModule[] = [];
@@ -97,6 +96,7 @@ export class Engine {
   /** Per map, by id, keyed on that map's own width. */
   private readonly tileOverrides = new Map<string, Map<number, number>>();
   private readonly errorListeners = new Set<(error: EngineError) => void>();
+  private readonly faultListeners = new Set<FaultListener>();
   private readonly stateListeners = new Set<(state: EngineState) => void>();
   private lastError: EngineError | null = null;
 
@@ -109,6 +109,13 @@ export class Engine {
       },
       opts.driver,
     );
+    // The table follows the document, so an action edited while the game runs is read by its
+    // name, and pressed by its inputs, from the next step on.
+    const readActions = (): void => {
+      this.input.setActions(buildActionTable(opts.game.actions));
+    };
+    readActions();
+    this.stopFollowingActions = opts.game.onActionsChange(readActions);
     for (const src of opts.inputs ?? []) {
       this.sources.add(src);
     }
@@ -165,6 +172,12 @@ export class Engine {
     this.lastError = null;
 
     const lua = new LuaEnvironment();
+    lua.onHostFault = (error): void => {
+      const fault = faultOf('internal', error);
+      this.faultListeners.forEach((listener) => {
+        listener(fault);
+      });
+    };
     this.lua = lua;
     const ctx: ApiContext = {
       lua,
@@ -172,11 +185,8 @@ export class Engine {
       input: this.input,
       sound: this.opts.sound,
       netUi: this.opts.netUi,
+      netInvite: this.opts.netInvite,
       netPermissions: this.opts.netPermissions,
-      onActionsDeclared: (actions) => {
-        this.declaredActions = actions;
-        this.opts.onActionsDeclared?.(actions);
-      },
       data: {
         mapCount: () => this.opts.game.maps.length,
         mapWidth: (i) => this.opts.game.maps[i]?.width ?? 0,
@@ -228,9 +238,6 @@ export class Engine {
       new SoundAPI(ctx),
       this.netApi,
     ];
-    // The labels are the document's, not the code's, so they reach the host whether or not the
-    // code loads: a game that errors on load still has a controls table to show.
-    ctx.onActionsDeclared?.(this.opts.game.declaredActions);
     if (hold) {
       this.opts.sound?.pause();
     }
@@ -317,11 +324,13 @@ export class Engine {
 
   destroy(): void {
     this.stop();
+    this.stopFollowingActions();
     for (const src of this.sources) {
       src.detach();
     }
     this.sources.clear();
     this.errorListeners.clear();
+    this.faultListeners.clear();
     this.stateListeners.clear();
   }
 
@@ -337,6 +346,12 @@ export class Engine {
   onError(listener: (error: EngineError) => void): () => void {
     this.errorListeners.add(listener);
     return () => this.errorListeners.delete(listener);
+  }
+
+  /** Failures of the engine itself, never the game's own errors: see {@link EngineFault}. */
+  onFault(listener: FaultListener): () => void {
+    this.faultListeners.add(listener);
+    return () => this.faultListeners.delete(listener);
   }
 
   onStateChange(listener: (state: EngineState) => void): () => void {

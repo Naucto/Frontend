@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "scripts": {
     "start": "ng serve web --port 3001",
-    "build": "ng build web",
+    "build": "cd ../.. && node tools/run-ts.mjs tools/build-web.ts",
     "typecheck": "tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.spec.json --noEmit",
     "test": "ng test web"
   },
@@ -37,7 +37,6 @@
     "simple-peer": "^9.11.1",
     "@naucto/engine": "*",
     "@naucto/ui": "*",
-    "pixelarticons": "^2.4.1",
     "tailwindcss": "^4.3.3",
     "@tailwindcss/postcss": "^4.3.3",
     "postcss": "^8.5.0"

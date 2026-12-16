@@ -1,0 +1,22 @@
+<ng-container *transloco="let t">
+  <button
+    ncButton
+    variant="ghost"
+    iconOnly
+    [attr.aria-label]="t('editor.undo')"
+    [ncTooltip]="t('editor.undo')"
+    [disabled]="!undo.canUndo()"
+    (click)="undo.manager.undo()">
+    <nc-icon name="undo" />
+  </button>
+  <button
+    ncButton
+    variant="ghost"
+    iconOnly
+    [attr.aria-label]="t('editor.redo')"
+    [ncTooltip]="t('editor.redo')"
+    [disabled]="!undo.canRedo()"
+    (click)="undo.manager.redo()">
+    <nc-icon name="redo" />
+  </button>
+</ng-container>

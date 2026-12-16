@@ -1,8 +1,9 @@
 import { readdirSync, readFileSync } from 'node:fs';
 
-import { expect, type Locator, type Page, test } from '@playwright/test';
+import { type Locator, type Page } from '@playwright/test';
 
-import { mockEditor } from '../editor-mocks';
+import { editorUrl, mockEditor } from '../editor-mocks';
+import { expect, test } from '../fixtures';
 import { grabFrame, recordGif, shoot } from './frame';
 
 /** The tutorial games the pass pictures, each seeded from its own page by `docs:shots`. */
@@ -73,7 +74,7 @@ async function stepFrame(
     content: readFileSync(contentOf(`${tutorial}-step${String(step)}`)),
     name: titleOf(tutorial),
   });
-  await page.goto('/edit/7/code');
+  await page.goto(editorUrl('code'));
   await page.locator('nc-game-screen canvas').first().waitFor();
   await page.getByRole('button', { name: 'Play' }).first().click();
   await act(page);
@@ -105,7 +106,7 @@ for (const game of GAMES) {
       });
 
       test('art: the ground tile and its flag', async ({ page }) => {
-        await page.goto('/edit/7/art');
+        await page.goto(editorUrl('art'));
         await page.getByRole('img', { name: 'Sprite canvas' }).waitFor();
         await pickSprite32(page, page.locator('nc-sheet-view svg').first());
         await page.waitForTimeout(500);
@@ -113,7 +114,7 @@ for (const game of GAMES) {
       });
 
       test('map: the level under the Flags overlay', async ({ page }) => {
-        await page.goto('/edit/7/map');
+        await page.goto(editorUrl('map'));
         await page.getByRole('img', { name: 'Map canvas' }).waitFor();
         await page.getByRole('switch', { name: 'Flags' }).click();
         await pickSprite32(page, page.locator('nc-sheet-view svg').first());
@@ -130,7 +131,7 @@ test('animation: the player runs and jumps', async ({ page }) => {
     content: readFileSync(contentOf('platformer')),
     name: titleOf('platformer'),
   });
-  await page.goto('/edit/7/code');
+  await page.goto(editorUrl('code'));
   await page.locator('nc-game-screen canvas').first().waitFor();
   await page.getByRole('button', { name: 'Play' }).first().click();
   await page.waitForTimeout(800);
@@ -153,7 +154,7 @@ test('frame: the camera follows the player', async ({ page }) => {
     content: readFileSync(contentOf('platformer')),
     name: titleOf('platformer'),
   });
-  await page.goto('/edit/7/code');
+  await page.goto(editorUrl('code'));
   await page.locator('nc-game-screen canvas').first().waitFor();
   await page.getByRole('button', { name: 'Play' }).first().click();
   await page.waitForTimeout(800);
@@ -233,16 +234,22 @@ for (const theme of THEMES) {
       content: readFileSync(contentOf('sound-step5')),
       name: titleOf('sound'),
     });
-    await page.goto('/edit/7/sound');
+    await page.route('**/features', (route) =>
+      route.fulfill({ json: { monetization: false, analytics: false } }),
+    );
+    await page.goto(editorUrl('sound'));
     await page.getByRole('img', { name: 'Piano roll' }).waitFor();
     await page.waitForTimeout(500);
     await shoot(page, OUT, 'sound-roll-pattern', theme, page.locator('nc-piano-roll'));
-    await shoot(page, OUT, 'sound-music-chain', theme, page.locator('nc-song-list'));
-    const pattern = page.getByRole('textbox', { name: /^pattern$/i });
-    await pattern.fill('2');
-    await pattern.press('Enter');
+    await page.getByRole('tab', { name: /^Timeline/ }).click();
+    await page.locator('[data-lane]').waitFor();
     await page.waitForTimeout(300);
-    await shoot(page, OUT, 'sound-sfx-slot', theme, page.locator('nc-slot-grid').first());
+    await shoot(page, OUT, 'sound-timeline-music', theme, page.locator('nc-timeline-editor'));
+    await page.getByRole('tab', { name: /^SFX/ }).click();
+    await page.getByRole('img', { name: 'Piano roll' }).waitFor();
+    await page.waitForTimeout(300);
+    await shoot(page, OUT, 'sound-sfx-zap', theme, page.locator('nc-sfx-editor'));
+    await page.getByRole('tab', { name: /^Patterns/ }).click();
     await page.getByRole('button', { name: 'Add instrument' }).first().click();
     const dialog = page.getByRole('dialog', { name: 'New instrument' });
     await dialog.getByRole('button', { name: 'From a preset' }).click();

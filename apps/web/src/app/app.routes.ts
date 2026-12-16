@@ -1,6 +1,7 @@
 import { type Routes } from '@angular/router';
 
 import { authGuard, guestGuard } from './core/auth/auth.guard';
+import { gameAddressGuard } from './core/ids/game-address.guard';
 
 /**
  * The literal `false` in a production build, where the builder substitutes it; undefined or an
@@ -32,10 +33,19 @@ export const routes: Routes = [
   },
   {
     path: 'edit/:id',
+    canMatch: [gameAddressGuard],
     canActivate: [authGuard],
     loadChildren: () => import('./features/editor/editor.routes'),
     title: 'Editor — Naucto',
   },
+  // Kept so that a link to one of the two staff addresses still leads to the game: the editor's
+  // own address opens it for a staff member to look at.
+  {
+    path: 'staff/edit/:id/:tab',
+    redirectTo: ({ params }) => `/edit/${String(params.id)}/${String(params.tab)}`,
+  },
+  { path: 'staff/edit/:id', redirectTo: ({ params }) => `/edit/${String(params.id)}` },
+  { path: 'staff/play/:id', redirectTo: ({ params }) => `/edit/${String(params.id)}` },
   {
     path: '',
     loadComponent: () => import('./features/shell/app-shell.component'),
@@ -46,13 +56,10 @@ export const routes: Routes = [
         loadComponent: () => import('./features/hub/hub.page'),
         title: 'Naucto',
       },
-      {
-        path: 'hub/all/:row',
-        loadComponent: () => import('./features/hub/see-all.page'),
-        title: 'Naucto',
-      },
+      { path: 'hub/all/:row', redirectTo: ({ params }) => `/hub?shelf=${String(params.row)}` },
       {
         path: 'play/:id',
+        canMatch: [gameAddressGuard],
         loadComponent: () => import('./features/game/game.page'),
         title: 'Play — Naucto',
       },
@@ -67,6 +74,16 @@ export const routes: Routes = [
         loadComponent: () => import('./features/games/new-game.page'),
         canActivate: [authGuard],
         title: 'New game — Naucto',
+      },
+      {
+        path: 'collections',
+        loadComponent: () => import('./features/collections/collections.page'),
+        title: 'Collections — Naucto',
+      },
+      {
+        path: 'collections/:id',
+        loadComponent: () => import('./features/collections/collection.page'),
+        title: 'Collection — Naucto',
       },
       {
         path: 'learn',

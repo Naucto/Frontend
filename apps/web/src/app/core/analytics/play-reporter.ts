@@ -41,7 +41,7 @@ interface AnonymousSegment {
 }
 
 interface Play {
-  releaseId: number;
+  releaseId: string;
   clock: PlayClock;
   /** Whether the server already counted this play, so every later stretch is a continuation. */
   counted: boolean;
@@ -64,6 +64,7 @@ export class PlayReporter {
   private readonly auth = inject(AuthStore);
   private readonly features = inject(FeaturesService);
   private readonly mode = inject(AnalyticsModeService).mode;
+  private readonly pingConsent = inject(AnalyticsModeService).pingConsent;
   private play: Play | null = null;
 
   constructor() {
@@ -75,7 +76,7 @@ export class PlayReporter {
     });
   }
 
-  begin(releaseId: number, clock: PlayClock): void {
+  begin(releaseId: string, clock: PlayClock): void {
     this.end('stopped');
     this.play = { releaseId, clock, counted: false, refused: false, segment: null };
     this.sync();
@@ -101,12 +102,10 @@ export class PlayReporter {
   }
 
   /** Counts a view of the game, under the visitor when the browser agreed to it. */
-  registerView(releaseId: number): void {
+  registerView(releaseId: string): void {
     const body =
       untracked(() => this.mode()) === 'consented' ? { visitorId: ensureVisitorId() } : {};
-    void this.transport
-      .post(`/projects/releases/${String(releaseId)}/view`, body)
-      .catch(() => undefined);
+    void this.transport.post(`/projects/releases/${releaseId}/view`, body).catch(() => undefined);
   }
 
   /** Brings the current stretch in line with the reporting mode and the browser's identity. */
@@ -310,6 +309,7 @@ export class PlayReporter {
           kind,
           state: 'PLAYING',
           signedIn: this.auth.isAuthenticated(),
+          consent: this.pingConsent(),
           releaseId: play.releaseId,
           playMs: kind === 'FLUSH' ? Math.min(Math.round(playMs), MAX_PING_PLAY_MS) : undefined,
         },

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_GEOMETRY } from '../game/geometry';
 import { RecordingBackend } from '../gfx/RecordingBackend';
 import { InputState } from '../input/InputState';
+import { tableOf } from '../input/test-table';
 import { LuaEnvironment } from '../vm/LuaEnvironment';
 import { GfxAPI } from './GfxAPI';
 import { InputAPI } from './InputAPI';
@@ -210,8 +211,9 @@ describe('Lua API namespaces', () => {
 
   it('input reads actions per player and keys', () => {
     const { lua, input } = setup();
-    input.setAction(0, 'left', true);
-    input.setAction(1, 'a', true);
+    input.setActions(tableOf());
+    input.press(0, input.actions.bits.get('left') ?? 0, true);
+    input.press(1, input.actions.bits.get('a') ?? 0, true);
     input.setKey('ArrowUp', true);
     input.commit();
     const [left, a1, a2, keyPressed, bad] = lua.evaluate(
@@ -332,8 +334,8 @@ describe('sound overrides', () => {
 
   it('set_pattern on a number no pattern has warns and changes nothing', () => {
     const { lua, logs, patches } = setupSound();
-    lua.evaluate('sound.set_pattern(7, { bpm = 300 }) sound.set_pattern(7, { bpm = 300 })');
-    expect(patches).toEqual([{ bpm: 240 }, { bpm: 240 }]);
+    lua.evaluate('sound.set_pattern(7, { steps = 300 }) sound.set_pattern(7, { steps = 300 })');
+    expect(patches).toEqual([{ steps: 128 }, { steps: 128 }]);
     expect(logs).toEqual(['warn:sound.set_pattern: there is no pattern 7']);
   });
 });

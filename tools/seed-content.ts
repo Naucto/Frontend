@@ -32,7 +32,12 @@ import {
   type TutorialAssets,
 } from '../packages/engine/src/game/tutorial-assets';
 import type { Instrument, Note } from '../packages/engine/src/sound/model';
-import { defaultInstrument, defaultPattern, defaultSong } from '../packages/engine/src/sound/model';
+import {
+  defaultInstrument,
+  defaultPattern,
+  defaultSfx,
+  defaultSong,
+} from '../packages/engine/src/sound/model';
 import { INSTRUMENT_PRESETS } from '../packages/engine/src/sound/presets';
 import { getOptionalEnv } from './env';
 import { encodePng } from './png';
@@ -375,11 +380,11 @@ function addSound(game: EditableGame): void {
   ] as const) {
     notes.push({ step, pitch, length: 8, instrument: 'pad', volume: 0.5 });
   }
-  game.setPattern({ ...defaultPattern('00', 'main'), bpm: 124, steps: 16, notes });
+  game.setPattern({ ...defaultPattern('00', 0, 'main'), bpm: 124, steps: 16, notes });
 
-  // Two short patterns parked in SFX slots, which is what fills the 16-slot grid at the bottom.
-  game.setPattern({
-    ...defaultPattern('01', 'jump'),
+  // Two short sound effects, in SFX slots 0 and 1.
+  game.setSfx(0, {
+    ...defaultSfx('jump'),
     bpm: 124,
     steps: 4,
     notes: [
@@ -387,14 +392,12 @@ function addSound(game: EditableGame): void {
       { step: 1, pitch: 79, length: 1, instrument: 'lead', volume: 0.9 },
     ],
   });
-  game.setPattern({
-    ...defaultPattern('02', 'hit'),
+  game.setSfx(1, {
+    ...defaultSfx('hit'),
     bpm: 124,
     steps: 4,
     notes: [{ step: 0, pitch: 45, length: 2, instrument: 'drum', volume: 1 }],
   });
-  game.sfx.set('0', '01');
-  game.sfx.set('1', '02');
 }
 
 /** Replaces the starter code in place, so the entry file keeps its deterministic id. */
@@ -476,7 +479,7 @@ function midi(note: string): number {
 /**
  * What the "Make it sound" tutorial has the reader do in SOUND before it reaches CODE, since its
  * page carries no assets file: Square lead and Laser from the presets, the two bars of Steps 2
- * and 3 chained as music 0, and the zap of Step 4 in SFX slot 0. The colours follow the accent
+ * and 3 placed on the timeline of music 0, and the zap of Step 4 in SFX slot 0. The colours follow the accent
  * slots the SOUND tab hands out in order, so the captures show what the reader sees.
  */
 function addTutorialSound(game: EditableGame): void {
@@ -508,14 +511,19 @@ function addTutorialSound(game: EditableGame): void {
   };
   bar('p0', 0, ['C4', 'E4', 'G4', 'C5', 'G4', 'E4', 'C4', 'G3']);
   bar('p1', 1, ['A3', 'C4', 'E4', 'A4', 'E4', 'C4', 'A3', 'G3']);
-  game.setPattern({
-    ...defaultPattern('p2', 2, 'pattern 02'),
+  game.setSfx(0, {
+    ...defaultSfx('zap'),
     bpm: 120,
     steps: 16,
     notes: [{ step: 0, pitch: midi('G6'), length: 1, instrument: laser.id, volume: 0.8 }],
   });
-  game.sfx.set('0', 'p2');
-  game.setSong(0, { ...defaultSong(), sequence: ['p0', 'p1'] });
+  game.setSong(0, {
+    ...defaultSong(120),
+    blocks: [
+      { id: 'b0', pattern: 'p0', start: 0, repeat: 1 },
+      { id: 'b1', pattern: 'p1', start: 1, repeat: 1 },
+    ],
+  });
 }
 
 function buildTutorial(tutorial: string, source: string): EditableGame {
@@ -558,7 +566,7 @@ function buildContent(seed: SeedGame): Uint8Array {
 // ---------------------------------------------------------------------------- seeding
 
 interface ProjectRow {
-  id: number;
+  id: string;
   name: string;
 }
 
@@ -567,7 +575,7 @@ async function findOwn(token: string, name: string): Promise<ProjectRow | undefi
   return mine.projects.find((project) => project.name === name);
 }
 
-async function seedGame(seed: SeedGame): Promise<number> {
+async function seedGame(seed: SeedGame): Promise<string> {
   const token = await signIn(seed.author);
   let project = await findOwn(token, seed.name);
   project ??= await api<ProjectRow>('/projects', {
@@ -577,7 +585,7 @@ async function seedGame(seed: SeedGame): Promise<number> {
   });
 
   // longDesc, tags and status are not on the create DTO; they come in on the update.
-  await api<unknown>(`/projects/${String(project.id)}`, {
+  await api<unknown>(`/projects/${project.id}`, {
     method: 'PUT',
     token,
     json: {
@@ -594,7 +602,7 @@ async function seedGame(seed: SeedGame): Promise<number> {
   // `new Blob([bytes])` would spread the array into a list of indices under the lint's
   // no-misused-spread rule; wrap the buffer instead.
   form.append('file', new Blob([content.buffer as ArrayBuffer]), `${seed.name}.ncto`);
-  await api<unknown>(`/projects/${String(project.id)}/content`, {
+  await api<unknown>(`/projects/${project.id}/content`, {
     method: 'PATCH',
     token,
     body: form,
@@ -603,13 +611,13 @@ async function seedGame(seed: SeedGame): Promise<number> {
   const cover = new FormData();
   const png = buildCover(seed);
   cover.append('file', new Blob([png.buffer as ArrayBuffer], { type: 'image/png' }), 'cover.png');
-  await api<unknown>(`/projects/${String(project.id)}/image`, {
+  await api<unknown>(`/projects/${project.id}/image`, {
     method: 'POST',
     token,
     body: cover,
   });
 
-  await api<unknown>(`/projects/${String(project.id)}/publish`, { method: 'POST', token });
+  await api<unknown>(`/projects/${project.id}/publish`, { method: 'POST', token });
   return project.id;
 }
 
@@ -617,10 +625,10 @@ async function seedGame(seed: SeedGame): Promise<number> {
  * Every comment body already on the project, replies included; comments have no natural key, so the
  * seed dedupes on its hand-written bodies.
  */
-async function existingComments(projectId: number): Promise<Set<string>> {
+async function existingComments(projectId: string): Promise<Set<string>> {
   const seen = new Set<string>();
   const page = await api<{ comments?: { content?: string; replies?: { content?: string }[] }[] }>(
-    `/projects/${String(projectId)}/comments?limit=100`,
+    `/projects/${projectId}/comments?limit=100`,
   );
   for (const comment of page.comments ?? []) {
     if (comment.content) {
@@ -635,14 +643,14 @@ async function existingComments(projectId: number): Promise<Set<string>> {
   return seen;
 }
 
-async function seedComments(projectId: number, seed: SeedGame): Promise<void> {
+async function seedComments(projectId: string, seed: SeedGame): Promise<void> {
   const seen = await existingComments(projectId);
   for (const comment of seed.comments) {
     if (seen.has(comment.body)) {
       continue;
     }
     const token = await signIn(comment.author);
-    const created = await api<{ id: number }>(`/projects/${String(projectId)}/comments`, {
+    const created = await api<{ id: string }>(`/projects/${projectId}/comments`, {
       method: 'POST',
       token,
       json: { content: comment.body },
@@ -652,7 +660,7 @@ async function seedComments(projectId: number, seed: SeedGame): Promise<void> {
         continue;
       }
       const replyToken = await signIn(reply.author);
-      await api<unknown>(`/projects/${String(projectId)}/comments/${String(created.id)}/reply`, {
+      await api<unknown>(`/projects/${projectId}/comments/${created.id}/reply`, {
         method: 'POST',
         token: replyToken,
         json: { content: reply.body },
@@ -773,11 +781,11 @@ async function main(): Promise<void> {
     throw new Error(`seed:content refuses to write to ${API}; it is a local development fixture.`);
   }
 
-  const ids = new Map<string, number>();
+  const ids = new Map<string, string>();
   for (const seed of GAMES) {
     const id = await seedGame(seed);
     ids.set(seed.name, id);
-    console.log(`published #${String(id)} ${seed.name} (${seed.author})`);
+    console.log(`published ${id} ${seed.name} (${seed.author})`);
     await seedComments(id, seed);
   }
 
@@ -785,19 +793,19 @@ async function main(): Promise<void> {
   if (source !== undefined) {
     const token = await signIn(FORK.by);
     try {
-      const fork = await api<ProjectRow>(`/projects/${String(source)}/fork`, {
+      const fork = await api<ProjectRow>(`/projects/${source}/fork`, {
         method: 'POST',
         token,
       });
-      await api<unknown>(`/projects/${String(fork.id)}`, {
+      await api<unknown>(`/projects/${fork.id}`, {
         method: 'PUT',
         token,
         // PUT replaces the project's details, so every required field goes, not just the name.
         json: { name: FORK.name, shortDesc: FORK.shortDesc, tags: FORK.tags },
       });
       // A fork counts as a remix only once it has a published release.
-      await api<unknown>(`/projects/${String(fork.id)}/publish`, { method: 'POST', token });
-      console.log(`forked ${FORK.of} as ${FORK.name} (${FORK.by}), published #${String(fork.id)}`);
+      await api<unknown>(`/projects/${fork.id}/publish`, { method: 'POST', token });
+      console.log(`forked ${FORK.of} as ${FORK.name} (${FORK.by}), published ${fork.id}`);
     } catch (error) {
       // A second run hits the "already forked" path; the lineage is there either way.
       console.log(`fork skipped: ${error instanceof Error ? error.message : String(error)}`);
