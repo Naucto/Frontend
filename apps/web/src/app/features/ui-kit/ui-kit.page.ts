@@ -186,6 +186,9 @@ export default class UiKitPage {
   protected readonly accents = ACCENT_SLOTS;
   protected readonly swatch = signal<number | null>(4);
   protected readonly regionOpen = signal(true);
+  protected readonly columnFolded = signal(false);
+  protected readonly optionRows = ['lead', 'bass', 'drums'];
+  protected readonly optionCurrent = signal('bass');
   protected readonly hidden = signal<ReadonlySet<string>>(new Set());
   private readonly dialogs = inject(DialogService);
   private readonly toasts = inject(ToastService);

@@ -8,6 +8,8 @@ const BASE =
   'raised-sm bevel-bare relative isolate flex w-full cursor-pointer text-left font-ui select-none ' +
   'hover:bevel-lit hover:text-active-ink active:bevel-down';
 
+const CURRENT = 'bevel-fill-raised shadow-[inset_3px_0_0_var(--color-gold)]';
+
 const SHAPES: Record<OptionShape, string> = {
   menu: 'h-(--nc-h-lg) items-center gap-1.5 px-[10px] text-body tracking-button whitespace-nowrap uppercase',
   row: 'gap-1.5 px-[11px] pt-1 pb-[5px] text-body',
@@ -43,6 +45,7 @@ export class OptionDirective {
   readonly shape = input<OptionShape>('row');
   /** Where the keyboard is in the list, or the entry that is current. */
   readonly selected = input(false, { transform: booleanAttribute });
+  readonly current = input(false, { transform: booleanAttribute });
   readonly wash = input<OptionWash>();
 
   protected readonly classes = computed(() => {
@@ -52,6 +55,7 @@ export class OptionDirective {
       BASE,
       SHAPES[this.shape()],
       this.selected() ? 'bevel-lit text-active-ink' : ink,
+      this.current() ? CURRENT : '',
       wash ? `${WASH_SHAPE} ${WASHES[wash]}` : '',
     ].join(' ');
   });

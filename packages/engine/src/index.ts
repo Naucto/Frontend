@@ -115,6 +115,7 @@ export {
   INSTRUMENT_PRESETS,
   type InstrumentPreset,
   type InstrumentPresetEntry,
+  PATTERN_BOUNDS,
   PRESET_FAMILIES,
   type PresetFamily,
 } from './sound/presets';

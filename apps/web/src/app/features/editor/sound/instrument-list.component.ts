@@ -1,16 +1,18 @@
-import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { TranslocoDirective } from '@jsverse/transloco';
-import { type Instrument } from '@naucto/engine';
 import {
   ButtonDirective,
   ChangeChipComponent,
   MarkComponent,
-  type PresenceDot,
+  OptionDirective,
+  PanelColumnComponent,
   PresenceDotsComponent,
   TooltipDirective,
 } from '@naucto/ui';
 
 import { DiffStore } from '../diff/diff.store';
+import { SIDE_WIDTH, type SoundSide } from './sound.store';
+import { SoundDeck } from './sound-deck';
 import { WaveGlyphComponent } from './wave-glyph.component';
 
 /** The instruments, listed beside the editors that paint or tune with them. */
@@ -18,28 +20,27 @@ import { WaveGlyphComponent } from './wave-glyph.component';
   selector: 'nc-instrument-list',
   imports: [
     ChangeChipComponent,
+    OptionDirective,
     TranslocoDirective,
     ButtonDirective,
     MarkComponent,
+    PanelColumnComponent,
     PresenceDotsComponent,
     TooltipDirective,
     WaveGlyphComponent,
   ],
   templateUrl: './instrument-list.component.html',
-  host: { class: 'block min-h-0' },
+  host: { class: 'contents' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class InstrumentListComponent {
-  readonly list = input.required<Instrument[]>();
+  readonly side = input.required<SoundSide>();
+
+  protected readonly deck = inject(SoundDeck);
+  protected readonly store = this.deck.store;
+  protected readonly folded = computed(() => this.store.folded().includes(this.side()));
+  protected readonly SIDE_WIDTH = SIDE_WIDTH;
   protected readonly diff = inject(DiffStore);
-  readonly selectedId = input<string | null>(null);
-  readonly palette = input.required<readonly string[]>();
-  readonly peersOf = input<(id: string) => readonly PresenceDot[]>(() => []);
-  readonly selected = output<string>();
-  readonly add = output();
-  readonly remove = output<string>();
-  readonly duplicate = output<string>();
-  readonly edit = output<string>();
 
   protected rowClass(id: string): string {
     switch (this.diff.soundWhole('instruments', id) && this.diff.soundKind('instruments', id)) {

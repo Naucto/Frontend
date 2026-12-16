@@ -4,6 +4,7 @@ import {
   blockIds,
   type CopiedBlock,
   duplicateBlocks,
+  moveBlocks,
   pasteBlocks,
   type Pattern,
   patternBars,
@@ -60,6 +61,10 @@ export class TimelineEdits {
   snapDown(bars: number): number {
     const div = this.store.barDivision();
     return Math.floor(bars * div + 1e-6) / div;
+  }
+
+  moveSelected(delta: number): void {
+    this.write((song) => moveBlocks(song, this.selected(), delta, this.library.patterns()));
   }
 
   /** The track the keys write on: the one of the first block chosen, else the first. */
@@ -173,6 +178,15 @@ export class TimelineEdits {
     } else if (mod && key === 'v' && writes && this.clipboard.length) {
       event.preventDefault();
       this.paste();
+    } else if (
+      (key === 'arrowleft' || key === 'arrowright') &&
+      writes &&
+      this.selected().size &&
+      target?.closest('[data-lane]')
+    ) {
+      event.preventDefault();
+      const step = event.shiftKey ? 1 : 1 / this.store.barDivision();
+      this.moveSelected(key === 'arrowleft' ? -step : step);
     } else if (key === 'enter' && writes && !target?.closest('button')) {
       const pattern = host.listPattern();
       if (pattern) {

@@ -45,18 +45,25 @@ export function injectHubShelves(keys: () => readonly string[]): CreateQueryResu
   }));
 }
 
+/** A span of days the popular shelf is ranked over. */
+export type HubPeriod = NonNullable<HubShelfDto['period']>;
+
 /**
  * What a results view lists: a shelf opened out, or the catalogue searched or narrowed to tags.
  * With no `sort`, a shelf keeps its own order and a search its best match first.
  */
 export interface ResultsQuery extends ReleaseQuery {
   shelf?: string;
+  /** The period the popular shelf is asked over. Left out, it is the one the hub shows. */
+  period?: HubPeriod;
 }
 
 interface ResultsPage {
   games: HubGame[];
   total: number;
   page: number;
+  /** The period a ranked shelf answered over. */
+  period?: HubPeriod;
 }
 
 /** The games of a results view, page after page. */
@@ -68,15 +75,15 @@ export function injectHubResults(
     queryKey: qk.hubResults({ limit, ...query() }),
     initialPageParam: 1,
     queryFn: async ({ pageParam }): Promise<ResultsPage> => {
-      const { shelf, ...release } = query();
+      const { shelf, period, ...release } = query();
       if (shelf) {
         const res = unwrap(
           await hubFeedControllerGetShelf({
             path: { key: shelf },
-            query: { page: pageParam, limit, sort: release.sort },
+            query: { page: pageParam, limit, sort: release.sort, period },
           }),
         );
-        return { games: res.games, total: res.total, page: pageParam };
+        return { games: res.games, total: res.total, page: pageParam, period: res.period };
       }
       const res = unwrap(
         await hubControllerGetPaginatedReleases({

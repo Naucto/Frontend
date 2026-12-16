@@ -1,17 +1,5 @@
 <ng-container *transloco="let t">
-  @if (!folded()) {
-    <nc-instrument-list
-      class="w-[200px] shrink-0 border-r-3 border-line bg-panel"
-      [list]="deck.instrumentList()"
-      [selectedId]="deck.instrument()?.id ?? null"
-      [palette]="deck.palette()"
-      [peersOf]="deck.instrumentPeers"
-      (selected)="store.selectInstrument($event)"
-      (add)="deck.addInstrument()"
-      (remove)="deck.removeInstrument($event)"
-      (duplicate)="deck.duplicateInstrument($event)"
-      (edit)="deck.editInstrument($event)" />
-  }
+  <nc-instrument-list side="instruments" />
   <section class="relative flex min-h-0 min-w-0 flex-1 flex-col">
     @if (leaving()) {
       <!-- The whole instrument goes: its settings stay readable under the hatch. -->
@@ -19,11 +7,6 @@
         class="pixel-hatch pointer-events-none absolute inset-0 top-[44px] z-10 opacity-40 shadow-[inset_0_0_0_3px_var(--nc-hot)]"
         aria-hidden="true"></span>
     }
-    <nc-edge-handle
-      class="left-0! z-30!"
-      [mark]="folded() ? 'chevron-right' : 'chevron-left'"
-      [label]="folded() ? t('editor.sound.showInstruments') : t('editor.sound.hideInstruments')"
-      (pressed)="store.toggleSide('instruments')" />
     @if (deck.instrument(); as inst) {
       <header
         class="flex shrink-0 items-center gap-1 border-b-3 border-line bg-panel px-2 py-[6px]">

@@ -71,6 +71,46 @@
     "sessionExpired": "You have been signed out",
     "sessionExpiredBody": "Your session expired.\n\nSign in again to keep working; what you had open is kept until then.",
     "ok": "OK",
+    "backToSignIn": "Back to sign in",
+    "forgot": {
+      "link": "Forgot your password?",
+      "title": "Forgot your password?",
+      "intro": "Give the address of your account and we mail you a link to choose a new password.",
+      "send": "Send the link",
+      "failed": "Could not send the link. Try again in a minute."
+    },
+    "inbox": {
+      "title": "Check your inbox",
+      "registered": "We sent a link to {{email}}. Follow it to confirm your address and sign in.",
+      "unverified": "Confirm your address before signing in: follow the link we sent to {{email}}.",
+      "reset": "If {{email}} has an account, a link to choose a new password is on its way. It works for an hour.",
+      "spam": "Nothing after a few minutes? Look in your spam folder.",
+      "resend": "Send the link again",
+      "resendIn": "Send again in {{seconds}} s",
+      "resent": "Sent. Only the newest link works.",
+      "resendFailed": "Could not send it. Try again in a minute."
+    },
+    "verify": {
+      "working": "Confirming your address…",
+      "doneTitle": "Address confirmed!",
+      "done": "Your account is ready, welcome to Naucto!",
+      "toHub": "Go to the hub",
+      "failedTitle": "This link does not work any more",
+      "failed": "It was already used, or it expired. Sign in with your password to get a new one.",
+      "errorTitle": "We could not confirm your address",
+      "error": "The server did not answer. Your link still works, so try again in a moment.",
+      "retry": "Try again"
+    },
+    "reset": {
+      "title": "Choose a new password",
+      "intro": "Every device signed in to your account is signed out once it changes.",
+      "newPassword": "New password",
+      "submit": "Save and sign in",
+      "done": "Password changed — you are signed in.",
+      "failed": "Could not change the password.",
+      "expiredTitle": "This link does not work any more",
+      "expired": "It was already used, or it expired. Ask for a new one from the sign-in page."
+    },
     "errors": {
       "EMAIL_INVALID": "That does not look like an email address.",
       "EMAIL_REQUIRED": "An email address is required.",
@@ -113,6 +153,7 @@
       "identity": "Identity",
       "identityHint": "How other people see you",
       "sessions": "Sessions",
+      "notifications": "Notifications",
       "appearance": "Appearance",
       "dangerZone": "Danger zone",
       "dangerZoneHint": "Cannot be undone",
@@ -137,6 +178,8 @@
     "copy": "Copy",
     "joinPolicy": "Who can join my sessions",
     "joinPolicyHint": "Applies to every game you host",
+    "emailNotifications": "Notifications by email",
+    "emailNotificationsHint": "Mail you when your game is featured or when moderation acts on your content",
     "policies": {
       "ANYONE": "Anyone",
       "FRIENDS": "Friends",
@@ -209,7 +252,6 @@
     "seeAll": "See all",
     "seeAllCount": "See all {{n}}",
     "reason": {
-      "GAME_OF_THE_WEEK": "Game of the week",
       "CONTINUE": "Continue",
       "TRENDING": "Trending",
       "NEW_AND_RISING": "New and rising",
@@ -220,6 +262,12 @@
       "mine": "Your games",
       "sessions": "Open sessions",
       "popular": "Popular",
+      "popularOver": {
+        "7d": "Popular this week",
+        "30d": "Popular this month",
+        "90d": "Popular over 3 months",
+        "365d": "Popular this year"
+      },
       "friends": "Your friends play",
       "trending": "Trending this week",
       "collections": "Collections"
@@ -237,6 +285,11 @@
         "name": "Sort results",
         "own": "Best match",
         "shelf": "Hub order",
+        "7d": "This week",
+        "30d": "This month",
+        "90d": "3 months",
+        "365d": "This year",
+        "allTime": "All time",
         "played": "Most played",
         "newest": "Newest"
       },
@@ -1178,6 +1231,7 @@
       "snapBars": "Snap to a fraction of a bar",
       "duplicateBlocks": "Duplicate the selection",
       "removeBlocks": "Remove the selection",
+      "blockLabel": "{{name}}, bar {{bar}}",
       "ruler": "Bars: click to move the playhead",
       "loopStart": "Loop start",
       "loopEnd": "Loop end",
@@ -1272,6 +1326,8 @@
           "moveHead": "move the playhead",
           "setLoop": "set the loop",
           "insertAtHead": "insert at the playhead",
+          "moveSelection": "move the selection",
+          "moveSelectionBar": "move it a bar",
           "duplicate": "duplicate",
           "copy": "copy",
           "paste": "paste at the playhead",

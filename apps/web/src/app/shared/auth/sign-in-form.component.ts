@@ -2,8 +2,10 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   inject,
   input,
+  model,
   output,
   signal,
 } from '@angular/core';
@@ -22,6 +24,18 @@ import { ApiError, unwrap, violationsOf } from '../../core/api/api-errors';
 import { AuthStore } from '../../core/auth/auth.store';
 import { OAuthService } from '../../core/auth/oauth/oauth.service';
 import { type OAuthProviderFlow } from '../../core/auth/oauth/oauth-provider';
+
+/**
+ * How long the resend button stays down after a link is mailed. It mirrors the backend's
+ * `EMAIL_TOKEN_COOLDOWN_MS`, which answers 204 without mailing anything before then: change both
+ * together.
+ */
+export const RESEND_COOLDOWN_SECONDS = 60;
+
+type InboxReason = 'registered' | 'unverified' | 'reset';
+
+/** What the form is doing; its host titles itself after it. */
+export type SignInMode = 'login' | 'register' | 'forgot' | 'inbox';
 
 /**
  * The credentials half of signing in, without an opinion about where you end up.
@@ -53,14 +67,27 @@ export class SignInFormComponent {
   private readonly i18n = inject(TranslocoService);
   private readonly toasts = inject(ToastService);
 
+  constructor() {
+    inject(DestroyRef).onDestroy(() => {
+      clearInterval(this.resendTimer);
+    });
+  }
+
   /** A provider the server registered no client with is drawn, but down: it says what is missing. */
   protected readonly providers = computed(() =>
     this.oauthService
       .providers()
       .map((flow) => ({ flow, configured: this.oauthService.isConfigured(flow.id) })),
   );
-  protected readonly mode = signal<'login' | 'register'>('login');
+  readonly mode = model<SignInMode>('login');
+  /** Why the form now waits on a mailed link, which decides what it says and whether it resends. */
+  protected readonly inboxReason = signal<InboxReason>('registered');
+  /** The address the last link went to, kept apart from the field the reader may edit. */
+  protected readonly sentTo = signal('');
   protected readonly busy = signal(false);
+  /** Seconds before the resend button comes back; 0 when it is up. */
+  protected readonly resendIn = signal(0);
+  private resendTimer: ReturnType<typeof setInterval> | undefined;
   protected readonly policy = signal<PasswordPolicyDto | null>(null);
   protected email = '';
   protected password = '';
@@ -89,24 +116,80 @@ export class SignInFormComponent {
       .catch(() => undefined);
   }
 
+  protected forgot(): void {
+    this.mode.set('forgot');
+  }
+
   protected async submit(): Promise<void> {
     this.busy.set(true);
     try {
-      if (this.mode() === 'register') {
-        await this.auth.register({
-          email: this.email,
-          password: this.password,
-          username: this.username,
-        });
-      } else {
-        await this.auth.loginWithPassword(this.email, this.password);
+      switch (this.mode()) {
+        case 'register':
+          this.awaitLink(
+            'registered',
+            await this.auth.register({
+              email: this.email,
+              password: this.password,
+              username: this.username,
+            }),
+          );
+          return;
+        case 'forgot':
+          await this.auth.forgotPassword(this.email);
+          this.awaitLink('reset', this.email);
+          return;
+        default:
+          await this.auth.loginWithPassword(this.email, this.password);
+          this.succeeded.emit();
       }
-      this.succeeded.emit();
     } catch (err) {
+      if (err instanceof ApiError && err.code === 'EMAIL_NOT_VERIFIED') {
+        this.awaitLink('unverified', this.email);
+        return;
+      }
       this.toasts.show(this.explain(err), 'error');
     } finally {
       this.busy.set(false);
     }
+  }
+
+  /** Mails the confirmation link again; the server sends at most one a minute. */
+  protected async resend(): Promise<void> {
+    this.busy.set(true);
+    try {
+      await this.auth.resendVerification(this.sentTo());
+      this.startResendCooldown();
+      this.toasts.show(this.i18n.translate('auth.inbox.resent'), 'success');
+    } catch {
+      this.toasts.show(this.i18n.translate('auth.inbox.resendFailed'), 'error');
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected backToSignIn(): void {
+    this.password = '';
+    this.mode.set('login');
+  }
+
+  private awaitLink(reason: InboxReason, email: string): void {
+    this.inboxReason.set(reason);
+    this.sentTo.set(email);
+    this.mode.set('inbox');
+    if (reason !== 'registered') {
+      this.startResendCooldown();
+    }
+  }
+
+  private startResendCooldown(): void {
+    clearInterval(this.resendTimer);
+    this.resendIn.set(RESEND_COOLDOWN_SECONDS);
+    this.resendTimer = setInterval(() => {
+      this.resendIn.update((seconds) => seconds - 1);
+      if (this.resendIn() <= 0) {
+        clearInterval(this.resendTimer);
+      }
+    }, 1000);
   }
 
   /**
@@ -124,7 +207,14 @@ export class SignInFormComponent {
     if (err instanceof ApiError && err.message) {
       return err.message;
     }
-    return this.i18n.translate(this.mode() === 'register' ? 'auth.registerFailed' : 'auth.failed');
+    switch (this.mode()) {
+      case 'register':
+        return this.i18n.translate('auth.registerFailed');
+      case 'forgot':
+        return this.i18n.translate('auth.forgot.failed');
+      default:
+        return this.i18n.translate('auth.failed');
+    }
   }
 
   protected async oauth(provider: OAuthProviderFlow): Promise<void> {

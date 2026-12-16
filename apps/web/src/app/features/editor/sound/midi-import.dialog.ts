@@ -1,7 +1,14 @@
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { TranslocoDirective } from '@jsverse/transloco';
-import { type MidiSong, midiToSong, type ParsedMidi, readMidi, VOICES } from '@naucto/engine';
+import {
+  type MidiSong,
+  midiToSong,
+  type ParsedMidi,
+  PATTERN_BOUNDS,
+  readMidi,
+  VOICES,
+} from '@naucto/engine';
 import {
   ButtonDirective,
   CheckboxComponent,
@@ -12,8 +19,6 @@ import {
   NumberFieldComponent,
   StatComponent,
 } from '@naucto/ui';
-
-import { BPM_MAX, BPM_MIN } from './editors/note-sheet-editor.component';
 
 export interface MidiImportDialogData {
   /** The first pattern number past those taken. */
@@ -49,8 +54,7 @@ const MAX_FILE_BYTES = 256 * 1024;
 export class MidiImportDialog {
   protected readonly ref = inject<DialogRef<MidiSong | undefined>>(DialogRef);
   private readonly data = inject<MidiImportDialogData>(DIALOG_DATA);
-  protected readonly BPM_MIN = BPM_MIN;
-  protected readonly BPM_MAX = BPM_MAX;
+  protected readonly BPM = PATTERN_BOUNDS.bpm;
   /** One track of the music each, and a voice left for the sound effects. */
   protected readonly maxTracks = VOICES - SFX_VOICES;
 
@@ -146,6 +150,6 @@ export class MidiImportDialog {
   }
 
   protected setBpm(value: number): void {
-    this.bpm.set(Math.min(BPM_MAX, Math.max(BPM_MIN, Math.round(value))));
+    this.bpm.set(Math.min(this.BPM.max, Math.max(this.BPM.min, Math.round(value))));
   }
 }

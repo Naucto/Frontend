@@ -16,6 +16,7 @@ import {
   midiToNoteName,
   type Note,
   type Pattern,
+  PATTERN_BOUNDS,
   type SoundChange,
   type SoundFieldChange,
   type SoundNoteChange,
@@ -23,7 +24,6 @@ import {
 import {
   ButtonDirective,
   ChangeChipComponent,
-  EdgeHandleComponent,
   EmptyStateComponent,
   IconComponent,
   type IconName,
@@ -52,9 +52,6 @@ import { SoundDeck } from '../sound-deck';
 import { SoundPeersComponent } from '../sound-peers.component';
 import { VoicesLaneComponent } from '../voices-lane.component';
 
-export const BPM_MIN = 40;
-export const BPM_MAX = 240;
-
 interface Voice {
   id: string;
   name: string;
@@ -73,7 +70,6 @@ interface Voice {
     DiffChangeComponent,
     DiffValueComponent,
     ListenChoiceComponent,
-    EdgeHandleComponent,
     EmptyStateComponent,
     IconComponent,
     NumberFieldComponent,
@@ -115,12 +111,10 @@ export class NoteSheetEditorComponent {
   protected readonly deck = inject(SoundDeck);
   protected readonly diff = inject(DiffStore);
   protected readonly store = this.deck.store;
-  protected readonly BPM_MIN = BPM_MIN;
-  protected readonly BPM_MAX = BPM_MAX;
+  protected readonly BPM = PATTERN_BOUNDS.bpm;
 
   protected readonly playing = computed(() => this.deck.playing() === this.source());
   protected readonly head = computed(() => this.deck.heads[this.source()]());
-  protected readonly folded = computed(() => this.store.folded().includes(this.source()));
   protected readonly zoom = computed(() =>
     this.source() === 'sfx' ? this.store.sfxZoom() : this.store.zoom(),
   );

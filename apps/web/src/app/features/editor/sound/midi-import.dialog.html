@@ -58,8 +58,8 @@
         [label]="t('editor.sound.bpm')"
         [ariaLabel]="t('editor.sound.musicBpm')"
         [value]="bpm()"
-        [min]="BPM_MIN"
-        [max]="BPM_MAX"
+        [min]="BPM.min"
+        [max]="BPM.max"
         (requested)="setBpm($event)" />
 
       @if (result(); as outcome) {

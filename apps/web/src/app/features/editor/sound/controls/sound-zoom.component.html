@@ -28,8 +28,10 @@
     <nc-icon name="zoom-in" />
   </button>
   <button
-    type="button"
-    class="w-[54px] shrink-0 cursor-pointer text-right font-mono text-meta whitespace-nowrap text-ink-3 hover:text-active-ink"
+    ncButton
+    variant="ghost"
+    size="sm"
+    class="shrink-0"
     [attr.aria-label]="t('editor.sound.zoomReset')"
     (click)="set(1)">
     {{ percent() }}

@@ -4,7 +4,6 @@ import type { SoundFieldChange } from '@naucto/engine';
 import {
   ButtonDirective,
   ChangeChipComponent,
-  EdgeHandleComponent,
   EmptyStateComponent,
   IconComponent,
   TooltipDirective,
@@ -31,7 +30,6 @@ import { WaveGlyphComponent } from '../wave-glyph.component';
     DiffChangeComponent,
     DiffValueComponent,
     ButtonDirective,
-    EdgeHandleComponent,
     EmptyStateComponent,
     IconComponent,
     InstrumentInspectorComponent,
@@ -52,7 +50,6 @@ export class InstrumentEditorComponent {
   protected readonly deck = inject(SoundDeck);
   protected readonly diff = inject(DiffStore);
   protected readonly store = this.deck.store;
-  protected readonly folded = computed(() => this.store.folded().includes('instruments'));
 
   /** The settings that changed, where the instrument is on both sides. */
   protected readonly fields = computed(() => {

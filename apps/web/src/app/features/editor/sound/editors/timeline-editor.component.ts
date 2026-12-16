@@ -18,6 +18,7 @@ import {
   type MidiSong,
   notesAtOnce,
   type Pattern,
+  PATTERN_BOUNDS,
   patternBars,
   removeTrack,
   renameTrack,
@@ -34,7 +35,6 @@ import {
   ButtonDirective,
   ChangeChipComponent,
   ChipComponent,
-  EdgeHandleComponent,
   focus,
   HelpDotComponent,
   IconComponent,
@@ -42,6 +42,8 @@ import {
   LooksOnlyDirective,
   MarkComponent,
   NumberFieldComponent,
+  OptionDirective,
+  PanelColumnComponent,
   PRESENCE_FRAMES,
   PresenceDotsComponent,
   PresenceLayerComponent,
@@ -64,11 +66,10 @@ import { SoundUndoComponent } from '../controls/sound-undo.component';
 import { SoundZoomComponent } from '../controls/sound-zoom.component';
 import { MidiImportDialog, type MidiImportDialogData } from '../midi-import.dialog';
 import { OscilloscopeComponent } from '../oscilloscope.component';
-import { BAR_DIVISIONS, MAX_BAR_ZOOM, MIN_BAR_ZOOM } from '../sound.store';
+import { BAR_DIVISIONS, MAX_BAR_ZOOM, MIN_BAR_ZOOM, SIDE_WIDTH } from '../sound.store';
 import { SoundDeck } from '../sound-deck';
 import { pad2, patternLabel, patternTint } from '../sound-library';
 import { SoundPeersComponent } from '../sound-peers.component';
-import { BPM_MAX, BPM_MIN } from './note-sheet-editor.component';
 import { TimelineEdits } from './timeline-edits';
 import { TimelineGestures } from './timeline-gestures';
 
@@ -100,14 +101,15 @@ interface BlockMark {
 @Component({
   selector: 'nc-timeline-editor',
   imports: [
+    OptionDirective,
     TranslocoDirective,
     ButtonDirective,
     ChangeChipComponent,
+    PanelColumnComponent,
     ChipComponent,
     DiffChangeComponent,
     DiffValueComponent,
     ListenChoiceComponent,
-    EdgeHandleComponent,
     HelpDotComponent,
     JoinedDirective,
     IconComponent,
@@ -146,8 +148,7 @@ export class TimelineEditorComponent {
   private pointer: { x: number; y: number } | null = null;
   protected readonly pad = pad2;
   protected readonly label = patternLabel;
-  protected readonly BPM_MIN = BPM_MIN;
-  protected readonly BPM_MAX = BPM_MAX;
+  protected readonly BPM = PATTERN_BOUNDS.bpm;
 
   protected readonly edits = new TimelineEdits(
     this.deck,
@@ -163,9 +164,6 @@ export class TimelineEditorComponent {
     lane: () => this.lane()?.nativeElement,
     rowHeight: ROW_H,
     ruler: () => this.ruler()?.nativeElement,
-    takeFocus: () => {
-      this.takeFocus();
-    },
   });
   protected readonly gesture = this.gestures.gesture;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -199,6 +197,7 @@ export class TimelineEditorComponent {
   });
   protected readonly selected = this.edits.selected;
   protected readonly folded = computed(() => this.store.folded().includes('timeline'));
+  protected readonly SIDE_WIDTH = SIDE_WIDTH;
   protected readonly barWidth = computed(() => Math.round(BAR_WIDTH * this.store.barZoom()));
   protected readonly songs = computed(() =>
     [...this.library.songs()]
@@ -674,6 +673,12 @@ export class TimelineEditorComponent {
     }
   }
 
+  protected onBlockFocus(event: FocusEvent, block: SongBlock): void {
+    if ((event.target as HTMLElement).matches(':focus-visible') && !this.selected().has(block.id)) {
+      this.store.selectBlocks([block.id]);
+    }
+  }
+
   // ---- patterns list --------------------------------------------------------
 
   protected openPattern(pattern: Pattern): void {
@@ -722,10 +727,6 @@ export class TimelineEditorComponent {
           }
         : null,
     );
-  }
-
-  private takeFocus(): void {
-    this.scroller()?.nativeElement.focus({ preventScroll: true });
   }
 
   // ---- keyboard -------------------------------------------------------------

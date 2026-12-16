@@ -39,21 +39,21 @@
             }
           },
           {
-            "name": "releaseWindow",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "enum": ["all", "365d", "30d", "7d"],
-              "type": "string"
-            }
-          },
-          {
             "name": "sort",
             "required": false,
             "in": "query",
             "description": "Shelf ordering; defaults to newest first",
             "schema": {
               "enum": ["fresh", "popular", "liked", "discussed", "name"],
+              "type": "string"
+            }
+          },
+          {
+            "name": "releaseWindow",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": ["all", "365d", "30d", "7d"],
               "type": "string"
             }
           }
@@ -3156,80 +3156,6 @@
         "tags": ["users"]
       }
     },
-    "/releases/featured": {
-      "get": {
-        "operationId": "FeaturedReleaseController_getFeatured",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "The featured release, or null when none is set",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FeaturedReleaseResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Get the current featured release (game of the week)",
-        "tags": ["releases"],
-        "security": [
-          {},
-          {
-            "JWT-auth": []
-          }
-        ]
-      }
-    },
-    "/admin/featured-release/history": {
-      "get": {
-        "operationId": "AdminFeaturedReleaseController_getHistory",
-        "parameters": [
-          {
-            "name": "page",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "number"
-            }
-          },
-          {
-            "name": "limit",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "number"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Featured releases, newest first",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FeaturedReleaseHistoryDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required, through the staff sign-in (STAFF_SESSION_REQUIRED)"
-          },
-          "403": {
-            "description": "Admin role required"
-          }
-        },
-        "security": [
-          {
-            "JWT-auth": []
-          }
-        ],
-        "summary": "List past and current featured releases",
-        "tags": ["admin"]
-      }
-    },
     "/hub": {
       "get": {
         "operationId": "HubFeedController_getHub",
@@ -3336,10 +3262,20 @@
             "name": "sort",
             "required": false,
             "in": "query",
-            "description": "Defaults to the shelf's own order: the draw of the day, or the most played",
+            "description": "Defaults to the shelf's own order: its ranking or its draw of the day, or the most played. A sorted `popular` lists every game on the hub",
             "schema": {
               "type": "string",
               "enum": ["fresh", "popular", "liked", "discussed", "name"]
+            }
+          },
+          {
+            "name": "period",
+            "required": false,
+            "in": "query",
+            "description": "The span of days `popular` is ranked over, 30d when left out. Refused on another shelf, and with a sort",
+            "schema": {
+              "type": "string",
+              "enum": ["7d", "30d", "90d", "365d"]
             }
           }
         ],
@@ -3355,7 +3291,7 @@
             }
           },
           "400": {
-            "description": "The key names no shelf"
+            "description": "The key names no shelf, or a period is asked of a shelf that has none"
           }
         },
         "summary": "One page of everything a shelf lists",
@@ -4501,6 +4437,110 @@
           }
         ],
         "summary": "From first visit to a published game, within the raw window",
+        "tags": ["admin"]
+      }
+    },
+    "/admin/analytics/first-action": {
+      "get": {
+        "operationId": "AdminAnalyticsController_firstAction",
+        "parameters": [
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "description": "First day, UTC, as YYYY-MM-DD",
+            "schema": {
+              "example": "2026-09-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "description": "Last day, UTC, as YYYY-MM-DD, included",
+            "schema": {
+              "example": "2026-09-30",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyticsFirstActionDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required, through the staff sign-in (STAFF_SESSION_REQUIRED)"
+          },
+          "403": {
+            "description": "Admin role required"
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "How long after their first visit browsers first played, signed up, created, commented or liked",
+        "tags": ["admin"]
+      }
+    },
+    "/admin/analytics/drop-off": {
+      "get": {
+        "operationId": "AdminAnalyticsController_dropOff",
+        "parameters": [
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "description": "First day, UTC, as YYYY-MM-DD",
+            "schema": {
+              "example": "2026-09-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "description": "Last day, UTC, as YYYY-MM-DD, included",
+            "schema": {
+              "example": "2026-09-30",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyticsDropOffDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required, through the staff sign-in (STAFF_SESSION_REQUIRED)"
+          },
+          "403": {
+            "description": "Admin role required"
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Of the browsers first seen in a range, which left, how far they had got, after how long and on which page",
         "tags": ["admin"]
       }
     },
@@ -6557,20 +6597,20 @@
         "operationId": "AdminCaseController_detail",
         "parameters": [
           {
-            "name": "targetType",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "$ref": "#/components/schemas/ModerationTargetType"
-            }
-          },
-          {
             "name": "targetId",
             "required": true,
             "in": "path",
             "schema": {
               "format": "uuid",
               "type": "string"
+            }
+          },
+          {
+            "name": "targetType",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "$ref": "#/components/schemas/ModerationTargetType"
             }
           }
         ],
@@ -6609,20 +6649,20 @@
         "operationId": "AdminCaseController_dismiss",
         "parameters": [
           {
-            "name": "targetType",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "$ref": "#/components/schemas/ModerationTargetType"
-            }
-          },
-          {
             "name": "targetId",
             "required": true,
             "in": "path",
             "schema": {
               "format": "uuid",
               "type": "string"
+            }
+          },
+          {
+            "name": "targetType",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "$ref": "#/components/schemas/ModerationTargetType"
             }
           }
         ],
@@ -7990,659 +8030,6 @@
         "tags": ["admin"]
       }
     },
-    "/ai/oauth/device": {
-      "post": {
-        "operationId": "AiOAuthController_device",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AiDeviceRequestDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AiDeviceAuthorizationDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Ask for a code to show the owner, and the address to type it at",
-        "tags": ["ai-oauth"],
-        "security": [
-          {},
-          {
-            "JWT-auth": []
-          }
-        ]
-      }
-    },
-    "/ai/oauth/token": {
-      "post": {
-        "operationId": "AiOAuthController_token",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AiTokenRequestDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AiTokenDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Not yet, too fast, refused, expired or revoked",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AiTokenErrorDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Swap an approved device code, or a refresh token, for tokens",
-        "tags": ["ai-oauth"],
-        "security": [
-          {},
-          {
-            "JWT-auth": []
-          }
-        ]
-      }
-    },
-    "/ai/device/{code}": {
-      "get": {
-        "operationId": "AiGrantsController_describe",
-        "parameters": [
-          {
-            "name": "code",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "example": "ACDE-FGHJ",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AiDeviceDescriptionDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required"
-          },
-          "404": {
-            "description": "No such code, expired or already answered"
-          }
-        },
-        "security": [
-          {
-            "JWT-auth": []
-          }
-        ],
-        "summary": "What asks to connect with this code",
-        "tags": ["ai"]
-      }
-    },
-    "/ai/device/{code}/approve": {
-      "post": {
-        "operationId": "AiGrantsController_approve",
-        "parameters": [
-          {
-            "name": "code",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "example": "ACDE-FGHJ",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": ""
-          },
-          "401": {
-            "description": "Authentication required"
-          }
-        },
-        "security": [
-          {
-            "JWT-auth": []
-          }
-        ],
-        "summary": "Connect the assistant to the caller’s account",
-        "tags": ["ai"]
-      }
-    },
-    "/ai/device/{code}/deny": {
-      "post": {
-        "operationId": "AiGrantsController_deny",
-        "parameters": [
-          {
-            "name": "code",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "example": "ACDE-FGHJ",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": ""
-          },
-          "401": {
-            "description": "Authentication required"
-          }
-        },
-        "security": [
-          {
-            "JWT-auth": []
-          }
-        ],
-        "summary": "Refuse the connection",
-        "tags": ["ai"]
-      }
-    },
-    "/ai/grants": {
-      "get": {
-        "operationId": "AiGrantsController_grants",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/AiGrantDto"
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required"
-          }
-        },
-        "security": [
-          {
-            "JWT-auth": []
-          }
-        ],
-        "summary": "The assistants connected to the account",
-        "tags": ["ai"]
-      }
-    },
-    "/ai/grants/{grantId}": {
-      "delete": {
-        "operationId": "AiGrantsController_revoke",
-        "parameters": [
-          {
-            "name": "grantId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": ""
-          },
-          "401": {
-            "description": "Authentication required"
-          }
-        },
-        "security": [
-          {
-            "JWT-auth": []
-          }
-        ],
-        "summary": "Disconnect an assistant everywhere",
-        "tags": ["ai"]
-      }
-    },
-    "/ai/projects/{id}/workspace": {
-      "get": {
-        "operationId": "AiProjectController_workspaceOf",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AiWorkspaceDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required"
-          },
-          "404": {
-            "description": "Not a project of the caller’s"
-          }
-        },
-        "security": [
-          {
-            "JWT-auth": []
-          }
-        ],
-        "summary": "Where the assistant’s workspace stands: the revision a review names",
-        "tags": ["ai"]
-      }
-    },
-    "/ai/projects/{id}/workspace/{part}": {
-      "get": {
-        "operationId": "AiProjectController_workspacePart",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "name": "part",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "enum": ["draft", "base"],
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/octet-stream": {
-                "schema": {
-                  "type": "string",
-                  "format": "binary"
-                }
-              }
-            },
-            "description": ""
-          },
-          "401": {
-            "description": "Authentication required"
-          },
-          "404": {
-            "description": "The assistant wrote nothing yet"
-          }
-        },
-        "security": [
-          {
-            "JWT-auth": []
-          }
-        ],
-        "summary": "What the assistant made (`draft`), or the user state it started from (`base`)",
-        "tags": ["ai"]
-      }
-    },
-    "/ai/projects/{id}/workspace/review": {
-      "post": {
-        "operationId": "AiProjectController_review",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "multipart/form-data": {
-              "schema": {
-                "$ref": "#/components/schemas/AiWorkspaceReviewDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AiWorkspaceDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required"
-          },
-          "409": {
-            "description": "The assistant wrote since it was read"
-          },
-          "413": {
-            "description": "File too large"
-          },
-          "422": {
-            "description": "File validation failed"
-          }
-        },
-        "security": [
-          {
-            "JWT-auth": []
-          }
-        ],
-        "summary": "Hand back the document with the kept changes in it, and the changes still waiting",
-        "tags": ["ai"]
-      }
-    },
-    "/ai/projects/{id}/declarations": {
-      "post": {
-        "operationId": "AiProjectController_declare",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AiDeclarationCreateDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AiDeclarationDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required"
-          }
-        },
-        "security": [
-          {
-            "JWT-auth": []
-          }
-        ],
-        "summary": "Say AI was used outside the assistant",
-        "tags": ["ai"]
-      }
-    },
-    "/ai/projects/{id}/provenance": {
-      "get": {
-        "operationId": "AiProjectController_provenance",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AiProvenanceDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required"
-          }
-        },
-        "security": [
-          {
-            "JWT-auth": []
-          }
-        ],
-        "summary": "What AI made part of the game, and what was declared",
-        "tags": ["ai"]
-      }
-    },
-    "/ai/mcp/connection": {
-      "get": {
-        "operationId": "AiMcpController_connection",
-        "parameters": [
-          {
-            "name": "x-naucto-project",
-            "required": true,
-            "in": "header",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AiConnectionDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required, as an assistant"
-          }
-        },
-        "security": [
-          {
-            "assistant": []
-          }
-        ],
-        "summary": "The project a key and X-Naucto-Project point at",
-        "tags": ["ai-mcp"]
-      }
-    },
-    "/ai/mcp/projects": {
-      "get": {
-        "operationId": "AiMcpController_projects",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/AiReachableProjectDto"
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required, as an assistant"
-          }
-        },
-        "security": [
-          {
-            "assistant": []
-          }
-        ],
-        "summary": "Every project the key reaches",
-        "tags": ["ai-mcp"]
-      }
-    },
-    "/ai/mcp/workspace": {
-      "get": {
-        "description": "The revision the next write names is in `X-Naucto-Revision`.",
-        "operationId": "AiMcpController_read",
-        "parameters": [
-          {
-            "name": "source",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "default": "draft",
-              "type": "string",
-              "enum": ["draft", "base", "latest"]
-            }
-          },
-          {
-            "name": "x-naucto-project",
-            "required": true,
-            "in": "header",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/octet-stream": {
-                "schema": {
-                  "type": "string",
-                  "format": "binary"
-                }
-              }
-            },
-            "description": ""
-          },
-          "401": {
-            "description": "Authentication required, as an assistant"
-          }
-        },
-        "security": [
-          {
-            "assistant": []
-          }
-        ],
-        "summary": "The assistant’s draft, the base it started from, or the latest user save",
-        "tags": ["ai-mcp"]
-      },
-      "post": {
-        "operationId": "AiMcpController_write",
-        "parameters": [
-          {
-            "name": "x-naucto-project",
-            "required": true,
-            "in": "header",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "multipart/form-data": {
-              "schema": {
-                "$ref": "#/components/schemas/AiSaveWriteDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AiSaveDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Authentication required, as an assistant"
-          },
-          "409": {
-            "description": "Written since it was read"
-          },
-          "413": {
-            "description": "File too large"
-          },
-          "422": {
-            "description": "File validation failed"
-          }
-        },
-        "security": [
-          {
-            "assistant": []
-          }
-        ],
-        "summary": "Write the assistant’s draft; never the user’s project",
-        "tags": ["ai-mcp"]
-      }
-    },
     "/auth/login": {
       "post": {
         "operationId": "AuthController_login",
@@ -8673,6 +8060,16 @@
           },
           "401": {
             "description": "Invalid credentials"
+          },
+          "403": {
+            "description": "Email address not confirmed (code EMAIL_NOT_VERIFIED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthErrorResponseDto"
+                }
+              }
+            }
           }
         },
         "summary": "Authenticate a user and return an access token",
@@ -8713,6 +8110,7 @@
     },
     "/auth/register": {
       "post": {
+        "description": "Nobody is signed in: the account signs in once the mailed link is followed.",
         "operationId": "AuthController_register",
         "parameters": [],
         "requestBody": {
@@ -8727,11 +8125,11 @@
         },
         "responses": {
           "201": {
-            "description": "User registered successfully",
+            "description": "User registered, confirmation link mailed",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AccessTokenResponseDto"
+                  "$ref": "#/components/schemas/RegisterResponseDto"
                 }
               }
             }
@@ -8755,9 +8153,173 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too many requests"
           }
         },
-        "summary": "Register a new user and return an access token",
+        "summary": "Register a new user and mail them the link that confirms their address",
+        "tags": ["auth"],
+        "security": [
+          {},
+          {
+            "JWT-auth": []
+          }
+        ]
+      }
+    },
+    "/auth/verify-email": {
+      "post": {
+        "operationId": "AuthController_verifyEmail",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyEmailDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Address confirmed"
+          },
+          "400": {
+            "description": "Link invalid, already used or expired (code INVALID_EMAIL_TOKEN)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests"
+          }
+        },
+        "summary": "Confirm an email address from the mailed link, without signing anyone in",
+        "tags": ["auth"],
+        "security": [
+          {},
+          {
+            "JWT-auth": []
+          }
+        ]
+      }
+    },
+    "/auth/resend-verification": {
+      "post": {
+        "description": "Answers 204 whether or not the address has an account, and sends at most one a minute.",
+        "operationId": "AuthController_resendVerification",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailAddressDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Sent if the address has an unconfirmed account"
+          },
+          "429": {
+            "description": "Too many requests"
+          }
+        },
+        "summary": "Mail a new confirmation link to an unconfirmed account",
+        "tags": ["auth"],
+        "security": [
+          {},
+          {
+            "JWT-auth": []
+          }
+        ]
+      }
+    },
+    "/auth/forgot-password": {
+      "post": {
+        "description": "Answers 204 whether or not the address has an account, and sends at most one a minute.",
+        "operationId": "AuthController_forgotPassword",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailAddressDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Sent if the address has an account"
+          },
+          "429": {
+            "description": "Too many requests"
+          }
+        },
+        "summary": "Mail a password reset link",
+        "tags": ["auth"],
+        "security": [
+          {},
+          {
+            "JWT-auth": []
+          }
+        ]
+      }
+    },
+    "/auth/reset-password": {
+      "post": {
+        "operationId": "AuthController_resetPassword",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetPasswordDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Password changed, signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessTokenResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Password rejected (violations), or link invalid, already used or expired (code INVALID_EMAIL_TOKEN)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponseDto"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AuthErrorResponseDto"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "summary": "Set a new password from the mailed link, ending every other session",
         "tags": ["auth"],
         "security": [
           {},
@@ -9944,6 +9506,689 @@
             "JWT-auth": []
           }
         ]
+      }
+    },
+    "/ai/oauth/device": {
+      "post": {
+        "operationId": "AiOAuthController_device",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiDeviceRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiDeviceAuthorizationDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many codes asked for"
+          }
+        },
+        "summary": "Ask for a code to show the owner, and the address to type it at",
+        "tags": ["ai-oauth"],
+        "security": [
+          {},
+          {
+            "JWT-auth": []
+          }
+        ]
+      }
+    },
+    "/ai/oauth/token": {
+      "post": {
+        "operationId": "AiOAuthController_token",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiTokenRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiTokenDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not yet, too fast, refused, expired or revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiTokenErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests"
+          }
+        },
+        "summary": "Swap an approved device code, or a refresh token, for tokens",
+        "tags": ["ai-oauth"],
+        "security": [
+          {},
+          {
+            "JWT-auth": []
+          }
+        ]
+      }
+    },
+    "/ai/device/{code}": {
+      "get": {
+        "operationId": "AiGrantsController_describe",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "example": "ACDE-FGHJ",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiDeviceDescriptionDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "404": {
+            "description": "No such code, expired or already answered"
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "What asks to connect with this code",
+        "tags": ["ai"]
+      }
+    },
+    "/ai/device/{code}/approve": {
+      "post": {
+        "operationId": "AiGrantsController_approve",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "example": "ACDE-FGHJ",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "401": {
+            "description": "Authentication required"
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Connect the assistant to the caller’s account",
+        "tags": ["ai"]
+      }
+    },
+    "/ai/device/{code}/deny": {
+      "post": {
+        "operationId": "AiGrantsController_deny",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "example": "ACDE-FGHJ",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "401": {
+            "description": "Authentication required"
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Refuse the connection",
+        "tags": ["ai"]
+      }
+    },
+    "/ai/grants": {
+      "get": {
+        "operationId": "AiGrantsController_grants",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AiGrantDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "The assistants connected to the account",
+        "tags": ["ai"]
+      }
+    },
+    "/ai/grants/{grantId}": {
+      "delete": {
+        "operationId": "AiGrantsController_revoke",
+        "parameters": [
+          {
+            "name": "grantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "401": {
+            "description": "Authentication required"
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Disconnect an assistant everywhere",
+        "tags": ["ai"]
+      }
+    },
+    "/ai/projects/{id}/workspace": {
+      "get": {
+        "operationId": "AiProjectController_workspaceOf",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiWorkspaceDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Not a collaborator of the project"
+          },
+          "404": {
+            "description": "No such project"
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Where the assistant’s workspace stands: the revision a review names",
+        "tags": ["ai"]
+      }
+    },
+    "/ai/projects/{id}/workspace/{part}": {
+      "get": {
+        "operationId": "AiProjectController_workspacePart",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "part",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "enum": ["draft", "base"],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Not a collaborator of the project"
+          },
+          "404": {
+            "description": "The assistant wrote nothing yet"
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "What the assistant made (`draft`), or the user state it started from (`base`)",
+        "tags": ["ai"]
+      }
+    },
+    "/ai/projects/{id}/workspace/review": {
+      "post": {
+        "operationId": "AiProjectController_review",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/AiWorkspaceReviewDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiWorkspaceDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Not a collaborator of the project"
+          },
+          "404": {
+            "description": "No such project"
+          },
+          "409": {
+            "description": "The assistant wrote since it was read"
+          },
+          "413": {
+            "description": "File too large"
+          },
+          "422": {
+            "description": "File validation failed"
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Hand back the document with the kept changes in it, and the changes still waiting",
+        "tags": ["ai"]
+      }
+    },
+    "/ai/projects/{id}/declarations": {
+      "post": {
+        "operationId": "AiProjectController_declare",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiDeclarationCreateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiDeclarationDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Not a collaborator of the project"
+          },
+          "404": {
+            "description": "No such project"
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Say AI was used outside the assistant",
+        "tags": ["ai"]
+      }
+    },
+    "/ai/projects/{id}/provenance": {
+      "get": {
+        "operationId": "AiProjectController_provenance",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiProvenanceDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Not a collaborator of the project"
+          },
+          "404": {
+            "description": "No such project"
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "What AI made part of the game, and what was declared",
+        "tags": ["ai"]
+      }
+    },
+    "/ai/mcp/connection": {
+      "get": {
+        "operationId": "AiMcpController_connection",
+        "parameters": [
+          {
+            "name": "x-naucto-project",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiConnectionDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required, as an assistant"
+          }
+        },
+        "security": [
+          {
+            "assistant": []
+          }
+        ],
+        "summary": "The project a key and X-Naucto-Project point at",
+        "tags": ["ai-mcp"]
+      }
+    },
+    "/ai/mcp/projects": {
+      "get": {
+        "operationId": "AiMcpController_projects",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AiReachableProjectDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required, as an assistant"
+          }
+        },
+        "security": [
+          {
+            "assistant": []
+          }
+        ],
+        "summary": "Every project the key reaches",
+        "tags": ["ai-mcp"]
+      }
+    },
+    "/ai/mcp/workspace": {
+      "get": {
+        "description": "The revision the next write names is in `X-Naucto-Revision`.",
+        "operationId": "AiMcpController_read",
+        "parameters": [
+          {
+            "name": "source",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "draft",
+              "type": "string",
+              "enum": ["draft", "base", "latest"]
+            }
+          },
+          {
+            "name": "x-naucto-project",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "description": "Authentication required, as an assistant"
+          }
+        },
+        "security": [
+          {
+            "assistant": []
+          }
+        ],
+        "summary": "The assistant’s draft, the base it started from, or the latest user save",
+        "tags": ["ai-mcp"]
+      },
+      "post": {
+        "operationId": "AiMcpController_write",
+        "parameters": [
+          {
+            "name": "x-naucto-project",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/AiSaveWriteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiSaveDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required, as an assistant"
+          },
+          "409": {
+            "description": "Written since it was read"
+          },
+          "413": {
+            "description": "File too large"
+          },
+          "422": {
+            "description": "File validation failed"
+          }
+        },
+        "security": [
+          {
+            "assistant": []
+          }
+        ],
+        "summary": "Write the assistant’s draft; never the user’s project",
+        "tags": ["ai-mcp"]
       }
     }
   },
@@ -11984,171 +12229,6 @@
           "since"
         ]
       },
-      "FeaturedCuratorDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "example": "3f2b8c1e-9d4a-4e6f-8a7b-1c2d3e4f5a6b"
-          },
-          "username": {
-            "type": "string",
-            "example": "admin"
-          }
-        },
-        "required": ["id", "username"]
-      },
-      "FeaturedReleaseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "example": "5a1c3e7b-2d4f-4a6b-9c8d-0e1f2a3b4c5d",
-            "description": "Featured entry ID"
-          },
-          "projectId": {
-            "type": "string",
-            "format": "uuid",
-            "example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
-            "description": "Featured project ID"
-          },
-          "note": {
-            "type": "string",
-            "nullable": true,
-            "description": "What a curator wrote about the pick; null for a pick the hub made itself"
-          },
-          "startsAt": {
-            "format": "date-time",
-            "type": "string",
-            "example": "2026-08-17T09:00:00Z"
-          },
-          "endsAt": {
-            "type": "string",
-            "nullable": true
-          },
-          "featuredBy": {
-            "nullable": true,
-            "description": "The curator of a pick made by hand; null for a pick the hub made itself",
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/FeaturedCuratorDto"
-              }
-            ]
-          },
-          "project": {
-            "description": "Release metadata of the featured project",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ProjectExResponseDto"
-              }
-            ]
-          }
-        },
-        "required": ["id", "projectId", "startsAt", "project"]
-      },
-      "FeaturedReleaseResponseDto": {
-        "type": "object",
-        "properties": {
-          "featured": {
-            "nullable": true,
-            "description": "The current featured release, or null when none is set",
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/FeaturedReleaseDto"
-              }
-            ]
-          }
-        },
-        "required": ["featured"]
-      },
-      "FeaturedProjectSummaryDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "example": "7c9e6679-7425-40de-944b-e07fc1f90ae7"
-          },
-          "name": {
-            "type": "string",
-            "example": "Moon Lander"
-          }
-        },
-        "required": ["id", "name"]
-      },
-      "FeaturedReleaseHistoryEntryDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "example": "5a1c3e7b-2d4f-4a6b-9c8d-0e1f2a3b4c5d",
-            "description": "Featured entry ID"
-          },
-          "projectId": {
-            "type": "string",
-            "format": "uuid",
-            "example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
-            "description": "Featured project ID"
-          },
-          "note": {
-            "type": "string",
-            "nullable": true,
-            "description": "What a curator wrote about the pick; null for a pick the hub made itself"
-          },
-          "startsAt": {
-            "format": "date-time",
-            "type": "string",
-            "example": "2026-08-17T09:00:00Z"
-          },
-          "endsAt": {
-            "type": "string",
-            "nullable": true
-          },
-          "featuredBy": {
-            "nullable": true,
-            "description": "The curator of a pick made by hand; null for a pick the hub made itself",
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/FeaturedCuratorDto"
-              }
-            ]
-          },
-          "project": {
-            "$ref": "#/components/schemas/FeaturedProjectSummaryDto"
-          }
-        },
-        "required": ["id", "projectId", "startsAt", "project"]
-      },
-      "FeaturedReleaseHistoryDto": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/FeaturedReleaseHistoryEntryDto"
-            }
-          },
-          "total": {
-            "type": "number",
-            "example": 12
-          },
-          "page": {
-            "type": "number",
-            "example": 1
-          },
-          "limit": {
-            "type": "number",
-            "example": 20
-          }
-        },
-        "required": ["items", "total", "page", "limit"]
-      },
       "HubReasonGameDto": {
         "type": "object",
         "properties": {
@@ -12352,7 +12432,6 @@
           "reason": {
             "type": "string",
             "enum": [
-              "GAME_OF_THE_WEEK",
               "CONTINUE",
               "TRENDING",
               "NEW_AND_RISING",
@@ -12468,6 +12547,11 @@
             "description": "The tag of a TAG shelf",
             "example": "Platformer"
           },
+          "period": {
+            "type": "string",
+            "enum": ["7d", "30d", "90d", "365d"],
+            "description": "The span of days a POPULAR shelf is ranked over. Absent once it is sorted"
+          },
           "total": {
             "type": "number",
             "description": "Games, or collections, its \"see all\" lists",
@@ -12554,6 +12638,11 @@
             "type": "string",
             "description": "The tag of a TAG shelf",
             "example": "Platformer"
+          },
+          "period": {
+            "type": "string",
+            "enum": ["7d", "30d", "90d", "365d"],
+            "description": "The span of days a POPULAR shelf is ranked over. Absent once it is sorted"
           },
           "total": {
             "type": "number",
@@ -13711,6 +13800,212 @@
           }
         },
         "required": ["from", "to", "population", "steps"]
+      },
+      "AnalyticsFirstActionKind": {
+        "type": "string",
+        "enum": ["PLAY", "SIGNUP", "PROJECT_CREATED", "COMMENT", "LIKE"]
+      },
+      "AnalyticsFirstActionKindDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AnalyticsFirstActionKind"
+              }
+            ]
+          },
+          "visitors": {
+            "type": "number",
+            "description": "Browsers that did it at least once since their first visit"
+          },
+          "medianSeconds": {
+            "type": "number",
+            "nullable": true,
+            "description": "Median seconds from the first visit to the first time they did it; null when nobody did"
+          },
+          "firstByBucket": {
+            "description": "Browsers whose first action it was, one count per bucket of `bucketEdges`",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "required": ["kind", "visitors", "medianSeconds", "firstByBucket"]
+      },
+      "AnalyticsFirstActionDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "population": {
+            "type": "string",
+            "description": "Consenting browsers first seen in the range. A play is the browser's own; the rest is what its linked account did since that first visit"
+          },
+          "arrived": {
+            "type": "number",
+            "description": "Browsers first seen in the range"
+          },
+          "acted": {
+            "type": "number",
+            "description": "Those that did at least one action since"
+          },
+          "medianSeconds": {
+            "type": "number",
+            "nullable": true,
+            "description": "Median seconds from the first visit to the first action; null when nobody acted"
+          },
+          "bucketEdges": {
+            "description": "Seconds where one bucket ends and the next starts. The first bucket starts at 0 and the last has no end, so there is one more bucket than edges",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "kinds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsFirstActionKindDto"
+            }
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "population",
+          "arrived",
+          "acted",
+          "medianSeconds",
+          "bucketEdges",
+          "kinds"
+        ]
+      },
+      "AnalyticsDropOffStage": {
+        "type": "string",
+        "enum": ["ONE_PAGE", "BROWSED", "PLAYED", "SIGNED_UP", "CREATED", "PUBLISHED"],
+        "description": "The furthest a browser got: one page and nothing else, several pages, a play, a sign-up, a project, a published game"
+      },
+      "AnalyticsDropOffStageDto": {
+        "type": "object",
+        "properties": {
+          "stage": {
+            "description": "The furthest a browser got: one page and nothing else, several pages, a play, a sign-up, a project, a published game",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AnalyticsDropOffStage"
+              }
+            ]
+          },
+          "arrived": {
+            "type": "number",
+            "description": "Browsers first seen in the range that got this far and no further"
+          },
+          "left": {
+            "type": "number",
+            "description": "Those of them that have left"
+          },
+          "medianSeconds": {
+            "type": "number",
+            "nullable": true,
+            "description": "Median seconds between the first and the last sighting of those that left; null when none did"
+          },
+          "leftByBucket": {
+            "description": "Those that left, one count per bucket of `bucketEdges`",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "required": ["stage", "arrived", "left", "medianSeconds", "leftByBucket"]
+      },
+      "AnalyticsLastPageDto": {
+        "type": "object",
+        "properties": {
+          "route": {
+            "type": "string",
+            "description": "The route of the page, `(none)` for a browser that reported none"
+          },
+          "visitors": {
+            "type": "number",
+            "description": "Browsers that left with this page as the last one they opened"
+          }
+        },
+        "required": ["route", "visitors"]
+      },
+      "AnalyticsDropOffDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "population": {
+            "type": "string",
+            "description": "Consenting browsers first seen in the range"
+          },
+          "inactiveDays": {
+            "type": "number",
+            "description": "Days without a sighting after which a browser has left"
+          },
+          "arrived": {
+            "type": "number",
+            "description": "Browsers first seen in the range"
+          },
+          "left": {
+            "type": "number",
+            "description": "Those not seen for `inactiveDays` days or more"
+          },
+          "leftAfterOneVisit": {
+            "type": "number",
+            "description": "Those that left without ever starting a second session"
+          },
+          "medianSeconds": {
+            "type": "number",
+            "nullable": true,
+            "description": "Median seconds between the first and the last sighting of those that left; null when none did"
+          },
+          "bucketEdges": {
+            "description": "Seconds where one bucket ends and the next starts. The first bucket starts at 0 and the last has no end, so there is one more bucket than edges",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "stages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsDropOffStageDto"
+            }
+          },
+          "lastPages": {
+            "description": "The pages most often opened last by those that left, most frequent first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsLastPageDto"
+            }
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "population",
+          "inactiveDays",
+          "arrived",
+          "left",
+          "leftAfterOneVisit",
+          "medianSeconds",
+          "bucketEdges",
+          "stages",
+          "lastPages"
+        ]
       },
       "AnalyticsGameDto": {
         "type": "object",
@@ -17437,326 +17732,78 @@
         },
         "required": ["items", "total", "page", "limit"]
       },
-      "AiDeviceRequestDto": {
-        "type": "object",
-        "properties": {
-          "clientName": {
-            "type": "string",
-            "example": "Claude Code on my laptop",
-            "maxLength": 80
-          },
-          "returnUrl": {
-            "type": "string",
-            "description": "Where the approval page sends the browser after the answer: HTTPS, or HTTP on loopback",
-            "example": "https://mcp.example.net/oauth/return?attempt=0f6c…",
-            "maxLength": 2048
-          }
-        }
+      "AuthErrorCode": {
+        "type": "string",
+        "enum": ["EMAIL_NOT_VERIFIED", "INVALID_EMAIL_TOKEN"]
       },
-      "AiDeviceAuthorizationDto": {
+      "AuthErrorResponseDto": {
         "type": "object",
         "properties": {
-          "device_code": {
-            "type": "string"
-          },
-          "user_code": {
-            "type": "string",
-            "example": "ACDE-FGHJ"
-          },
-          "verification_uri": {
-            "type": "string"
-          },
-          "verification_uri_complete": {
-            "type": "string"
-          },
-          "expires_in": {
-            "type": "number"
-          },
-          "interval": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "device_code",
-          "user_code",
-          "verification_uri",
-          "verification_uri_complete",
-          "expires_in",
-          "interval"
-        ]
-      },
-      "AiTokenRequestDto": {
-        "type": "object",
-        "properties": {
-          "grant_type": {
-            "type": "string",
-            "enum": ["urn:ietf:params:oauth:grant-type:device_code", "refresh_token"]
-          },
-          "device_code": {
-            "type": "string"
-          },
-          "refresh_token": {
-            "type": "string"
-          }
-        },
-        "required": ["grant_type"]
-      },
-      "AiTokenDto": {
-        "type": "object",
-        "properties": {
-          "access_token": {
-            "type": "string"
-          },
-          "refresh_token": {
-            "type": "string"
-          },
-          "token_type": {
-            "type": "string",
-            "enum": ["Bearer"]
-          },
-          "expires_in": {
+          "statusCode": {
             "type": "number",
-            "description": "Seconds the access token lasts"
-          }
-        },
-        "required": ["access_token", "refresh_token", "token_type", "expires_in"]
-      },
-      "AiTokenErrorDto": {
-        "type": "object",
-        "properties": {
+            "example": 400
+          },
           "error": {
             "type": "string",
-            "enum": [
-              "authorization_pending",
-              "slow_down",
-              "access_denied",
-              "expired_token",
-              "invalid_grant",
-              "invalid_request"
+            "example": "Bad Request"
+          },
+          "message": {
+            "type": "string",
+            "example": "This link is invalid or has expired"
+          },
+          "code": {
+            "example": "INVALID_EMAIL_TOKEN",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AuthErrorCode"
+              }
             ]
-          },
-          "error_description": {
-            "type": "string"
           }
         },
-        "required": ["error", "error_description"]
+        "required": ["statusCode", "error", "message", "code"]
       },
-      "AiDeviceDescriptionDto": {
+      "ViolationDto": {
         "type": "object",
         "properties": {
-          "clientName": {
-            "type": "string"
-          },
-          "expiresAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "returnUrl": {
+          "field": {
             "type": "string",
-            "nullable": true,
-            "description": "Where to go once answered"
+            "description": "Dotted path of the rejected field, array indices included",
+            "example": "password"
+          },
+          "code": {
+            "type": "string",
+            "description": "Stable identifier for the rule it broke",
+            "example": "PASSWORD_TOO_SHORT"
           }
         },
-        "required": ["clientName", "expiresAt", "returnUrl"]
+        "required": ["field", "code"]
       },
-      "AiGrantDto": {
+      "ValidationErrorResponseDto": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "clientName": {
-            "type": "string"
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "lastUsedAt": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true
-          }
-        },
-        "required": ["id", "clientName", "createdAt", "lastUsedAt"]
-      },
-      "AiWorkspaceDto": {
-        "type": "object",
-        "properties": {
-          "revision": {
+          "statusCode": {
             "type": "number",
-            "description": "Names the state read; a write must send it back. 0 before any"
+            "example": 400
           },
-          "updatedAt": {
-            "format": "date-time",
+          "error": {
             "type": "string",
-            "nullable": true,
-            "description": "Null before the assistant wrote"
-          }
-        },
-        "required": ["revision", "updatedAt"]
-      },
-      "AiWorkspaceReviewDto": {
-        "type": "object",
-        "properties": {
-          "revision": {
-            "type": "integer"
+            "example": "Bad Request"
           },
-          "categories": {
+          "message": {
+            "example": ["Password must be at least 8 characters"],
             "type": "array",
-            "description": "What the kept changes touched, repeated or comma-separated; none when absent",
             "items": {
-              "type": "string",
-              "enum": ["CODE", "SPRITES", "MAPS", "MUSIC", "SFX", "MULTIPLAYER"]
+              "type": "string"
             }
           },
-          "base": {
-            "type": "string",
-            "format": "binary",
-            "description": "The open document once the kept changes are in it"
-          },
-          "draft": {
-            "type": "string",
-            "format": "binary",
-            "description": "The same, with the changes still waiting: the next draft"
-          }
-        },
-        "required": ["revision", "base", "draft"]
-      },
-      "AiDeclarationCreateDto": {
-        "type": "object",
-        "properties": {
-          "categories": {
+          "violations": {
             "type": "array",
             "items": {
-              "type": "string",
-              "enum": ["CODE", "SPRITES", "MAPS", "MUSIC", "SFX", "MULTIPLAYER"]
-            }
-          },
-          "note": {
-            "type": "string",
-            "maxLength": 1000
-          }
-        },
-        "required": ["categories", "note"]
-      },
-      "AiDeclarationDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "categories": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "enum": ["CODE", "SPRITES", "MAPS", "MUSIC", "SFX", "MULTIPLAYER"]
-            }
-          },
-          "note": {
-            "type": "string"
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          }
-        },
-        "required": ["id", "categories", "note", "createdAt"]
-      },
-      "AiProvenanceDto": {
-        "type": "object",
-        "properties": {
-          "categories": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "enum": ["CODE", "SPRITES", "MAPS", "MUSIC", "SFX", "MULTIPLAYER"]
-            }
-          },
-          "declarations": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/AiDeclarationDto"
+              "$ref": "#/components/schemas/ViolationDto"
             }
           }
         },
-        "required": ["categories", "declarations"]
-      },
-      "AiConnectionDto": {
-        "type": "object",
-        "properties": {
-          "projectId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "userId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "name": {
-            "type": "string"
-          },
-          "expiresAt": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true
-          }
-        },
-        "required": ["projectId", "userId", "name", "expiresAt"]
-      },
-      "AiReachableProjectDto": {
-        "type": "object",
-        "properties": {
-          "projectId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "name": {
-            "type": "string"
-          },
-          "draftUpdatedAt": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true,
-            "description": "When the assistant last wrote its draft"
-          }
-        },
-        "required": ["projectId", "name", "draftUpdatedAt"]
-      },
-      "AiSaveWriteDto": {
-        "type": "object",
-        "properties": {
-          "revision": {
-            "type": "integer"
-          },
-          "draft": {
-            "type": "string",
-            "format": "binary",
-            "description": "The new draft"
-          },
-          "base": {
-            "type": "string",
-            "format": "binary",
-            "description": "A new base, after the draft took in a user save"
-          }
-        },
-        "required": ["revision", "draft"]
-      },
-      "AiSaveDto": {
-        "type": "object",
-        "properties": {
-          "revision": {
-            "type": "number"
-          },
-          "updatedAt": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true
-          }
-        },
-        "required": ["revision", "updatedAt"]
+        "required": ["statusCode", "error", "message", "violations"]
       },
       "LoginDto": {
         "type": "object",
@@ -17840,48 +17887,16 @@
         },
         "required": ["email", "username", "password"]
       },
-      "ViolationDto": {
+      "RegisterResponseDto": {
         "type": "object",
         "properties": {
-          "field": {
+          "email": {
             "type": "string",
-            "description": "Dotted path of the rejected field, array indices included",
-            "example": "password"
-          },
-          "code": {
-            "type": "string",
-            "description": "Stable identifier for the rule it broke",
-            "example": "PASSWORD_TOO_SHORT"
+            "description": "Address the confirmation link was sent to; the account signs in once it is followed",
+            "example": "user@example.com"
           }
         },
-        "required": ["field", "code"]
-      },
-      "ValidationErrorResponseDto": {
-        "type": "object",
-        "properties": {
-          "statusCode": {
-            "type": "number",
-            "example": 400
-          },
-          "error": {
-            "type": "string",
-            "example": "Bad Request"
-          },
-          "message": {
-            "example": ["Password must be at least 8 characters"],
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "violations": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ViolationDto"
-            }
-          }
-        },
-        "required": ["statusCode", "error", "message", "violations"]
+        "required": ["email"]
       },
       "ConflictErrorResponseDto": {
         "type": "object",
@@ -17906,6 +17921,42 @@
           }
         },
         "required": ["statusCode", "error", "message", "violations"]
+      },
+      "VerifyEmailDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "Token from the link mailed at registration"
+          }
+        },
+        "required": ["token"]
+      },
+      "EmailAddressDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "Address of the account",
+            "example": "user@example.com"
+          }
+        },
+        "required": ["email"]
+      },
+      "ResetPasswordDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "Token from the link mailed by forgot-password"
+          },
+          "newPassword": {
+            "type": "string",
+            "description": "New password",
+            "minLength": 8
+          }
+        },
+        "required": ["token", "newPassword"]
       },
       "GoogleCodeDto": {
         "type": "object",
@@ -18217,9 +18268,13 @@
           "hasPassword": {
             "type": "boolean",
             "description": "Whether the account signs in with a password, which deleting it then has to be given"
+          },
+          "emailNotifications": {
+            "type": "boolean",
+            "description": "Whether notifications are also sent by mail"
           }
         },
-        "required": ["friendCode", "sessionJoinPolicy", "hasPassword"]
+        "required": ["friendCode", "sessionJoinPolicy", "hasPassword", "emailNotifications"]
       },
       "UpdateMeDto": {
         "type": "object",
@@ -18230,6 +18285,10 @@
                 "$ref": "#/components/schemas/SessionJoinPolicy"
               }
             ]
+          },
+          "emailNotifications": {
+            "type": "boolean",
+            "description": "Whether notifications are also sent by mail"
           }
         }
       },
@@ -18878,6 +18937,327 @@
             "presence:offline": "#/components/schemas/PresenceOfflineMessage"
           }
         }
+      },
+      "AiDeviceRequestDto": {
+        "type": "object",
+        "properties": {
+          "clientName": {
+            "type": "string",
+            "example": "Claude Code on my laptop",
+            "maxLength": 80
+          },
+          "returnUrl": {
+            "type": "string",
+            "description": "Where the approval page sends the browser after the answer: HTTPS, or HTTP on loopback",
+            "example": "https://mcp.example.net/oauth/return?attempt=0f6c…",
+            "maxLength": 2048
+          }
+        }
+      },
+      "AiDeviceAuthorizationDto": {
+        "type": "object",
+        "properties": {
+          "device_code": {
+            "type": "string"
+          },
+          "user_code": {
+            "type": "string",
+            "example": "ACDE-FGHJ"
+          },
+          "verification_uri": {
+            "type": "string"
+          },
+          "verification_uri_complete": {
+            "type": "string"
+          },
+          "expires_in": {
+            "type": "number"
+          },
+          "interval": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "device_code",
+          "user_code",
+          "verification_uri",
+          "verification_uri_complete",
+          "expires_in",
+          "interval"
+        ]
+      },
+      "AiTokenRequestDto": {
+        "type": "object",
+        "properties": {
+          "grant_type": {
+            "type": "string",
+            "enum": ["urn:ietf:params:oauth:grant-type:device_code", "refresh_token"]
+          },
+          "device_code": {
+            "type": "string"
+          },
+          "refresh_token": {
+            "type": "string"
+          }
+        },
+        "required": ["grant_type"]
+      },
+      "AiTokenDto": {
+        "type": "object",
+        "properties": {
+          "access_token": {
+            "type": "string"
+          },
+          "refresh_token": {
+            "type": "string"
+          },
+          "token_type": {
+            "type": "string",
+            "enum": ["Bearer"]
+          },
+          "expires_in": {
+            "type": "number",
+            "description": "Seconds the access token lasts"
+          }
+        },
+        "required": ["access_token", "refresh_token", "token_type", "expires_in"]
+      },
+      "AiTokenErrorDto": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string",
+            "enum": [
+              "authorization_pending",
+              "slow_down",
+              "access_denied",
+              "expired_token",
+              "invalid_grant",
+              "invalid_request"
+            ]
+          },
+          "error_description": {
+            "type": "string"
+          }
+        },
+        "required": ["error", "error_description"]
+      },
+      "AiDeviceDescriptionDto": {
+        "type": "object",
+        "properties": {
+          "clientName": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "returnUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "Where to go once answered"
+          }
+        },
+        "required": ["clientName", "expiresAt", "returnUrl"]
+      },
+      "AiGrantDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "clientName": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "lastUsedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": ["id", "clientName", "createdAt", "lastUsedAt"]
+      },
+      "AiWorkspaceDto": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "number",
+            "description": "Names the state read; a write must send it back. 0 before any"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "Null before the assistant wrote"
+          }
+        },
+        "required": ["revision", "updatedAt"]
+      },
+      "AiWorkspaceReviewDto": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "integer"
+          },
+          "categories": {
+            "type": "array",
+            "description": "What the kept changes touched, repeated or comma-separated; none when absent",
+            "items": {
+              "type": "string",
+              "enum": ["CODE", "SPRITES", "MAPS", "MUSIC", "SFX", "MULTIPLAYER"]
+            }
+          },
+          "base": {
+            "type": "string",
+            "format": "binary",
+            "description": "The open document once the kept changes are in it"
+          },
+          "draft": {
+            "type": "string",
+            "format": "binary",
+            "description": "The same, with the changes still waiting: the next draft"
+          }
+        },
+        "required": ["revision", "base", "draft"]
+      },
+      "AiDeclarationCreateDto": {
+        "type": "object",
+        "properties": {
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["CODE", "SPRITES", "MAPS", "MUSIC", "SFX", "MULTIPLAYER"]
+            }
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 1000
+          }
+        },
+        "required": ["categories", "note"]
+      },
+      "AiDeclarationDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["CODE", "SPRITES", "MAPS", "MUSIC", "SFX", "MULTIPLAYER"]
+            }
+          },
+          "note": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": ["id", "categories", "note", "createdAt"]
+      },
+      "AiProvenanceDto": {
+        "type": "object",
+        "properties": {
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["CODE", "SPRITES", "MAPS", "MUSIC", "SFX", "MULTIPLAYER"]
+            }
+          },
+          "declarations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AiDeclarationDto"
+            }
+          }
+        },
+        "required": ["categories", "declarations"]
+      },
+      "AiConnectionDto": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": ["projectId", "userId", "name", "expiresAt"]
+      },
+      "AiReachableProjectDto": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "draftUpdatedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "When the assistant last wrote its draft"
+          }
+        },
+        "required": ["projectId", "name", "draftUpdatedAt"]
+      },
+      "AiSaveWriteDto": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "integer"
+          },
+          "draft": {
+            "type": "string",
+            "format": "binary",
+            "description": "The new draft"
+          },
+          "base": {
+            "type": "string",
+            "format": "binary",
+            "description": "A new base, after the draft took in a user save"
+          }
+        },
+        "required": ["revision", "draft"]
+      },
+      "AiSaveDto": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "number"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": ["revision", "updatedAt"]
       }
     }
   }

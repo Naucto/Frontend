@@ -10,6 +10,7 @@ import { SuggestRowComponent } from './suggest-row.component';
   template: `
     <button type="button" ncOption shape="menu">Settings</button>
     <button type="button" ncOption wash="sky">theo joined</button>
+    <button type="button" ncOption current>lead</button>
     <nc-suggest-row [selected]="true">Hightide</nc-suggest-row>
     <nc-suggest-row>Starline</nc-suggest-row>
   `,
@@ -26,6 +27,14 @@ describe('OptionDirective', () => {
       'hover:text-active-ink',
       'active:bevel-down',
     );
+  });
+
+  it('marks the current entry apart from the lit one, so hovering another keeps it readable', async () => {
+    await render(HostComponent);
+    const current = screen.getByRole('button', { name: 'lead' });
+    expect(current).toHaveClass('bevel-fill-raised', 'shadow-[inset_3px_0_0_var(--color-gold)]');
+    expect(current).not.toHaveClass('bevel-lit');
+    expect(screen.getByRole('button', { name: 'Settings' })).not.toHaveClass('bevel-fill-raised');
   });
 
   it('washes a row only where one is asked for', async () => {

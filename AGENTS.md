@@ -490,7 +490,8 @@ broken; an absence reads as not built.
 
 - **No STEPS field in the SOUND tab.** The sheet draws one; the length of a pattern or an SFX is set
   the way FL Studio sets it instead: drag END in the roll's ruler, a beat at a time, or write a note
-  past the end, which lengthens it to the next beat. BPM keeps the sheet's `40-240, step 1`.
+  past the end, which lengthens it to the next beat. BPM runs from 20 rather than the sheet's 40 (`20-240, step 1`), because the musics older games
+  wrote were migrated down to 20 and load at the tempo they were written at.
 
 ## Gotchas
 

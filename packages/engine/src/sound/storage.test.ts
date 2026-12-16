@@ -63,7 +63,8 @@ describe('sound storage', () => {
       loopEnd: -1,
     });
     expect(wild).toMatchObject({ bpm: 240, loopStart: 0, loopEnd: 0 });
-    expect(decodeSong({ ...JSON.parse(encodeSong(song)), bpm: -5 })?.bpm).toBe(40);
+    expect(decodeSong({ ...JSON.parse(encodeSong(song)), bpm: -5 })?.bpm).toBe(20);
+    expect(decodeSong({ ...JSON.parse(encodeSong(song)), bpm: 20 })?.bpm).toBe(20);
   });
 
   it('still reads notes and blocks written as objects', () => {

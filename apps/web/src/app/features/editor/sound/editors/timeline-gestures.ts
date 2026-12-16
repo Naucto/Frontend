@@ -53,7 +53,6 @@ export interface TimelineGestureHost {
   lane(): HTMLElement | undefined;
   rowHeight: number;
   ruler(): HTMLElement | undefined;
-  takeFocus(): void;
 }
 
 /**
@@ -94,7 +93,6 @@ export class TimelineGestures {
     if (event.button !== 0) {
       return;
     }
-    this.host.takeFocus();
     event.stopPropagation();
     event.preventDefault();
     const current = this.store.selectedBlocks();
@@ -107,6 +105,7 @@ export class TimelineGestures {
       ids = current.includes(block.id) ? current : [block.id];
     }
     this.store.selectBlocks(ids);
+    (event.currentTarget as HTMLElement).focus({ preventScroll: true });
     const pattern = this.deck.library.patterns().get(block.pattern);
     if (pattern) {
       this.store.selectPattern(pattern.slot);
@@ -131,10 +130,12 @@ export class TimelineGestures {
     if (event.button !== 0 || !this.deck.mode.canWrite()) {
       return;
     }
-    this.host.takeFocus();
     event.stopPropagation();
     event.preventDefault();
     this.store.selectBlocks([block.id]);
+    (event.currentTarget as HTMLElement).closest<HTMLElement>('[data-block]')?.focus({
+      preventScroll: true,
+    });
     this.start({
       kind: 'grow',
       id: block.id,
@@ -148,7 +149,7 @@ export class TimelineGestures {
     if (event.button !== 0) {
       return;
     }
-    this.host.takeFocus();
+    (event.currentTarget as HTMLElement).focus({ preventScroll: true });
     this.store.selectBlocks([]);
     this.head.set(this.edits.snapDown(this.barAt(event.clientX, this.host.lane())));
   }
