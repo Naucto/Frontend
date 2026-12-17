@@ -17,7 +17,9 @@
       [attr.aria-label]="key.name"
       [attr.aria-pressed]="press.held() === key.pitch"
       [attr.data-pitch]="key.pitch"
-      (pointerdown)="press.down($event, key.pitch)">
+      [tabindex]="key.pitch === tabStop() ? 0 : -1"
+      (pointerdown)="press.down($event, key.pitch)"
+      (keydown)="press.keyDown($event, key.pitch)">
       @if (key.c) {
         <span class="absolute right-[4px] bottom-[2px] font-mono text-[9px] text-key-sharp">
           {{ key.name }}

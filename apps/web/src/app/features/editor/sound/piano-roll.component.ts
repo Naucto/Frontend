@@ -12,6 +12,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { TranslocoPipe } from '@jsverse/transloco';
 import {
   type Instrument,
   MAX_SHEET_STEPS,
@@ -108,7 +109,7 @@ export function grown(
 /** The pattern grid: pitches down, steps across; notes are painted with their instrument's colour. */
 @Component({
   selector: 'nc-piano-roll',
-  imports: [PianoKeysComponent, PresenceLayerComponent],
+  imports: [PianoKeysComponent, PresenceLayerComponent, TranslocoPipe],
   templateUrl: './piano-roll.component.html',
   host: { class: 'block overflow-auto', tabindex: '0' },
   changeDetection: ChangeDetectionStrategy.OnPush,

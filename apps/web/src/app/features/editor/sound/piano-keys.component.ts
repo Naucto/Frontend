@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { midiToNoteName } from '@naucto/engine';
 
 import { KeyPressDirective } from './key-press.directive';
@@ -38,16 +38,22 @@ function whiteSpan(degree: number): { from: number; rows: number } {
 @Component({
   selector: 'nc-piano-keys',
   templateUrl: './piano-keys.component.html',
-  host: { class: 'sticky left-0 z-10 flex shrink-0 touch-none flex-col bg-panel' },
+  host: {
+    class: 'sticky left-0 z-10 flex shrink-0 touch-none flex-col bg-panel',
+    role: 'group',
+    '[attr.aria-label]': 'label()',
+  },
   hostDirectives: [{ directive: KeyPressDirective, outputs: ['pressed', 'released'] }],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PianoKeysComponent {
+  readonly label = input.required<string>();
   protected readonly ROW_H = ROW_H;
   protected readonly RULER_H = RULER_H;
   protected readonly BLACK_KEY_W = BLACK_KEY_W;
   protected readonly BED_H = ROWS * ROW_H;
   protected readonly press = inject(KeyPressDirective);
+  protected readonly tabStop = computed(() => this.press.tabStop(PITCH_MIN, PITCH_MAX));
 
   protected readonly keys = computed<Key[]>(() => {
     const out: Key[] = [];

@@ -15,7 +15,9 @@
       [attr.aria-label]="key.name"
       [attr.aria-pressed]="press.held() === key.pitch"
       [attr.data-pitch]="key.pitch"
-      (pointerdown)="press.down($event, key.pitch)">
+      [tabindex]="key.pitch === tabStop() ? 0 : -1"
+      (pointerdown)="press.down($event, key.pitch)"
+      (keydown)="press.keyDown($event, key.pitch)">
       <span
         class="pointer-events-none absolute inset-0"
         [class]="press.held() === key.pitch ? 'bg-gold/45' : 'group-hover:bg-gold/20'"></span>

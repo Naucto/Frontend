@@ -38,6 +38,7 @@ export class KeyStripComponent {
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly press = inject(KeyPressDirective);
+  protected readonly tabStop = computed(() => this.press.tabStop(this.from(), this.to()));
   private readonly boxWidth = signal(0);
   private readonly whiteCount = computed(() => {
     let count = 0;
