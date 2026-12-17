@@ -137,8 +137,23 @@
       "revokeFailed": "Not disconnected: try again",
       "loadFailed": "Could not load your assistants: try again later.",
       "none": "No assistant connected",
-      "howTo": "Connect one from the assistant itself: it shows a code to type here.",
-      "enterCode": "Enter a code"
+      "howTo": "Your assistant opens Naucto to ask for access. If it shows a code instead, type it here.",
+      "enterCode": "Enter a code",
+      "connect": {
+        "title": "Connect an assistant",
+        "hint": "Claude Code, Codex, OpenCode or any MCP client reaches your games through {{url}}. It opens Naucto in your browser to ask for access.",
+        "ask": "Ask your assistant",
+        "prompt": "Connect to the Naucto MCP server at {{url}}, then sign me in.",
+        "run": "Or add it yourself",
+        "runHint": "Run this in a terminal, then approve the assistant when Naucto opens",
+        "client": "Assistant",
+        "other": "Another assistant",
+        "otherHint": "The guide covers Cursor, VS Code and any other MCP client",
+        "guide": "Open the guide",
+        "copy": "Copy",
+        "copied": "Copied",
+        "copyFailed": "Could not copy"
+      }
     },
     "title": "Settings",
     "account": "Account",

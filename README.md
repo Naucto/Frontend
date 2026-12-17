@@ -35,6 +35,6 @@ npm start                         # http://localhost:3001 against http://localho
 ```
 
 Or in Docker next to the Backend's dev compose: `./dev.sh`. The production image is built by the
-`Dockerfile`; configure it at runtime with `APP_API_URL` and the OAuth `APP_*` variables (see
+`Dockerfile`; configure it at runtime with `APP_API_URL`, `APP_MCP_URL` (the MCP server shown to assistants) and the OAuth `APP_*` variables (see
 `docker-compose.yml`). Documentation lives in the `docs/` submodule (Markdown + Lua API manifest) and
 is served at `/learn`.
