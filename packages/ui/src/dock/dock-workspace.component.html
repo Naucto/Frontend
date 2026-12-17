@@ -30,32 +30,38 @@
           [class]="tabLook.list"
           role="tablist">
           @for (id of leaf.tabs; track id) {
+            <!-- The frame of the tab is drawn around the tab and its pop-out button, which is a
+                 control of its own and so cannot sit inside the element that is the tab. -->
             <div
-              role="tab"
+              role="presentation"
               class="group touch-none select-none"
               [class]="id === leaf.active ? tabLook.on : tabLook.off"
-              [attr.tabindex]="id === leaf.active ? 0 : -1"
-              [attr.aria-selected]="id === leaf.active"
-              [attr.data-dock-tab]="id"
               [class.opacity-40]="tabDrag()?.window === id"
-              (pointerdown)="$event.stopPropagation(); onTabDown($event, id)"
-              (keydown)="onTabKey($event, leaf)"
-              (keydown.enter)="select(id)"
-              (keydown.space)="$event.preventDefault(); select(id)">
+              (pointerdown)="$event.stopPropagation(); onTabDown($event, id)">
               @if (windowOf(id); as win) {
-                <nc-icon [name]="win.icon" />
-                <span>{{ win.title }}</span>
-                <nc-presence-dots [peers]="win.peers ?? []" />
-                @if (win.count) {
-                  <nc-count-badge [count]="win.count" />
-                }
-                @if (isMarked(id)) {
-                  <span class="size-[6px] bg-hot" aria-hidden="true"></span>
-                }
+                <div
+                  role="tab"
+                  class="flex items-center gap-1 self-stretch outline-offset-[-3px]"
+                  [attr.tabindex]="id === leaf.active ? 0 : -1"
+                  [attr.aria-selected]="id === leaf.active"
+                  [attr.data-dock-tab]="id"
+                  (keydown)="onTabKey($event, leaf)"
+                  (keydown.enter)="select(id)"
+                  (keydown.space)="$event.preventDefault(); select(id)">
+                  <nc-icon [name]="win.icon" />
+                  <span>{{ win.title }}</span>
+                  <nc-presence-dots [peers]="win.peers ?? []" />
+                  @if (win.count) {
+                    <nc-count-badge [count]="win.count" />
+                  }
+                  @if (isMarked(id)) {
+                    <span class="size-[6px] bg-hot" aria-hidden="true"></span>
+                  }
+                </div>
                 @if (!fallback()) {
                   <button
                     type="button"
-                    class="hidden shrink-0 text-ink-4 group-hover:inline-flex group-focus-within:inline-flex group-aria-selected:inline-flex hover:text-active-ink"
+                    class="hidden shrink-0 text-ink-4 group-hover:inline-flex group-focus-within:inline-flex group-has-[[aria-selected=true]]:inline-flex hover:text-active-ink"
                     [attr.aria-label]="labels().popOut(win.title)"
                     (pointerdown)="$event.stopPropagation()"
                     (click)="popOutWindow(id)">
@@ -183,6 +189,7 @@
           size="sm"
           iconOnly
           [attr.aria-label]="labels().dock(win.title)"
+          [attr.data-dock-float]="entry.id"
           (click)="dockWindow(entry.id)">
           <nc-mark name="dock" />
         </button>
