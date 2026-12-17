@@ -178,12 +178,16 @@ export class TimelineGestures {
     });
   }
 
-  /** Where an edge may go: the start keeps a step before the end, the end a step after the start. */
+  /**
+   * Where an edge may go: the start keeps a step before the end, the end a step after the start.
+   * A loop drawn under a finer snap can be shorter than a step; the edge's own place then stays
+   * in bounds, so a key never pushes it the wrong way.
+   */
   loopBounds(edge: 'start' | 'end'): { min: number; max: number } {
     const step = 1 / this.store.barDivision();
     return edge === 'start'
-      ? { min: 0, max: this.host.loopEnd() - step }
-      : { min: this.host.loopStart() + step, max: this.host.end() };
+      ? { min: 0, max: Math.max(this.host.loopEnd() - step, this.host.loopStart()) }
+      : { min: Math.min(this.host.loopStart() + step, this.host.loopEnd()), max: this.host.end() };
   }
 
   private writeLoop(edge: 'start' | 'end', bar: number): void {

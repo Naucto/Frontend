@@ -6,12 +6,16 @@ import type { SoundDeck } from '../sound-deck';
 import type { TimelineEdits } from './timeline-edits';
 import { TimelineGestures } from './timeline-gestures';
 
-/** A song four bars long, looped from bar 1 to its end, one step a bar. */
-function rig(canWrite = true): { gestures: TimelineGestures; song: () => Song } {
-  const song = signal({ loop: true, loopStart: 0 } as Song);
+/** A song four bars long, looped from bar 1 to its end, `division` steps a bar. */
+function rig(
+  canWrite = true,
+  division = 1,
+  start: Partial<Song> = {},
+): { gestures: TimelineGestures; song: () => Song } {
+  const song = signal({ loop: true, loopStart: 0, ...start } as Song);
   const deck = {
     mode: { canWrite: () => canWrite },
-    store: { barDivision: () => 1 },
+    store: { barDivision: () => division },
   } as unknown as SoundDeck;
   const edits = {
     write: (change: (song: Song) => Song) => {
@@ -36,14 +40,28 @@ const key = (name: string): KeyboardEvent => new KeyboardEvent('keydown', { key:
 
 describe('TimelineGestures loop keys', () => {
   it('moves the start a step with the arrows and a bar with Page Up, within its bounds', () => {
-    const { gestures, song } = rig();
-    expect(gestures.loopBounds('start')).toEqual({ min: 0, max: 3 });
+    const { gestures, song } = rig(true, 4);
+    expect(gestures.loopBounds('start')).toEqual({ min: 0, max: 3.75 });
 
     gestures.onLoopKey(key('ArrowRight'), 'start');
-    expect(song().loopStart).toBe(1);
+    expect(song().loopStart).toBe(0.25);
+
+    gestures.onLoopKey(key('PageUp'), 'start');
+    expect(song().loopStart).toBe(1.25);
 
     gestures.onLoopKey(key('ArrowLeft'), 'start');
-    expect(song().loopStart).toBe(0);
+    expect(song().loopStart).toBe(1);
+  });
+
+  it('never moves an edge backwards when the loop is shorter than a step', () => {
+    const { gestures, song } = rig(true, 1, { loopStart: 2.5, loopEnd: 2.75 });
+    expect(gestures.loopBounds('start').min).toBeLessThanOrEqual(gestures.loopBounds('start').max);
+    expect(gestures.loopBounds('end').min).toBeLessThanOrEqual(gestures.loopBounds('end').max);
+
+    gestures.onLoopKey(key('ArrowRight'), 'start');
+    expect(song().loopStart).toBe(2.5);
+    gestures.onLoopKey(key('ArrowLeft'), 'end');
+    expect(song().loopEnd).toBe(2.75);
   });
 
   it('sends an edge to its bound with Home and End', () => {
