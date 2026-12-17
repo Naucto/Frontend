@@ -443,7 +443,7 @@ export class DockWorkspaceComponent {
   }
 
   protected glyph(zone: DockZone, hot: boolean): string {
-    return `block ${GLYPH[zone]} ${hot ? 'bg-on-accent' : 'bg-ink-3'}`;
+    return `block ${GLYPH[zone]} ${hot ? 'bg-on-active' : 'bg-ink-3'}`;
   }
 
   private startFloatDrag(window: string, offsetX: number, offsetY: number): void {

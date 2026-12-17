@@ -32,7 +32,10 @@ describe('OptionDirective', () => {
   it('marks the current entry apart from the lit one, so hovering another keeps it readable', async () => {
     await render(HostComponent);
     const current = screen.getByRole('button', { name: 'lead' });
-    expect(current).toHaveClass('bevel-fill-raised', 'shadow-[inset_3px_0_0_var(--color-gold)]');
+    expect(current).toHaveClass(
+      'bevel-fill-raised',
+      'shadow-[inset_3px_0_0_var(--color-active-ink)]',
+    );
     expect(current).not.toHaveClass('bevel-lit');
     expect(screen.getByRole('button', { name: 'Settings' })).not.toHaveClass('bevel-fill-raised');
   });

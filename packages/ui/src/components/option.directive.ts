@@ -8,7 +8,7 @@ const BASE =
   'raised-sm bevel-bare relative isolate flex w-full cursor-pointer text-left font-ui select-none ' +
   'hover:bevel-lit hover:text-active-ink active:bevel-down';
 
-const CURRENT = 'bevel-fill-raised shadow-[inset_3px_0_0_var(--color-gold)]';
+const CURRENT = 'bevel-fill-raised shadow-[inset_3px_0_0_var(--color-active-ink)]';
 
 const SHAPES: Record<OptionShape, string> = {
   menu: 'h-(--nc-h-lg) items-center gap-1.5 px-[10px] text-body tracking-button whitespace-nowrap uppercase',

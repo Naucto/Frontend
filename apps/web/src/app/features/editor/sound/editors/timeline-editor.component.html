@@ -341,11 +341,11 @@
             (pointerdown)="gestures.onRulerDown($event)">
             @if (song().loop && loopEnd() > loopStart()) {
               <div
-                class="absolute top-0 h-[6px] bg-gold-wash"
+                class="absolute top-0 h-[6px] bg-wash-active"
                 [style.left.px]="loopStart() * barWidth()"
                 [style.width.px]="(loopEnd() - loopStart()) * barWidth()"></div>
               <span
-                class="absolute top-0 z-10 h-full w-[9px] -translate-x-1/2 cursor-ew-resize touch-none border-x-3 border-gold"
+                class="absolute top-0 z-10 h-full w-[9px] -translate-x-1/2 cursor-ew-resize touch-none border-x-3 border-active-ink"
                 role="slider"
                 tabindex="0"
                 [attr.aria-label]="t('editor.sound.loopStart')"
@@ -498,7 +498,7 @@
             @if (placing(); as ghost) {
               @if (ghost.over !== null) {
                 <div
-                  class="pointer-events-none absolute h-[60px] overflow-hidden border-3 border-gold font-mono text-micro text-on-accent opacity-75"
+                  class="pointer-events-none absolute h-[60px] overflow-hidden border-3 border-active-ink font-mono text-micro text-on-accent opacity-75"
                   [style.top.px]="ghost.top"
                   [style.left.px]="ghost.left"
                   [style.width.px]="ghost.width"
