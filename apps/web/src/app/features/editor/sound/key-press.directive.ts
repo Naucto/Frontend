@@ -33,7 +33,7 @@ export class KeyPressDirective {
   readonly pressed = output<number>();
   /** The key was let go. The note it started sounds until this arrives. */
   readonly released = output();
-  /** The key under the pointer while it is down; nothing between presses. */
+  /** The key held down, by the pointer or by Enter or Space; nothing between presses. */
   readonly held = signal<number | null>(null);
   /** The key last pressed or walked to, which Tab comes back to. */
   private readonly current = signal<number | null>(null);

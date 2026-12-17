@@ -61,6 +61,26 @@ describe('TooltipDirective', () => {
 
     expect(panelCount()).toBe(1);
   });
+
+  /** A popover moves focus into its panel and back to its trigger: that is not a keyboard asking. */
+  it('opens on keyboard focus and not on focus a script moved', async () => {
+    const matches = vi.spyOn(Element.prototype, 'matches');
+    await render(HostComponent);
+    const trigger = screen.getByRole('button', { name: 'Kick' });
+
+    matches.mockImplementation(() => false);
+    trigger.focus();
+    await pastTheDelay();
+    expect(panelCount()).toBe(0);
+
+    trigger.blur();
+    matches.mockImplementation((selector) => selector === ':focus-visible');
+    trigger.focus();
+    await pastTheDelay();
+    expect(panelCount()).toBe(1);
+
+    matches.mockRestore();
+  });
 });
 
 @Component({
