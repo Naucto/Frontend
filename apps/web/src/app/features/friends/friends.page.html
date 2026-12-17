@@ -1,5 +1,21 @@
 <ng-container *transloco="let t">
-  @if (!friends().length && !requests().length && !recent().length) {
+  <header class="flex flex-wrap items-end gap-2">
+    <h1 class="font-display text-display text-ink">{{ t('friends.title') }}</h1>
+    @if (!empty()) {
+      <nc-segmented
+        class="pb-0.5"
+        variant="chips"
+        [options]="tabs()"
+        [value]="tab()"
+        (valueChange)="setTab($event)" />
+      <span class="flex-1"></span>
+      <button ncButton variant="primary" (click)="openAdd()">
+        <nc-icon name="plus" />
+        {{ t('friends.addFriend') }}
+      </button>
+    }
+  </header>
+  @if (empty()) {
     <!-- Centred in the height the shell leaves, not in a fraction of the viewport. -->
     <div class="flex flex-1 items-center justify-center">
       <nc-empty-state icon="users" [title]="t('friends.emptyTitle')">
@@ -13,21 +29,6 @@
       </nc-empty-state>
     </div>
   } @else {
-    <header class="flex flex-wrap items-end gap-2">
-      <h1 class="font-display text-display text-ink">{{ t('friends.title') }}</h1>
-      <nc-segmented
-        class="pb-0.5"
-        variant="chips"
-        [options]="tabs()"
-        [value]="tab()"
-        (valueChange)="setTab($event)" />
-      <span class="flex-1"></span>
-      <button ncButton variant="primary" (click)="openAdd()">
-        <nc-icon name="plus" />
-        {{ t('friends.addFriend') }}
-      </button>
-    </header>
-
     <div class="mt-2.5 flex flex-col gap-2.5 xl:flex-row">
       <div class="min-w-0 flex-1">
         <div class="label mb-[11px] text-jade-ink">{{ t('friends.onlineNow') }}</div>
