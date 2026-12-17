@@ -1,4 +1,5 @@
-import { Component, signal } from '@angular/core';
+import { InteractivityChecker } from '@angular/cdk/a11y';
+import { Component, Injectable, signal } from '@angular/core';
 import { render, screen } from '@testing-library/angular';
 import userEvent from '@testing-library/user-event';
 
@@ -12,12 +13,21 @@ import { PopoverDirective } from './popover.directive';
     <ng-template #menu>
       <div>
         <a href="#settings" (click)="open.set(false)">Settings</a>
+        <button type="button">Sign out</button>
       </div>
     </ng-template>
   `,
 })
 class HostComponent {
   readonly open = signal(false);
+}
+
+/** jsdom lays nothing out, so the checker would find every item hidden and none to focus. */
+@Injectable()
+class LaidOutChecker extends InteractivityChecker {
+  override isVisible(): boolean {
+    return true;
+  }
 }
 
 /** The overlay lives outside the fixture, so ask the document rather than the container. */
@@ -74,5 +84,27 @@ describe('PopoverDirective', () => {
     await userEvent.click(screen.getByRole('link', { name: 'Settings' }));
 
     expect(panelCount()).toBe(0);
+  });
+
+  /** A panel left out of the tab order puts its items after the whole page for a keyboard. */
+  it('moves the focus to the first item, keeps Tab inside and gives it back on Escape', async () => {
+    const { fixture } = await render(HostComponent, {
+      providers: [{ provide: InteractivityChecker, useClass: LaidOutChecker }],
+    });
+    const trigger = screen.getByRole('button', { name: 'Account' });
+    trigger.focus();
+
+    await userEvent.keyboard('{Enter}');
+    await fixture.whenStable();
+    expect(screen.getByRole('link', { name: 'Settings' })).toHaveFocus();
+
+    await userEvent.tab();
+    expect(screen.getByRole('button', { name: 'Sign out' })).toHaveFocus();
+    await userEvent.tab();
+    expect(screen.getByRole('link', { name: 'Settings' })).toHaveFocus();
+
+    await userEvent.keyboard('{Escape}');
+    expect(panelCount()).toBe(0);
+    expect(trigger).toHaveFocus();
   });
 });

@@ -244,6 +244,29 @@ test.describe('app shell', () => {
     await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
   });
 
+  /** Left out of the tab order, a popover's items come after the whole page for a keyboard. */
+  test('a popover opened from the keyboard takes the focus, keeps Tab inside and gives it back', async ({
+    page,
+  }) => {
+    await mockSignedIn(page);
+    await page.goto('/hub');
+
+    const trigger = page.getByRole('button', { name: 'Account' });
+    await trigger.focus();
+    await page.keyboard.press('Enter');
+    const menu = page.getByRole('dialog', { name: 'Account' });
+    await expect(menu.getByRole('link', { name: 'View profile' })).toBeFocused();
+
+    for (let i = 0; i < 8; i++) {
+      await page.keyboard.press('Tab');
+      await expect(menu.locator(':focus')).toHaveCount(1);
+    }
+
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+  });
+
   /** The frame is painted from its roles, so the roles are what a browser can be asked about. */
   test('the account avatar is lit from above at rest, and its whole frame takes the active ink under the pointer', async ({
     page,
