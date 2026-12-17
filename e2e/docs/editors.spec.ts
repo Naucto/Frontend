@@ -305,7 +305,7 @@ for (const theme of THEMES) {
         OUT,
         'sound-instruments',
         theme,
-        page.locator('nc-instrument-list').first(),
+        page.locator('nc-instrument-list nc-panel-column').first(),
       );
       await shoot(page, OUT, 'sound-roll', theme, page.locator('nc-piano-roll'));
       await shoot(page, OUT, 'sound-transport', theme, page.locator('nc-note-sheet-editor header'));
