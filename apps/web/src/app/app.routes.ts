@@ -155,6 +155,9 @@ export const routes: Routes = [
       {
         path: 'reset-password',
         loadComponent: () => import('./features/auth/reset-password.page'),
+        // Opened while signed in, a link someone else sent would set a password on the account
+        // whose token it carries and sign this browser into it.
+        canActivate: [guestGuard],
         title: 'Reset your password — Naucto',
       },
       {
