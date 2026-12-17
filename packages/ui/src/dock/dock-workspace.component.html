@@ -1,9 +1,13 @@
 <ng-template #nodeTpl let-node>
   @if (asLeaf(node); as leaf) {
     <section
-      class="isolate flex h-full min-h-0 min-w-0 flex-col flat-sm bevel-fill-panel"
+      class="isolate flex h-full min-h-0 min-w-0 flex-col"
       [class]="
-        several() && active() === leaf.active ? 'bevel-edge-active-ink' : 'bevel-edge-line-strong'
+        !several()
+          ? 'bg-panel'
+          : active() === leaf.active
+            ? 'flat-sm bevel-fill-panel bevel-edge-active-ink'
+            : 'flat-sm bevel-fill-panel bevel-edge-line-strong'
       "
       [attr.data-dock-leaf]="leaf.id"
       [attr.aria-label]="windowOf(leaf.active)?.title"
