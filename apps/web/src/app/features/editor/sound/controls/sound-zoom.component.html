@@ -32,7 +32,7 @@
     variant="ghost"
     size="sm"
     class="shrink-0"
-    [attr.aria-label]="t('editor.sound.zoomReset')"
+    [attr.aria-label]="t('editor.sound.zoomResetAt', { percent: percent() })"
     (click)="set(1)">
     {{ percent() }}
   </button>

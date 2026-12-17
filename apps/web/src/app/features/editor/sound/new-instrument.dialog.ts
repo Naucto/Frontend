@@ -1,5 +1,15 @@
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  type ElementRef,
+  inject,
+  Injector,
+  signal,
+  viewChildren,
+} from '@angular/core';
 import { TranslocoDirective } from '@jsverse/transloco';
 import {
   type Envelope,
@@ -87,9 +97,62 @@ export class NewInstrumentDialog {
     );
   });
 
+  private readonly injector = inject(Injector);
+  private readonly radios = viewChildren<ElementRef<HTMLButtonElement>>('radio');
+
+  /** The chosen preset is the one tab stop; with none chosen on this shelf, the first is. */
+  protected readonly tabStop = computed(() =>
+    Math.max(
+      0,
+      this.shown().findIndex((preset) => preset.name === this.chosen()?.name),
+    ),
+  );
+
   protected choose(preset: InstrumentPresetEntry): void {
     this.chosen.set(preset);
     this.data.play(preset.settings, preset.note);
+  }
+
+  /** The button that led here is gone with its step; the focus goes on to the presets. */
+  protected showPresets(): void {
+    this.step.set('preset');
+    afterNextRender(
+      () => {
+        this.radios()[this.tabStop()]?.nativeElement.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  /** As in a radio group of the kit: the arrows choose, and so play, the next preset. */
+  protected onPresetKey(event: KeyboardEvent, index: number): void {
+    const presets = this.shown();
+    let next: number;
+    switch (event.key) {
+      case 'ArrowRight':
+      case 'ArrowDown':
+        next = (index + 1) % presets.length;
+        break;
+      case 'ArrowLeft':
+      case 'ArrowUp':
+        next = (index - 1 + presets.length) % presets.length;
+        break;
+      case 'Home':
+        next = 0;
+        break;
+      case 'End':
+        next = presets.length - 1;
+        break;
+      default:
+        return;
+    }
+    const preset = presets[next];
+    if (!preset) {
+      return;
+    }
+    event.preventDefault();
+    this.choose(preset);
+    this.radios()[next]?.nativeElement.focus();
   }
 
   protected create(): void {

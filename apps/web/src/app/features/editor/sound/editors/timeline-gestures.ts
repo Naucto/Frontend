@@ -178,6 +178,60 @@ export class TimelineGestures {
     });
   }
 
+  /** Where an edge may go: the start keeps a step before the end, the end a step after the start. */
+  loopBounds(edge: 'start' | 'end'): { min: number; max: number } {
+    const step = 1 / this.store.barDivision();
+    return edge === 'start'
+      ? { min: 0, max: this.host.loopEnd() - step }
+      : { min: this.host.loopStart() + step, max: this.host.end() };
+  }
+
+  private writeLoop(edge: 'start' | 'end', bar: number): void {
+    const at = Math.max(0, bar);
+    if (edge === 'start') {
+      this.edits.write((song) => ({ ...song, loopStart: at }));
+      return;
+    }
+    this.edits.write((song) => {
+      const next = { ...song };
+      if (at >= this.host.end()) {
+        delete next.loopEnd;
+      } else {
+        next.loopEnd = at;
+      }
+      return next;
+    });
+  }
+
+  /** The arrows move an edge a step of the snap, Page Up and Page Down a bar, Home and End to its bounds. */
+  onLoopKey(event: KeyboardEvent, edge: 'start' | 'end'): void {
+    if (!this.deck.mode.canWrite()) {
+      return;
+    }
+    const step = 1 / this.store.barDivision();
+    const at = edge === 'start' ? this.host.loopStart() : this.host.loopEnd();
+    const { min, max } = this.loopBounds(edge);
+    const moves: Partial<Record<string, number>> = {
+      ArrowRight: at + step,
+      ArrowUp: at + step,
+      ArrowLeft: at - step,
+      ArrowDown: at - step,
+      PageUp: at + 1,
+      PageDown: at - 1,
+      Home: min,
+      End: max,
+    };
+    const wanted = moves[event.key];
+    if (wanted === undefined) {
+      return;
+    }
+    event.preventDefault();
+    const next = Math.min(max, Math.max(min, wanted));
+    if (next !== at) {
+      this.writeLoop(edge, next);
+    }
+  }
+
   onListDown(event: PointerEvent, pattern: Pattern): void {
     if (event.button !== 0 || (event.target as HTMLElement).closest('button')) {
       return;
@@ -295,23 +349,9 @@ export class TimelineGestures {
           this.edits.insert(gesture.pattern, gesture.over, false, gesture.track);
         }
         return;
-      case 'loop': {
-        const at = Math.max(0, gesture.at);
-        if (gesture.edge === 'start') {
-          this.edits.write((song) => ({ ...song, loopStart: at }));
-        } else {
-          this.edits.write((song) => {
-            const next = { ...song };
-            if (at >= this.host.end()) {
-              delete next.loopEnd;
-            } else {
-              next.loopEnd = at;
-            }
-            return next;
-          });
-        }
+      case 'loop':
+        this.writeLoop(gesture.edge, gesture.at);
         return;
-      }
       default:
         return;
     }

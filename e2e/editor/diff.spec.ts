@@ -542,7 +542,7 @@ test('SOUND marks the notes of a pattern, by instrument and one by one', async (
 test('SOUND marks an effect and the blocks of a music', async ({ page }) => {
   await review(page, 'sound');
   await page.getByRole('tab', { name: /SFX/i }).click();
-  await page.getByRole('button', { name: 'SFX', exact: true }).click();
+  await page.getByRole('button', { name: /, SFX$/ }).click();
   await page.getByRole('menuitem', { name: /coin/ }).click();
   await page.keyboard.press('Escape');
   await expect(page.locator('del', { hasText: '240' })).toBeVisible();
@@ -599,7 +599,7 @@ test('SOUND decides an instrument, a pattern, an effect and a music whole', asyn
   await page.getByRole('button', { name: 'Accept instrument' }).click();
   await expect(page.locator('del')).toHaveCount(0);
   await page.getByRole('tab', { name: /SFX/i }).click();
-  await page.getByRole('button', { name: 'SFX', exact: true }).click();
+  await page.getByRole('button', { name: /, SFX$/ }).click();
   await page.getByRole('menuitem', { name: /coin/ }).click();
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Reject effect' }).click();

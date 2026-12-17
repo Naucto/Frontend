@@ -336,6 +336,7 @@
           <div
             #ruler
             class="relative h-[30px] cursor-pointer touch-none border-b-3 border-line bg-panel"
+            role="group"
             [attr.aria-label]="t('editor.sound.ruler')"
             (pointerdown)="gestures.onRulerDown($event)">
             @if (song().loop && loopEnd() > loopStart()) {
@@ -349,16 +350,24 @@
                 tabindex="0"
                 [attr.aria-label]="t('editor.sound.loopStart')"
                 [attr.aria-valuenow]="loopStart()"
+                [attr.aria-valuemin]="gestures.loopBounds('start').min"
+                [attr.aria-valuemax]="gestures.loopBounds('start').max"
+                [attr.aria-valuetext]="t('editor.sound.barAt', { bar: barNumber(loopStart()) })"
                 [style.left.px]="loopStart() * barWidth()"
-                (pointerdown)="gestures.onLoopDown($event, 'start')"></span>
+                (pointerdown)="gestures.onLoopDown($event, 'start')"
+                (keydown)="gestures.onLoopKey($event, 'start')"></span>
               <span
                 class="absolute top-0 z-10 h-full w-[9px] -translate-x-1/2 cursor-ew-resize touch-none border-x-3 border-orange"
                 role="slider"
                 tabindex="0"
                 [attr.aria-label]="t('editor.sound.loopEnd')"
                 [attr.aria-valuenow]="loopEnd()"
+                [attr.aria-valuemin]="gestures.loopBounds('end').min"
+                [attr.aria-valuemax]="gestures.loopBounds('end').max"
+                [attr.aria-valuetext]="t('editor.sound.barAt', { bar: barNumber(loopEnd()) })"
                 [style.left.px]="loopEnd() * barWidth()"
-                (pointerdown)="gestures.onLoopDown($event, 'end')"></span>
+                (pointerdown)="gestures.onLoopDown($event, 'end')"
+                (keydown)="gestures.onLoopKey($event, 'end')"></span>
             }
             @for (i of barNumbers(); track i) {
               <span

@@ -8,7 +8,7 @@
         <button
           type="button"
           class="flex cursor-pointer flex-col items-start gap-1 raised-lg p-2 text-left hover:bevel-lit active:bevel-down"
-          (click)="step.set('preset')">
+          (click)="showPresets()">
           <nc-icon name="music" class="text-gold-ink" />
           <span class="text-ui text-ink">{{ t('editor.sound.fromPreset') }}</span>
           <span class="text-meta leading-[1.5] text-ink-3">
@@ -48,11 +48,14 @@
           role="radiogroup"
           [attr.aria-label]="t('editor.sound.presets')"
           class="grid h-full min-w-0 flex-1 grid-cols-2 content-start gap-1 overflow-y-auto pr-0.5">
-          @for (preset of shown(); track preset.name) {
+          @for (preset of shown(); track preset.name; let i = $index) {
             <button
+              #radio
               type="button"
               role="radio"
+              [tabindex]="i === tabStop() ? 0 : -1"
               [attr.aria-checked]="chosen()?.name === preset.name"
+              (keydown)="onPresetKey($event, i)"
               [attr.aria-label]="preset.name"
               class="flex cursor-pointer flex-col gap-0.75 raised-sm p-1 text-left"
               [class]="chosen()?.name === preset.name ? 'bevel-down bevel-lit' : 'hover:bevel-lit'"

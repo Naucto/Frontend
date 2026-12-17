@@ -1160,6 +1160,7 @@
       "loop": "Loop",
       "bpm": "BPM",
       "snap": "Snap",
+      "snapAt": "{{snap}}, snap",
       "zoom": "Zoom",
       "liveOut": "live out",
       "pianoRoll": "Piano roll",
@@ -1183,6 +1184,12 @@
         "fx": "Effects"
       },
       "envelope": "Envelope",
+      "envStage": {
+        "attack": "Attack",
+        "decay": "Decay",
+        "sustain": "Sustain",
+        "release": "Release"
+      },
       "envHelp": "How loud the note is over its life.\n\n`Attack` is the rise, `decay` the fall to the `sustain` level, `release` the fade once the note ends.",
       "modFilter": "Modulation & filter",
       "modHelp": "Vibrato wobbles the pitch.\n\nArp walks a chord with one voice: write several notes on one step.\n\nThe filter shapes the tone, keeping the lows, the highs or a band between.",
@@ -1200,7 +1207,7 @@
       "sampleHint": "Any audio file. Mixed to mono and resampled to 8-bit / 8 kHz — {{seconds}} s fits the budget.",
       "zoomIn": "Zoom in",
       "zoomOut": "Zoom out",
-      "zoomReset": "Back to one step per cell",
+      "zoomResetAt": "{{percent}}, back to one step per cell",
       "shortenTitle": "Shorten this pattern?",
       "shortenMessage": "{{n}} note(s) past the new end will go. Undo brings them back.",
       "shorten": "Shorten",
@@ -1256,7 +1263,7 @@
       "voicesShort": "{{n}} of {{need}} voices",
       "voicesHelp": "As many voices as its patterns play notes at once.",
       "voicesShortHelp": "Its patterns play {{need}} notes at once on {{n}} voice(s): a note is cut.",
-      "sfxVoices": "Voices kept for the SFX",
+      "sfxVoices": "SFX voices, kept from the music",
       "renameTrack": "Rename {{name}}",
       "removeTrack": "Remove {{name}}",
       "mute": "Mute",
@@ -1271,6 +1278,7 @@
       "ruler": "Bars: click to move the playhead",
       "loopStart": "Loop start",
       "loopEnd": "Loop end",
+      "barAt": "Bar {{bar}}",
       "placeHere": "Drop on the track",
       "window": {
         "timeline": "Timeline",
@@ -1312,6 +1320,7 @@
         "notesCleared": "{{n}} note(s) cleared from {{what}}."
       },
       "musics": "Musics",
+      "pickerName": "{{number}} {{name}}, {{list}}",
       "remove": "Remove",
       "metro": {
         "settings": "Metronome settings",

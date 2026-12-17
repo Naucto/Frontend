@@ -108,7 +108,11 @@
         ncLooksOnly
         [controlled]="true"
         [checked]="store.snap() !== 0"
-        [label]="t('editor.sound.snap')"
+        [label]="
+          store.snap() === 0
+            ? t('editor.sound.snap')
+            : t('editor.sound.snapAt', { snap: snapLabel(t('editor.sound.snap')) })
+        "
         (activated)="cycleSnap()">
         <nc-mark name="grid" />
         {{ snapLabel(t('editor.sound.snap')) }}

@@ -255,7 +255,7 @@ test('the pattern menu creates a pattern and renames the chosen one in place', a
   await addInstrument(page);
   const roll = await boxOf(page.getByRole('img', { name: 'Piano roll' }));
   await page.mouse.click(roll.x + FIRST_NOTE_X, roll.y + roll.height / 2);
-  const menu = page.getByRole('button', { name: 'Patterns', exact: true });
+  const menu = page.getByRole('button', { name: /, Patterns$/ });
   await menu.click();
   await page.getByRole('button', { name: 'New pattern', exact: true }).click();
   await expect(menu).toContainText('01');
@@ -440,7 +440,7 @@ test('a music splits into tracks, each given the voices its patterns ask for', a
   await expect(tracks.nth(1)).toContainText('2 voice(s)');
 
   // Keeping three voices for the sound effects leaves the second track one: it says so.
-  const sfx = page.getByRole('textbox', { name: 'Voices kept for the SFX' });
+  const sfx = page.getByRole('textbox', { name: 'SFX voices, kept from the music' });
   await sfx.fill('3');
   await sfx.press('Enter');
   await expect(tracks.nth(1)).toContainText('1 of 2 voices');
