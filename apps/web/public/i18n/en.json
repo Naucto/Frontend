@@ -53,6 +53,7 @@
     "needAccount": "This needs an account. Sign in here and carry on where you were.",
     "email": "Email",
     "password": "Password",
+    "required": "Required",
     "passwordHint": "At least {{length}} characters, mixing {{classes}} of letters, digits and symbols",
     "username": "Username",
     "signIn": "Sign in",

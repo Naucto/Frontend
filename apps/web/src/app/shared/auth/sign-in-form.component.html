@@ -31,7 +31,7 @@
   } @else {
     <form class="grid gap-2" (ngSubmit)="submit()" novalidate>
       @if (mode() === 'register') {
-        <nc-field [label]="t('auth.username')" for="username">
+        <nc-field [label]="t('auth.username')" for="username" [required]="t('auth.required')">
           <input
             ncInput
             id="username"
@@ -42,7 +42,7 @@
             [(ngModel)]="username" />
         </nc-field>
       }
-      <nc-field [label]="t('auth.email')" for="email">
+      <nc-field [label]="t('auth.email')" for="email" [required]="t('auth.required')">
         <input
           ncInput
           id="email"
@@ -56,6 +56,7 @@
         <nc-field
           [label]="t('auth.password')"
           for="password"
+          [required]="t('auth.required')"
           [hint]="mode() === 'register' ? passwordHint() : ''">
           <input
             ncInput

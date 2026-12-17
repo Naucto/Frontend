@@ -5,6 +5,10 @@
     {{ label() }}
   </label>
   <span class="flex items-center gap-0.75">
+    @if (required()) {
+      <!-- The control's own `required` says it to a screen reader; read twice otherwise. -->
+      <span class="text-label text-ink-4" aria-hidden="true">{{ required() }}</span>
+    }
     @if (counter()) {
       <span class="text-label text-ink-4">{{ counter() }}</span>
     }
@@ -13,10 +17,13 @@
 </div>
 <ng-content />
 @if (error()) {
-  <p class="mt-0.75 flex items-center gap-0.75 text-meta text-hot-ink" role="alert">
+  <p
+    class="mt-0.75 flex items-center gap-0.75 text-meta text-hot-ink"
+    role="alert"
+    [attr.id]="errorId()">
     <nc-icon name="alert" />
     {{ error() }}
   </p>
 } @else if (hint()) {
-  <p class="mt-0.75 text-meta text-ink-3">{{ hint() }}</p>
+  <p class="mt-0.75 text-meta text-ink-3" [attr.id]="hintId()">{{ hint() }}</p>
 }
