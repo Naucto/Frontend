@@ -128,6 +128,8 @@
   --color-gutter: var(--nc-gutter);
   /* The ink of whatever is hovered, pressed, selected or current, and the edge that lights with it. */
   --color-active-ink: var(--nc-active-ink);
+  /* What sits on a ground of the active ink, as a dock zone the pointer is over: the page's own tone. */
+  --color-on-active: var(--nc-panel);
   /* Accents: the fill, its -ink twin for text, its -wash twin for a tinted ground. */
   --color-gold: var(--nc-gold);
   --color-gold-ink: var(--nc-gold-ink);
@@ -149,6 +151,7 @@
   --color-magenta: var(--nc-magenta);
   /* An accent thinned to a tint that is dithered over a row, an unread notification for one. */
   --color-wash-gold: color-mix(in srgb, var(--nc-gold) var(--nc-wash-opacity), transparent);
+  --color-wash-active: color-mix(in srgb, var(--nc-active-ink) var(--nc-wash-opacity), transparent);
   --color-wash-jade: color-mix(in srgb, var(--nc-jade) var(--nc-wash-opacity), transparent);
   --color-wash-sky: color-mix(in srgb, var(--nc-sky) var(--nc-wash-opacity), transparent);
   --color-wash-orange: color-mix(in srgb, var(--nc-orange) var(--nc-wash-opacity), transparent);
