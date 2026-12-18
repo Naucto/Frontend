@@ -49,6 +49,7 @@ import { AuthStore } from '../../core/auth/auth.store';
 import { FeaturesService } from '../../core/config/features.service';
 import { PresenceStore } from '../../core/presence/presence.store';
 import { presenceLine } from '../../core/presence/presence-line';
+import { injectPageTitle } from '../../core/seo/page-title';
 import { diskBody, diskStyleFor } from '../../shared/game-card/disk-style';
 import { CollectionBoxComponent } from '../../shared/hub/collection-box.component';
 import { GameFlyoutComponent } from '../../shared/hub/game-flyout.component';
@@ -111,6 +112,10 @@ export default class ProfilePage {
   private readonly zoneInput = viewChild<ElementRef<HTMLInputElement>>('zoneInput');
 
   constructor() {
+    injectPageTitle(() => {
+      const profile = this.profile.data();
+      return profile?.nickname?.length ? profile.nickname : profile?.username;
+    });
     afterRenderEffect(() => {
       if (!this.editing()) {
         return;

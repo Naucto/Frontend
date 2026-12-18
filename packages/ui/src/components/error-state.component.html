@@ -3,7 +3,11 @@
   [class]="tone() === 'hot' ? 'bevel-edge-hot text-hot-ink' : 'text-ink-4'">
   <nc-icon [name]="icon()" [size]="24" />
 </span>
-<h3 class="font-display text-title text-ink">{{ title() }}</h3>
+@if (level() === 2) {
+  <h2 class="font-display text-title text-ink">{{ title() }}</h2>
+} @else {
+  <h3 class="font-display text-title text-ink">{{ title() }}</h3>
+}
 @if (hint()) {
   <p class="max-w-[36ch] text-small text-ink-3">{{ hint() }}</p>
 }
