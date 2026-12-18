@@ -277,6 +277,29 @@ test('typing does not put the editor into a syncing state', async ({ page }) => 
 });
 
 /**
+ * Tab indents in the code, so the way out is the one CodeMirror documents: Escape, then Tab. The
+ * field says so to a screen reader, and the game preview beside it says what the game is.
+ */
+test('Escape then Tab leaves the code, and both fields say how', async ({ page }) => {
+  await page.goto(editorUrl('code'));
+  const code = page.locator('.cm-content');
+  await expect(code).toHaveAccessibleDescription(/press Escape, then Tab/);
+  const canvas = page
+    .locator('nc-console-column')
+    .getByRole('application', { name: /Game screen/ });
+  await expect(canvas).toHaveAccessibleDescription(
+    /^Platformer\. A tiny run-and-jump built as a tutorial\. Shift\+Tab leaves/,
+  );
+
+  await code.click();
+  await page.keyboard.press('Tab');
+  await expect(code).toBeFocused();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Tab');
+  await expect(code).not.toBeFocused();
+});
+
+/**
  * The documentation of the call being written, which is the moment it is worth reading. Pinned
  * on the argument too: the card is only useful if it tracks which one the caret is on.
  */

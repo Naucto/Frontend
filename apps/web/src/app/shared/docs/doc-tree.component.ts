@@ -7,10 +7,11 @@ import { type DocPage, DocsService } from './docs.service';
 
 /**
  * A row of the tree: no frame until the pointer is on it, then it lights and presses like anything
- * else that is chosen from a list.
+ * else that is chosen from a list. A row is a link, which inherits the page's geometric text
+ * rendering where a button resets it, and sets its glyphs a pixel off the tree's other rows.
  */
 const ROW =
-  'raised-sm bevel-bare flex w-full items-center text-left select-none ' +
+  'raised-sm bevel-bare flex w-full items-center text-left select-none [text-rendering:auto] ' +
   'hover:bevel-lit hover:bevel-fill-raised hover:text-active-ink active:bevel-down';
 
 /** The page being read, or the place on it: held down, as a latched button is. */
@@ -79,6 +80,18 @@ export class DocTreeComponent {
       }
     }
     return out;
+  }
+
+  /**
+   * A row is a link to the page's own address, so it reads as one and opens in a new tab like
+   * one. A plain click stays here: the host moves the reader itself, in the pane it draws.
+   */
+  protected follow(event: MouseEvent, target: string): void {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+      return;
+    }
+    event.preventDefault();
+    this.open.emit(target);
   }
 
   /** Each section header takes the glyph the artboard draws on it. */

@@ -65,7 +65,8 @@ const LOOKS: Record<NotificationPayloadDto['kind'], NotificationLook> = {
 
 /**
  * A moderator's decision keeps its own glyph though it arrives as a warning; any other warning is
- * orange whatever it is about; an invite is told from the other generic ones.
+ * orange whatever it is about; an invite is told from the other generic ones. A kind the server
+ * sends before this build knows it reads as a generic one.
  */
 export function lookOf(notification: NotificationPayloadDto): NotificationLook {
   if (notification.type === 'WARNING' && notification.kind !== 'MODERATION') {
@@ -74,5 +75,6 @@ export function lookOf(notification: NotificationPayloadDto): NotificationLook {
   if (destinationOf(notification)?.query) {
     return { tone: 'sky', icon: 'gamepad' };
   }
-  return LOOKS[notification.kind];
+  const look: NotificationLook | undefined = LOOKS[notification.kind];
+  return look ?? LOOKS.GENERIC;
 }

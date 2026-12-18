@@ -32,7 +32,7 @@ test.describe('learn', () => {
   test('the tree unfolds the open page into its functions or its sections', async ({ page }) => {
     await page.goto('/learn/api/gfx');
     const tree = page.getByRole('navigation', { name: 'Learn' });
-    const clear = tree.getByRole('button', { name: 'clear', exact: true });
+    const clear = tree.getByRole('link', { name: 'clear', exact: true });
     await expect(clear).toBeVisible();
     await clear.click();
     await expect(page).toHaveURL(/#gfx\.clear$/);
@@ -41,9 +41,32 @@ test.describe('learn', () => {
     await expect(clear).toHaveAttribute('aria-current', 'location');
     await expect(page.locator('#gfx\\.clear')).toBeInViewport();
     // Another page folds this one back up and unfolds its own sections.
-    await tree.getByRole('button', { name: 'Build Multiplayer Pong' }).click();
+    await tree.getByRole('link', { name: 'Build Multiplayer Pong' }).click();
     await expect(clear).toBeHidden();
-    await expect(tree.getByRole('button', { name: 'Step 1: Four states' })).toBeVisible();
+    await expect(tree.getByRole('link', { name: 'Step 1: Four states' })).toBeVisible();
+  });
+
+  /** A row of the tree is a link to where it leads, followed from the keyboard as from a click. */
+  test('the tree is made of links that lead where they say', async ({ page }) => {
+    await page.goto('/learn/tutorials/first-game');
+    const tree = page.getByRole('navigation', { name: 'Learn' });
+    const step = tree.getByRole('link', { name: /^Step 3/ });
+    await expect(step).toHaveAttribute(
+      'href',
+      '/learn/tutorials/first-game#step-3-walk-into-walls',
+    );
+    await step.focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/learn\/tutorials\/first-game#step-3-walk-into-walls$/);
+    await expect(page.locator('#step-3-walk-into-walls')).toBeInViewport();
+    await expect(step).toHaveAttribute('aria-current', 'location');
+
+    const pong = tree.getByRole('link', { name: 'Build Multiplayer Pong' });
+    await expect(pong).toHaveAttribute('href', '/learn/tutorials/pong');
+    await pong.focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/learn\/tutorials\/pong$/);
+    await expect(pong).toHaveAttribute('aria-current', 'page');
   });
 
   test('a tutorial counts its steps and offers its finished game', async ({ page }) => {
@@ -88,14 +111,14 @@ test.describe('learn', () => {
   }) => {
     await page.goto('/learn/tutorials/platformer#draw-the-seven-sprites');
     const tree = page.getByRole('navigation', { name: 'Learn' });
-    await expect(tree.getByRole('button', { name: 'Draw the seven sprites' })).toBeVisible();
-    await expect(tree.getByRole('button', { name: 'Input', exact: true })).toHaveCount(0);
+    await expect(tree.getByRole('link', { name: 'Draw the seven sprites' })).toBeVisible();
+    await expect(tree.getByRole('link', { name: 'Input', exact: true })).toHaveCount(0);
 
     await tree.getByRole('button', { name: 'API reference' }).click();
-    await expect(tree.getByRole('button', { name: 'Rendering', exact: true })).toBeHidden();
+    await expect(tree.getByRole('link', { name: 'Rendering', exact: true })).toBeHidden();
     await page.reload();
-    await expect(tree.getByRole('button', { name: 'Build a Platformer Game' })).toBeVisible();
-    await expect(tree.getByRole('button', { name: 'Rendering', exact: true })).toBeHidden();
+    await expect(tree.getByRole('link', { name: 'Build a Platformer Game' })).toBeVisible();
+    await expect(tree.getByRole('link', { name: 'Rendering', exact: true })).toBeHidden();
   });
 
   /**
