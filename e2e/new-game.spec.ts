@@ -19,3 +19,12 @@ test('a game made from a cold load is named in words, not by a catalogue key', a
 
   await expect.poll(() => names).toEqual(['Untitled game']);
 });
+
+test('a game that could not be made is the title of the page', async ({ page }) => {
+  await mockSignedIn(page);
+  await page.route('**/projects', (route) => route.fulfill({ status: 500, json: {} }));
+
+  await page.goto('/games/new');
+
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Could not create a new game');
+});

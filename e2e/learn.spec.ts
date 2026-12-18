@@ -193,4 +193,13 @@ test.describe('learn', () => {
       await init.evaluate((el) => parseFloat(getComputedStyle(el.querySelector('code')).fontSize)),
     ).toBeGreaterThan(13);
   });
+
+  test('is titled by the absence of the article, or of the whole docs', async ({ page }) => {
+    await page.goto('/learn/no-such-page');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('No such page');
+
+    await page.route('**/docs/index.json', (route) => route.fulfill({ status: 500, body: '' }));
+    await page.reload();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('The docs are not built');
+  });
 });

@@ -517,7 +517,7 @@ test.describe('app shell', () => {
 
   test('unknown routes show the not-found page', async ({ page }) => {
     await page.goto('/definitely-not-here');
-    await expect(page.getByRole('heading', { name: 'Nothing here' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Nothing here' })).toBeVisible();
   });
 
   test('settings redirects anonymous users to sign-in', async ({ page }) => {

@@ -42,7 +42,7 @@ test.describe('a link written while games were numbered', () => {
     await page.goto(`/play/41?session=${ROOM.sessionUuid}&code=K7QD`);
 
     await expect(page).toHaveURL(`${PLAY}?session=${ROOM.sessionUuid}&code=K7QD`);
-    await expect(page.getByRole('heading', { name: 'Cave Diver' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Cave Diver' })).toBeAttached();
     await expect(page.locator('nc-session-strip')).toBeVisible();
     // The number is asked about once, and nothing else is ever asked by number.
     expect(numbered(asked)).toEqual(['/projects/legacy/41']);
@@ -90,7 +90,7 @@ test.describe('a link written while games were numbered', () => {
 
     await page.goto('/play/999');
 
-    await expect(page.getByRole('heading', { name: 'Nothing here' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Nothing here' })).toBeVisible();
     await expect(page).toHaveURL(/\/play\/999$/);
     expect(numbered(asked)).toEqual(['/projects/legacy/999']);
   });
@@ -105,7 +105,7 @@ for (const address of ['/play/cave-diver', '/play/41abc', `/edit/${uuidOf(7)}x/c
 
     await page.goto(address);
 
-    await expect(page.getByRole('heading', { name: 'Nothing here' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Nothing here' })).toBeVisible();
     expect(asked.filter((path) => path.startsWith('/projects'))).toEqual([]);
   });
 }

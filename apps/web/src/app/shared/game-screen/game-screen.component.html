@@ -46,6 +46,7 @@
         *transloco="let t"
         class="absolute inset-0 flex items-center justify-center overflow-hidden bg-page/80">
         <nc-error-state
+          [level]="headingLevel()"
           [title]="t('game.webglUnavailableTitle')"
           [hint]="t('game.webglUnavailable')"
           tone="neutral" />
@@ -57,6 +58,7 @@
         *transloco="let t"
         class="absolute inset-0 flex items-center justify-center overflow-hidden bg-page/80">
         <nc-error-state
+          [level]="headingLevel()"
           [title]="t('game.haltedTitle')"
           [retryLabel]="t('game.haltedRestart')"
           (retry)="restart()">
