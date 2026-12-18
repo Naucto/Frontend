@@ -68,6 +68,9 @@ test('a game that errors tells the player, and restarts from the banner', async 
   await page.getByRole('button', { name: 'Play' }).first().click();
   const alert = page.getByRole('alert');
   await expect(alert).toContainText('The game stopped on an error');
+  // Under the game's h1, which comes first though the panel beside shows the name.
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cave Diver');
+  await expect(alert.getByRole('heading', { level: 2 })).toHaveText('The game stopped on an error');
   await expect(alert).toContainText('main:3');
   await expect(alert).toContainText('update:');
 
@@ -102,8 +105,40 @@ test('a browser without WebGL2 is told so, and no crash is reported', async ({ p
 
   await page.goto(PLAY);
   await expect(page.getByRole('alert')).toContainText('This browser cannot run games');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cave Diver');
+  await expect(page.getByRole('alert').getByRole('heading', { level: 2 })).toHaveText(
+    'This browser cannot run games',
+  );
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeDisabled();
   expect(crashes).toEqual([]);
+});
+
+/** A page that fails says so under its one h1: the game's name when it came, the failure's when not. */
+test.describe('a play page that fails', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.route('**/auth/refresh', answer(401, {}));
+  });
+
+  test('is titled by the failure when the game itself did not come', async ({ page }) => {
+    await page.route(`**/projects/releases/${release.id}`, answer(500, {}));
+    await page.goto(PLAY);
+
+    // The client tries a server error twice more before it gives up.
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('This game would not start', {
+      timeout: 15_000,
+    });
+  });
+
+  test("keeps the game's name as its h1 when only its content failed", async ({ page }) => {
+    await serveGame(page, 'function _update() end');
+    await page.route('**/e2e/game.bin', (route) => route.fulfill({ status: 500, body: '' }));
+    await page.goto(PLAY);
+
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cave Diver');
+    await expect(page.getByRole('alert').getByRole('heading', { level: 2 })).toHaveText(
+      'This game would not start',
+    );
+  });
 });
 
 /**

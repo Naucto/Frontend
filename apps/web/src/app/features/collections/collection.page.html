@@ -4,6 +4,7 @@
   } @else if (query.isError()) {
     <div class="flat-lg bevel-fill-panel">
       <nc-error-state
+        [level]="1"
         [title]="t('collections.loadFailed')"
         [retryLabel]="t('game.retry')"
         (retry)="query.refetch()" />

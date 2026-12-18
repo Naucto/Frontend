@@ -75,11 +75,13 @@
     } @else if (docs.error()) {
       <nc-empty-state
         icon="book-open"
+        [level]="1"
         [title]="t('docs.unavailable')"
         [hint]="t('docs.unavailableHint')" />
     } @else if (docs.ready()) {
       <nc-empty-state
         icon="book-open"
+        [level]="1"
         [title]="t('docs.notFound')"
         [hint]="t('docs.notFoundHint')" />
     }
