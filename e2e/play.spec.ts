@@ -398,6 +398,32 @@ test('a game saved before it had actions of its own answers to the keys it alway
 });
 
 /**
+ * The canvas holds the keys a running game plays with, Tab among them, and the keyboard can always
+ * leave it: Shift+Tab whenever, Tab while the game does not run. A screen reader is told what the
+ * game is and how to leave, without a word on screen.
+ */
+test('the game screen says what the game is, and the keyboard can always leave it', async ({
+  page,
+}) => {
+  await serveGame(page, 'function _update() end');
+  await page.goto(PLAY);
+  const canvas = page.getByRole('application', { name: /Game screen/ });
+  await expect(canvas).toHaveAccessibleDescription(/^Cave Diver\. Dive\. Shift\+Tab leaves/);
+
+  await page.getByRole('button', { name: 'Play' }).first().click();
+  await expect(canvas).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(canvas).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(canvas).not.toBeFocused();
+
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await canvas.focus();
+  await page.keyboard.press('Tab');
+  await expect(canvas).not.toBeFocused();
+});
+
+/**
  * A room is created reached by its code, which is what mints the code, and listed right after: the
  * host dialog then shows both the code and the switch on.
  */

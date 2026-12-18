@@ -27,7 +27,7 @@ const padWith = (buttons: number[], axes: number[] = [0, 0, 0, 0]): Gamepad =>
   }) as unknown as Gamepad;
 
 describe('KeyboardSource', () => {
-  const source = new KeyboardSource();
+  const source = new KeyboardSource({ running: () => true });
   afterEach(() => {
     source.detach();
   });
@@ -92,6 +92,31 @@ describe('KeyboardSource', () => {
     window.dispatchEvent(new Event('blur'));
     state.commit();
     expect([state.btn('up', 0), state.btn('down', 1)]).toEqual([false, false]);
+  });
+
+  it('keeps Tab for a running game, and always lets Shift+Tab leave the canvas', () => {
+    let running = true;
+    const canvas = new KeyboardSource({ running: () => running });
+    const target = document.createElement('canvas');
+    const state = stateOf();
+    canvas.attach(target, state);
+    const press = (shiftKey: boolean): boolean => {
+      const event = new KeyboardEvent('keydown', { key: 'Tab', shiftKey, cancelable: true });
+      target.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+
+    expect(press(false)).toBe(true);
+    state.commit();
+    expect(state.keyPressed('Tab')).toBe(true);
+    expect(press(true)).toBe(false);
+
+    running = false;
+    target.dispatchEvent(new KeyboardEvent('keyup', { key: 'Tab' }));
+    expect(press(false)).toBe(false);
+    state.commit();
+    expect(state.keyPressed('Tab')).toBe(false);
+    canvas.detach();
   });
 });
 
