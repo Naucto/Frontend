@@ -1,5 +1,13 @@
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  type ElementRef,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { authControllerChangePassword } from '@naucto/api-client';
 import {
@@ -49,6 +57,8 @@ export class ChangePasswordDialog {
   protected readonly busy = signal(false);
   protected readonly currentError = signal('');
   protected readonly nextError = signal('');
+  private readonly currentInput = viewChild<ElementRef<HTMLInputElement>>('currentInput');
+  private readonly nextInput = viewChild<ElementRef<HTMLInputElement>>('nextInput');
 
   protected readonly policyHint = computed(() => passwordHint(this.policy.data(), this.i18n));
   protected readonly canSubmit = computed(
@@ -94,6 +104,8 @@ export class ChangePasswordDialog {
       }
       if (this.data.hasPassword) {
         this.currentError.set(this.i18n.translate('settings.passwordWrong'));
+        // The focus is where the error is, not on the field typed last.
+        this.currentInput()?.nativeElement.focus();
         return;
       }
     }
@@ -102,6 +114,7 @@ export class ChangePasswordDialog {
       const said = this.i18n.translate(key);
       if (violation.field === 'newPassword' && said !== key) {
         this.nextError.set(said);
+        this.nextInput()?.nativeElement.focus();
         return;
       }
     }

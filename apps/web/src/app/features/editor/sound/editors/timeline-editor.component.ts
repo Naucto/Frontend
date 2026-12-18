@@ -247,6 +247,10 @@ export class TimelineEditorComponent {
       ? gesture.at
       : this.song().loopStart;
   });
+  /** A position in bars as the ruler numbers it, from 1; a third of a bar keeps two decimals. */
+  protected barNumber(at: number): number {
+    return Math.round((at + 1) * 100) / 100;
+  }
   protected readonly bars = computed(() => Math.max(MIN_BARS, Math.ceil(this.end()) + SPARE_BARS));
   protected readonly barNumbers = computed(() =>
     Array.from({ length: this.bars() }, (_, i) => i).filter(

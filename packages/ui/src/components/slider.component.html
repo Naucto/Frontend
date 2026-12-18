@@ -15,7 +15,8 @@
     [step]="step()"
     [value]="value()"
     [disabled]="closed()"
-    [attr.aria-label]="label()"
+    [attr.aria-label]="ariaLabel() || label()"
+    [attr.aria-valuetext]="valueText() || readout() || null"
     (input)="onInput($event)"
     [class]="range" />
   @if (wasAt() !== null) {

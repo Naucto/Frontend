@@ -1,5 +1,6 @@
 import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -8,6 +9,7 @@ import {
   Directive,
   ElementRef,
   inject,
+  Injector,
   input,
   model,
   signal,
@@ -187,6 +189,7 @@ export class DockWorkspaceComponent {
   private readonly panes = contentChildren(DockPaneDirective);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly document = inject(DOCUMENT);
+  private readonly injector = inject(Injector);
   protected readonly box = signal({ width: 0, height: 0 });
   protected readonly drag = signal<Drag | null>(null);
 
@@ -290,6 +293,19 @@ export class DockWorkspaceComponent {
     this.layout.set(baseLayout(this.order(), this.active() ?? undefined));
   }
 
+  /**
+   * The control that was pressed goes with the window it moved, so the focus would fall to the
+   * page: it follows the window instead, to its tab or to the button that docks it back.
+   */
+  private focusOnceDrawn(selector: string): void {
+    afterNextRender(
+      () => {
+        this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
   protected popOutWindow(window: string): void {
     const size = this.floatSize();
     const rect = this.clamp({
@@ -299,11 +315,13 @@ export class DockWorkspaceComponent {
     });
     this.layout.update((layout) => popOut(layout, window, rect));
     this.active.set(window);
+    this.focusOnceDrawn(`[data-dock-float="${window}"]`);
   }
 
   protected dockWindow(window: string): void {
     this.layout.update((layout) => dockBack(layout, window));
     this.active.set(window);
+    this.focusOnceDrawn(`[data-dock-tab="${window}"]`);
   }
 
   protected onTabDown(event: PointerEvent, window: string): void {
@@ -410,7 +428,7 @@ export class DockWorkspaceComponent {
     }
     event.preventDefault();
     this.select(window);
-    const list = (event.currentTarget as HTMLElement).parentElement;
+    const list = (event.currentTarget as HTMLElement).closest('[role="tablist"]');
     list?.querySelector<HTMLElement>(`[data-dock-tab="${window}"]`)?.focus();
   }
 
@@ -487,7 +505,8 @@ export class DockWorkspaceComponent {
     }
     const tabs = [...bar.querySelectorAll<HTMLElement>('[role="tab"]')]
       .filter((tab) => tab.dataset.dockTab !== window)
-      .map((tab) => tab.getBoundingClientRect());
+      // The frame around the tab holds its pop-out button too, and is what the eye measures.
+      .map((tab) => (tab.parentElement ?? tab).getBoundingClientRect());
     const found = tabs.findIndex((rect) => clientX < rect.left + rect.width / 2);
     const index = found === -1 ? tabs.length : found;
     const barRect = bar.getBoundingClientRect();

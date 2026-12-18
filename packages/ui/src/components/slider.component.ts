@@ -51,6 +51,10 @@ export class SliderComponent {
   readonly step = input(1);
   readonly label = input<string>();
   readonly readout = input<string>();
+  /** The name, where the label shown is shorter than one (A for Attack); it begins with the label. */
+  readonly ariaLabel = input<string>();
+  /** What the value reads as, where no readout sits beside it; the readout otherwise. */
+  readonly valueText = input<string>();
   readonly accent = input<SliderAccent>('primary');
   readonly disabled = input(false, { transform: booleanAttribute });
   protected readonly closed = closedBy(() => this.disabled());
