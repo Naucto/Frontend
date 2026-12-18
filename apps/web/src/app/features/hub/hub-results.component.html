@@ -54,7 +54,11 @@
       </section>
     }
     @for (group of groups(); track group.tag) {
-      <nc-shelf [heading]="group.label" [count]="group.games.length" [attr.data-shelf]="group.tag">
+      <nc-shelf
+        [heading]="group.label"
+        [level]="3"
+        [count]="group.games.length"
+        [attr.data-shelf]="group.tag">
         <nc-shelf-disk
           *ncShelfItem="let game of group.games; open as open; flyoutId as flyoutId"
           named

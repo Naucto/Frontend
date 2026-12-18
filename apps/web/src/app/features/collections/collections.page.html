@@ -16,6 +16,7 @@
   @if (query.isError()) {
     <div class="flat-lg bevel-fill-panel">
       <nc-error-state
+        [level]="2"
         [title]="t('collections.listFailed')"
         [retryLabel]="t('game.retry')"
         (retry)="query.refetch()" />
@@ -44,7 +45,7 @@
       }
     } @else {
       <div class="flat-lg bevel-fill-panel">
-        <nc-empty-state icon="archive" [title]="t('collections.empty')" />
+        <nc-empty-state icon="archive" [level]="2" [title]="t('collections.empty')" />
       </div>
     }
   } @else {

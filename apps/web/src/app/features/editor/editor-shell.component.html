@@ -11,6 +11,9 @@
       [attr.aria-label]="t('nav.myGames')">
       <nc-logo />
     </a>
+    @if (gameName()) {
+      <h1 class="sr-only">{{ gameName() }}</h1>
+    }
     @if (live()) {
       <nc-versions-popover />
       <nc-toggle
@@ -25,7 +28,7 @@
     }
     <span class="flex-1"></span>
     @if (live()) {
-      <div class="flex items-center" [attr.aria-label]="t('editor.inSession')">
+      <div role="group" class="flex items-center" [attr.aria-label]="t('editor.inSession')">
         <!-- Other people only: you are already the account button at the far right. -->
         @for (collaborator of others(); track collaborator.clientId) {
           <nc-user-avatar
@@ -93,6 +96,7 @@
             <!-- The one place a session that may not be written closes its controls: every tab
                  is routed under it. -->
             <section class="min-h-0 overflow-auto" [ncDisabledScope]="!mode.canWrite()">
+              <h2 class="sr-only">{{ t('editor.rail.' + ui.activeTab()) }}</h2>
               <router-outlet />
             </section>
             <nc-panel-region

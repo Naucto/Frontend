@@ -61,7 +61,9 @@ export class SearchComponent {
   });
   /** The id of the listbox the box fills: with one, the field is a combobox. */
   readonly list = input<string>();
-  /** Whether that listbox is on screen. */
+  /**
+   * Whether that listbox is on screen. The box points at it only then: closed, it is no element.
+   */
   readonly expanded = input(false);
   readonly submitted = output<string>();
   /** Put the caret in the box — a keyboard shortcut somewhere else has no other way in. */

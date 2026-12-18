@@ -31,7 +31,8 @@ test.describe('the hub', () => {
     await mockHub(page);
     await page.goto('/hub');
 
-    await expect(page.getByRole('heading', { level: 3 })).toHaveText([
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Hub');
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText([
       'Popular this month',
       'Trending this week',
       'Collections',
@@ -62,7 +63,7 @@ test.describe('the hub', () => {
     });
     await page.goto('/hub');
 
-    await expect(page.getByRole('heading', { level: 3 })).toHaveText(['Popular this month']);
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Popular this month']);
     await expect(page.locator('nc-hero-pile')).toHaveCount(0);
   });
 
@@ -106,6 +107,7 @@ test.describe('the hub', () => {
     await page.goto('/hub');
     const failed = page.getByRole('alert').filter({ hasText: 'Could not load the hub' });
     await expect(failed).toBeVisible();
+    await expect(failed.getByRole('heading', { level: 2 })).toHaveText('Could not load the hub');
 
     await mockHub(page);
     await failed.getByRole('button', { name: 'Try again' }).click();
@@ -130,7 +132,7 @@ test.describe('the hub', () => {
     const room = await mockRoom(page, SESSION);
     await page.goto('/hub');
 
-    await expect(page.getByRole('heading', { level: 3 })).toHaveText([
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText([
       'Your games',
       'Open sessions',
       'Popular this month',

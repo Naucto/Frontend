@@ -44,7 +44,7 @@
               (keydown.escape)="editing.set(null)"
               (blur)="commit('nickname', $any($event.target).value)" />
           } @else {
-            <span class="group relative inline-flex min-w-0 items-center gap-1.5">
+            <div class="group relative inline-flex min-w-0 items-center gap-1.5">
               <h1 class="truncate font-display text-[56px] leading-[1.05] text-ink">
                 {{ profile.nickname || profile.username }}
               </h1>
@@ -53,7 +53,7 @@
                   [label]="t('settings.displayName')"
                   (click)="editing.set('nickname')" />
               }
-            </span>
+            </div>
           }
           @if (editing() === 'description') {
             <input
@@ -172,11 +172,11 @@
       }
       @if (collections.data()?.length) {
         <section class="grid min-w-0 gap-[14px]" aria-labelledby="profile-collections-heading">
-          <h3
+          <h2
             id="profile-collections-heading"
             class="font-display text-[22px] leading-[1.2] text-ink">
             {{ t('profile.collections') }}
-          </h3>
+          </h2>
           <div
             data-testid="profile-collections"
             class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,300px),1fr))] gap-[20px]">
@@ -194,6 +194,7 @@
       } @else if (bare()) {
         <nc-empty-state
           class="py-6"
+          [level]="2"
           icon="device-tv"
           [title]="t('profile.empty.gamesTitle')"
           [hint]="t('profile.empty.gamesHint')">

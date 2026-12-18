@@ -1,0 +1,21 @@
+import { render, screen } from '@testing-library/angular';
+
+import { ErrorStateComponent } from './error-state.component';
+
+describe('ErrorStateComponent', () => {
+  it('ranks its title under a section heading, or right under the page heading when asked', async () => {
+    const { fixture } = await render(ErrorStateComponent, {
+      inputs: { title: 'Could not load your games' },
+    });
+    expect(
+      screen.getByRole('heading', { level: 3, name: 'Could not load your games' }),
+    ).toBeTruthy();
+
+    fixture.componentRef.setInput('level', 2);
+    fixture.detectChanges();
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Could not load your games' }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('heading', { level: 3 })).toBeNull();
+  });
+});

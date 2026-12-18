@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { TranslocoDirective } from '@jsverse/transloco';
 import { DitherBackdropComponent } from '@naucto/ui';
 import { QueryClient } from '@tanstack/angular-query-experimental';
 
@@ -14,7 +15,7 @@ import { HubResultsComponent } from './hub-results.component';
  */
 @Component({
   selector: 'nc-hub-page',
-  imports: [DitherBackdropComponent, HubFeedComponent, HubResultsComponent],
+  imports: [TranslocoDirective, DitherBackdropComponent, HubFeedComponent, HubResultsComponent],
   templateUrl: './hub.page.html',
   host: {
     class:

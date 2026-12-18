@@ -186,6 +186,7 @@
       for="g-tags"
       [counter]="t('editor.game.count', { n: tags().length, max: TAGS_MAX })">
       <nc-tag-input
+        inputId="g-tags"
         [tags]="tags()"
         (tagsChange)="tags.set($event)"
         [placeholder]="t('editor.game.tagPlaceholder')" />
