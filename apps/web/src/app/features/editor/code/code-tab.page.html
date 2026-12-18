@@ -45,6 +45,7 @@
       <nc-code-editor
         #editor
         [text]="file.text"
+        [label]="t('editor.code.content') + ' ' + file.name"
         [awareness]="presence.awareness()"
         [colour]="presence.myColour()"
         [userName]="session.displayName"

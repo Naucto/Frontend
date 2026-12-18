@@ -66,10 +66,10 @@ describe('HeroPileComponent', () => {
   it('offers the disk in front to play and the others to show, one tab stop among them', () => {
     const buttons = [...hero.querySelectorAll<HTMLButtonElement>('button:not([role="tab"])')];
     expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual([
-      'Play Game 1',
-      'Show Game 2',
-      'Show Game 3',
-      'Show Game 4',
+      'Game 1, by maker1, 10 likes, 1 comment, play',
+      'Game 2, by maker2, 20 likes, 2 comments, show',
+      'Game 3, by maker3, 30 likes, 3 comments, show',
+      'Game 4, by maker4, 40 likes, 4 comments, show',
     ]);
     expect(buttons.map((button) => button.getAttribute('tabindex'))).toEqual([
       '0',

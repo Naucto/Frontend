@@ -15,6 +15,7 @@ test('CODE tab runs the starter game', async ({ page }) => {
   await page.goto(editorUrl('code'));
   await expect(page.getByRole('tab', { name: 'main', exact: true })).toBeVisible();
   await expect(page.getByText('Welcome to Naucto!').first()).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Code of main' })).toBeVisible();
   await page.screenshot({ path: 'test-results/v-editor-code.png' });
 });
 

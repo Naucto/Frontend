@@ -7,7 +7,8 @@
         variant="chips"
         [options]="tabs()"
         [value]="tab()"
-        (valueChange)="setTab($event)" />
+        (valueChange)="setTab($event)"
+        [label]="t('friends.title')" />
       <span class="flex-1"></span>
       <button ncButton variant="primary" (click)="openAdd()">
         <nc-icon name="plus" />
