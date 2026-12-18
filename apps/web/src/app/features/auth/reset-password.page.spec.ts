@@ -71,23 +71,37 @@ describe('ResetPasswordPage', () => {
     expect(screen.queryByLabelText(/new password/i)).not.toBeInTheDocument();
   });
 
-  it('says which rule a weak password broke', async () => {
+  it('says under the field every rule the password broke', async () => {
     const shown = await renderPage(() =>
       Promise.reject(
         ApiError.from(400, {
           message: 'weak',
-          violations: [{ field: 'newPassword', code: 'PASSWORD_TOO_WEAK' }],
+          violations: [
+            { field: 'newPassword', code: 'PASSWORD_TOO_WEAK' },
+            { field: 'newPassword', code: 'PASSWORD_TOO_SHORT' },
+          ],
         }),
       ),
     );
 
-    await userEvent.type(screen.getByLabelText(/new password/i), 'aaaaaaaaaa');
+    await userEvent.type(screen.getByLabelText(/new password/i), 'aaa');
+    await userEvent.click(screen.getByRole('button', { name: /save and sign in/i }));
+
+    const error = await screen.findByRole('alert');
+    expect(error).toHaveTextContent(/only one kind of character/);
+    expect(error).toHaveTextContent(/too short/);
+    expect(shown).toEqual([]);
+  });
+
+  it('keeps a failure it cannot name for a toast', async () => {
+    const shown = await renderPage(() => Promise.reject(ApiError.from(500, { message: 'down' })));
+
+    await userEvent.type(screen.getByLabelText(/new password/i), 'new-pass-1');
     await userEvent.click(screen.getByRole('button', { name: /save and sign in/i }));
 
     await vi.waitFor(() => {
-      expect(shown).toEqual([
-        'That password uses only one kind of character. Mix in digits or symbols.',
-      ]);
+      expect(shown).toEqual(['Could not change the password.']);
     });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

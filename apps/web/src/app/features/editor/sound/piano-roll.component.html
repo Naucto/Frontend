@@ -1,6 +1,7 @@
 <div class="flex" [style.width.px]="width()" [style.height.px]="height()">
   <nc-piano-keys
     [style.width.px]="KEY_W"
+    [label]="'editor.sound.testKeyboard' | transloco"
     (pressed)="playKey($event)"
     (released)="keyReleased.emit()" />
   <div class="relative">

@@ -1,3 +1,4 @@
+import { type FocusTrap, FocusTrapFactory } from '@angular/cdk/a11y';
 import { Overlay, type OverlayRef } from '@angular/cdk/overlay';
 import { TemplatePortal } from '@angular/cdk/portal';
 import type { TemplateRef } from '@angular/core';
@@ -17,7 +18,8 @@ export type PopoverAlign = 'start' | 'center' | 'end';
 /**
  * Anchored floating panel (versions, account, notifications, doc hover cards).
  * Usage: <button [ncPopover]="tpl" [(popoverOpen)]="open">…</button> <ng-template #tpl>…</ng-template>
- * Closes on backdrop click and Escape; restores focus to the trigger.
+ * Opening moves the focus into the panel and keeps Tab inside it; closing (backdrop click, Escape,
+ * the model) gives it back to the trigger.
  */
 @Directive({
   selector: '[ncPopover]',
@@ -31,11 +33,18 @@ export class PopoverDirective {
   readonly ncPopover = input.required<TemplateRef<unknown>>();
   readonly popoverAlign = input<PopoverAlign>('start');
   readonly popoverOpen = model(false);
+  /**
+   * Off for a trigger that keeps the focus while its panel is open, as a combobox does: it points
+   * at an option with `aria-activedescendant` and the keys go to the trigger.
+   */
+  readonly popoverTakesFocus = input(true);
 
   private readonly overlay = inject(Overlay);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly vcr = inject(ViewContainerRef);
+  private readonly focusTraps = inject(FocusTrapFactory);
   private ref: OverlayRef | null = null;
+  private trap: FocusTrap | null = null;
 
   constructor() {
     // `popoverOpen` is two-way, so a parent may write it; the overlay has to follow that write, or
@@ -94,12 +103,26 @@ export class PopoverDirective {
     });
     this.ref.attach(new TemplatePortal(this.ncPopover(), this.vcr));
     this.popoverOpen.set(true);
+    if (this.popoverTakesFocus()) {
+      const pane = this.ref.overlayElement;
+      this.trap = this.focusTraps.create(pane);
+      // A panel with nothing to tab to (an empty list) still takes the focus, or Tab from the
+      // trigger walks the page behind it.
+      pane.tabIndex = -1;
+      void this.trap.focusInitialElementWhenReady().then((moved) => {
+        if (!moved && this.ref?.overlayElement === pane) {
+          pane.focus({ preventScroll: true });
+        }
+      });
+    }
   }
 
   close(): void {
     if (!this.ref) {
       return;
     }
+    this.trap?.destroy();
+    this.trap = null;
     this.ref.dispose();
     this.ref = null;
     this.popoverOpen.set(false);
