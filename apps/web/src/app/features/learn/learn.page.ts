@@ -13,6 +13,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { Meta, Title } from '@angular/platform-browser';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslocoDirective } from '@jsverse/transloco';
 import {
@@ -70,6 +71,8 @@ export default class LearnPage {
   protected readonly auth = inject(AuthStore);
   private readonly router = inject(Router);
   private readonly location = inject(Location);
+  private readonly title = inject(Title);
+  private readonly meta = inject(Meta);
   /** The route's fragment, which the step bar moves ahead of the router. */
   protected readonly fragment = linkedSignal(
     toSignal(inject(ActivatedRoute).fragment, { initialValue: null }),
@@ -84,6 +87,18 @@ export default class LearnPage {
 
   constructor() {
     void this.docs.load();
+    // Each doc page is its own search result, under its own title and summary.
+    effect(() => {
+      const page = this.page();
+      if (!page) {
+        return;
+      }
+      this.title.setTitle(page.slug === 'index' ? 'Learn — Naucto' : `${page.title} — Naucto`);
+      if (page.description) {
+        this.meta.updateTag({ name: 'description', content: page.description });
+        this.meta.updateTag({ property: 'og:description', content: page.description });
+      }
+    });
     effect(() => {
       if (!this.page()) {
         return;

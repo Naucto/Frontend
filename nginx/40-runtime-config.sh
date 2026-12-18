@@ -17,3 +17,30 @@ cat > "$OUT" <<JSON
 }
 JSON
 echo "runtime config: apiUrl=${APP_API_URL:-<empty>}"
+
+# robots.txt and sitemap.xml name the public address, which only the deployment knows. Without
+# APP_SITE_URL the site is crawled as it is found and no sitemap is served.
+HTML=/usr/share/nginx/html
+SITE="${APP_SITE_URL%/}"
+{
+  printf 'User-agent: *\nDisallow: /oauth/\nDisallow: /edit/\n'
+  if [ -n "$SITE" ]; then
+    printf '\nSitemap: %s/sitemap.xml\n' "$SITE"
+  fi
+} > "$HTML/robots.txt"
+rm -f "$HTML/sitemap.xml"
+if [ -n "$SITE" ]; then
+  {
+    printf '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+    for path in /hub /learn /collections /privacy; do
+      printf '  <url><loc>%s%s</loc></url>\n' "$SITE" "$path"
+    done
+    # Every doc page is a page of /learn. Slugs are plain path segments, never escaped JSON.
+    grep -o '{"slug":"[^"]*"' "$HTML/docs/index.json" | sed 's/^{"slug":"//; s/"$//' | grep -vx index |
+      while read -r slug; do
+        printf '  <url><loc>%s/learn/%s</loc></url>\n' "$SITE" "$slug"
+      done
+    printf '</urlset>\n'
+  } > "$HTML/sitemap.xml"
+fi
+echo "robots.txt written; sitemap: ${SITE:-<none, APP_SITE_URL is empty>}"
