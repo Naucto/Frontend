@@ -782,6 +782,10 @@
   --bv-nb: calc(var(--bv-b) * var(--bv-steps));
   --bv-nl: calc(var(--bv-l) * var(--bv-steps));
   --bv-step: calc(var(--nc-px) * (var(--bv-steps) - 1));
+  /* A left or right side left open has no corner to step, so a large bevel joins its neighbour in a
+     row square. A large bevel opened at the top or bottom still steps its corners. */
+  --bv-step-l: min(var(--bv-step), var(--bv-l));
+  --bv-step-r: min(var(--bv-step), var(--bv-r));
   --bv-run: calc(100% - var(--bv-nl) - var(--bv-nr));
   --bv-rise: calc(var(--bv-foot) * (1 - var(--bv-flat)));
   --bv-skirt-h: calc(var(--bv-rise) - var(--bv-drop));
@@ -799,20 +803,20 @@
       calc(100% - var(--bv-nt) - var(--bv-nb) - var(--bv-rise)),
     linear-gradient(var(--bv-edge) var(--bv-shade), var(--bv-lo) 0) 100% var(--bv-nt) / var(--bv-r)
       calc(100% - var(--bv-nt) - var(--bv-nb) - var(--bv-rise)),
-    linear-gradient(var(--bv-edge) 0 0) var(--nc-px) var(--nc-px) / var(--bv-step) var(--bv-step),
-    linear-gradient(var(--bv-edge) 0 0) calc(100% - var(--nc-px)) var(--nc-px) / var(--bv-step)
+    linear-gradient(var(--bv-edge) 0 0) var(--nc-px) var(--nc-px) / var(--bv-step-l) var(--bv-step),
+    linear-gradient(var(--bv-edge) 0 0) calc(100% - var(--nc-px)) var(--nc-px) / var(--bv-step-r)
       var(--bv-step),
     linear-gradient(var(--bv-edge) 0 0) var(--nc-px) calc(100% - var(--nc-px) - var(--bv-rise)) /
-      var(--bv-step) var(--bv-step),
+      var(--bv-step-l) var(--bv-step),
     linear-gradient(var(--bv-edge) 0 0) calc(100% - var(--nc-px))
-      calc(100% - var(--nc-px) - var(--bv-rise)) / var(--bv-step) var(--bv-step),
+      calc(100% - var(--nc-px) - var(--bv-rise)) / var(--bv-step-r) var(--bv-step),
     linear-gradient(var(--bv-skirt) 0 0) 0 calc(100% - var(--bv-nb)) / var(--bv-l) var(--bv-skirt-h),
     linear-gradient(var(--bv-skirt) 0 0) 100% calc(100% - var(--bv-nb)) / var(--bv-r)
       var(--bv-skirt-h),
-    linear-gradient(var(--bv-skirt) 0 0) var(--nc-px) calc(100% - var(--nc-px)) / var(--bv-step)
+    linear-gradient(var(--bv-skirt) 0 0) var(--nc-px) calc(100% - var(--nc-px)) / var(--bv-step-l)
       var(--bv-skirt-h),
     linear-gradient(var(--bv-skirt) 0 0) calc(100% - var(--nc-px)) calc(100% - var(--nc-px)) /
-      var(--bv-step) var(--bv-skirt-h),
+      var(--bv-step-r) var(--bv-skirt-h),
     linear-gradient(var(--bv-skirt) 0 0) var(--bv-nl) 100% / var(--bv-run) var(--bv-skirt-h),
     linear-gradient(var(--bv-fill) 0 0) var(--bv-l) var(--bv-t) /
       calc(100% - var(--bv-l) - var(--bv-r)) calc(100% - var(--bv-t) - var(--bv-b) - var(--bv-rise));
@@ -865,8 +869,8 @@
 /*
  * An edge left open: its line is not drawn and its neighbours run to the end, square. A tab opens
  * onto its panel (`bevel-open-b`, or `bevel-open-r` in a rail), a joined segment onto the next
- * (`bevel-open-r` on the first, both sides in the middle, `bevel-open-l` on the last). Small bevels
- * only.
+ * (`bevel-open-r` on the first, both sides in the middle, `bevel-open-l` on the last). A large bevel
+ * opens square on its left and right only.
  */
 @utility bevel-open-t {
   --bv-t: 0px;
