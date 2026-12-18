@@ -231,6 +231,19 @@ test.describe('a collection page', () => {
     ]);
   });
 
+  test('names a game whose name reads like a placeholder as it is written', async ({ page }) => {
+    // Substituted again, `{{name}}x` would grow forever and freeze the tab of whoever organizes.
+    const api = await mockCollections(page, [...GAMES, hubGame(15, '{{name}}x', by(ADA))], {
+      collections: [collection('couch', 'Couch co-op', { gameIds: ids(11, 15) })],
+    });
+    await asAlexis(page, api);
+    await page.goto('/collections/couch');
+    await page.getByRole('switch', { name: 'Organize' }).click();
+
+    await expect(page.getByRole('button', { name: 'Move {{name}}x earlier' })).toBeVisible();
+    await expect(page.getByRole('checkbox', { name: 'Select {{name}}x' })).toBeVisible();
+  });
+
   test('shows its owner the games that left the hub, to take out', async ({ page }) => {
     const api = await mockCollections(page, GAMES, {
       collections: [
