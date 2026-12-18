@@ -5,6 +5,18 @@ export class WebGlError extends Error {
   }
 }
 
+/**
+ * The browser offers no WebGL2 context at all (turned off, blocklisted GPU, no hardware
+ * acceleration). Kept apart from the other `WebGlError`s because it says nothing about the game or
+ * the engine: a host shows the person what to change rather than reporting a crash.
+ */
+export class WebGl2UnavailableError extends WebGlError {
+  constructor() {
+    super('WebGL2 is not supported');
+    this.name = 'WebGl2UnavailableError';
+  }
+}
+
 export function hexToRgb(hex: string): [number, number, number] {
   const match = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
   if (!match) {
@@ -21,7 +33,7 @@ export function rgbToHex(red: number, green: number, blue: number): string {
 export function createGLContext(canvas: HTMLCanvasElement): WebGL2RenderingContext {
   const gl = canvas.getContext('webgl2', { antialias: false, alpha: false });
   if (!gl) {
-    throw new WebGlError('WebGL2 is not supported');
+    throw new WebGl2UnavailableError();
   }
   return gl;
 }
