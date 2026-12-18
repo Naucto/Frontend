@@ -145,7 +145,7 @@ describe('tokens.css', () => {
 
   it('keeps the focus ring one pixel wide, one pixel away', () => {
     expect(css).toMatch(
-      /:focus-visible \{\s*outline: var\(--nc-px\) solid var\(--nc-gold\);\s*outline-offset: var\(--nc-px\);/,
+      /:focus-visible \{\s*outline: var\(--nc-px\) solid var\(--nc-active-ink\);\s*outline-offset: var\(--nc-px\);/,
     );
   });
 
