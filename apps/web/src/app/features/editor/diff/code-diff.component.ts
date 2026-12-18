@@ -11,7 +11,7 @@ import {
   wordDiff,
   type WordPart,
 } from '@naucto/engine';
-import { ChangeChipComponent } from '@naucto/ui';
+import { ChangeChipComponent, ChipComponent } from '@naucto/ui';
 import { StyleModule } from 'style-mod';
 
 import { naucto_highlight } from '../code/theme';
@@ -68,7 +68,7 @@ function likeness(parts: readonly WordPart[]): number {
  */
 @Component({
   selector: 'nc-code-diff',
-  imports: [TranslocoDirective, ChangeChipComponent, HunkActionsComponent],
+  imports: [TranslocoDirective, ChangeChipComponent, ChipComponent, HunkActionsComponent],
   templateUrl: './code-diff.component.html',
   host: { class: 'flex h-full min-h-0 flex-col' },
   changeDetection: ChangeDetectionStrategy.OnPush,

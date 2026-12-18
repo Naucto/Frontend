@@ -76,7 +76,7 @@
                       ? t('editor.game.restoreVersion')
                       : t('editor.game.restoreAutosave')
                   "
-                  [disabled]="!session.isCollaborator() || restoring()"
+                  [disabled]="!session.isCollaborator() || !mode.canWrite() || restoring()"
                   (click)="restore(version)">
                   <nc-mark name="undo" />
                 </button>

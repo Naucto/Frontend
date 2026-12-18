@@ -11,11 +11,17 @@ import {
 } from '@angular/core';
 import { TranslocoDirective } from '@jsverse/transloco';
 import type { Decision } from '@naucto/engine';
-import { ButtonDirective, JoinedDirective, LooksOnlyDirective, MarkComponent } from '@naucto/ui';
+import {
+  ButtonDirective,
+  ChipComponent,
+  JoinedDirective,
+  LooksOnlyDirective,
+  MarkComponent,
+} from '@naucto/ui';
 
 /**
  * Accept and reject one change, or a group of them, as one joined pair: accept in jade, reject
- * raised. Once decided, the pair gives way to what was decided and an undo.
+ * raised. Once decided, the pair gives way to a chip of what was decided and an undo.
  *
  * It decides and writes nothing itself: diff mode closes every control that writes, so the pair is
  * let through as one that only looks, and the store applies what was kept later, in one step.
@@ -25,6 +31,7 @@ import { ButtonDirective, JoinedDirective, LooksOnlyDirective, MarkComponent } f
   imports: [
     TranslocoDirective,
     ButtonDirective,
+    ChipComponent,
     JoinedDirective,
     LooksOnlyDirective,
     MarkComponent,

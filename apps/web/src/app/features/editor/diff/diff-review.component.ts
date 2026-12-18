@@ -2,27 +2,31 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import {
   ButtonDirective,
-  ChipComponent,
   DialogService,
+  formatRelative,
   MarkComponent,
+  SelectComponent,
+  type SelectOption,
   ToastService,
 } from '@naucto/ui';
 
-import { DiffStore } from './diff.store';
+import { AI_REF, DiffStore, type SnapshotRef } from './diff.store';
 
 /** How many doubtful lines are named, past which they are only counted. */
 const DOUBTS_NAMED = 4;
 
 /**
- * The right half of the bar while diff mode is on, in the place of Share and Publish: how far the
+ * The band under the top bar while diff mode is on: what the project is compared with, how far the
  * review has gone, a step to the previous and the next change in whatever editor holds it, and the
- * decision about everything left. Comparing two versions decides nothing, and says so instead.
+ * decision about everything left.
  */
 @Component({
   selector: 'nc-diff-review',
-  imports: [TranslocoDirective, ButtonDirective, ChipComponent, MarkComponent],
+  imports: [TranslocoDirective, ButtonDirective, MarkComponent, SelectComponent],
   templateUrl: './diff-review.component.html',
-  host: { class: 'flex items-center gap-1' },
+  host: {
+    class: 'flex h-(--nc-h-bar) items-center gap-1.5 border-b-3 border-line bg-raised px-2',
+  },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DiffReviewComponent {
@@ -30,6 +34,22 @@ export class DiffReviewComponent {
   private readonly dialogs = inject(DialogService);
   private readonly toasts = inject(ToastService);
   private readonly transloco = inject(TranslocoService);
+  /**
+   * What the assistant made or a saved version, set against the project: taken from a version
+   * change by change, a review is a rollback of only the parts one wants back.
+   */
+  protected readonly versions = computed<SelectOption<SnapshotRef>[]>(() => [
+    { value: AI_REF, label: this.transloco.translate('editor.diff.ai') },
+    ...this.diff.history().map((row) => ({
+      value: row.key,
+      // Autosaves share one name: their age is what tells them apart.
+      label: row.release
+        ? `v${String(row.index)} ${row.name}`
+        : row.when
+          ? this.transloco.translate('editor.diff.autosaveAt', { when: formatRelative(row.when) })
+          : this.transloco.translate('editor.game.autosave'),
+    })),
+  ]);
   /** Every change decided: what is left is writing the kept ones. */
   protected readonly settled = computed(() => this.diff.total() > 0 && !this.diff.pending().length);
 

@@ -15,15 +15,17 @@
           <span class="text-ink-4">{{ t('editor.diff.fileChangesHint') }}</span>
         }
       }
-      @if (conflicted()) {
-        <span class="ml-1 text-hot-ink">{{ t('editor.diff.conflict') }}</span>
-      }
       @if (renamed(); as change) {
         @if (change.type === 'code-name') {
           <span class="text-ink-4">{{ t('editor.diff.renamed', { name: change.before }) }}</span>
         }
       }
     </span>
+    @if (conflicted()) {
+      <nc-chip tone="hot" wash [attr.title]="t('editor.diff.conflict')">
+        {{ t('editor.diff.conflictShort') }}
+      </nc-chip>
+    }
     @if (review() && items().length) {
       <nc-hunk-actions
         [decision]="fileDecision()"
@@ -75,8 +77,9 @@
             @if (review() && line.first && line.item && !whole()) {
               <span
                 class="sticky right-0 z-1 ml-auto flex h-[22px] items-center overflow-visible px-0.5">
+                <!-- A line has room to say what was decided, not for the words of the pair. -->
                 <nc-hunk-actions
-                  iconOnly
+                  [iconOnly]="line.decision === 'pending'"
                   [decision]="line.decision"
                   (decided)="decide(line.item, $event)" />
               </span>
