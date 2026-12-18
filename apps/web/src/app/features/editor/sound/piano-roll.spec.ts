@@ -1,6 +1,18 @@
+import { TestBed } from '@angular/core/testing';
+import { defaultPattern, type Note } from '@naucto/engine';
 import { describe, expect, it } from 'vitest';
 
-import { cellStep, grown } from './piano-roll.component';
+import { installLayoutStubs, pointer } from '../../../shared/hub/testing';
+import { testProviders } from '../../../testing/providers';
+import { EditorModeService } from '../state/editor-mode.service';
+import {
+  cellStep,
+  grown,
+  PianoRollComponent,
+  PITCH_MAX,
+  ROW_H,
+  RULER_H,
+} from './piano-roll.component';
 
 const placed = { step: 8, length: 1 };
 
@@ -57,5 +69,31 @@ describe('cellStep', () => {
       step: 1,
       length: 3,
     });
+  });
+});
+
+describe('PianoRollComponent', () => {
+  it('keeps the first of two clicks when the second lands before the pattern comes back with it', () => {
+    installLayoutStubs();
+    TestBed.configureTestingModule({ providers: [...testProviders(), EditorModeService] });
+    const fixture = TestBed.createComponent(PianoRollComponent);
+    fixture.componentRef.setInput('pattern', defaultPattern('pattern'));
+    fixture.componentRef.setInput('instruments', new Map());
+    fixture.componentRef.setInput('palette', []);
+    fixture.componentRef.setInput('instrumentId', 'lead');
+    fixture.componentRef.setInput('label', 'Piano roll');
+    fixture.detectChanges();
+    const written: Note[][] = [];
+    fixture.componentInstance.notesChange.subscribe((notes) => written.push(notes));
+    const canvas = (fixture.nativeElement as HTMLElement).querySelector('canvas')!;
+
+    // Two clicks in one frame, on one step: the pattern input is not given the first note between
+    // them.
+    for (const y of [RULER_H + 10 * ROW_H, RULER_H + 8 * ROW_H]) {
+      pointer(canvas, 'pointerdown', 'mouse', { x: 30, y });
+      pointer(canvas, 'pointerup', 'mouse', { x: 30, y });
+    }
+
+    expect(written.at(-1)?.map((note) => note.pitch)).toEqual([PITCH_MAX - 10, PITCH_MAX - 8]);
   });
 });
