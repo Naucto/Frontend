@@ -24,7 +24,7 @@ export const CELL_ON: Record<CellTone, string> = {
 
 /** The line between two joined cells, drawn on the face of the second. A latched cell has none. */
 const SEPARATOR =
-  'bevel-open-l before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-line-strong ' +
+  'bevel-open-l before:absolute before:left-0 before:w-[3px] before:bg-line-strong ' +
   'not-data-on:enabled:hover:before:bg-active-ink data-on:before:hidden disabled:before:bg-line';
 
 /**
@@ -32,13 +32,18 @@ const SEPARATOR =
  * laid over it: its top line, its separator, its bottom line, and one pixel of skirt.
  */
 const CLOSING_BAR =
-  'bevel-open-r after:absolute after:-top-[3px] after:-right-[3px] after:-bottom-[3px] after:hidden after:w-[3px] ' +
+  'bevel-open-r after:absolute after:-right-[3px] after:hidden after:w-[3px] ' +
   'after:bg-active-ink after:shadow-[0_3px_0_var(--color-lit-skirt)] ' +
   'not-data-on:enabled:hover:after:block enabled:active:after:shadow-none';
 
-/** What a cell adds to `CELL` to stand in a joined row: only the row's two ends keep a side. */
-export function joined(first: boolean, last: boolean): string {
-  return `${first ? '' : SEPARATOR} ${last ? '' : CLOSING_BAR}`;
+/**
+ * What a cell adds to `CELL` to stand in a joined row: only the row's two ends keep a side. The
+ * frame of a large cell is a pixel deeper at the top and bottom, so its line and its bar reach further.
+ */
+export function joined(first: boolean, last: boolean, large = false): string {
+  const separator = `${SEPARATOR} ${large ? 'before:-inset-y-[3px]' : 'before:inset-y-0'}`;
+  const closingBar = `${CLOSING_BAR} ${large ? 'after:-inset-y-[6px]' : 'after:-inset-y-[3px]'}`;
+  return `${first ? '' : separator} ${last ? '' : closingBar}`;
 }
 
 /**

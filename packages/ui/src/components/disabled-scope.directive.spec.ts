@@ -17,6 +17,7 @@ import { SegmentedComponent } from './segmented.component';
 import { SelectComponent } from './select.component';
 import { SliderComponent } from './slider.component';
 import { SlotGridComponent } from './slot-grid.component';
+import { SplitButtonComponent } from './split-button.component';
 import { StepperComponent } from './stepper.component';
 import { SwatchPickerComponent } from './swatch-picker.component';
 import { TabsComponent } from './tabs.component';
@@ -40,6 +41,7 @@ import { ToolGroupComponent } from './tool-group.component';
     SelectComponent,
     SliderComponent,
     SlotGridComponent,
+    SplitButtonComponent,
     StepperComponent,
     SwatchPickerComponent,
     TabsComponent,
@@ -70,6 +72,7 @@ import { ToolGroupComponent } from './tool-group.component';
       <nc-bit-flags label="Flags" />
       <nc-tabs [tabs]="tabs" value="one" label="Files" editable removable />
       <nc-slot-grid [cells]="cells" />
+      <nc-split-button menuLabel="Metronome settings" [menu]="menu">Metronome</nc-split-button>
       <nc-tool-group [items]="tools" value="pen" label="Tools" />
       <nc-number-field [value]="4" ariaLabel="Steps" />
       <nc-search placeholder="Invite by name" />
@@ -94,6 +97,7 @@ import { ToolGroupComponent } from './tool-group.component';
         <button ncButton>Nested</button>
       </span>
     </div>
+    <ng-template #menu><p>Beat</p></ng-template>
   `,
 })
 class Host {

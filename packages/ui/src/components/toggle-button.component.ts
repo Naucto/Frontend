@@ -14,8 +14,11 @@ import { CELL, CELL_ON } from './selection-styles';
 /** Fill of the checked state; gold is the neutral "on", jade and sky carry meaning. */
 export type ToggleAccent = 'gold' | 'jade' | 'sky';
 
-/** The neutral "on" is the primary fill, which is gold only in the dark theme. */
-const ACTIVE: Record<ToggleAccent, string> = {
+/**
+ * The fill of a latched control. The neutral "on" is the primary fill, which is gold only in the dark
+ * theme.
+ */
+export const TOGGLE_ON: Record<ToggleAccent, string> = {
   gold: CELL_ON.primary,
   jade: CELL_ON.jade,
   sky: CELL_ON.sky,
@@ -53,7 +56,7 @@ export class ToggleButtonComponent {
 
   protected readonly buttonClass = computed(
     () =>
-      `${CELL} ${ACTIVE[this.accent()]} inline-flex items-center gap-[6px] px-[10px] font-ui text-label tracking-tag whitespace-nowrap uppercase text-ink-3 ${
+      `${CELL} ${TOGGLE_ON[this.accent()]} inline-flex items-center gap-[6px] px-[10px] font-ui text-label tracking-tag whitespace-nowrap uppercase text-ink-3 ${
         this.size() === 'strip' ? 'h-(--nc-h-md)' : 'h-(--nc-h-sm)'
       }`,
   );

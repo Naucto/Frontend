@@ -82,7 +82,7 @@ const TAG = /<(\/?)([a-zA-Z][\w-]*)((?:"[^"]*"|'[^']*'|[^'">])*)>/g;
 
 /**
  * The glyphs of a template that leave less than a pixel between their box and the frame of the
- * `ncButton` or `nc-toggle-button` they are written in. Only a size written as a word is read: a
+ * `ncButton`, `nc-toggle-button` or `nc-split-button` they are written in. Only a size written as a word is read: a
  * bound one is the caller's to keep, and a kit component that frames its own glyph is measured
  * where it is drawn, not here.
  */
@@ -113,9 +113,11 @@ function misfits(template) {
       const height =
         tag === 'nc-toggle-button'
           ? BUTTON_HEIGHT[size === 'strip' ? 'strip' : 'sm']
-          : /(?<![\w-])ncButton(?![\w-])/.test(attributes) && !attributes.includes('[size]')
-            ? BUTTON_HEIGHT[size ?? 'md']
-            : undefined;
+          : tag === 'nc-split-button'
+            ? BUTTON_HEIGHT[size ?? 'strip']
+            : /(?<![\w-])ncButton(?![\w-])/.test(attributes) && !attributes.includes('[size]')
+              ? BUTTON_HEIGHT[size ?? 'md']
+              : undefined;
       open.push({ tag, room: height && height - FRAME_AND_CLEARANCE });
     }
   }

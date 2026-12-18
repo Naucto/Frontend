@@ -77,6 +77,7 @@ import {
   SliderComponent,
   type SlotCell,
   SlotGridComponent,
+  SplitButtonComponent,
   StatComponent,
   StepperComponent,
   SwatchPickerComponent,
@@ -176,6 +177,7 @@ import { HubPiecesSection } from './hub-pieces.section';
     TooltipDirective,
     RatingComponent,
     SlotGridComponent,
+    SplitButtonComponent,
     TransportComponent,
   ],
   templateUrl: './ui-kit.page.html',
@@ -240,6 +242,7 @@ export default class UiKitPage {
   );
   protected readonly grid = signal(true);
   protected readonly onion = signal(false);
+  protected readonly metronome = signal(true);
   protected readonly haptics = signal(false);
   protected readonly regexp = signal(false);
   protected readonly visibilityValue = signal('draft');
