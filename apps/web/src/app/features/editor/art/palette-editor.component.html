@@ -3,7 +3,9 @@
     <span
       class="h-(--nc-h-sm) w-(--nc-h-sm) flat-sm bevel-edge-line-strong"
       [style.--bv-fill]="hex()"></span>
-    <span class="font-mono text-meta text-ink">{{ slotLabel() }} {{ pad(slot()) }}</span>
+    <span class="font-mono text-meta text-ink" [id]="slotId">
+      {{ slotLabel() }} {{ pad(slot()) }}
+    </span>
     <input
       type="text"
       [value]="digits()"
@@ -14,7 +16,7 @@
       (change)="onHex($event)"
       class="ml-auto h-(--nc-h-sm) w-[calc(6ch+1.5rem)] well px-1 text-center font-mono text-meta text-ink outline-none enabled:not-focus:hover:bevel-lo-ink-4 focus:bevel-lo-active-ink disabled:cursor-not-allowed disabled:bevel-edge-line disabled:bevel-lo-line disabled:bevel-fill-transparent disabled:text-ink-4" />
   </div>
-  <div class="mt-1 grid gap-0.5">
+  <div role="group" class="mt-1 grid gap-0.5" [attr.aria-labelledby]="slotId">
     <nc-slider
       label="R"
       [max]="255"

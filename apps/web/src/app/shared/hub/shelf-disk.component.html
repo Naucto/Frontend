@@ -1,25 +1,27 @@
-<a
-  class="relative block"
-  [routerLink]="link()"
-  [attr.aria-label]="game().name"
-  [attr.aria-expanded]="flyoutId() ? open() : null"
-  [attr.aria-controls]="flyoutId()"
-  [attr.aria-describedby]="open() ? flyoutId() : null">
-  <nc-floppy
-    info="bandBottom"
-    [disk]="disk()"
-    [cover]="game().coverUrl ?? null"
-    [preview]="game().clipUrl ?? null"
-    [by]="game().creator.username"
-    [likes]="game().likes"
-    [comments]="game().commentCount ?? null"
-    [action]="action()"
-    [open]="open()">
-    @if (game().hiddenAt) {
-      <nc-chip *transloco="let t" tone="hot">{{ t('games.hidden') }}</nc-chip>
+<ng-container *transloco="let t">
+  <a
+    class="relative block"
+    [routerLink]="link()"
+    [attr.aria-label]="diskLabel(t, game())"
+    [attr.aria-expanded]="flyoutId() ? open() : null"
+    [attr.aria-controls]="flyoutId()"
+    [attr.aria-describedby]="open() ? flyoutId() : null">
+    <nc-floppy
+      info="bandBottom"
+      [disk]="disk()"
+      [cover]="game().coverUrl ?? null"
+      [preview]="game().clipUrl ?? null"
+      [by]="game().creator.username"
+      [likes]="game().likes"
+      [comments]="game().commentCount ?? null"
+      [action]="action()"
+      [open]="open()">
+      @if (game().hiddenAt) {
+        <nc-chip tone="hot">{{ t('games.hidden') }}</nc-chip>
+      }
+    </nc-floppy>
+    @if (named()) {
+      <nc-disk-name>{{ game().name }}</nc-disk-name>
     }
-  </nc-floppy>
-  @if (named()) {
-    <nc-disk-name>{{ game().name }}</nc-disk-name>
-  }
-</a>
+  </a>
+</ng-container>

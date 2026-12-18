@@ -330,6 +330,7 @@
           [options]="filters"
           [value]="inst().filter.type"
           (valueChange)="filter({ type: asFilter($event) })"
+          [label]="t('editor.sound.filterType')"
           size="sm"
           fill />
         @if (changeOf('filter.type'); as change) {

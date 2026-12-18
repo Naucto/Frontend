@@ -21,7 +21,9 @@ test.describe('the hub', () => {
     await hero.getByRole('tab', { name: 'Ferry Click' }).click();
     await expect(hero.getByText('Because you played Orbit Run')).toBeVisible();
 
-    await hero.getByRole('button', { name: 'Play Ferry Click' }).click();
+    await hero
+      .getByRole('button', { name: 'Ferry Click, by ada, 3 likes, 2 comments, play', exact: true })
+      .click();
     await expect(page).toHaveURL(new RegExp(`/play/${uuidOf(3)}$`));
   });
 
@@ -35,10 +37,10 @@ test.describe('the hub', () => {
       'Collections',
     ]);
     const popular = page.locator('[data-shelf="popular"]');
-    await expect(popular.getByRole('link', { name: 'Popular 1', exact: true })).toHaveAttribute(
-      'href',
-      `/play/${uuidOf(100)}`,
-    );
+    // A disk is named by its title first, then everything it shows.
+    await expect(
+      popular.getByRole('link', { name: 'Popular 1, by ada, 100 likes, 2 comments', exact: true }),
+    ).toHaveAttribute('href', `/play/${uuidOf(100)}`);
     await expect(popular.getByRole('link', { name: 'See all 30' })).toHaveAttribute(
       'href',
       '/hub?shelf=popular',
@@ -183,9 +185,7 @@ test.describe('the results view', () => {
     const arcade = page.getByRole('region', { name: 'Arcade' });
     await expect(arcade.locator('[role="listitem"]')).toHaveCount(12);
     await expect(arcade.locator('nc-chip').first()).toHaveText('12');
-    await expect(arcade.getByRole('link', { name: 'Popular 1', exact: true })).toContainText(
-      'Popular 1',
-    );
+    await expect(arcade.getByRole('link', { name: /^Popular 1,/ })).toContainText('Popular 1');
     await expect(
       page.getByRole('region', { name: 'Puzzle' }).locator('[role="listitem"]'),
     ).toHaveCount(12);

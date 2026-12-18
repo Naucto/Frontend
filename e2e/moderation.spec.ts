@@ -458,10 +458,10 @@ test.describe('moderation', () => {
 
     const hero = page.locator('nc-hero-pile');
     await expect(
-      hero.getByRole('button', { name: 'Play Cave Diver' }).locator('nc-chip'),
+      hero.getByRole('button', { name: /^Cave Diver, .*, hidden, play$/ }).locator('nc-chip'),
     ).toHaveText('Hidden');
     await expect(
-      hero.getByRole('button', { name: 'Show Neon Drift' }).locator('nc-chip'),
+      hero.getByRole('button', { name: /^Neon Drift, .*, show$/ }).locator('nc-chip'),
     ).toHaveCount(0);
   });
 

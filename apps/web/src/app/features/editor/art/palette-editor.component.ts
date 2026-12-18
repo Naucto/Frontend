@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 import { hexToRgb } from '@naucto/engine';
 import { closedBy, SliderComponent } from '@naucto/ui';
 
+let nextId = 0;
+
 /** Edits one palette slot: hex field plus R/G/B sliders. */
 @Component({
   selector: 'nc-palette-editor',
@@ -17,6 +19,8 @@ export class PaletteEditorComponent {
   readonly hexLabel = input('Hex colour');
   readonly colourChange = output<{ slot: number; hex: string }>();
   protected readonly String = String;
+  /** Names the R, G and B sliders as one group after the slot they edit. */
+  protected readonly slotId = `nc-palette-slot-${String(nextId++)}`;
   /** The hex field is drawn here and not by the kit, so it asks the scope itself. */
   protected readonly closed = closedBy(() => false);
   protected readonly hex = computed(() => this.colours()[this.slot()] ?? '#000000');

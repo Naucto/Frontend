@@ -336,8 +336,8 @@
     "friendsEmpty": "No friends online. Add some and they show up here.",
     "pile": {
       "label": "Featured games",
-      "play": "Play {{name}}",
-      "show": "Show {{name}}",
+      "play": "play",
+      "show": "show",
       "status": "{{index}} of {{count}}: {{name}}, by {{author}}, {{plays}} plays. {{description}}",
       "yours": "Your game"
     },
@@ -431,6 +431,18 @@
     "drafts": "Drafts",
     "draft": "Draft",
     "hidden": "Hidden",
+    "disk": {
+      "by": "by",
+      "likes": {
+        "one": "1 like",
+        "other": "{{n}} likes"
+      },
+      "comments": {
+        "one": "1 comment",
+        "other": "{{n}} comments"
+      },
+      "hidden": "hidden"
+    },
     "published": "Published",
     "editorSoon": "The editor lands in the next stack layer.",
     "backToGames": "Back to my games",
@@ -962,6 +974,7 @@
         "reserved": "That name belongs to Lua itself."
       },
       "fileName": "Tab name",
+      "content": "Code of",
       "newFile": "New tab",
       "renameFile": "Rename tab",
       "create": "Create",
@@ -1187,6 +1200,7 @@
       },
       "envHelp": "How loud the note is over its life.\n\n`Attack` is the rise, `decay` the fall to the `sustain` level, `release` the fade once the note ends.",
       "modFilter": "Modulation & filter",
+      "filterType": "FILT, filter type",
       "modHelp": "Vibrato wobbles the pitch.\n\nArp walks a chord with one voice: write several notes on one step.\n\nThe filter shapes the tone, keeping the lows, the highs or a band between.",
       "mix": "Mix",
       "mixHelp": "Per-instrument level and stereo position.\n\nEvery note this instrument plays goes through them.",
@@ -1266,7 +1280,7 @@
       "muteTrack": "Mute {{name}}",
       "soloTrack": "Solo {{name}}",
       "sfxVoicesHelp": "Voices kept for sound.play_sfx() while this music plays. With none, a sound effect takes the oldest note of the music.",
-      "snapBars": "Snap to a fraction of a bar",
+      "snapBars": "{{division}}, snap to a fraction of a bar",
       "duplicateBlocks": "Duplicate the selection",
       "removeBlocks": "Remove the selection",
       "blockLabel": "{{name}}, bar {{bar}}",

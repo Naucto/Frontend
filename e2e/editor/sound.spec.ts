@@ -244,6 +244,7 @@ test('an instrument is born from a preset, under its name', async ({ page }) => 
     'aria-checked',
     'true',
   );
+  await expect(page.getByRole('radiogroup', { name: 'FILT, filter type' })).toBeVisible();
 
   await born();
   await expect(rows).toHaveCount(2);
@@ -347,6 +348,8 @@ test('timeline blocks move, duplicate, paste and leave the lane', async ({ page 
   await page.mouse.click(roll.x + FIRST_NOTE_X, roll.y + roll.height / 2);
 
   await tab(page, 'Timeline').click();
+  // The snap switch is named by what it shows first.
+  await expect(page.getByRole('switch', { name: /^1\/1, snap/ })).toBeVisible();
   const row = page.getByRole('list', { name: 'Patterns' }).getByRole('listitem').first();
   await row.click({ position: { x: 40, y: 10 } });
   const lane = page.locator('[data-lane]');

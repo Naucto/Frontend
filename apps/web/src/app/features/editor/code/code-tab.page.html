@@ -42,9 +42,12 @@
     @if (diffShown()) {
       <nc-code-diff [fileId]="activeId() ?? ''" />
     } @else if (active(); as file) {
+      <!-- A file's name is text a collaborator wrote: joined here, never given to the catalogue as a
+           parameter, so nothing in it is read as a placeholder. -->
       <nc-code-editor
         #editor
         [text]="file.text"
+        [label]="t('editor.code.content') + ' ' + file.name"
         [awareness]="presence.awareness()"
         [colour]="presence.myColour()"
         [userName]="session.displayName"
