@@ -73,5 +73,5 @@ export const RANGE_THUMB_SLOT = 'pointer-events-none absolute -top-[9px] -ml-[7p
 export const RANGE_THUMB =
   'raised-sm block h-[26px] w-[14px] ' +
   'group-has-[input:enabled:hover]:bevel-lit group-has-[input:focus-visible]:bevel-lit group-has-[input:active]:bevel-down ' +
-  'group-has-[input:focus-visible]:outline-3 group-has-[input:focus-visible]:outline-offset-3 group-has-[input:focus-visible]:outline-gold ' +
+  'group-has-[input:focus-visible]:outline-3 group-has-[input:focus-visible]:outline-offset-3 group-has-[input:focus-visible]:outline-active-ink ' +
   'group-has-[input:disabled]:bevel-level group-has-[input:disabled]:bevel-edge-line';

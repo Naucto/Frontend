@@ -16,14 +16,17 @@ export const WELL =
 export const WELL_DISABLED =
   'disabled:cursor-not-allowed disabled:bevel-edge-line disabled:bevel-lo-line disabled:bevel-fill-transparent disabled:text-ink-4';
 
-/** Styles native text inputs and textareas as a well. */
+/**
+ * Styles native text inputs and textareas as a well. The well sinks what it holds a pixel, so a
+ * single line is set back on the middle of the whole box, as a glyph in a well is.
+ */
 @Directive({
   selector: 'input[ncInput], textarea[ncInput]',
   host: {
     '[disabled]': 'closed()',
     class:
       `${WELL} block h-(--nc-h-lg) w-full px-1.5 font-ui text-body text-ink outline-none placeholder:text-ink-4 ` +
-      `[&:is(textarea)]:h-auto [&:is(textarea)]:py-[10px] ${WELL_DISABLED}`,
+      `[&:is(input)]:pb-[3px] [&:is(textarea)]:h-auto [&:is(textarea)]:py-[10px] ${WELL_DISABLED}`,
   },
 })
 export class InputDirective {

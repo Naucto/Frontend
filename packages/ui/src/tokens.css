@@ -24,7 +24,10 @@
   font-style: normal;
   font-display: block;
 }
-/* Ticketing is drawn small on its em: the adjustment puts its x-height beside the LCD faces. */
+/* Ticketing is drawn small on its em: the adjustment puts its x-height beside the LCD faces. Its own
+   metrics set its capitals up to 2px above the middle of a line, so beside an icon centred in the
+   same box they sat high. The overrides put them in the middle: measured at 11, 12, 15 and 16px and
+   at every line height the kit sets, 86% leaves them within a pixel of it. */
 @font-face {
   font-family: 'Ticketing';
   src: url('/fonts/Ticketing.ttf') format('truetype');
@@ -32,6 +35,9 @@
   font-style: normal;
   font-display: block;
   size-adjust: 125%;
+  ascent-override: 86%;
+  descent-override: 20%;
+  line-gap-override: 0%;
 }
 
 @theme {
@@ -644,7 +650,7 @@
     }
   }
   :focus-visible {
-    outline: var(--nc-px) solid var(--nc-gold);
+    outline: var(--nc-px) solid var(--nc-active-ink);
     outline-offset: var(--nc-px);
   }
   ::selection {
