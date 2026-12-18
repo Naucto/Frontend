@@ -24,6 +24,8 @@ export class TagInputComponent {
   readonly tags = model<string[]>([]);
   readonly max = input(10);
   readonly placeholder = input('Type a tag and press enter');
+  /** The id of the text box, for an `nc-field` whose label and hint name it. */
+  readonly inputId = input<string>();
   /** The short standing invitation, once the long one has been answered at least once. */
   readonly hint = input('+ tag');
   readonly disabled = input(false, { transform: booleanAttribute });

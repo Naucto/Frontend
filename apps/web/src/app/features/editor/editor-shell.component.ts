@@ -13,7 +13,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
-import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
+import { translateSignal, TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { computeSizeReport, KEYS } from '@naucto/engine';
 import {
   ButtonDirective,
@@ -34,6 +34,7 @@ import { filter } from 'rxjs';
 
 import { ActivityService } from '../../core/analytics/activity.service';
 import { PresenceStore } from '../../core/presence/presence.store';
+import { injectPageTitle } from '../../core/seo/page-title';
 import { FeedbackStore } from '../../shared/feedback/feedback.store';
 import { ReportProblemButtonComponent } from '../../shared/feedback/report-problem-button.component';
 import { RuntimeHostService } from '../../shared/game-screen/runtime-host.service';
@@ -187,6 +188,18 @@ export default class EditorShellComponent implements OnInit {
     this.session.game,
     this.session.doc.getText(KEYS.shortDescription),
   );
+  // Trimmed after the fallback, as the publish check reads it: a name of spaces is no name.
+  protected readonly gameName = computed(() =>
+    (this.draftName() || (this.session.project()?.name ?? '')).trim(),
+  );
+  /**
+   * The game and the tab it is open on. Signals, because a deep link can open the game before the
+   * catalogue has loaded, and a translation asked for then is its key.
+   */
+  private readonly tabName = translateSignal(computed(() => `editor.rail.${this.ui.activeTab()}`));
+  // Joined here, not handed to Transloco: it reads its output again after each substitution, so a
+  // game named `{{game}}` would be substituted forever.
+  private readonly documentTitle = computed(() => `${this.gameName()}, ${this.tabName()}`);
   /** Moves, debounced, with any change to the document, which no signal reports by itself. */
   private readonly docTick = signal(0);
   /**
@@ -254,6 +267,7 @@ export default class EditorShellComponent implements OnInit {
   }
 
   constructor() {
+    injectPageTitle(() => (this.gameName() ? this.documentTitle() : null));
     const openedAt = Date.now();
     inject(DestroyRef).onDestroy(() => {
       // Looking at a game is not a session of making one, so it earns no rating prompt.
@@ -362,7 +376,7 @@ export default class EditorShellComponent implements OnInit {
     if (computeSizeReport(game).total > PUBLISH_CEILING) {
       return 'editor.publishBlockedSize';
     }
-    const named = this.draftName() || (this.session.project()?.name ?? '');
+    const named = this.gameName();
     const summary = this.draftSummary() || (this.session.project()?.shortDesc ?? '');
     return named.trim() && summary.trim() ? null : 'editor.publishBlockedFields';
   });

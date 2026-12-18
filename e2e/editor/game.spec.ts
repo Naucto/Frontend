@@ -123,6 +123,9 @@ test('GAME tab binds the project meta, in three tabs beside the Publishing sideb
 }) => {
   await page.goto(editorUrl('game'));
   await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Platformer');
+  await expect(page).toHaveTitle('Platformer, Game — Naucto');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Platformer');
+  await expect(page.getByRole('heading', { level: 2, name: 'Game', exact: true })).toBeAttached();
   await expect(page.getByText('10 of 25')).toBeVisible();
   await expect(sidebar(page).getByText('Forked from')).toBeVisible();
   await expect(sidebar(page).getByRole('list', { name: 'In session' })).toContainText('alexis');
@@ -194,6 +197,7 @@ test('the sidebar shows the game the other tabs run, and the cover is grabbed fr
   const leaving = await frameOf(page);
   await page.locator('nc-rail').getByRole('button', { name: 'Code' }).click();
   await expect(page.locator('nc-console-column nc-game-screen canvas')).toBeVisible();
+  await expect(page).toHaveTitle('Platformer, Code — Naucto');
   await expect(page.locator('nc-game-screen')).toHaveCount(1);
   await expect.poll(() => frameOf(page)).toBeGreaterThan(leaving);
 });

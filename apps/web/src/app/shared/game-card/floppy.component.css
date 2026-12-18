@@ -59,6 +59,8 @@
 }
 
 .tilt {
+  /* A span, so the disk may stand inside a button or a link: inline, it would take no ratio. */
+  display: block;
   position: relative;
   transition: translate 90ms;
 }

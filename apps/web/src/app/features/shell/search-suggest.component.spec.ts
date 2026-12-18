@@ -100,6 +100,7 @@ describe('SearchSuggestComponent', () => {
 
     expect(screen.queryByRole('listbox')).toBeNull();
     expect(box()).toHaveAttribute('aria-expanded', 'false');
+    expect(box()).not.toHaveAttribute('aria-controls');
 
     await userEvent.click(box());
 

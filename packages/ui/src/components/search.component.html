@@ -15,7 +15,7 @@
   [attr.aria-label]="placeholder()"
   [attr.role]="list() ? 'combobox' : null"
   [attr.aria-autocomplete]="list() ? 'list' : null"
-  [attr.aria-controls]="list()"
+  [attr.aria-controls]="expanded() ? list() : null"
   [attr.aria-expanded]="list() ? expanded() : null"
   (input)="onInput($event)"
   (keydown.enter)="submitted.emit(value())"

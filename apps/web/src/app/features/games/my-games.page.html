@@ -14,10 +14,15 @@
     </div>
   </ng-template>
 
+  <!-- The lists opened whole carry a visible title of their own, once they are drawn. -->
+  @if (opened() === null || query.isError() || query.isPending()) {
+    <h1 class="sr-only">{{ t('games.title') }}</h1>
+  }
   @if (query.isError()) {
     <!-- Never an empty shelf: someone with a shelf full of games would read that as having lost
          the lot. -->
     <nc-error-state
+      [level]="2"
       [title]="t('games.loadFailed')"
       [hint]="t('hub.rowError')"
       [retryLabel]="t('game.retry')"
@@ -118,6 +123,7 @@
         }
         @if (collections.isError()) {
           <nc-error-state
+            [level]="2"
             [title]="t('collections.listFailed')"
             [retryLabel]="t('game.retry')"
             (retry)="collections.refetch()" />

@@ -7,7 +7,7 @@ import { ShelfFlyoutDirective, ShelfItemDirective } from './shelf-item.directive
 @Component({
   imports: [ShelfComponent, ShelfItemDirective, ShelfFlyoutDirective],
   template: `
-    <nc-shelf heading="Popular" [rows]="rows()" [count]="count()" [(page)]="page">
+    <nc-shelf heading="Popular" [level]="level()" [rows]="rows()" [count]="count()" [(page)]="page">
       <a shelfAction href="#all">See all 14</a>
       <a shelfMore href="#more">More</a>
       <a
@@ -26,6 +26,7 @@ class HostComponent {
   readonly page = signal(0);
   readonly rows = signal(1);
   readonly count = signal<number | null>(null);
+  readonly level = signal<2 | 3>(2);
   readonly speaks = (name: string): boolean => name !== 'game 2';
 }
 
@@ -264,7 +265,17 @@ describe('ShelfComponent', () => {
     expect(shelf.querySelector('nc-chip')).toBeNull();
     fixture.componentInstance.count.set(14);
     fixture.detectChanges();
-    expect(shelf.querySelector('h3 + nc-chip')?.textContent.trim()).toBe('14');
+    expect(shelf.querySelector('h2 + nc-chip')?.textContent.trim()).toBe('14');
+  });
+
+  it('heads a section of the page, or one under a heading of its own', () => {
+    const heading = (): Element | null =>
+      shelf.querySelector(`#${shelf.getAttribute('aria-labelledby')!}`);
+    expect(heading()?.tagName).toBe('H2');
+    fixture.componentInstance.level.set(3);
+    fixture.detectChanges();
+    expect(heading()?.tagName).toBe('H3');
+    expect(heading()?.textContent.trim()).toBe('Popular');
   });
 
   it('shows what leads to the rest only while the items take more than a page', () => {

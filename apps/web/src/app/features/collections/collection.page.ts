@@ -36,6 +36,7 @@ import {
 import { ApiError } from '../../core/api/api-errors';
 import { AuthStore } from '../../core/auth/auth.store';
 import { FeaturesService } from '../../core/config/features.service';
+import { injectPageTitle } from '../../core/seo/page-title';
 import {
   CollectionDialogComponent,
   type CollectionDialogData,
@@ -329,6 +330,7 @@ export default class CollectionPage {
   }
 
   constructor() {
+    injectPageTitle(() => this.query.data()?.title);
     afterRenderEffect(() => {
       const follow = this.following();
       if (!follow || this.games()[follow.to]?.id !== follow.game) {

@@ -228,6 +228,7 @@
             @if (owned()) {
               <nc-empty-state
                 icon="save"
+                [level]="2"
                 [title]="t('collections.emptyOwnerTitle')"
                 [hint]="t('collections.emptyOwnerHint')">
                 <a ncButton variant="primary" size="lg" routerLink="/hub">
@@ -235,7 +236,7 @@
                 </a>
               </nc-empty-state>
             } @else {
-              <nc-empty-state icon="save" [title]="t('collections.emptyTitle')">
+              <nc-empty-state icon="save" [level]="2" [title]="t('collections.emptyTitle')">
                 <a ncButton size="lg" routerLink="/collections">{{ t('collections.seeOthers') }}</a>
               </nc-empty-state>
             }
