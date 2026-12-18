@@ -1,3 +1,4 @@
+import { client } from '@naucto/api-client';
 import { ToastService } from '@naucto/ui';
 import { render, screen } from '@testing-library/angular';
 import userEvent from '@testing-library/user-event';
@@ -25,6 +26,26 @@ async function renderPage(
 }
 
 describe('ResetPasswordPage', () => {
+  it('states the password rule the API gives', async () => {
+    const realFetch = globalThis.fetch;
+    client.setConfig({ baseUrl: 'https://api.test', throwOnError: false });
+    globalThis.fetch = () =>
+      Promise.resolve(
+        new Response(JSON.stringify({ minLength: 8, minCharacterClasses: 2 }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        }),
+      );
+    try {
+      await renderPage(() => Promise.resolve());
+
+      expect(await screen.findByText(/At least 8 characters/)).toBeInTheDocument();
+      expect(screen.getByLabelText(/new password/i)).toHaveAttribute('minlength', '8');
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+
   it('sets the new password with the token from the link', async () => {
     const resetPassword = vi.fn(() => Promise.resolve());
     const shown = await renderPage(resetPassword);
