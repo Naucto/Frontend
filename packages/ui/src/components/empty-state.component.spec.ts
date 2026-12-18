@@ -14,4 +14,12 @@ describe('EmptyStateComponent', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'No games yet' })).toBeTruthy();
     expect(screen.queryByRole('heading', { level: 3 })).toBeNull();
   });
+
+  it('is the page heading when the state is the whole page', async () => {
+    await render(EmptyStateComponent, {
+      inputs: { icon: 'folder-x', title: 'Nothing here', level: 1 },
+    });
+    expect(screen.getByRole('heading', { level: 1, name: 'Nothing here' })).toBeTruthy();
+    expect(screen.getAllByRole('heading')).toHaveLength(1);
+  });
 });

@@ -118,6 +118,13 @@ test.beforeEach(async ({ page }) => {
   await mockEditor(page);
 });
 
+test('a project that would not open is the title of the page', async ({ page }) => {
+  await page.route(projectRoute(), (route) => route.fulfill({ status: 500, json: {} }));
+  await page.goto(editorUrl('game'));
+
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('This project would not open');
+});
+
 test('GAME tab binds the project meta, in three tabs beside the Publishing sidebar', async ({
   page,
 }) => {

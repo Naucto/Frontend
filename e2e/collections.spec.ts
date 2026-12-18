@@ -111,17 +111,31 @@ test.describe('a collection page', () => {
       ],
     });
     await page.goto('/collections/secret');
-    await expect(page.getByRole('heading', { name: 'Nothing here' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Nothing here' })).toBeVisible();
     await expect(page.getByText('To try later')).toHaveCount(0);
 
     await page.goto('/collections/no-such-one');
-    await expect(page.getByRole('heading', { name: 'Nothing here' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Nothing here' })).toBeVisible();
 
     await asAlexis(page, api);
     await page.goto('/collections/secret');
     await expect(page.getByRole('heading', { level: 1, name: 'To try later' })).toBeVisible();
     await expect(page.locator('nc-visibility-chip')).toHaveText('Private');
     await expect(page.getByTestId('copy-link')).toHaveCount(0);
+  });
+
+  test('is titled by its failure when it cannot be loaded', async ({ page }) => {
+    await page.route('**/auth/refresh', answer(401, {}));
+    await page.route('**/collections/couch', (route) =>
+      route.request().resourceType() === 'document' ? route.fallback() : answer(500, {})(route),
+    );
+    await page.goto('/collections/couch');
+
+    // The client tries a server error twice more before it gives up.
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+      'Could not load this collection',
+      { timeout: 15_000 },
+    );
   });
 
   test('offers a reader no Report while the moderation feature is off', async ({ page }) => {

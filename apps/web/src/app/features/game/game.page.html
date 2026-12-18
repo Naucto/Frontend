@@ -1,8 +1,14 @@
 <div *transloco="let t" class="flex flex-1 flex-col items-stretch lg:-mx-3 lg:-my-3 lg:flex-row">
   <div class="min-w-0 flex-1 lg:px-3 lg:pt-2.75 lg:pb-3.25">
+    <!-- The page's h1 heads the column that comes first, so the screen, how to play and the
+         comments sit under it; the panel beside shows the name as its own h2. -->
+    @if (release.data(); as release) {
+      <h1 class="sr-only">{{ release.name }}</h1>
+    }
     @if (failure(); as reason) {
       <div class="flat-lg bevel-fill-panel">
         <nc-error-state
+          [level]="release.data() ? 2 : 1"
           [title]="t(failureTitle() ?? 'game.loadFailedTitle')"
           [hint]="t(reason)"
           [retryLabel]="failureTitle() ? undefined : t('game.retry')"
@@ -30,6 +36,7 @@
         (inviteJoined)="dropSessionParams()"
         (inviteClosed)="closeInvite()"
         fit="width"
+        [headingLevel]="2"
         [autoPlay]="false" />
     }
     @if (game()?.actions; as actions) {
@@ -48,7 +55,7 @@
     class="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-2 lg:w-[380px] lg:shrink-0 lg:border-l-3 lg:border-b-3 lg:border-line lg:bg-panel lg:px-2.5 lg:pt-2.75 lg:pb-2.5">
     @if (release.data(); as release) {
       <div>
-        <h1 class="truncate font-display text-display text-ink">{{ release.name }}</h1>
+        <h2 class="truncate font-display text-display text-ink">{{ release.name }}</h2>
         <div class="mt-1 flex items-center gap-1 text-meta text-ink-2">
           <nc-user-avatar
             [name]="release.creator.username"

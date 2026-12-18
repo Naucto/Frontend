@@ -2,6 +2,7 @@
   @if (error(); as message) {
     <div class="flex items-center justify-center p-6">
       <nc-error-state
+        [level]="1"
         [title]="t('games.createFailed')"
         [hint]="message"
         [retryLabel]="t('game.retry')"
