@@ -34,6 +34,7 @@ import {
   invalidateProjectHistory,
   type VersionRow,
 } from '../../../shared/queries/projects.queries';
+import { EditorModeService } from '../state/editor-mode.service';
 import { SessionSaveService } from '../work-session/session-save.service';
 import { WorkSessionService } from '../work-session/work-session.service';
 import { PUBLISH_CEILING, sizeSegments } from './publish.dialog';
@@ -78,6 +79,8 @@ export function historyOf(
 })
 export class VersionsPopoverComponent {
   protected readonly session = inject(WorkSessionService);
+  /** A restore is an edit of the document: in diff or read-only mode the game would refuse it. */
+  protected readonly mode = inject(EditorModeService);
   protected readonly saves = inject(SessionSaveService);
   private readonly qc = inject(QueryClient);
   private readonly toasts = inject(ToastService);
@@ -147,7 +150,7 @@ export class VersionsPopoverComponent {
    * is this document's own history.
    */
   protected async restore(row: HistoryRow): Promise<void> {
-    if (!this.session.isCollaborator() || this.restoring()) {
+    if (!this.session.isCollaborator() || !this.mode.canWrite() || this.restoring()) {
       return;
     }
     const confirmed = await this.dialogs.confirm({

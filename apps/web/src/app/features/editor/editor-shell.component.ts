@@ -28,6 +28,7 @@ import {
   RailComponent,
   type RailItem,
   ToastService,
+  ToggleComponent,
 } from '@naucto/ui';
 import { filter } from 'rxjs';
 
@@ -46,7 +47,6 @@ import { ThemeSwitchComponent } from '../shell/theme-switch.component';
 import { ArtStore } from './art/art.store';
 import { ConsoleColumnComponent } from './console/console-column.component';
 import { DiffStore } from './diff/diff.store';
-import { DiffBarComponent } from './diff/diff-bar.component';
 import { DiffReviewComponent } from './diff/diff-review.component';
 import { DocPaneComponent } from './docs/doc-pane.component';
 import { DocRequestService } from './docs/doc-request.service';
@@ -108,7 +108,6 @@ const RAIL: Omit<RailItem<EditorTab>, 'label'>[] = [
     NotificationsBellComponent,
     ConsoleColumnComponent,
     OpenOnDesktopComponent,
-    DiffBarComponent,
     DiffReviewComponent,
     DocPaneComponent,
     VersionsPopoverComponent,
@@ -117,6 +116,7 @@ const RAIL: Omit<RailItem<EditorTab>, 'label'>[] = [
     ReportProblemButtonComponent,
     SuspensionBandComponent,
     ThemeSwitchComponent,
+    ToggleComponent,
   ],
   providers: [
     EditorModeService,

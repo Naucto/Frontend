@@ -8,6 +8,7 @@ import {
 } from '@angular/core';
 import { TranslocoDirective } from '@jsverse/transloco';
 import type { ChangeItem, Decision } from '@naucto/engine';
+import { ChipComponent } from '@naucto/ui';
 
 import { DiffStore } from './diff.store';
 import { HunkActionsComponent } from './hunk-actions.component';
@@ -25,7 +26,7 @@ const REJECT = { NEW: 'editor.diff.discard', DELETED: 'editor.diff.keep' } as co
  */
 @Component({
   selector: 'nc-diff-change',
-  imports: [TranslocoDirective, HunkActionsComponent],
+  imports: [TranslocoDirective, ChipComponent, HunkActionsComponent],
   templateUrl: './diff-change.component.html',
   host: { class: 'inline-flex shrink-0 items-center gap-1 empty:hidden' },
   changeDetection: ChangeDetectionStrategy.OnPush,

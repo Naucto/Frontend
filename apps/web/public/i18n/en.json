@@ -633,11 +633,9 @@
   "editor": {
     "diff": {
       "toggle": "Diff",
-      "from": "Compare from",
-      "to": "Compare to",
-      "current": "Current project",
-      "currentHint": "Your working copy",
+      "compareWith": "Compare with",
       "ai": "AI changes",
+      "autosaveAt": "Autosave, {{when}}",
       "before": "Before",
       "after": "After",
       "item": {
@@ -646,7 +644,6 @@
         "flags": "Flags of {{n}}",
         "flagBits": "{{before}} → {{after}}"
       },
-      "aiHint": "Pending changes sent through the MCP",
       "aiNothing": "No AI changes",
       "reviewNotSent": "Nothing applied: the review could not be sent. Your choices are kept",
       "reviewStale": "Nothing applied: the assistant wrote meanwhile. Look at what changed",
@@ -678,7 +675,6 @@
       "loading": "Loading version",
       "loadFailed": "Version not loaded",
       "reviewed": "{{n}} of {{max}} reviewed",
-      "diffs": "{{n}} diffs",
       "previous": "Previous change",
       "next": "Next change",
       "rejectAll": "Reject all",
@@ -689,7 +685,6 @@
       "spritesComputed": "Sheets move, and sprite numbers follow them. Lines that compute one cannot follow, check them yourself ({{n}}): {{at}}.",
       "spritesGone": "Lines naming a sprite that is not kept ({{n}}): {{at}}.",
       "applied": "{{n}} changes applied",
-      "readOnly": "Read only",
       "accept": "Accept",
       "reject": "Reject",
       "accepted": "Accepted",

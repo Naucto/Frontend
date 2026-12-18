@@ -33,14 +33,19 @@
       </span>
     }
     @default {
-      <span
-        class="flex items-center gap-0.5 font-mono text-micro tracking-wide uppercase"
-        [class]="decision() === 'ok' ? 'text-jade-ink' : 'text-hot-ink'">
+      <nc-chip
+        wash
+        [tone]="decision() === 'ok' ? 'jade' : 'hot'"
+        [attr.title]="
+          iconOnly()
+            ? t(decision() === 'ok' ? 'editor.diff.accepted' : 'editor.diff.rejected')
+            : null
+        ">
         <nc-mark [name]="decision() === 'ok' ? 'check' : 'close'" />
         @if (!iconOnly()) {
           {{ t(decision() === 'ok' ? 'editor.diff.accepted' : 'editor.diff.rejected') }}
         }
-      </span>
+      </nc-chip>
       <button
         ncButton
         ncLooksOnly
