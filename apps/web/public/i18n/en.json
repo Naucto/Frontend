@@ -610,6 +610,7 @@
     "showLess": "Show less",
     "screen": {
       "canvas": "Game screen. Click to focus, then use the keyboard or a gamepad.",
+      "keyboard": "Shift+Tab leaves the game screen at any time. Tab leaves it too while the game is not running; while it runs, the game keeps Tab.",
       "play": "Play",
       "pause": "Pause",
       "restart": "Restart",
@@ -1000,7 +1001,8 @@
       "regexp": "Regexp",
       "wholeWord": "Whole word",
       "closeSearch": "Close find",
-      "find": "Find"
+      "find": "Find",
+      "leaveHint": "Tab indents. To leave the code, press Escape, then Tab or Shift+Tab."
     },
     "publishBlockedSize": "Blocked — the game is over the size ceiling",
     "publishBlockedHidden": "Blocked: a moderator hid this game",

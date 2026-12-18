@@ -25,6 +25,8 @@
         [projectId]="id()"
         [ncPlayTracking]="id()"
         [invite]="invite()"
+        [gameTitle]="release.data()?.name ?? ''"
+        [gameDescription]="release.data()?.shortDesc || release.data()?.longDesc || ''"
         (inviteJoined)="dropSessionParams()"
         (inviteClosed)="closeInvite()"
         fit="width"

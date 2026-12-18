@@ -115,7 +115,10 @@ export class RuntimeHostService {
       game,
       gfx: this.gfx,
       sound: this.sound,
-      inputs: [new KeyboardSource(), gamepad],
+      inputs: [
+        new KeyboardSource({ running: () => this.engine?.currentState === 'running' }),
+        gamepad,
+      ],
       inputTarget: canvas,
       ...opts,
     });

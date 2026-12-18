@@ -7,20 +7,30 @@ import type { InputState } from './InputState';
  * Keyboard + mouse on the game canvas. The canvas takes focus on pointerdown;
  * keys are cleared on blur so nothing sticks when the player tabs away. A key presses the actions
  * the running game plugs it into, for the first or the second player.
+ *
+ * The keyboard can always leave the canvas: Shift+Tab is never the game's, and Tab is the game's
+ * only while it runs. Escape is no way out, since games pause on it.
  */
 export class KeyboardSource implements InputSource {
   private detachFn: (() => void) | null = null;
   private readonly logicalWidth: number;
   private readonly logicalHeight: number;
+  private readonly running: () => boolean;
 
-  constructor(opts: { logicalWidth?: number; logicalHeight?: number } = {}) {
+  /** `running` says whether the game runs now: Tab is the game's only while it does. */
+  constructor(opts: { logicalWidth?: number; logicalHeight?: number; running: () => boolean }) {
     this.logicalWidth = opts.logicalWidth ?? SCREEN_WIDTH;
     this.logicalHeight = opts.logicalHeight ?? SCREEN_HEIGHT;
+    this.running = opts.running;
   }
 
   attach(target: HTMLElement | null, state: InputState): void {
     this.detach();
     const onKeyDown = (event: KeyboardEvent): void => {
+      // Left to the browser, which moves focus on: the game neither sees it nor keeps it.
+      if (event.key === 'Tab' && (event.shiftKey || !this.running())) {
+        return;
+      }
       // Only an element of its own takes the browser's keys from it; the window keeps them.
       if (target && !event.altKey && !event.ctrlKey && !event.metaKey) {
         event.preventDefault();

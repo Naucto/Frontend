@@ -117,4 +117,10 @@ describe('lookOf', () => {
     expect(lookOf(notification({ kind: 'FEATURED' })).tone).toBe('gold');
     expect(lookOf(notification({ kind: 'COLLABORATOR_ADDED' })).tone).toBe('sky');
   });
+
+  it('draws a kind this build does not know as a generic notification', () => {
+    const unknown = notification({ kind: 'SOMETHING_NEW' as NotificationPayloadDto['kind'] });
+
+    expect(lookOf(unknown)).toEqual({ tone: 'sky', icon: 'info-box' });
+  });
 });

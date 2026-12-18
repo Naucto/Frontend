@@ -202,6 +202,22 @@ test('the sidebar shows the game the other tabs run, and the cover is grabbed fr
   await expect.poll(() => frameOf(page)).toBeGreaterThan(leaving);
 });
 
+/** The preview of the GAME tab is the same screen: it says what the game is, and lets Tab out. */
+test('the GAME tab preview describes the game and lets the keyboard leave it', async ({ page }) => {
+  await page.goto(editorUrl('game'));
+  const canvas = sidebar(page).getByRole('application', { name: /Game screen/ });
+  await expect(canvas).toHaveAccessibleDescription(
+    /^Platformer\. A tiny run-and-jump built as a tutorial\. Shift\+Tab leaves/,
+  );
+
+  await sidebar(page).getByRole('button', { name: 'Play' }).first().click();
+  await expect(canvas).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(canvas).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(canvas).not.toBeFocused();
+});
+
 test('a clip is recorded from the running game, played back, and deleted', async ({ page }) => {
   await seedGame(page);
   const stored = await mockEditor(page);
