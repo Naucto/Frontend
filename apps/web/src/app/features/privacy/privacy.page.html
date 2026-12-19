@@ -23,6 +23,9 @@
     <p class="mt-1 text-body leading-[1.6] text-ink-2">{{ t('privacy.feedback.' + item) }}</p>
   }
 
+  <h2 class="mt-4 mb-1.5 font-display text-title text-ink">{{ t('privacy.videoTitle') }}</h2>
+  <p class="mt-1 text-body leading-[1.6] text-ink-2">{{ t('privacy.video') }}</p>
+
   @if (features.moderation()) {
     <h2 class="mt-4 mb-1.5 font-display text-title text-ink">{{ t('privacy.moderationTitle') }}</h2>
     @for (item of moderationItems; track item) {

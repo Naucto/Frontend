@@ -1,5 +1,6 @@
-import { DestroyRef, Directive, ElementRef, inject, signal } from '@angular/core';
-import { prefersStill } from '@naucto/ui';
+import { computed, DestroyRef, Directive, ElementRef, inject, signal } from '@angular/core';
+
+import { ThemeService } from '../../core/theme/theme.service';
 
 /**
  * A section of the landing that arrives once it is scrolled to: `shown` turns on when its top
@@ -14,18 +15,19 @@ import { prefersStill } from '@naucto/ui';
   host: { '[attr.data-shown]': 'shown() ? "" : null' },
 })
 export class RevealDirective {
-  readonly shown = signal(false);
+  private readonly theme = inject(ThemeService);
+  private readonly arrived = signal(typeof IntersectionObserver === 'undefined');
+  readonly shown = computed(() => this.arrived() || this.theme.still());
 
   constructor() {
     const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-    if (typeof IntersectionObserver === 'undefined' || prefersStill(host)) {
-      this.shown.set(true);
+    if (this.arrived()) {
       return;
     }
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (entry?.isIntersecting) {
-          this.shown.set(true);
+          this.arrived.set(true);
           observer.disconnect();
         }
       },

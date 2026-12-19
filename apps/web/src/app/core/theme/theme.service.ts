@@ -24,6 +24,15 @@ export class ThemeService {
 
   /** Tracks the OS preference so `effective` is right while the theme is `system`. */
   private readonly systemLight = signal(false);
+  /** Tracks the OS asking for less motion, which `still` honours beside the app's own setting. */
+  private readonly systemStill = signal(false);
+
+  /**
+   * Whether what moves is to be shown already arrived: the app's setting or the system asks for
+   * it. What decides once, before it is in the page, reads this rather than `prefersStill`, which
+   * finds the mark on `<html>` only from an element already under it.
+   */
+  readonly still = computed(() => this.reduceMotion() || this.systemStill());
 
   /**
    * The theme actually in force, `dark` or `light`.
@@ -45,6 +54,11 @@ export class ThemeService {
     media.addEventListener('change', (event) => {
       this.systemLight.set(event.matches);
     });
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    this.systemStill.set(motion.matches);
+    motion.addEventListener('change', (event) => {
+      this.systemStill.set(event.matches);
+    });
     effect(() => {
       const root = document.documentElement;
       if (this.theme() === 'system') {
@@ -61,9 +75,7 @@ export class ThemeService {
     });
     effect(() => {
       const root = document.documentElement;
-      const reduce =
-        this.reduceMotion() || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (reduce) {
+      if (this.still()) {
         root.dataset.reduceMotion = '';
       } else {
         delete root.dataset.reduceMotion;

@@ -13,7 +13,7 @@ import {
   viewChildren,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
+import { TranslocoDirective } from '@jsverse/transloco';
 import type { GameSessionResponseDto, HubResponseDto } from '@naucto/api-client';
 import {
   ArrowLinkDirective,
@@ -29,7 +29,8 @@ import { AuthStore } from '../../core/auth/auth.store';
 import { FloppyComponent } from '../../shared/game-card/floppy.component';
 import { CollectionBoxComponent } from '../../shared/hub/collection-box.component';
 import { GameFlyoutComponent } from '../../shared/hub/game-flyout.component';
-import { type HeroEntry, HeroPileComponent } from '../../shared/hub/hero-pile.component';
+import { injectHeroEntries } from '../../shared/hub/hero';
+import { HeroPileComponent } from '../../shared/hub/hero-pile.component';
 import type { HubGame } from '../../shared/hub/hub-game';
 import { SessionDiskComponent } from '../../shared/hub/session-disk.component';
 import { SessionFlyoutComponent } from '../../shared/hub/session-flyout.component';
@@ -81,16 +82,9 @@ export class HubFeedComponent {
 
   private readonly auth = inject(AuthStore);
   private readonly router = inject(Router);
-  private readonly transloco = inject(TranslocoService);
 
   protected readonly viewer = computed(() => this.auth.user()?.username ?? null);
-  protected readonly hero = computed<HeroEntry[]>(() =>
-    (this.feed().data()?.hero ?? []).map(({ reason, reasonGame, game }) => ({
-      reason: this.transloco.translate(`hub.reason.${reason}`, { name: reasonGame?.name ?? '' }),
-      game,
-      mine: game.creator.id === this.auth.user()?.id,
-    })),
-  );
+  protected readonly hero = injectHeroEntries(() => this.feed().data());
 
   private readonly projects = injectMyProjects(MINE_SHOWN);
   /** The reader's shelf opens on the game that does not exist yet; null until their games answer. */

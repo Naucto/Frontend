@@ -1804,6 +1804,8 @@
       "drafts": "To review a report, a moderator can open a game that is not published, in a read-only view. They cannot change it, and each such visit is recorded.",
       "record": "Decisions about your account and what you made are kept, and you can read them in Settings. If you delete your account the decisions stay, without the text they were about."
     },
+    "videoTitle": "The video on the home page",
+    "video": "The video on Naucto's home page is YouTube's. Nothing is asked of YouTube until you press its Play: only then does its player load, from youtube-nocookie.com, YouTube's privacy-enhanced address, and what it does from then on falls under YouTube's own privacy policy.",
     "feedbackTitle": "Feedback and crash reports",
     "feedback": {
       "crashes": "When the app or the game engine crashes, it sends what failed: the error, the page path, the app version, and your browser, system and device family. It carries no id, no account and nothing about you, whatever you chose above.",

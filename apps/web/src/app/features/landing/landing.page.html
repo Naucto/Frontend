@@ -59,11 +59,9 @@
           role="region"
           aria-roledescription="carousel"
           class="[--reveal-delay:150ms] grid min-w-0 justify-items-center gap-[18px]"
-          [attr.aria-label]="t('hub.pile.label')"
-          (pointerenter)="held.set(true)"
-          (pointerleave)="held.set(false)"
-          (focusin)="held.set(true)"
-          (focusout)="held.set(false)">
+          ncCarouselHold
+          #hold="ncCarouselHold"
+          [attr.aria-label]="t('hub.pile.label')">
           <a
             tabindex="-1"
             aria-hidden="true"
@@ -75,14 +73,14 @@
               open
               [disk]="diskStyleFor(shown.game)"
               [cover]="shown.game.coverUrl ?? null"
-              [preview]="stopped() || !turnMs ? null : (shown.game.clipUrl ?? null)"
+              [preview]="hold.stopped() || !turnMs() ? null : (shown.game.clipUrl ?? null)"
               [by]="shown.game.creator.username"
               [likes]="shown.game.likes"
               [comments]="shown.game.commentCount ?? null" />
           </a>
           <div
             class="grid w-full min-w-0 justify-items-center gap-[8px] text-center"
-            [attr.aria-live]="stopped() || !turnMs ? 'polite' : 'off'">
+            [attr.aria-live]="hold.stopped() || !turnMs() ? 'polite' : 'off'">
             <span class="text-label tracking-kicker text-gold-ink uppercase">
               {{ shown.reason }}
             </span>
@@ -103,12 +101,12 @@
             [label]="t('hub.pile.label')"
             [previousLabel]="t('landing.hero.previous')"
             [nextLabel]="t('landing.hero.next')"
-            [autoplay]="turnMs"
-            [paused]="held()"
-            [stopped]="stopped()"
+            [autoplay]="turnMs()"
+            [paused]="hold.held()"
+            [stopped]="hold.stopped()"
             [pauseLabel]="t('hub.pile.pause')"
             [playLabel]="t('hub.pile.resume')"
-            (stoppedChange)="stopped.set($event)"
+            (stoppedChange)="hold.stop($event)"
             (valueChange)="front.set($event)" />
         </div>
       }
@@ -210,7 +208,7 @@
             type="button"
             class="absolute top-1/2 left-1/2 -translate-1/2"
             (click)="videoOpen.set(true)">
-            <nc-icon name="play" [size]="24" />
+            <nc-icon name="play" [size]="18" />
             {{ t('landing.watch.play') }}
           </button>
         }

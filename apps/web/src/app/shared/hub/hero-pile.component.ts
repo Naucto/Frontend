@@ -24,11 +24,10 @@ import {
 
 import { diskStyleFor } from '../game-card/disk-style';
 import { FloppyComponent } from '../game-card/floppy.component';
+import { CarouselHoldDirective } from './carousel-hold.directive';
+import { TURN_MS } from './hero';
 import { HeroBackdropComponent } from './hero-backdrop.component';
 import { diskLabel, type HubGame } from './hub-game';
-
-/** How long a featured game stays in front before the next one takes its place. */
-const TURN_MS = 6000;
 
 export interface HeroEntry {
   /** Why this game is here, as the line above its name. */
@@ -80,11 +79,8 @@ interface Swipe {
   host: {
     class: 'block min-w-0',
     '(keydown)': 'onKey($event)',
-    '(pointerenter)': 'pointed.set(true)',
-    '(pointerleave)': 'pointed.set(false)',
-    '(focusin)': 'focused.set(true)',
-    '(focusout)': 'focused.set(!host.contains($any($event).relatedTarget))',
   },
+  hostDirectives: [CarouselHoldDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class HeroPileComponent {
@@ -120,36 +116,17 @@ export class HeroPileComponent {
     }),
   );
 
-  protected readonly dragging = signal(false);
   /** The pile turns on its own, unless motion is asked to stay still. */
   protected readonly turnMs = signal(TURN_MS);
-  protected readonly pointed = signal(false);
-  protected readonly focused = signal(false);
-  /** Stopped by its pause button: neither the pile nor any clip moves until it is pressed again. */
-  protected readonly stopped = signal(false);
-  private readonly seen = signal(true);
-  /** Someone is reading it, or nobody can see it: the turning holds. */
-  protected readonly held = computed(
-    () => this.pointed() || this.focused() || this.dragging() || !this.seen(),
-  );
-  protected readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  /** Someone is reading it, nobody can see it, or its pause button stopped it. */
+  protected readonly hold = inject(CarouselHoldDirective);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private swipe: Swipe | null = null;
   private swiped = false;
   private wheel = { turned: 0, at: 0, lockedUntil: 0 };
 
   protected go(index: number): void {
     this.index.set(Math.max(0, Math.min(this.entries().length - 1, index)));
-  }
-
-  /**
-   * Play is a request to turn now, though the button pressed keeps the focus inside the pile; the
-   * next focus that arrives holds it again.
-   */
-  protected stop(stopped: boolean): void {
-    this.stopped.set(stopped);
-    if (!stopped) {
-      this.focused.set(false);
-    }
   }
 
   protected pick(index: number, game: HubGame): void {
@@ -234,7 +211,7 @@ export class HeroPileComponent {
       swipe.axis = swipe.mouse || Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
       if (swipe.axis === 'x') {
         (event.currentTarget as HTMLElement).setPointerCapture(swipe.id);
-        this.dragging.set(true);
+        this.hold.dragging.set(true);
       }
     }
     const travelled = event.clientX - swipe.from;
@@ -253,7 +230,7 @@ export class HeroPileComponent {
       });
     }
     this.swipe = null;
-    this.dragging.set(false);
+    this.hold.dragging.set(false);
   }
 
   constructor() {
@@ -261,26 +238,6 @@ export class HeroPileComponent {
     if (prefersStill(host)) {
       this.turnMs.set(0);
     }
-    // Where there is nothing to watch with, as under a test DOM, the pile counts as seen.
-    const watch =
-      typeof IntersectionObserver === 'undefined'
-        ? null
-        : new IntersectionObserver(
-            ([entry]) => {
-              this.seen.set((entry?.intersectionRatio ?? 0) >= 0.5 && !document.hidden);
-            },
-            { threshold: [0, 0.5, 1] },
-          );
-    watch?.observe(host);
-    const onVisibility = (): void => {
-      if (document.hidden) {
-        this.seen.set(false);
-      } else {
-        watch?.unobserve(host);
-        watch?.observe(host);
-      }
-    };
-    document.addEventListener('visibilitychange', onVisibility);
     const onClick = (event: MouseEvent): void => {
       if (this.swiped) {
         this.swiped = false;
@@ -291,8 +248,6 @@ export class HeroPileComponent {
     host.addEventListener('click', onClick, true);
     inject(DestroyRef).onDestroy(() => {
       host.removeEventListener('click', onClick, true);
-      watch?.disconnect();
-      document.removeEventListener('visibilitychange', onVisibility);
     });
   }
 }

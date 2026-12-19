@@ -20,6 +20,7 @@ test.describe('landing', () => {
     ).toBeVisible();
     const featured = page.getByRole('region', { name: 'Featured games' });
     await expect(featured).toContainText('New and rising');
+    await expect(featured.getByRole('button', { name: 'Pause the carousel' })).toBeVisible();
     await expect(featured).toContainText('Orbit Run');
     await expect(featured.getByRole('link', { name: 'Play' })).toHaveAttribute(
       'href',
@@ -33,6 +34,43 @@ test.describe('landing', () => {
       'href',
       `/play/${uuidOf(2)}`,
     );
+  });
+
+  test('Play turns the carousel again while the focus stays on it', async ({ page }) => {
+    await mockHub(page);
+    await page.goto('/');
+
+    const featured = page.getByRole('region', { name: 'Featured games' });
+    const fill = featured.locator('[role="tablist"] [aria-selected="true"] span').first();
+    const turning = (): Promise<string | undefined> =>
+      fill.evaluate((element) => element.getAnimations()[0]?.playState);
+    await expect.poll(turning).toBe('running');
+
+    await featured.getByRole('button', { name: 'Pause the carousel' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(featured.getByRole('button', { name: 'Play the carousel' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect.poll(turning).toBe('running');
+  });
+
+  test('holds still where the app is asked for less motion', async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('naucto.reduce-motion', 'true');
+    });
+    await mockHub(page);
+    await page.goto('/');
+
+    const featured = page.getByRole('region', { name: 'Featured games' });
+    await expect(featured).toContainText('Orbit Run');
+    await expect(featured.getByRole('button', { name: 'Pause the carousel' })).toHaveCount(0);
+    const create = page.locator('#create');
+    await create.scrollIntoViewIfNeeded();
+    await expect(create.getByRole('button', { name: 'Play the clip' })).toBeVisible();
+    expect(
+      await create
+        .locator('video')
+        .evaluateAll((videos: HTMLVideoElement[]) => videos.every((video) => video.paused)),
+    ).toBe(true);
   });
 
   test('leaves the carousel out when the hub features nothing', async ({ page }) => {
