@@ -44,6 +44,10 @@ export const PRESENCE_FRAMES: Record<PresenceColour, string> = {
   jade: 'border-presence-jade',
 };
 
+/** Up to this box the type scale holds the initial; past it, the initial grows with the box. */
+const LARGEST_TYPED = 100;
+const INITIAL_SHARE = 0.45;
+
 /** The smallest box each step of the type scale is the initial of; below them all, the label step. */
 const TYPE: readonly (readonly [number, string])[] = [
   [84, 'text-hero'],
@@ -87,6 +91,14 @@ export class AvatarComponent {
   readonly overlap = input(false, { transform: booleanAttribute });
 
   protected readonly initial = computed(() => (this.name().trim()[0] ?? '?').toUpperCase());
+  /**
+   * Past the type scale, the initial keeps the share of the box the hero step has at its smallest,
+   * in whole steps of the face's eight-pixel grid so its pixels stay square.
+   */
+  protected readonly initialPx = computed(() => {
+    const size = this.size();
+    return size > LARGEST_TYPED ? Math.round((size * INITIAL_SHARE) / 8) * 8 : null;
+  });
 
   protected readonly fill = computed(() => {
     const chosen = this.colour();
