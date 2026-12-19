@@ -19,6 +19,13 @@ describe('panelCorner', () => {
     expect(panelCorner('top-left', at(20, 20), panel, well)).toBe('top-right');
   });
 
+  it('keeps the top corners clear of the head of the well', () => {
+    // Under a panel lowered 40px, not under one that sits on the top edge.
+    expect(panelCorner('top-right', at(500, 120), panel, well)).toBe('top-right');
+    expect(panelCorner('top-right', at(500, 140), panel, well, { head: 40 })).toBe('bottom-left');
+    expect(panelCorner('top-right', at(500, 2), panel, well, { head: 40 })).toBe('top-right');
+  });
+
   it('keeps the bottom corner clear of the foot of the well', () => {
     // Just above the bottom edge, the cursor is under a panel that sits there, not under one lifted.
     expect(panelCorner('bottom-left', at(20, 285), panel, well, { foot: 0 })).toBe('top-left');

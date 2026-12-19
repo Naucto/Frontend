@@ -33,19 +33,19 @@ const overlaps = (a: PanelBox, b: PanelBox): boolean =>
 
 /**
  * The corner of a well the key panel sits in. It stays where it is until the cursor goes under
- * it, then takes the next corner the cursor leaves free. `foot` keeps the bottom corner clear of
- * what the well shows along its foot, such as a status line.
+ * it, then takes the next corner the cursor leaves free. `head` and `foot` keep the top and bottom
+ * corners clear of what the well shows along its edges, such as keys or a status line.
  */
 export function panelCorner(
   current: PanelCorner,
   cursor: PanelBox,
   panel: { w: number; h: number },
   well: { w: number; h: number },
-  { inset = 6, foot = 0 }: { inset?: number; foot?: number } = {},
+  { inset = 6, head = 0, foot = 0 }: { inset?: number; head?: number; foot?: number } = {},
 ): PanelCorner {
   const boxOf = (corner: PanelCorner): PanelBox => ({
     x: corner === 'top-right' ? well.w - inset - panel.w : inset,
-    y: corner === 'bottom-left' ? well.h - foot - inset - panel.h : inset,
+    y: corner === 'bottom-left' ? well.h - foot - inset - panel.h : head + inset,
     ...panel,
   });
   if (!overlaps(cursor, boxOf(current))) {
