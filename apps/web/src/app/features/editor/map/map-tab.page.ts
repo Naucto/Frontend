@@ -4,6 +4,7 @@ import {
   computed,
   DestroyRef,
   effect,
+  ElementRef,
   inject,
   signal,
   untracked,
@@ -32,6 +33,7 @@ import {
   TooltipDirective,
 } from '@naucto/ui';
 
+import { EditorPrefsStore } from '../../../core/prefs/editor-prefs.store';
 import { collectionsSignal } from '../../../shared/pixel/collections.signal';
 import { geometrySignal } from '../../../shared/pixel/geometry.signal';
 import { type Pt } from '../../../shared/pixel/pixel-tools';
@@ -39,6 +41,7 @@ import { SheetAtlas } from '../../../shared/pixel/sheet-atlas';
 import { SheetPainter } from '../../../shared/pixel/sheet-painter';
 import { TransformBarComponent } from '../../../shared/pixel/transform-bar.component';
 import { SheetViewComponent } from '../art/sheet-view.component';
+import { CanvasKeysComponent } from '../canvas-keys/canvas-keys.component';
 import { injectCollectionActions } from '../collection-actions';
 import { DiffStore } from '../diff/diff.store';
 import { DiffChangeComponent } from '../diff/diff-change.component';
@@ -69,6 +72,7 @@ const ZOOM_SCALE = logZoomScale(MAP_MIN_ZOOM, MAP_MAX_ZOOM);
     ButtonDirective,
     IconComponent,
     LooksOnlyDirective,
+    CanvasKeysComponent,
     MarkComponent,
     SliderComponent,
     PanelColumnComponent,
@@ -260,6 +264,14 @@ export default class MapTabPage {
     return Number.isInteger(zoom) ? String(zoom) : zoom.toFixed(1);
   });
   protected readonly canvas = viewChild<MapCanvasComponent>('canvas');
+  private readonly keyboardToggle = viewChild<unknown, ElementRef<HTMLElement>>('keyboardToggle', {
+    read: ElementRef,
+  });
+  /** The map is driven from the keyboard: its cursor, its panel of keys, its words read out. */
+  protected readonly keyboard = signal(false);
+  /** What a screen reader says after a move of the keyboard cursor. */
+  protected readonly spoken = signal('');
+  private readonly prefs = inject(EditorPrefsStore);
   protected readonly viewport = signal<TileViewport | null>(null);
   protected readonly hover = signal<{ x: number; y: number; spr: number; bits: string } | null>(
     null,
@@ -395,6 +407,16 @@ export default class MapTabPage {
       }
     }
     this.hover.set({ x: point.x, y: point.y, spr, bits: bits.join(',') });
+    if (this.keyboard()) {
+      this.spoken.set(
+        this.i18n.translate('editor.keyboard.mapAt', { x: point.x, y: point.y, spr }),
+      );
+    }
+  }
+
+  /** Escape left the map's keyboard mode: back to the control the mode is turned on with. */
+  protected onKeyboardLeft(): void {
+    this.keyboardToggle()?.nativeElement.querySelector('button')?.focus();
   }
 
   /**
@@ -455,6 +477,10 @@ export default class MapTabPage {
       return;
     }
     const mod = event.ctrlKey || event.metaKey;
+    if (this.keyboard() && !mod && !event.altKey && event.key.toLowerCase() === 'k') {
+      this.prefs.setKeyHelp(!this.prefs.keyHelp());
+      return;
+    }
     if (event.key === 'Delete' || event.key === 'Backspace') {
       this.canvas()?.clearSelection();
       return;

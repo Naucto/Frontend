@@ -202,7 +202,11 @@ test.describe('a staff member who does not collaborate on the game', () => {
     await expect(page.getByRole('radio', { name: 'Select' })).toBeChecked();
     await page.keyboard.press('Delete');
     await page.keyboard.press('Control+v');
-    // What the drag left is a selection, and the tile under it is still the empty one.
+    // Driven from the keyboard, Space is the tool that looks too: it lays no tile.
+    await page.getByRole('switch', { name: 'Keyboard' }).click();
+    await page.keyboard.press(' ');
+    await page.keyboard.press('Escape');
+    // The tile under the drag is still the empty one.
     await page.mouse.move(box.x + 90, box.y + 80);
     await expect(page.getByText(/^SPR 000$/)).toBeVisible();
 

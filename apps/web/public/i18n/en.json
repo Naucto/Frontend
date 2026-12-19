@@ -1101,6 +1101,7 @@
       "hideHelp": "Hide help",
       "showHelp": "Show help",
       "jumpTile": "Jump tile by tile",
+      "jumpEight": "Jump eight tiles",
       "useTool": "Use the tool",
       "zoom": "Zoom in or out",
       "leave": "Leave",
@@ -1113,7 +1114,8 @@
         "plus": "Plus",
         "minus": "Minus"
       },
-      "artAt": "X {{x}} Y {{y}}, colour {{col}}"
+      "artAt": "X {{x}} Y {{y}}, colour {{col}}",
+      "mapAt": "Tile {{x}}, {{y}}, sprite {{spr}}"
     },
     "map": {
       "tiles": "{{w}} × {{h}} tiles",

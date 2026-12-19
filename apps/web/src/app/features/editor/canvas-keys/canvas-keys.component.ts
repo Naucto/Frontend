@@ -35,6 +35,8 @@ const CORNER_CLASS: Record<PanelCorner, string> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CanvasKeysComponent {
+  /** What Shift with an arrow does, when it is not a jump to the next tile. */
+  readonly jumpLabel = input('');
   /** The keyboard cursor's box in the well. */
   readonly cursor = input<PanelBox | null>(null);
   /** What the cursor is over, read out after each move. */
