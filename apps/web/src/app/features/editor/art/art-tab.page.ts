@@ -1,5 +1,5 @@
 import { UpperCasePipe } from '@angular/common';
-import type { ElementRef } from '@angular/core';
+import { ElementRef } from '@angular/core';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -41,11 +41,13 @@ import {
   type ToolItem,
 } from '@naucto/ui';
 
+import { EditorPrefsStore } from '../../../core/prefs/editor-prefs.store';
 import { collectionsSignal } from '../../../shared/pixel/collections.signal';
 import { geometrySignal } from '../../../shared/pixel/geometry.signal';
 import { type Pt } from '../../../shared/pixel/pixel-tools';
 import { SheetPainter } from '../../../shared/pixel/sheet-painter';
 import { TransformBarComponent } from '../../../shared/pixel/transform-bar.component';
+import { CanvasKeysComponent } from '../canvas-keys/canvas-keys.component';
 import { injectCollectionActions } from '../collection-actions';
 import { type DiffLens, DiffStore } from '../diff/diff.store';
 import { DiffChangeComponent } from '../diff/diff-change.component';
@@ -111,6 +113,7 @@ const PRESETS: { name: string; colours: readonly string[] }[] = [
     SheetViewComponent,
     SpriteCanvasComponent,
     TransformBarComponent,
+    CanvasKeysComponent,
     PresenceSurfaceComponent,
   ],
   templateUrl: './art-tab.page.html',
@@ -128,6 +131,7 @@ export default class ArtTabPage {
   private readonly dialogs = inject(DialogService);
   protected readonly painter = new SheetPainter(this.session.game);
   protected readonly diff = inject(DiffStore);
+  protected readonly prefs = inject(EditorPrefsStore);
   /** The same sheet, drawn from what diff mode shows: the changes as they would land. */
   private readonly viewPainter = new SheetPainter(this.diff.viewGame);
   protected readonly shownPainter = computed(() =>
@@ -320,6 +324,13 @@ export default class ArtTabPage {
   protected readonly canPaste = computed(() => this.clipboard.take('pixels') !== null);
   private readonly flagsVersion = signal(0);
   private readonly canvas = viewChild<SpriteCanvasComponent>('canvas');
+  private readonly keyboardToggle = viewChild<unknown, ElementRef<HTMLElement>>('keyboardToggle', {
+    read: ElementRef,
+  });
+  /** The canvas is driven from the keyboard: its cursor, its panel of keys, its words read out. */
+  protected readonly keyboard = signal(false);
+  /** What a screen reader says after a move of the keyboard cursor. */
+  protected readonly spoken = signal('');
   private readonly preview = viewChild<ElementRef<HTMLCanvasElement>>('preview');
 
   /** The region in sheet pixels — what the preview shows and what the flags are written over. */
@@ -482,7 +493,22 @@ export default class ArtTabPage {
       this.presence.setCursor(null);
       return;
     }
-    this.hover.set({ x: point.x, y: point.y, col: this.sheet()?.getPixel(point.x, point.y) ?? 0 });
+    const col = this.sheet()?.getPixel(point.x, point.y) ?? 0;
+    this.hover.set({ x: point.x, y: point.y, col });
+    if (this.keyboard()) {
+      this.spoken.set(
+        this.i18n.translate('editor.keyboard.artAt', {
+          x: point.x,
+          y: point.y,
+          col: this.pad2(col),
+        }),
+      );
+    }
+  }
+
+  /** Escape left the canvas's keyboard mode: back to the control the mode is turned on with. */
+  protected onKeyboardLeft(): void {
+    this.keyboardToggle()?.nativeElement.querySelector('button')?.focus();
   }
 
   /** Presence follows the pointer, not the cell it is over — see `pointer` on the canvas. */
@@ -584,6 +610,10 @@ export default class ArtTabPage {
       return;
     }
     const mod = event.ctrlKey || event.metaKey;
+    if (this.keyboard() && !mod && !event.altKey && event.key.toLowerCase() === 'k') {
+      this.prefs.setKeyHelp(!this.prefs.keyHelp());
+      return;
+    }
     if (event.key === 'Escape' && this.canvas()?.discardFloating() === true) {
       event.preventDefault();
       return;

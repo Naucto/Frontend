@@ -150,6 +150,13 @@ test.describe('a staff member who does not collaborate on the game', () => {
     await page.keyboard.press('Control+v');
     await page.keyboard.press('Delete');
 
+    // Driven from the keyboard, Space is the tool that looks too: it picks and paints nothing.
+    await page.getByRole('switch', { name: 'Keyboard' }).click();
+    await expect(page.getByRole('group', { name: 'Canvas keys' })).toBeVisible();
+    await page.keyboard.down(' ');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.up(' ');
+
     // The moon's yellow, picked off the sheet by the tool that is left.
     await canvas.click({ position: { x: 100, y: 30 } });
 

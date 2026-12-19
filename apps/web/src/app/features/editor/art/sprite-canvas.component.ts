@@ -18,6 +18,7 @@ import { type Transform } from '@naucto/engine';
 import { DEFAULT_GEOMETRY, type EditableGame, FIRST_SHEET_ID, SPRITE_SIZE } from '@naucto/engine';
 import {
   DragPanDirective,
+  type PanelBox,
   PresenceLayerComponent,
   type PresenceMark,
   type PresenceViewport,
@@ -36,12 +37,14 @@ import { cutInside, FloatingLayer } from '../../../shared/pixel/floating-layer';
 import { geometrySignal } from '../../../shared/pixel/geometry.signal';
 import {
   checkerboard,
+  cursorKey,
   ellipsePoints,
   floodFill,
   linePoints,
   type Pt,
   rectPoints,
   spanning,
+  stepCell,
   withinBounds,
 } from '../../../shared/pixel/pixel-tools';
 import { type SheetPainter } from '../../../shared/pixel/sheet-painter';
@@ -133,6 +136,9 @@ interface Drag {
   carrying?: boolean;
 }
 
+/** Numbers the canvases of a page, so each names its own keyboard hint. */
+let nextCanvasId = 0;
+
 /**
  * The whole sheet, zoomed and scrolled, with the worked-on region marked on it.
  *
@@ -147,10 +153,17 @@ interface Drag {
   templateUrl: './sprite-canvas.component.html',
   hostDirectives: [DragPanDirective],
   host: {
-    class: 'flex overflow-auto',
+    class: 'flex overflow-auto outline-none',
     tabindex: '0',
+    role: 'application',
+    '[attr.aria-label]': 'label()',
+    '[attr.aria-describedby]': 'hintId',
     '(wheel)': 'onWheel($event)',
     '(scroll)': 'measure()',
+    '(focus)': 'onFocus()',
+    '(blur)': 'onBlur()',
+    '(keydown)': 'onKeyDown($event)',
+    '(keyup)': 'onKeyUp($event)',
   },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -179,6 +192,18 @@ export class SpriteCanvasComponent {
    */
   readonly undo = input<Y.UndoManager | null>(null);
   readonly label = input('Sprite canvas');
+  /** Told to a screen reader with the canvas's name: how the keyboard drives it. */
+  readonly keysHint = input('');
+  /**
+   * Whether the canvas is driven from the keyboard: a cursor the arrows move and Space uses the tool
+   * at. On while the canvas has the focus by the keyboard, or by `enterKeyboard`; off on a press of
+   * the pointer, on Escape and when the focus leaves.
+   */
+  readonly keyboard = model(false);
+  /** Escape left the keyboard mode. Where the focus goes then is the caller's to decide. */
+  readonly keyboardLeft = output();
+  /** The keyboard cursor's box in the well, in CSS pixels, for a panel over it to keep clear of. */
+  readonly cursorBox = signal<PanelBox | null>(null);
   /** Pointer cell in sheet coordinates, null when outside. */
   readonly hover = output<Pt | null>();
   /**
@@ -253,6 +278,10 @@ export class SpriteCanvasComponent {
   private readonly art = inject(ArtStore);
   readonly zoom = computed(() => this.art.zoom() ?? this.fitScale());
   private readonly hoverCell = signal<Pt | null>(null);
+  private readonly keyboardCell = signal<Pt | null>(null);
+  /** Space is the pointer's button: held, the tool drags along the cursor's moves. */
+  private spaceHeld = false;
+  protected readonly hintId = `sprite-canvas-keys-${String(nextCanvasId++)}`;
   private readonly preview = signal<Pt[] | null>(null);
   private readonly moveOffset = signal<Pt | null>(null);
   private drag: Drag | null = null;
@@ -363,6 +392,29 @@ export class SpriteCanvasComponent {
         }
       });
     });
+    // The cursor starts where the pointer last was, or at the corner of what the tools may reach.
+    effect(() => {
+      const on = this.keyboard();
+      untracked(() => {
+        if (on && !this.keyboardCell()) {
+          const hover = this.hoverCell();
+          const bounds = this.bounds();
+          this.moveCursor(hover && this.inBounds(hover) ? hover : { x: bounds.x, y: bounds.y });
+          // The pointer's outline makes way: the cursor is the one mark that says where.
+          this.hoverCell.set(null);
+        } else if (!on && this.keyboardCell()) {
+          const cell = this.keyboardCell();
+          if (this.spaceHeld && cell) {
+            this.spaceHeld = false;
+            this.release(cell);
+          }
+          this.keyboardCell.set(null);
+          this.cursorBox.set(null);
+          // Back to the pointer's cell: a pointer that moved on in the meantime has said it already.
+          this.hover.emit(this.hoverCell());
+        }
+      });
+    });
     // Picking a region off screen — in the sheet map, or with the arrow keys — has to bring it back
     // into view, or the pick silently does nothing you can see.
     effect(() => {
@@ -382,6 +434,7 @@ export class SpriteCanvasComponent {
       this.selection();
       this.zoom();
       this.hoverCell();
+      this.keyboardCell();
       this.preview();
       this.moveOffset();
       this.colour();
@@ -462,6 +515,17 @@ export class SpriteCanvasComponent {
       w: width / SPRITE_SIZE,
       h: height / SPRITE_SIZE,
     });
+    const cell = this.keyboardCell();
+    if (cell) {
+      const well = el.getBoundingClientRect();
+      const surface = this.canvas().nativeElement.getBoundingClientRect();
+      this.cursorBox.set({
+        x: surface.left - well.left + (cell.x - 1 - content.x) * zoom,
+        y: surface.top - well.top + (cell.y - 1 - content.y) * zoom,
+        w: 3 * zoom,
+        h: 3 * zoom,
+      });
+    }
   }
 
   private reveal(rect: PixelRect, zoom: number): void {
@@ -531,24 +595,40 @@ export class SpriteCanvasComponent {
     }
   }
 
+  /**
+   * Whether a press may start at `cell`. One outside what the tools may touch is not the start of a
+   * stroke: silently clamping it to the nearest legal pixel would paint somewhere nobody aimed. A
+   * sheet that is only looked at takes the tools that look, whatever the tool it is handed.
+   */
+  private mayPress(cell: Pt): boolean {
+    return this.inBounds(cell) && (this.mode.canWrite() || ART_LOOKING_TOOLS.includes(this.tool()));
+  }
+
   protected onDown(event: PointerEvent): void {
     if (event.button !== 0 && event.button !== 2) {
       return;
     }
-    this.host.nativeElement.focus({ preventScroll: true });
-    const cell = this.cellOf(event);
-    // A press outside what the tools may touch is not the start of a stroke — silently clamping it
-    // to the nearest legal pixel would paint somewhere nobody aimed.
-    if (!this.inBounds(cell)) {
-      return;
+    // A press ends the keyboard's stroke where the keyboard left it, then takes over.
+    const held = this.keyboardCell();
+    if (this.spaceHeld && held) {
+      this.spaceHeld = false;
+      this.release(held);
     }
-    const tool = this.tool();
-    // A sheet that is only looked at takes the tools that look, whatever the tool it is handed.
-    if (!this.mode.canWrite() && !ART_LOOKING_TOOLS.includes(tool)) {
+    // Focused first: a focus the browser deems visible would turn the mode on, and the press
+    // turns it off after it.
+    this.host.nativeElement.focus({ preventScroll: true });
+    this.keyboard.set(false);
+    const cell = this.cellOf(event);
+    if (!this.mayPress(cell)) {
       return;
     }
     this.canvas().nativeElement.setPointerCapture(event.pointerId);
-    const colour = event.button === 2 ? 0 : this.colour();
+    this.press(cell, event.button === 2 ? 0 : this.colour());
+  }
+
+  /** The start of a stroke at `cell`, by the pointer's button or by Space. */
+  private press(cell: Pt, colour: number): void {
+    const tool = this.tool();
     const layer = this.floating.placed();
     if (layer && tool === 'move' && withinBounds(layer.rect, cell)) {
       this.drag = { tool, start: cell, last: cell, colour, carrying: true };
@@ -595,11 +675,21 @@ export class SpriteCanvasComponent {
   }
 
   protected onMove(event: PointerEvent): void {
+    // While the keyboard drives the canvas, its cursor is the one that says where things happen: a
+    // pointer resting over the canvas would otherwise paint, and talk, over it.
+    if (this.keyboard()) {
+      return;
+    }
     const cell = this.cellOf(event);
     this.hoverCell.set(cell);
     this.hover.emit(cell);
     const pt = this.pointOf(event);
     this.pointer.emit(pt);
+    this.extend(cell);
+  }
+
+  /** A stroke under way reaches `cell`. */
+  private extend(cell: Pt): void {
     const drag = this.drag;
     if (!drag) {
       return;
@@ -633,12 +723,16 @@ export class SpriteCanvasComponent {
   }
 
   protected onUp(event: PointerEvent): void {
+    this.release(this.cellOf(event));
+  }
+
+  /** The end of a stroke at `cell`: what a shape or a move waited for is written. */
+  private release(cell: Pt): void {
     const drag = this.drag;
     this.drag = null;
     if (!drag) {
       return;
     }
-    const cell = this.cellOf(event);
     const preview = this.preview();
     this.preview.set(null);
     if (drag.tool === 'line' || drag.tool === 'rect' || drag.tool === 'circle') {
@@ -673,6 +767,106 @@ export class SpriteCanvasComponent {
     this.hoverCell.set(null);
     this.hover.emit(null);
     this.pointer.emit(null);
+  }
+
+  /** Turns the keyboard mode on and gives the canvas the focus, for a control outside it. */
+  enterKeyboard(): void {
+    this.keyboard.set(true);
+    this.host.nativeElement.focus({ preventScroll: true });
+  }
+
+  /** Reached with Tab rather than by a press: the keyboard drives it. */
+  protected onFocus(): void {
+    if (this.host.nativeElement.matches(':focus-visible')) {
+      this.keyboard.set(true);
+    }
+  }
+
+  protected onBlur(): void {
+    this.keyboard.set(false);
+  }
+
+  protected onKeyDown(event: KeyboardEvent): void {
+    const cell = this.keyboardCell();
+    if (!this.keyboard() || !cell || event.ctrlKey || event.metaKey || event.altKey) {
+      return;
+    }
+    const direction = cursorKey(event.key);
+    const handled = (): void => {
+      // The host scrolls itself on these keys, and the tab around it must not see them twice.
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    if (direction) {
+      handled();
+      this.moveCursor(stepCell(cell, direction, this.bounds(), event.shiftKey, SPRITE_SIZE));
+    } else if (event.key === ' ') {
+      handled();
+      if (!event.repeat && !this.spaceHeld) {
+        this.spaceHeld = true;
+        if (this.mayPress(cell)) {
+          // One stroke, one undo step, however long the keys between its press and its release.
+          this.undo()?.stopCapturing();
+          this.press(cell, this.colour());
+          this.hover.emit(cell);
+        }
+      }
+    } else if (event.key === '+' || event.key === '=' || event.key === '-') {
+      handled();
+      this.zoomBy(event.key === '-' ? -1 : 1);
+    } else if (event.key === 'Escape') {
+      handled();
+      this.escape();
+    }
+  }
+
+  protected onKeyUp(event: KeyboardEvent): void {
+    if (event.key === ' ' && this.spaceHeld) {
+      event.preventDefault();
+      this.spaceHeld = false;
+      const cell = this.keyboardCell();
+      if (cell) {
+        this.release(cell);
+        this.undo()?.stopCapturing();
+      }
+    }
+  }
+
+  /**
+   * Escape ends the nearest thing first: a stroke under way (what the pen painted stays, a shape
+   * not yet written is dropped), then a paste, then the mode.
+   */
+  private escape(): void {
+    if (this.drag) {
+      this.drag = null;
+      this.spaceHeld = false;
+      this.preview.set(null);
+      this.moveOffset.set(null);
+      return;
+    }
+    if (this.discardFloating()) {
+      return;
+    }
+    this.keyboard.set(false);
+    this.keyboardLeft.emit();
+  }
+
+  private moveCursor(cell: Pt): void {
+    this.keyboardCell.set(cell);
+    this.pointer.emit({ x: cell.x + 0.5, y: cell.y + 0.5 });
+    if (this.spaceHeld) {
+      // The arrows come slower than the manager's capture window: kept open, every step of the
+      // stroke joins the one undo step it started.
+      const undo = this.undo();
+      if (undo && this.drag) {
+        undo.lastChange = Date.now();
+      }
+      this.extend(cell);
+    }
+    // Said once the stroke has reached the cell: what it reads is what is there now.
+    this.hover.emit(cell);
+    const origin = this.crop() ? this.regionPx() : { x: 0, y: 0 };
+    this.reveal({ x: cell.x - origin.x, y: cell.y - origin.y, w: 1, h: 1 }, this.zoom());
   }
 
   /** Falls back to what a tool may reach, so copying the sprite in hand needs no selection. */
@@ -922,6 +1116,18 @@ export class SpriteCanvasComponent {
     if (hoverCell && this.inBounds(hoverCell)) {
       ctx.strokeStyle = frame.token('--nc-ink');
       outlineCells(ctx, { ...hoverCell, w: 1, h: 1 }, scale, MARK_LINE_WIDTH);
+    }
+    // The keyboard cursor: its row and column across the sheet, so it is found at any zoom, and a
+    // ring a pixel wide round the pixel it stands on, so the pixel itself stays visible.
+    const cell = this.keyboardCell();
+    if (cell) {
+      const surface = this.frame();
+      ctx.strokeStyle = frame.token('--nc-active-ink');
+      ctx.globalAlpha = 0.45;
+      outlineCells(ctx, { x: surface.x, y: cell.y, w: surface.w, h: 1 }, scale, MARK_LINE_WIDTH);
+      outlineCells(ctx, { x: cell.x, y: surface.y, w: 1, h: surface.h }, scale, MARK_LINE_WIDTH);
+      ctx.globalAlpha = 1;
+      outlineCells(ctx, { x: cell.x - 1, y: cell.y - 1, w: 3, h: 3 }, scale, MARK_LINE_WIDTH * 2);
     }
   }
 
