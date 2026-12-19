@@ -174,6 +174,11 @@ export interface GameData {
   setTile(x: number, y: number, sprite: number, map: number): void;
 }
 
+/** Milliseconds from an origin of its own: only the difference between two readings means anything. */
+export interface Clock {
+  now(): number;
+}
+
 export type ConsoleLevel = 'log' | 'warn' | 'error';
 
 export interface EnginePorts {

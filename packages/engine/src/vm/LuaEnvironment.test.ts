@@ -25,4 +25,13 @@ describe('the VM against the host it runs on', () => {
 
     expect([loadlib, searchers, getregistry, preload]).toEqual([undefined, 1, undefined, 'table']);
   });
+
+  it('leaves a game no debugger prompt to wait on', () => {
+    const lua = new LuaEnvironment();
+
+    expect(lua.evaluate('return debug.debug, type(debug.traceback)')).toEqual([
+      undefined,
+      'function',
+    ]);
+  });
 });

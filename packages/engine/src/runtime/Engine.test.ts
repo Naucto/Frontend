@@ -145,6 +145,48 @@ describe('Engine', () => {
     engine.destroy();
   });
 
+  it('runs a game with no screen, and draws on the one attached while it runs', () => {
+    const game = new EditableGame(new Y.Doc());
+    game.seedDefaults();
+    const main = game.files[0];
+    main?.text.delete(0, main.text.length);
+    main?.text.insert(
+      0,
+      'function _init() map.set(2, 1, 7) print(gfx.get_color(0) == gfx.get_color(0), gfx.print("abc", 0, 0)) end\n' +
+        'function _draw() gfx.clear(3) end',
+    );
+    const engine = new Engine({ game, driver });
+    engine.run();
+    expect(engine.tick(STEP_MS)).toBe(true);
+    expect(engine.screenshot()).toBeNull();
+    expect(engine.console.lines.map((line) => line.text)).toEqual(['true\t12']);
+
+    const screen = new RecordingBackend();
+    engine.attachScreen(screen);
+    expect(screen.ops('setTileOverride').map((call) => call.args)).toEqual([[2, 1, 7, 0]]);
+    engine.tick(STEP_MS);
+    expect(screen.ops('clear').map((call) => call.args)).toEqual([[3]]);
+
+    engine.detachScreen();
+    engine.tick(STEP_MS);
+    expect(screen.ops('clear')).toHaveLength(1);
+    engine.destroy();
+  });
+
+  it('times its steps on the clock it is given', () => {
+    const game = new EditableGame(new Y.Doc());
+    game.seedDefaults();
+    let now = 0;
+    const engine = new Engine({ game, driver, clock: { now: () => (now += 1) } });
+    const timings: unknown[] = [];
+    engine.events.on('frame:end', (timing) => timings.push(timing));
+    engine.run();
+    engine.tick(STEP_MS);
+    expect(timings).toEqual([{ frame: 1, updateMs: 1, drawMs: 1, scanlineMs: 1 }]);
+    expect(engine.stats.cpu).toBe(4 / (1000 / 60));
+    engine.destroy();
+  });
+
   it('fails the phase an observer throws in', () => {
     const game = new EditableGame(new Y.Doc());
     game.seedDefaults();
