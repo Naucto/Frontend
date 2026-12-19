@@ -58,7 +58,7 @@ function play(code: string): { error: string | null; printed: string[] } {
   file?.text.insert(0, code);
   const engine = new Engine({ game, gfx: new RecordingBackend(), driver });
   const errors: string[] = [];
-  engine.onError((error) => errors.push(error.message));
+  engine.events.on('error', (error) => errors.push(error.message));
   engine.run();
   engine.tick(STEP_MS * 3);
   const printed = engine.console.lines

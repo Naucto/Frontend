@@ -158,16 +158,16 @@ export class RuntimeHostService {
         canvas.removeEventListener('keydown', unlock);
         document.removeEventListener('visibilitychange', onVisibility);
       },
-      engine.onStateChange((nextState) => {
+      engine.events.on('state', (nextState) => {
         this.setState(nextState);
         if (nextState === 'running') {
           this.error.set(null);
         }
       }),
-      engine.onError((error) => {
+      engine.events.on('error', (error) => {
         this.error.set(error);
       }),
-      engine.onFault(reportFault),
+      engine.events.on('fault', reportFault),
       this.gfx.onFault(reportFault),
       this.audio.onFault(reportFault),
       engine.console.subscribe((ev) => {

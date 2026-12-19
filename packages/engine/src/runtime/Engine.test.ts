@@ -75,12 +75,73 @@ describe('Engine', () => {
     file?.text.insert(0, 'function _update()\n  local t = nil\n  t.x = 1\nend');
     const engine = new Engine({ game, gfx: new RecordingBackend(), driver });
     const errors: string[] = [];
-    engine.onError((error) => errors.push(`${error.phase}:${String(error.line)}`));
+    engine.events.on('error', (error) => errors.push(`${error.phase}:${String(error.line)}`));
     engine.run();
     expect(engine.tick(STEP_MS)).toBe(false);
     expect(engine.currentState).toBe('halted');
     expect(errors).toEqual(['update:3']);
     expect(engine.error?.file).toBe('main');
+  });
+
+  it('tells its observers each phase of a run, in order, until one stops listening', () => {
+    const game = new EditableGame(new Y.Doc());
+    game.seedDefaults();
+    const engine = new Engine({ game, gfx: new RecordingBackend(), driver });
+    const seen: string[] = [];
+    const timings: number[] = [];
+    for (const name of [
+      'load:before',
+      'load:after',
+      'init:after',
+      'update:before',
+      'update:after',
+      'draw:before',
+      'draw:after',
+    ] as const) {
+      engine.events.on(name, () => seen.push(name));
+    }
+    engine.events.on('state', (state) => seen.push(state));
+    const stop = engine.events.on('frame:end', (timing) => {
+      seen.push(`frame:end ${String(timing.frame)}`);
+      timings.push(timing.updateMs, timing.drawMs, timing.scanlineMs);
+    });
+
+    engine.run();
+    engine.tick(STEP_MS);
+    stop();
+    engine.tick(STEP_MS);
+
+    expect(seen).toEqual([
+      'load:before',
+      'load:after',
+      'init:after',
+      'paused',
+      'running',
+      'update:before',
+      'update:after',
+      'draw:before',
+      'draw:after',
+      'frame:end 1',
+      'update:before',
+      'update:after',
+      'draw:before',
+      'draw:after',
+    ]);
+    expect(timings.every((ms) => Number.isFinite(ms) && ms >= 0)).toBe(true);
+    engine.destroy();
+  });
+
+  it('fails the phase an observer throws in', () => {
+    const game = new EditableGame(new Y.Doc());
+    game.seedDefaults();
+    const engine = new Engine({ game, gfx: new RecordingBackend(), driver });
+    engine.events.on('draw:after', () => {
+      throw new Error('probe failed');
+    });
+    engine.run();
+    expect(engine.tick(STEP_MS)).toBe(false);
+    expect(engine.error).toMatchObject({ phase: 'scanline', message: 'probe failed' });
+    engine.destroy();
   });
 
   it('blames the tab a syntax error is written in, at the line it is written on', () => {
@@ -555,7 +616,7 @@ describe('Engine', () => {
     const gfx = new RecordingBackend();
     const engine = new Engine({ game, gfx, driver });
     const errors: string[] = [];
-    engine.onError((error) => errors.push(`${error.phase}:${String(error.line)}`));
+    engine.events.on('error', (error) => errors.push(`${error.phase}:${String(error.line)}`));
     engine.run();
     expect(engine.tick(STEP_MS)).toBe(false);
     expect(engine.currentState).toBe('halted');
