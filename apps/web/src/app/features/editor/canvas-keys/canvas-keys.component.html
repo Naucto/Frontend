@@ -15,9 +15,15 @@
     [rows]="[
       {
         keys: [t('editor.keyboard.keys.shift'), t('editor.keyboard.keys.arrows')],
-        label: jumpLabel() || t('editor.keyboard.jumpTile'),
+        label:
+          kind() === 'notes'
+            ? t('editor.keyboard.noteLength')
+            : jumpLabel() || t('editor.keyboard.jumpTile'),
       },
-      { keys: [t('editor.keyboard.keys.space')], label: t('editor.keyboard.useTool') },
+      {
+        keys: [t('editor.keyboard.keys.space')],
+        label: kind() === 'notes' ? t('editor.keyboard.addRemove') : t('editor.keyboard.useTool'),
+      },
       { keys: ['plus', 'minus'], label: t('editor.keyboard.zoom'), or: true },
       { keys: [t('editor.keyboard.keys.esc')], label: t('editor.keyboard.leave') },
     ]"

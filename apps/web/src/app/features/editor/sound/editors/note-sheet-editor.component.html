@@ -69,6 +69,19 @@
         <span class="hidden @min-[900px]:inline">{{ t('editor.sound.loop') }}</span>
       </nc-toggle-button>
       <nc-metronome-button />
+      <!-- Pressed, the focus has to stay on the roll: a press that moved it would end the mode it is
+           turning on. -->
+      <nc-toggle-button
+        #keyboardToggle
+        ncLooksOnly
+        size="strip"
+        [label]="t('editor.keyboard.toggle')"
+        [checked]="keyboard()"
+        (mousedown)="$event.preventDefault()"
+        (checkedChange)="$event ? roll.enterKeyboard() : keyboard.set(false)">
+        <nc-icon name="keyboard" />
+        <span class="hidden @min-[900px]:inline">{{ t('editor.keyboard.toggle') }}</span>
+      </nc-toggle-button>
       @if (source() === 'patterns' && voices().length) {
         <div class="flex basis-full flex-wrap items-center gap-1">
           @for (voice of voices(); track voice.id) {
@@ -152,7 +165,15 @@
         (keyPressed)="deck.holdKey($event)"
         (keyReleased)="deck.releaseKey()"
         (pointer)="onPointer($event)"
-        (seek)="onSeek($event)" />
+        (seek)="onSeek($event)"
+        [keysHint]="t('editor.keyboard.notesHint')"
+        [(keyboard)]="keyboard"
+        (keyboardLeft)="onKeyboardLeft()"
+        (zoomStep)="setZoom(zoom() * 2 ** $event)"
+        (cursorCell)="onCursor($event)" />
+      @if (keyboard()) {
+        <nc-canvas-keys kind="notes" [cursor]="roll.cursorBox()" [spoken]="spoken()" [foot]="0" />
+      }
       @if (pickedNote(); as held) {
         <div
           class="absolute z-20 flex min-w-[210px] flex-col gap-1 flat-lg bevel-fill-panel p-1"

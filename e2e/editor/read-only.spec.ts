@@ -236,6 +236,13 @@ test.describe('a staff member who does not collaborate on the game', () => {
       { x: box.width / 2 + 80, y: box.height / 2 + 40 },
     );
 
+    // Driven from the keyboard, Space places nothing either.
+    await page.getByRole('switch', { name: 'Keyboard' }).first().click();
+    await expect(page.getByRole('group', { name: 'Canvas keys' })).toBeVisible();
+    await page.keyboard.press(' ');
+    await page.keyboard.press('Shift+ArrowRight');
+    await page.keyboard.press('Escape');
+
     await expect(page.getByRole('button', { name: 'Add instrument' }).first()).toBeDisabled();
     await expect(page.getByRole('textbox', { name: 'BPM' }).first()).toBeDisabled();
     // Which pattern is shown, and whether it plays, are not edits.

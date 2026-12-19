@@ -107,6 +107,40 @@ test('the head can be dragged, played, paused and stopped', async ({ page }) => 
   await expect.poll(head).toBeNull();
 });
 
+test('SOUND writes notes from the keyboard: Space adds and removes, Shift with an arrow stretches', async ({
+  page,
+}) => {
+  await page.goto(editorUrl('sound'));
+  await addInstrument(page);
+  await expect(page.getByText('Empty pattern')).toBeVisible();
+  const keyboard = page.getByRole('switch', { name: 'Keyboard' });
+  await keyboard.click();
+  await expect(page.getByRole('group', { name: 'Canvas keys' })).toBeVisible();
+  await expect(page.locator('nc-piano-roll').first()).toHaveAccessibleDescription(
+    /Space adds or removes a note/,
+  );
+  const spoken = page.locator('nc-canvas-keys [aria-live]');
+  await expect(spoken).toHaveText(/, step 1, no note$/);
+
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowUp');
+  await expect(spoken).toHaveText(/, step 2, no note$/);
+  // Space writes the note rather than starting the music.
+  await page.keyboard.press(' ');
+  await expect(page.getByText('Empty pattern')).toHaveCount(0);
+  await expect(spoken).toHaveText(/, step 2, note of length 1$/);
+  await expect(page.getByRole('button', { name: 'Play', exact: true }).first()).toBeVisible();
+  await page.keyboard.press('Shift+ArrowRight');
+  await expect(spoken).toHaveText(/note of length 2$/);
+  await page.keyboard.press('Shift+ArrowLeft');
+  await expect(spoken).toHaveText(/note of length 1$/);
+
+  await page.keyboard.press(' ');
+  await expect(page.getByText('Empty pattern')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(keyboard).toBeFocused();
+});
+
 test('SOUND adds an instrument and paints notes in a pattern and in an SFX', async ({ page }) => {
   await page.goto(editorUrl('sound'));
   await addInstrument(page);
