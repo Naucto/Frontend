@@ -1,0 +1,72 @@
+@if (shown()) {
+  <div
+    role="group"
+    [attr.aria-label]="label()"
+    class="flat-lg bevel-fill-panel bevel-edge-line-strong flex items-start gap-2 p-1">
+    <div class="grid justify-items-center gap-[3px]">
+      <span class="sr-only">{{ arrowsLabel() }}, {{ move() }}</span>
+      <nc-keycap size="sm">
+        <nc-mark name="arrow-up" />
+      </nc-keycap>
+      <div class="flex gap-[3px]">
+        <nc-keycap size="sm">
+          <nc-mark name="arrow-left" />
+        </nc-keycap>
+        <nc-keycap size="sm">
+          <nc-mark name="arrow-down" />
+        </nc-keycap>
+        <nc-keycap size="sm">
+          <nc-mark name="arrow-right" />
+        </nc-keycap>
+      </div>
+      <span aria-hidden="true" class="text-micro tracking-[0.1em] text-ink-3 uppercase">
+        {{ move() }}
+      </span>
+    </div>
+    <ul class="grid gap-[6px]">
+      @for (row of rows(); track row.label) {
+        <li class="flex items-center gap-1">
+          <span class="sr-only">{{ spokenRow(row) }}</span>
+          @for (key of row.keys; track key; let first = $first) {
+            @if (row.or && !first) {
+              <span aria-hidden="true" class="text-micro tracking-[0.1em] text-ink-3 uppercase">
+                {{ orLabel() }}
+              </span>
+            }
+            <nc-keycap size="sm" aria-hidden="true">
+              @if (drawn[key]; as mark) {
+                <nc-mark [name]="mark" />
+              } @else {
+                {{ key }}
+              }
+            </nc-keycap>
+          }
+          <span aria-hidden="true" class="text-micro tracking-[0.1em] text-ink-2 uppercase">
+            {{ row.label }}
+          </span>
+        </li>
+      }
+      <li>
+        <button
+          type="button"
+          tabindex="-1"
+          (mousedown)="$event.preventDefault()"
+          class="-m-[3px] flex cursor-pointer items-center gap-1 p-[3px] text-micro tracking-[0.1em] text-ink-3 uppercase hover:text-ink"
+          (click)="shown.set(false)">
+          <nc-keycap size="sm">{{ toggleKey() }}</nc-keycap>
+          {{ hideLabel() }}
+        </button>
+      </li>
+    </ul>
+  </div>
+} @else {
+  <button
+    type="button"
+    tabindex="-1"
+    (mousedown)="$event.preventDefault()"
+    class="flat-lg bevel-fill-panel bevel-edge-line-strong flex cursor-pointer items-center gap-1 p-1 text-micro tracking-[0.1em] text-ink-2 uppercase hover:bevel-lit"
+    (click)="shown.set(true)">
+    <nc-keycap size="sm">{{ toggleKey() }}</nc-keycap>
+    {{ showLabel() }}
+  </button>
+}

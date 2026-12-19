@@ -717,6 +717,26 @@
           <nc-mark name="ellipsis" />
         </nc-keycap>
       </div>
+      <div class="flex flex-wrap items-start gap-2.5">
+        <nc-key-panel
+          move="Move"
+          label="Canvas keys"
+          hideLabel="Hide help"
+          showLabel="Show help"
+          [rows]="[
+            { keys: ['Shift', 'Arrows'], label: 'Jump tile by tile' },
+            { keys: ['Space'], label: 'Use the tool' },
+            { keys: ['plus', 'minus'], label: 'Zoom in or out', or: true },
+            { keys: ['Esc'], label: 'Leave' },
+          ]" />
+        <nc-key-panel
+          move="Move"
+          label="Canvas keys, folded"
+          hideLabel="Hide help"
+          showLabel="Show help"
+          [shown]="false"
+          [rows]="[]" />
+      </div>
       <div class="flex flex-wrap items-center gap-2.5">
         <nc-stat icon="play" [value]="1247" />
         <nc-stat icon="heart" [value]="318" tone="hot" />
