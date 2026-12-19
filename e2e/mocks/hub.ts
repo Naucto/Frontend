@@ -13,7 +13,6 @@ export const hubGame = (
   shortDesc: `What ${name} is.`,
   longDesc: null,
   tags: ['arcade'],
-  palette: [],
   iconUrl: null,
   coverUrl: null,
   clipUrl: null,

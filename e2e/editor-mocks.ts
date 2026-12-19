@@ -28,7 +28,6 @@ const project = {
   shortDesc: 'A tiny run-and-jump built as a tutorial.',
   longDesc: 'Move the moon with the arrow keys or a gamepad.',
   tags: ['action', 'adventure'],
-  palette: [] as string[],
   iconUrl: null,
   coverUrl: null,
   clipUrl: null as string | null,
@@ -61,8 +60,8 @@ interface HistoryEntry {
 /**
  * Mocks enough of the API for the editor to open project 7 — as its host unless `hostId` names
  * someone else, in which case user 1 is a collaborator in a room somebody else hosts. The server's
- * cap on versions, autosaves and named ones together, is `maxVersions`, generous unless a test is
- * about the cap. The game
+ * cap on versions, autosaves and named ones together, is `maxVersions`, and the stored size it
+ * publishes a game up to is `maxContentBytes`, both generous unless a test is about the cap. The game
  * opens empty unless `content` is a saved document, which is what a capture for the docs wants,
  * and is called `name` in the header, which a capture of a tutorial's game sets to the page's title.
  * `versions`/`checkpoints` seed the two histories the versions popover reads, and `onSave` runs on
@@ -78,6 +77,7 @@ export async function mockEditor(
   {
     hostId = HOST_ID,
     maxVersions = 24,
+    maxContentBytes = 1_258_291,
     theme = 'dark',
     content = Buffer.alloc(0),
     name = project.name,
@@ -89,6 +89,7 @@ export async function mockEditor(
   }: {
     hostId?: string;
     maxVersions?: number;
+    maxContentBytes?: number;
     theme?: 'dark' | 'light';
     content?: Buffer;
     name?: string;
@@ -139,7 +140,9 @@ export async function mockEditor(
   await page.route(projectRoute('checkpoints'), (route) =>
     route.fulfill({ json: { checkpoints } }),
   );
-  await page.route('**/projects/limits', (route) => route.fulfill({ json: { maxVersions } }));
+  await page.route('**/projects/limits', (route) =>
+    route.fulfill({ json: { maxContentBytes, maxBlobBytes: 16 * 1024 * 1024, maxVersions } }),
+  );
   await page.route(`**/users/public/${COLLABORATOR_ID}/profile`, (route) =>
     route.fulfill({
       json: { data: { id: COLLABORATOR_ID, username: 'priax', profileImageUrl: '/img/logo.svg' } },
