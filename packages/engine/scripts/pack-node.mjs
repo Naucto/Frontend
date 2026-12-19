@@ -3,6 +3,7 @@
 // No registry credentials or frontend checkout are needed to install the resulting archive.
 import { build } from 'esbuild';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -31,6 +32,45 @@ for (const [format, extension] of [
     packages: 'external',
   });
 }
+// The browser uses exactly the same engine, shaders and synth processor as the editor.
+// Give the worklet a synchronous port so offline callers can advance it on the game clock.
+const worklet = await build({
+  absWorkingDir: root,
+  entryPoints: ['src/sound/worklet/synth.worklet.ts'],
+  bundle: true,
+  format: 'iife',
+  write: false,
+});
+await build({
+  absWorkingDir: root,
+  stdin: {
+    resolveDir: resolve(root, 'src'),
+    contents: `
+      export { openState, bytesToBase64 } from './game/state';
+      export { SCREEN_WIDTH, SCREEN_HEIGHT } from './game/keys';
+      export { WebGL2Backend } from './gfx/WebGL2Backend';
+      export { STEP_MS } from './loop/GameLoop';
+      export { netPermissionsOf } from './net/rules';
+      export { Engine } from './runtime/Engine';
+      export { heldInput } from './runtime/headless';
+      export { SoundEngine } from './sound/SoundEngine';
+      export function createProcessor(sampleRate, port) {
+        let Processor;
+        class AudioWorkletProcessor { constructor() { this.port = port; } }
+        const registerProcessor = (_, ctor) => { Processor = ctor; };
+        ${worklet.outputFiles[0].text}
+        return new Processor();
+      }
+    `,
+  },
+  bundle: true,
+  minify: true,
+  platform: 'browser',
+  external: ['fs', 'path', 'child_process', 'os', 'crypto'],
+  globalName: 'Naucto',
+  format: 'iife',
+  outfile: 'dist/preview.js',
+});
 execFileSync('tsc', ['-p', 'tsconfig.package.json'], { cwd: root, stdio: 'inherit' });
 // The reference as text: what a page says and what each function takes, without the site's markup.
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" };
@@ -114,7 +154,14 @@ manifest.exports = Object.fromEntries(
     { types: `./types/${name}.d.ts`, import: `./${name}.js`, require: `./${name}.cjs` },
   ]),
 );
+manifest.exports['./preview'] = './preview.js';
 manifest.engineSource = { repository: 'https://github.com/Naucto/Frontend', commit: source };
+// A local integration build must never be confused with the unmodified commit.
+const changes = execFileSync('git', ['diff', 'HEAD', '--', 'src', 'scripts'], { cwd: root });
+if (changes.length) {
+  manifest.engineSource.patchHash = createHash('sha256').update(changes).digest('hex');
+  manifest.version += `.local.${manifest.engineSource.patchHash.slice(0, 12)}`;
+}
 manifest.scripts = {};
 manifest.dependencies = {
   yjs: manifest.dependencies.yjs,
