@@ -190,7 +190,10 @@ class LuaEnvironment {
       fengari.to_luastring(
         'package.loadlib, package.cpath, package.path = nil, "", ""\n' +
           'for i = #package.searchers, 2, -1 do package.searchers[i] = nil end\n' +
-          'debug.getregistry = nil',
+          'debug.getregistry = nil\n' +
+          // It waits on a prompt (`window.prompt` in a browser, the terminal in Node) until it
+          // is typed `cont`, which freezes the run with nobody there to type it.
+          'debug.debug = nil',
       ),
     );
   }

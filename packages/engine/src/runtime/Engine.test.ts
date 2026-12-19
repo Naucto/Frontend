@@ -145,6 +145,94 @@ describe('Engine', () => {
     engine.destroy();
   });
 
+  it('runs a game with no screen, and draws on the one attached while it runs', () => {
+    const game = new EditableGame(new Y.Doc());
+    game.seedDefaults();
+    const main = game.files[0];
+    main?.text.delete(0, main.text.length);
+    main?.text.insert(
+      0,
+      'function _init()\n' +
+        '  map.set(2, 1, 7)\n' +
+        '  print(gfx.get_color(0), gfx.print("abc", 0, 0))\n' +
+        '  gfx.set_color(0, "#123456")\n' +
+        '  print(gfx.get_color(0))\n' +
+        'end\n' +
+        'function _draw() gfx.clear(3) end',
+    );
+    const engine = new Engine({ game, driver });
+    engine.run();
+    expect(engine.tick(STEP_MS)).toBe(true);
+    expect(engine.screenshot()).toBeNull();
+    expect(engine.console.lines.map((line) => line.text)).toEqual([
+      `${game.palette[0] ?? ''}\t12`,
+      '#123456',
+    ]);
+
+    const screen = new RecordingBackend();
+    engine.attachScreen(screen);
+    expect(screen.ops('setTileOverride').map((call) => call.args)).toEqual([[2, 1, 7, 0]]);
+    engine.tick(STEP_MS);
+    expect(screen.ops('clear').map((call) => call.args)).toEqual([[3]]);
+
+    engine.detachScreen();
+    engine.tick(STEP_MS);
+    expect(screen.ops('clear')).toHaveLength(1);
+    engine.destroy();
+  });
+
+  it('hands a screen attached again the document, not what an earlier run set in it', () => {
+    const game = new EditableGame(new Y.Doc());
+    game.seedDefaults();
+    const main = game.files[0];
+    main?.text.delete(0, main.text.length);
+    main?.text.insert(
+      0,
+      'function _init()\n' +
+        '  gfx.camera(5, 6) gfx.clip(1, 1, 8, 8) gfx.set_color(2, "#123456") gfx.set_col(1, 2)\n' +
+        '  gfx.shift(2, 1)\n' +
+        'end',
+    );
+    const screen = new RecordingBackend();
+    const engine = new Engine({ game, gfx: screen, driver });
+    expect(engine.load()).toBeNull();
+    engine.detachScreen();
+    expect(engine.load()).toBeNull();
+    screen.calls.length = 0;
+
+    engine.attachScreen(screen);
+    expect(screen.calls.map((call) => call.op)).toEqual([
+      'setFrameEffect',
+      'resetPalette',
+      'resetCol',
+      'resetClip',
+      'camera',
+      'clearTileOverrides',
+      'setFrameEffect',
+    ]);
+    expect(screen.ops('camera')[0]?.args).toEqual([0, 0]);
+    // The run going on shifted its frame: the effect is the gfx API's, so it reaches the screen.
+    expect(screen.ops('setFrameEffect').map((call) => call.args[0])).toEqual([
+      NO_EFFECT,
+      { shiftX: 2, shiftY: 1, wrap: false, blank: false },
+    ]);
+    engine.destroy();
+  });
+
+  it('times its steps on the clock it is given', () => {
+    const game = new EditableGame(new Y.Doc());
+    game.seedDefaults();
+    let now = 0;
+    const engine = new Engine({ game, driver, clock: { now: () => (now += 1) } });
+    const timings: unknown[] = [];
+    engine.events.on('frame:end', (timing) => timings.push(timing));
+    engine.run();
+    engine.tick(STEP_MS);
+    expect(timings).toEqual([{ frame: 1, updateMs: 1, drawMs: 1, scanlineMs: 1 }]);
+    expect(engine.stats.cpu).toBe(4 / (1000 / 60));
+    engine.destroy();
+  });
+
   it('fails the phase an observer throws in', () => {
     const game = new EditableGame(new Y.Doc());
     game.seedDefaults();

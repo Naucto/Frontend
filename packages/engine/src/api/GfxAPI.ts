@@ -302,6 +302,7 @@ export class GfxAPI extends EngineModule {
   /** Set while `_scanline` runs; the calls read it to know which scope they write. */
   private beamLine: LineState | null = null;
   private readonly stopBeam: () => void;
+  private readonly stopFollowingScreen: () => void;
 
   constructor(ctx: ApiContext) {
     super(ctx);
@@ -313,6 +314,10 @@ export class GfxAPI extends EngineModule {
       if (scanline) {
         this.beam(scanline);
       }
+    });
+    // The frame effect is the run's, kept here: a screen attached while the game runs shows it.
+    this.stopFollowingScreen = ctx.events.on('screen', (screen) => {
+      screen.setFrameEffect(this.frameEffect);
     });
   }
 
@@ -519,6 +524,7 @@ export class GfxAPI extends EngineModule {
   override destroy(): void {
     const gfx = this.ctx.gfx;
     this.stopBeam();
+    this.stopFollowingScreen();
     this.beamLine = null;
     this.frameEffect = NO_EFFECT;
     gfx.setFrameEffect(NO_EFFECT);

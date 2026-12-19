@@ -1,8 +1,15 @@
 import type { ApiContext } from '../api/ApiContext';
-import type { ConsoleLevel, GfxBackend, SoundPort } from '../api/ports';
+import {
+  type Clock,
+  type ConsoleLevel,
+  type GfxBackend,
+  NO_EFFECT,
+  type SoundPort,
+} from '../api/ports';
 import { type ApiRegistry, defaultApis } from '../api/registry';
 import type { Game } from '../game/Game';
 import type { GameMap } from '../game/GameMap';
+import { NullScreen } from '../gfx/NullScreen';
 import { buildActionTable } from '../input/ActionTable';
 import type { InputSource } from '../input/InputSource';
 import { InputState } from '../input/InputState';
@@ -70,7 +77,10 @@ export interface EngineOptions {
   game: Game;
   /** What the game's Lua is given; {@link defaultApis} when left out. */
   apis?: ApiRegistry;
-  gfx: GfxBackend;
+  /** The screen drawn on; with none, the game runs on one that draws nothing (see attachScreen). */
+  gfx?: GfxBackend;
+  /** What the step and frame rate are timed with; `performance.now` when left out. */
+  clock?: Clock;
   sound?: SoundPort;
   inputs?: InputSource[];
   /** Element that receives keyboard/mouse focus (the canvas). */
@@ -97,6 +107,8 @@ export class Engine {
   private lua: LuaEnvironment | null = null;
   private readWatches?: () => unknown[];
   private readonly apis: ApiRegistry;
+  private readonly clock: Clock;
+  private screen: GfxBackend;
   private modules: Destroyable[] = [];
   private readonly loop: GameLoop;
   private state: EngineState = 'idle';
@@ -110,6 +122,8 @@ export class Engine {
   constructor(private readonly opts: EngineOptions) {
     this.console = new ConsoleBuffer(opts.consoleCapacity ?? 500);
     this.apis = opts.apis ?? defaultApis();
+    this.clock = opts.clock ?? { now: () => performance.now() };
+    this.screen = opts.gfx ?? new NullScreen(opts.game);
     this.loop = new GameLoop(
       () => this.step(),
       () => {
@@ -151,6 +165,33 @@ export class Engine {
     source.detach();
   }
 
+  /**
+   * Draws on `screen` from the next frame on. A screen keeps what a run set in it, which may be a
+   * run long gone, so it starts from the document's palette, remap, clip and camera, as a run that
+   * ends leaves its screen. The tiles the running game changed are handed over, and the frame
+   * effect follows the gfx API, which sets it again on the screen it is told of.
+   */
+  attachScreen(screen: GfxBackend): void {
+    this.screen = screen;
+    screen.setFrameEffect(NO_EFFECT);
+    screen.resetPalette();
+    screen.resetCol();
+    screen.resetClip();
+    screen.camera(0, 0);
+    screen.clearTileOverrides();
+    this.opts.game.maps.forEach((map, index) => {
+      for (const [cell, sprite] of this.tileOverrides.get(map.id) ?? []) {
+        screen.setTileOverride(cell % map.width, Math.floor(cell / map.width), sprite, index);
+      }
+    });
+    this.hub.emit('screen', screen);
+  }
+
+  /** Back to a screen that draws nothing. The one detached is its owner's to destroy. */
+  detachScreen(): void {
+    this.attachScreen(new NullScreen(this.opts.game));
+  }
+
   get currentState(): EngineState {
     return this.state;
   }
@@ -170,7 +211,7 @@ export class Engine {
     this.console.clear();
     this.stats.reset();
     this.tileOverrides.clear();
-    this.opts.gfx.clearTileOverrides();
+    this.screen.clearTileOverrides();
     this.elapsed = 0;
     this.lastError = null;
 
@@ -180,10 +221,14 @@ export class Engine {
       this.hub.emit('fault', faultOf('internal', error));
     };
     this.lua = lua;
+    // Read through on every call, so an API keeps drawing on whichever screen is attached.
+    const screen = (): GfxBackend => this.screen;
     const ctx: ApiContext = {
       lua,
       events: this.hub,
-      gfx: this.opts.gfx,
+      get gfx() {
+        return screen();
+      },
       input: this.input,
       sound: this.opts.sound,
       netUi: this.opts.netUi,
@@ -216,7 +261,7 @@ export class Engine {
             this.tileOverrides.set(map.id, mine);
           }
           mine.set(y * map.width + x, sprite & 0xffff);
-          this.opts.gfx.setTileOverride(x, y, sprite & 0xffff, i);
+          this.screen.setTileOverride(x, y, sprite & 0xffff, i);
         },
       },
       sys: {
@@ -262,7 +307,7 @@ export class Engine {
     } catch (error) {
       return this.fail('load', error);
     }
-    this.opts.gfx.begin();
+    this.screen.begin();
     try {
       lua.callGlobal('_init');
       if (inspection?.afterInit) {
@@ -345,7 +390,7 @@ export class Engine {
   }
 
   screenshot(): Uint8ClampedArray | null {
-    return this.opts.gfx.screenshot();
+    return this.screen.screenshot();
   }
 
   // ---- internals ------------------------------------------------------------
@@ -355,7 +400,7 @@ export class Engine {
     if (!lua) {
       return false;
     }
-    const t0 = performance.now();
+    const t0 = this.clock.now();
     for (const src of this.sources) {
       src.poll?.(this.input);
     }
@@ -368,7 +413,7 @@ export class Engine {
     try {
       this.hub.emit('update:before', frame);
       lua.callGlobal('_update');
-      updated = performance.now();
+      updated = this.clock.now();
       if (this.readWatches) {
         inspection?.observe?.(frame, this.readWatches());
       }
@@ -377,8 +422,8 @@ export class Engine {
       this.fail('update', error);
       return false;
     }
-    const drawStart = performance.now();
-    this.opts.gfx.begin();
+    const drawStart = this.clock.now();
+    this.screen.begin();
     try {
       this.hub.emit('draw:before', frame);
       lua.callGlobal('_draw');
@@ -386,7 +431,7 @@ export class Engine {
       this.fail('draw', error);
       return false;
     }
-    const drawn = performance.now();
+    const drawn = this.clock.now();
     try {
       this.hub.emit('draw:after', frame);
     } catch (error) {
@@ -394,7 +439,7 @@ export class Engine {
       return false;
     }
     this.opts.sound?.flush();
-    const end = performance.now();
+    const end = this.clock.now();
     this.stats.recordStep(end - t0);
     const timing = {
       frame,
@@ -408,8 +453,8 @@ export class Engine {
   }
 
   private present(): void {
-    this.opts.gfx.present();
-    this.stats.recordPresent(performance.now());
+    this.screen.present();
+    this.stats.recordPresent(this.clock.now());
   }
 
   /**
