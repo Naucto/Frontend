@@ -67,10 +67,12 @@ export function injectCollectionActions(collection: Collection): {
       if (!found) {
         return;
       }
+      const title = i18n.translate(collection.keys.dialog);
       dialogs
         .open<ResourceDialog, ResourceDialogData, ResourceDialogResult>(ResourceDialog, {
+          ariaLabel: title,
           data: {
-            title: i18n.translate(collection.keys.dialog),
+            title,
             confirmLabel: i18n.translate('editor.resource.save'),
             name: found.name,
             colour: found.colour,

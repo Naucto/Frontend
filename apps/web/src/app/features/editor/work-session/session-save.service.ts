@@ -37,8 +37,6 @@ export const LOAD_ORIGIN = 'remote-init';
 /** What a save reads of the session it writes out. */
 export interface SavedSession {
   readonly doc: Y.Doc;
-  /** The game the document holds, for what a save reads through it rather than from a root. */
-  readonly game: { readonly palette: readonly string[] };
   readonly id: string;
   /** The project as the server last described it; a save that changes its metadata updates it. */
   readonly project: WritableSignal<ProjectExResponseDto | null>;
@@ -92,7 +90,6 @@ export class SessionSaveService {
     shortDesc: string;
     longDesc: string;
     tags: string[];
-    palette: string[];
   } {
     const doc = this.session.doc;
     return {
@@ -100,8 +97,6 @@ export class SessionSaveService {
       shortDesc: doc.getText(KEYS.shortDescription).toString(),
       longDesc: doc.getText(KEYS.longDescription).toString(),
       tags: parseTags(doc.getText(KEYS.projectTags).toString()),
-      // Lower case is how the server answers them, so a palette it already holds compares equal.
-      palette: this.session.game.palette.map((colour) => colour.toLowerCase()),
     };
   }
 
@@ -176,9 +171,7 @@ export class SessionSaveService {
         (details.name !== name ||
           (details.shortDesc ?? '') !== meta.shortDesc ||
           (details.longDesc ?? '') !== meta.longDesc ||
-          JSON.stringify([...details.tags].sort()) !== JSON.stringify([...meta.tags].sort()) ||
-          // In order: a palette is indexed, so two colours swapped are another palette.
-          details.palette.join() !== meta.palette.join())
+          JSON.stringify([...details.tags].sort()) !== JSON.stringify([...meta.tags].sort()))
       ) {
         const updated = unwrap(
           await projectControllerUpdate({
@@ -188,7 +181,6 @@ export class SessionSaveService {
               shortDesc: meta.shortDesc,
               longDesc: meta.longDesc,
               tags: meta.tags,
-              palette: meta.palette,
             },
           }),
         );

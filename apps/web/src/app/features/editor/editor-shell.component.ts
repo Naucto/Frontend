@@ -41,6 +41,7 @@ import { FeedbackStore } from '../../shared/feedback/feedback.store';
 import { ReportProblemButtonComponent } from '../../shared/feedback/report-problem-button.component';
 import { RuntimeHostService } from '../../shared/game-screen/runtime-host.service';
 import { SuspensionBandComponent } from '../../shared/moderation/suspension-band.component';
+import { injectProjectLimits } from '../../shared/queries/projects.queries';
 import { UserAvatarComponent } from '../../shared/user-avatar.component';
 import { yTextField } from '../../shared/yjs/y-signal';
 import { AccountMenuComponent } from '../shell/account-menu.component';
@@ -53,7 +54,7 @@ import { DiffStore } from './diff/diff.store';
 import { DiffReviewComponent } from './diff/diff-review.component';
 import { DocPaneComponent } from './docs/doc-pane.component';
 import { DocRequestService } from './docs/doc-request.service';
-import { PUBLISH_CEILING, PublishDialogComponent } from './game/publish.dialog';
+import { PublishDialogComponent } from './game/publish.dialog';
 import { ShareDialogComponent } from './game/share.dialog';
 import { VersionsPopoverComponent } from './game/versions-popover.component';
 import { MapStore } from './map/map.store';
@@ -361,11 +362,13 @@ export default class EditorShellComponent implements OnInit {
   protected share(): void {
     this.dialogs.open(ShareDialogComponent, {
       data: { session: this.session, saves: this.saves, presence: this.sessionPresence },
+      ariaLabel: this.transloco.translate('share.title'),
     });
   }
 
   /** Whether moderation withholds the game: it still opens and saves, and cannot be published. */
   protected readonly hidden = computed(() => !!this.session.project()?.hiddenAt);
+  private readonly limits = injectProjectLimits();
 
   /**
    * The name and the summary as the GAME tab edits them: they live in the document long before they
@@ -376,8 +379,9 @@ export default class EditorShellComponent implements OnInit {
     if (this.hidden()) {
       return 'editor.publishBlockedHidden';
     }
-    const game = this.session.game;
-    if (computeSizeReport(game).total > PUBLISH_CEILING) {
+    // Until the server has said its ceiling, the publish it answers is what decides.
+    const ceiling = this.limits.data()?.maxContentBytes;
+    if (ceiling !== undefined && computeSizeReport(this.session.game).encoded > ceiling) {
       return 'editor.publishBlockedSize';
     }
     const summary = this.draftSummary() || (this.session.project()?.shortDesc ?? '');
@@ -396,7 +400,10 @@ export default class EditorShellComponent implements OnInit {
 
   protected publish(): void {
     this.dialogs
-      .open(PublishDialogComponent, { data: { session: this.session, saves: this.saves } })
+      .open(PublishDialogComponent, {
+        data: { session: this.session, saves: this.saves },
+        ariaLabel: this.transloco.translate('editor.publishDialog.title'),
+      })
       .closed.subscribe((ok) => {
         if (ok) {
           this.toasts.show(this.transloco.translate('editor.game.published'), 'success');

@@ -225,10 +225,12 @@ export default class CodeTabPage implements OnInit {
   });
 
   protected addFile(): void {
+    const title = this.transloco.translate('editor.code.newFile');
     this.dialogs
       .open<CodeFileDialog, CodeFileDialogData, CodeFileDialogResult | undefined>(CodeFileDialog, {
+        ariaLabel: title,
         data: {
-          title: this.transloco.translate('editor.code.newFile'),
+          title,
           confirmLabel: this.transloco.translate('editor.code.create'),
           name: '',
           colour: null,
@@ -253,10 +255,12 @@ export default class CodeTabPage implements OnInit {
     if (!file) {
       return;
     }
+    const title = this.transloco.translate('editor.code.renameFile');
     this.dialogs
       .open<CodeFileDialog, CodeFileDialogData, CodeFileDialogResult | undefined>(CodeFileDialog, {
+        ariaLabel: title,
         data: {
-          title: this.transloco.translate('editor.code.renameFile'),
+          title,
           confirmLabel: this.transloco.translate('editor.code.rename'),
           name: file.name,
           colour: file.colour ?? null,

@@ -611,10 +611,12 @@ export default class ArtTabPage {
     if (!sheet) {
       return;
     }
+    const title = this.i18n.translate('editor.art.sheetSize');
     this.dialogs
       .open<SizeDialog, SizeDialogData, SizeDialogResult | undefined>(SizeDialog, {
+        ariaLabel: title,
         data: {
-          title: this.i18n.translate('editor.art.sheetSize'),
+          title,
           note: this.i18n.translate('editor.art.renumberMessage'),
           confirmLabel: this.i18n.translate('editor.art.renumberConfirm'),
           width: sheet.width,

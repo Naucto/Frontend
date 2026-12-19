@@ -30,6 +30,7 @@ import * as Y from 'yjs';
 
 import {
   injectProjectCheckpoints,
+  injectProjectLimits,
   injectProjectVersions,
   invalidateProjectHistory,
   type VersionRow,
@@ -37,7 +38,7 @@ import {
 import { EditorModeService } from '../state/editor-mode.service';
 import { SessionSaveService } from '../work-session/session-save.service';
 import { WorkSessionService } from '../work-session/work-session.service';
-import { PUBLISH_CEILING, sizeSegments } from './publish.dialog';
+import { sizeSegments } from './publish.dialog';
 import { SaveVersionDialog, type SaveVersionDialogData } from './save-version.dialog';
 import { loadVersionDoc } from './version-snapshot';
 
@@ -87,7 +88,9 @@ export class VersionsPopoverComponent {
   private readonly transloco = inject(TranslocoService);
   private readonly dialogs = inject(DialogService);
   protected readonly open = signal(false);
-  protected readonly ceiling = PUBLISH_CEILING;
+  private readonly limits = injectProjectLimits();
+  /** The stored size the server publishes a game up to, once it has said. */
+  protected readonly ceiling = computed(() => this.limits.data()?.maxContentBytes);
   private readonly tick = signal(0);
 
   // Not gated on `open`: the chip names the newest version before the panel is ever opened.
@@ -106,11 +109,14 @@ export class VersionsPopoverComponent {
     return computeSizeReport(this.session.game);
   });
   protected readonly sizeTone = computed<'over' | 'near' | null>(() => {
-    const total = this.size().total;
-    if (total > this.ceiling) {
+    const ceiling = this.ceiling();
+    if (ceiling === undefined) {
+      return null;
+    }
+    if (this.size().encoded > ceiling) {
       return 'over';
     }
-    return total >= this.ceiling * 0.9 ? 'near' : null;
+    return this.size().encoded >= ceiling * 0.9 ? 'near' : null;
   });
 
   protected readonly segments = computed(() => sizeSegments(this.size()));

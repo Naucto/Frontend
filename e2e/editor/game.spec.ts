@@ -3,7 +3,7 @@ import type { Locator, Page, Request } from '@playwright/test';
 import { uuidOf } from '../../packages/api-client/testing';
 import { BUBBLEGUM_16 } from '../../packages/engine/src/game/defaults';
 import { SCREEN_WIDTH } from '../../packages/engine/src/game/keys';
-import { editorUrl, mockEditor, PROJECT_ID, projectRoute, SEED_KEY } from '../editor-mocks';
+import { editorUrl, mockEditor, projectRoute, SEED_KEY } from '../editor-mocks';
 import { expect, test } from '../fixtures';
 import { boxOf } from './helpers';
 
@@ -394,17 +394,50 @@ test('a refused disk style goes back to the one before, and a colour the palette
   );
 });
 
-test('a save mirrors the game palette onto the project', async ({ page }) => {
-  const updates: { palette?: string[] }[] = [];
-  page.on('request', (request) => {
-    if (request.method() === 'PUT' && request.url().endsWith(`/projects/${PROJECT_ID}`)) {
-      updates.push(request.postDataJSON() as { palette?: string[] });
-    }
+/**
+ * The ceiling is the server's, and what it caps is the document as stored. Until it has said it,
+ * nothing is blocked on a guess: the publish the server answers decides.
+ */
+test('publishing is held to the ceiling the server gives, once it has given it', async ({
+  page,
+}) => {
+  await mockEditor(page);
+  let answerLimits: () => void = () => undefined;
+  const limitsAnswered = new Promise<void>((resolve) => {
+    answerLimits = resolve;
   });
+  await page.route('**/projects/limits', async (route) => {
+    await limitsAnswered;
+    await route.fulfill({
+      json: { maxContentBytes: 1024, maxBlobBytes: 16 * 1024 * 1024, maxVersions: 24 },
+    });
+  });
+
   await page.goto(editorUrl('game'));
-  // Opening a session as its host writes the document out once, and the project with it: the
-  // server held no palette for this game.
-  await expect.poll(() => updates.at(-1)?.palette).toEqual([...BUBBLEGUM_16]);
+  await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Platformer');
+  const headerPublish = page.locator('header').getByRole('button', { name: 'Publish' });
+  await expect(headerPublish).toBeEnabled();
+  await headerPublish.click();
+  const dialog = page.getByRole('dialog', { name: 'Publish' });
+  const publish = dialog.getByRole('button', { name: 'Publish', exact: true });
+  await expect(publish).toBeEnabled();
+  await expect(dialog.getByText('Over by')).toHaveCount(0);
+
+  answerLimits();
+  await expect(dialog.getByText(/\d+ KB of 1 KB/)).toBeVisible();
+  await expect(dialog.getByText(/Over by \d+ KB/)).toBeVisible();
+  await expect(publish).toBeDisabled();
+
+  await dialog.getByRole('button', { name: 'Not yet' }).click();
+  await expect(headerPublish).toBeDisabled();
+  await expect(headerPublish).toHaveAttribute(
+    'title',
+    'Blocked — the game is over the size ceiling',
+  );
+  await versionsChip(page).click();
+  const panel = page.locator('nc-popover-panel');
+  await expect(panel.getByText(/\d+ KB of 1 KB/)).toBeVisible();
+  await expect(panel.getByText(/Over by \d+ KB/)).toBeVisible();
 });
 
 test('an action is added, edited and removed through one dialog', async ({ page }) => {

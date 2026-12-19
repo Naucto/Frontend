@@ -84,7 +84,7 @@ export class DialogService {
   confirm(texts: ConfirmTexts): Promise<boolean> {
     const ref = this.open<ConfirmDialogComponent, ConfirmDialogData, boolean>(
       ConfirmDialogComponent,
-      { data: texts },
+      { data: texts, ariaLabel: texts.title },
     );
     return new Promise((resolve) => {
       ref.closed.subscribe((ok) => {
@@ -108,7 +108,10 @@ export class DialogService {
   ): Promise<string | null> {
     const ref = this.open<ConfirmDialogComponent, ConfirmDialogData, string | boolean>(
       ConfirmDialogComponent,
-      { data: { ...texts, friction: { kind: 'password', label: passwordLabel } } },
+      {
+        data: { ...texts, friction: { kind: 'password', label: passwordLabel } },
+        ariaLabel: texts.title,
+      },
     );
     return new Promise((resolve) => {
       ref.closed.subscribe((answer) => {

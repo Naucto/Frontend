@@ -19,21 +19,28 @@ import {
 import { QueryClient } from '@tanstack/angular-query-experimental';
 
 import { unwrap } from '../../../core/api/api-errors';
-import { invalidateProjectHistory } from '../../../shared/queries/projects.queries';
+import {
+  injectProjectLimits,
+  invalidateProjectHistory,
+} from '../../../shared/queries/projects.queries';
 import type { SessionSaveService } from '../work-session/session-save.service';
 import type { WorkSessionService } from '../work-session/work-session.service';
 
-export const PUBLISH_CEILING = 1024 * 1024;
-
+/**
+ * What the game holds, by category, drawn as shares of the bytes it is stored in: the server caps
+ * the stored document, which carries more than the four categories add up to, so the bar reaches
+ * as far as the stored size while each label keeps what its category holds.
+ */
 export function sizeSegments(
   report: SizeReport,
 ): { label: string; value: number; color: string }[] {
+  const scale = report.total ? report.encoded / report.total : 0;
   return [
     { label: `Sprites ${formatBytes(report.sprites)}`, value: report.sprites, color: 'bg-sky' },
     { label: `Music ${formatBytes(report.sound)}`, value: report.sound, color: 'bg-blush' },
     { label: `Map ${formatBytes(report.map)}`, value: report.map, color: 'bg-jade' },
     { label: `Code ${formatBytes(report.code)}`, value: report.code, color: 'bg-gold' },
-  ];
+  ].map((segment) => ({ ...segment, value: segment.value * scale }));
 }
 
 /** PUBLISH: save, then publish / update the release / unpublish, with the size budget in view. */
@@ -58,7 +65,9 @@ export class PublishDialogComponent {
   protected readonly ref = inject<DialogRef<boolean>>(DialogRef);
   private readonly transloco = inject(TranslocoService);
   private readonly queries = inject(QueryClient);
-  protected readonly ceiling = PUBLISH_CEILING;
+  private readonly limits = injectProjectLimits();
+  /** The stored size the server publishes a game up to, once it has said. */
+  protected readonly ceiling = computed(() => this.limits.data()?.maxContentBytes);
   protected readonly lines: readonly { icon: IconName; key: string }[] = [
     { icon: 'play', key: 'play' },
     { icon: 'heart', key: 'like' },
@@ -68,6 +77,13 @@ export class PublishDialogComponent {
   protected readonly error = signal<string | null>(null);
   protected readonly size = computed(() => computeSizeReport(this.data.session.game));
   protected readonly segments = computed(() => sizeSegments(this.size()));
+  /** Bytes past the ceiling; nothing while the server has not said it, which then decides alone. */
+  protected readonly overBy = computed(() => {
+    const ceiling = this.ceiling();
+    return ceiling !== undefined && this.size().encoded > ceiling
+      ? this.size().encoded - ceiling
+      : null;
+  });
   protected readonly kb = formatBytes;
 
   protected async publish(update: boolean): Promise<void> {
