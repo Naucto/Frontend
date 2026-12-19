@@ -45,30 +45,37 @@
         </colgroup>
         <thead>
           <tr class="text-micro uppercase tracking-strip text-ink-4">
-            <th class="border-b-3 border-line-faint py-[9px] pl-[18px] text-left font-normal">
+            <th
+              scope="col"
+              class="border-b-3 border-line-faint py-[9px] pl-[18px] text-left font-normal">
               {{ t('editor.net.path') }}
             </th>
             <th
+              scope="col"
               class="hidden border-b-3 border-line-faint py-[9px] text-left font-normal @min-[720px]/centre:table-cell">
               {{ t('editor.net.rule') }}
             </th>
-            <th class="border-b-3 border-line-faint py-[9px] text-left font-normal">
+            <th scope="col" class="border-b-3 border-line-faint py-[9px] text-left font-normal">
               {{ t('editor.net.read') }}
             </th>
-            <th class="border-b-3 border-line-faint py-[9px] text-left font-normal">
+            <th scope="col" class="border-b-3 border-line-faint py-[9px] text-left font-normal">
               {{ t('editor.net.write') }}
             </th>
             @if (session()) {
               <th
+                scope="col"
                 class="border-b-3 border-line-faint bg-panel py-[9px] pl-1 text-left font-normal text-jade-ink">
                 {{ t('editor.net.value') }}
               </th>
               <th
+                scope="col"
                 class="hidden border-b-3 border-line-faint bg-panel py-[9px] text-left font-normal text-jade-ink @min-[720px]/centre:table-cell">
                 {{ t('editor.net.owner') }}
               </th>
             }
-            <th class="border-b-3 border-line-faint py-[9px] pr-[18px] text-left font-normal">
+            <th
+              scope="col"
+              class="border-b-3 border-line-faint py-[9px] pr-[18px] text-left font-normal">
               <span class="sr-only">{{ t('editor.net.actions') }}</span>
             </th>
           </tr>

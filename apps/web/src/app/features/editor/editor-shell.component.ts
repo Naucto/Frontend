@@ -13,7 +13,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
-import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
+import { translateSignal, TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { computeSizeReport, KEYS } from '@naucto/engine';
 import {
   ButtonDirective,
@@ -28,11 +28,13 @@ import {
   RailComponent,
   type RailItem,
   ToastService,
+  ToggleComponent,
 } from '@naucto/ui';
 import { filter } from 'rxjs';
 
 import { ActivityService } from '../../core/analytics/activity.service';
 import { PresenceStore } from '../../core/presence/presence.store';
+import { injectPageTitle } from '../../core/seo/page-title';
 import { FeedbackStore } from '../../shared/feedback/feedback.store';
 import { ReportProblemButtonComponent } from '../../shared/feedback/report-problem-button.component';
 import { RuntimeHostService } from '../../shared/game-screen/runtime-host.service';
@@ -46,7 +48,6 @@ import { ThemeSwitchComponent } from '../shell/theme-switch.component';
 import { ArtStore } from './art/art.store';
 import { ConsoleColumnComponent } from './console/console-column.component';
 import { DiffStore } from './diff/diff.store';
-import { DiffBarComponent } from './diff/diff-bar.component';
 import { DiffReviewComponent } from './diff/diff-review.component';
 import { DocPaneComponent } from './docs/doc-pane.component';
 import { DocRequestService } from './docs/doc-request.service';
@@ -108,7 +109,6 @@ const RAIL: Omit<RailItem<EditorTab>, 'label'>[] = [
     NotificationsBellComponent,
     ConsoleColumnComponent,
     OpenOnDesktopComponent,
-    DiffBarComponent,
     DiffReviewComponent,
     DocPaneComponent,
     VersionsPopoverComponent,
@@ -117,6 +117,7 @@ const RAIL: Omit<RailItem<EditorTab>, 'label'>[] = [
     ReportProblemButtonComponent,
     SuspensionBandComponent,
     ThemeSwitchComponent,
+    ToggleComponent,
   ],
   providers: [
     EditorModeService,
@@ -187,6 +188,15 @@ export default class EditorShellComponent implements OnInit {
     this.session.game,
     this.session.doc.getText(KEYS.shortDescription),
   );
+  // Trimmed after the fallback, as the publish check reads it: a name of spaces is no name.
+  protected readonly gameName = computed(() =>
+    (this.draftName() || (this.session.project()?.name ?? '')).trim(),
+  );
+  /**
+   * The active tab's label. A signal, because a deep link can open the game before the catalogue
+   * has loaded, and a translation asked for then is its key.
+   */
+  private readonly tabName = translateSignal(computed(() => `editor.rail.${this.ui.activeTab()}`));
   /** Moves, debounced, with any change to the document, which no signal reports by itself. */
   private readonly docTick = signal(0);
   /**
@@ -254,6 +264,9 @@ export default class EditorShellComponent implements OnInit {
   }
 
   constructor() {
+    // The game's name is text a collaborator wrote: joined here, never given to the catalogue as a
+    // parameter, so nothing in it is read as a placeholder.
+    injectPageTitle(() => (this.gameName() ? `${this.gameName()}, ${this.tabName()}` : null));
     const openedAt = Date.now();
     inject(DestroyRef).onDestroy(() => {
       // Looking at a game is not a session of making one, so it earns no rating prompt.
@@ -362,9 +375,8 @@ export default class EditorShellComponent implements OnInit {
     if (computeSizeReport(game).total > PUBLISH_CEILING) {
       return 'editor.publishBlockedSize';
     }
-    const named = this.draftName() || (this.session.project()?.name ?? '');
     const summary = this.draftSummary() || (this.session.project()?.shortDesc ?? '');
-    return named.trim() && summary.trim() ? null : 'editor.publishBlockedFields';
+    return this.gameName() && summary.trim() ? null : 'editor.publishBlockedFields';
   });
 
   /** Whether the session opened at all: the header offers SHARE and PUBLISH only then. */

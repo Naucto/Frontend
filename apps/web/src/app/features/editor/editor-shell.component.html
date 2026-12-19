@@ -11,15 +11,24 @@
       [attr.aria-label]="t('nav.myGames')">
       <nc-logo />
     </a>
+    @if (gameName()) {
+      <h1 class="sr-only">{{ gameName() }}</h1>
+    }
     @if (live()) {
-      @if (!diff.on()) {
-        <nc-versions-popover />
-      }
-      <nc-diff-bar />
+      <nc-versions-popover />
+      <nc-toggle
+        variant="bare"
+        [checked]="diff.on()"
+        (checkedChange)="diff.setOn($event)"
+        [label]="t('editor.diff.toggle')">
+        <span class="ml-1 text-small tracking-[0.08em] uppercase">
+          {{ t('editor.diff.toggle') }}
+        </span>
+      </nc-toggle>
     }
     <span class="flex-1"></span>
     @if (live()) {
-      <div class="flex items-center" [attr.aria-label]="t('editor.inSession')">
+      <div role="group" class="flex items-center" [attr.aria-label]="t('editor.inSession')">
         <!-- Other people only: you are already the account button at the far right. -->
         @for (collaborator of others(); track collaborator.clientId) {
           <nc-user-avatar
@@ -31,9 +40,7 @@
         }
       </div>
       <!-- The narrow screen offers a link to a laptop instead: nothing here to share or publish from. -->
-      @if (diff.on()) {
-        <nc-diff-review />
-      } @else if (!ui.tooNarrow()) {
+      @if (!ui.tooNarrow()) {
         <button ncButton variant="secondary" size="bar" (click)="share()">
           {{ t('editor.share') }}
         </button>
@@ -56,6 +63,9 @@
 
   <!-- Always a row of its own, empty most of the time, so the workspace keeps the third row. -->
   <div>
+    @if (live() && diff.on()) {
+      <nc-diff-review />
+    }
     <nc-suspension-band />
     @if (session.preview(); as kind) {
       <nc-read-only-band [kind]="kind" [project]="session.project()" />
@@ -86,6 +96,7 @@
             <!-- The one place a session that may not be written closes its controls: every tab
                  is routed under it. -->
             <section class="min-h-0 overflow-auto" [ncDisabledScope]="!mode.canWrite()">
+              <h2 class="sr-only">{{ t('editor.rail.' + ui.activeTab()) }}</h2>
               <router-outlet />
             </section>
             <nc-panel-region
@@ -122,7 +133,12 @@
         }
         @case ('error') {
           <div class="flex items-center justify-center p-6">
-            <nc-error-state [title]="t('editor.cannotOpen')" [hint]="session.error() ?? undefined">
+            <!-- Under the game's h1 when the document named it before failing, the page's own h1
+                 otherwise. -->
+            <nc-error-state
+              [level]="gameName() ? 2 : 1"
+              [title]="t('editor.cannotOpen')"
+              [hint]="session.error() ?? undefined">
               <a ncButton variant="secondary" routerLink="/games">{{ t('nav.myGames') }}</a>
             </nc-error-state>
           </div>

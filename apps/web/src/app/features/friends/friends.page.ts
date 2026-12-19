@@ -11,6 +11,7 @@ import {
 } from '@naucto/api-client';
 import { type PresenceDto } from '@naucto/api-client';
 import {
+  ArrowLinkDirective,
   ButtonDirective,
   ChipComponent,
   DialogService,
@@ -48,6 +49,7 @@ const ACCENT: Record<string, { rule: string; name: string }> = {
 @Component({
   selector: 'nc-friends-page',
   imports: [
+    ArrowLinkDirective,
     ChipComponent,
     DatePipe,
     RouterLink,
@@ -103,6 +105,9 @@ export default class FriendsPage {
   protected readonly offline = computed(() => this.friends().filter((friend) => !friend.presence));
   protected readonly requests = computed(() => this.requestsQuery.data() ?? []);
   protected readonly recent = computed<RecentPlayerDto[]>(() => this.recentQuery.data() ?? []);
+  protected readonly empty = computed(
+    () => !this.friends().length && !this.requests().length && !this.recent().length,
+  );
   protected readonly tabs = computed(() => [
     {
       value: 'online' as const,

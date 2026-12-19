@@ -78,7 +78,7 @@ export class TooltipPanelComponent {
   host: {
     '(mouseenter)': 'show()',
     '(mouseleave)': 'leave()',
-    '(focus)': 'show()',
+    '(focus)': 'onFocus()',
     '(blur)': 'leave()',
     '(keydown.escape)': 'hide()',
     '(pointerdown)': 'press()',
@@ -103,6 +103,16 @@ export class TooltipDirective {
     inject(DestroyRef).onDestroy(() => {
       this.hide();
     });
+  }
+
+  /**
+   * Focus that a keyboard brought shows the tooltip. Focus a script moves, as a popover does into
+   * its panel and back to its trigger after a click, is not someone asking what the control is.
+   */
+  protected onFocus(): void {
+    if (this.host.nativeElement.matches(':focus-visible')) {
+      this.show();
+    }
   }
 
   protected show(): void {

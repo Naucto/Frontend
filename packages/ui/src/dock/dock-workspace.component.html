@@ -1,9 +1,13 @@
 <ng-template #nodeTpl let-node>
   @if (asLeaf(node); as leaf) {
     <section
-      class="isolate flex h-full min-h-0 min-w-0 flex-col flat-sm bevel-fill-panel"
+      class="isolate flex h-full min-h-0 min-w-0 flex-col"
       [class]="
-        several() && active() === leaf.active ? 'bevel-edge-active-ink' : 'bevel-edge-line-strong'
+        !several()
+          ? 'bg-panel'
+          : active() === leaf.active
+            ? 'flat-sm bevel-fill-panel bevel-edge-active-ink'
+            : 'flat-sm bevel-fill-panel bevel-edge-line-strong'
       "
       [attr.data-dock-leaf]="leaf.id"
       [attr.aria-label]="windowOf(leaf.active)?.title"
@@ -26,32 +30,38 @@
           [class]="tabLook.list"
           role="tablist">
           @for (id of leaf.tabs; track id) {
+            <!-- The frame of the tab is drawn around the tab and its pop-out button, which is a
+                 control of its own and so cannot sit inside the element that is the tab. -->
             <div
-              role="tab"
+              role="presentation"
               class="group touch-none select-none"
               [class]="id === leaf.active ? tabLook.on : tabLook.off"
-              [attr.tabindex]="id === leaf.active ? 0 : -1"
-              [attr.aria-selected]="id === leaf.active"
-              [attr.data-dock-tab]="id"
               [class.opacity-40]="tabDrag()?.window === id"
-              (pointerdown)="$event.stopPropagation(); onTabDown($event, id)"
-              (keydown)="onTabKey($event, leaf)"
-              (keydown.enter)="select(id)"
-              (keydown.space)="$event.preventDefault(); select(id)">
+              (pointerdown)="$event.stopPropagation(); onTabDown($event, id)">
               @if (windowOf(id); as win) {
-                <nc-icon [name]="win.icon" />
-                <span>{{ win.title }}</span>
-                <nc-presence-dots [peers]="win.peers ?? []" />
-                @if (win.count) {
-                  <nc-count-badge [count]="win.count" />
-                }
-                @if (isMarked(id)) {
-                  <span class="size-[6px] bg-hot" aria-hidden="true"></span>
-                }
+                <div
+                  role="tab"
+                  class="flex items-center gap-1 self-stretch outline-offset-[-3px]"
+                  [attr.tabindex]="id === leaf.active ? 0 : -1"
+                  [attr.aria-selected]="id === leaf.active"
+                  [attr.data-dock-tab]="id"
+                  (keydown)="onTabKey($event, leaf)"
+                  (keydown.enter)="select(id)"
+                  (keydown.space)="$event.preventDefault(); select(id)">
+                  <nc-icon [name]="win.icon" />
+                  <span>{{ win.title }}</span>
+                  <nc-presence-dots [peers]="win.peers ?? []" />
+                  @if (win.count) {
+                    <nc-count-badge [count]="win.count" />
+                  }
+                  @if (isMarked(id)) {
+                    <span class="size-[6px] bg-hot" aria-hidden="true"></span>
+                  }
+                </div>
                 @if (!fallback()) {
                   <button
                     type="button"
-                    class="hidden shrink-0 text-ink-4 group-hover:inline-flex group-focus-within:inline-flex group-aria-selected:inline-flex hover:text-active-ink"
+                    class="hidden shrink-0 text-ink-4 group-hover:inline-flex group-focus-within:inline-flex group-has-[[aria-selected=true]]:inline-flex hover:text-active-ink"
                     [attr.aria-label]="labels().popOut(win.title)"
                     (pointerdown)="$event.stopPropagation()"
                     (click)="popOutWindow(id)">
@@ -179,6 +189,7 @@
           size="sm"
           iconOnly
           [attr.aria-label]="labels().dock(win.title)"
+          [attr.data-dock-float]="entry.id"
           (click)="dockWindow(entry.id)">
           <nc-mark name="dock" />
         </button>
@@ -206,12 +217,12 @@
           [style.height.px]="current.marker.height"></div>
       } @else {
         <div
-          class="absolute flex items-center justify-center flat-sm bevel-edge-gold bevel-fill-gold-wash opacity-90"
+          class="absolute flex items-center justify-center flat-sm bevel-edge-active-ink bevel-fill-wash-active opacity-90"
           [style.left.px]="current.preview.x"
           [style.top.px]="current.preview.y"
           [style.width.px]="current.preview.width"
           [style.height.px]="current.preview.height">
-          <span class="bg-gold px-1.5 py-0.5 text-meta tracking-tag text-on-accent uppercase">
+          <span class="bg-active-ink px-1.5 py-0.5 text-meta tracking-tag text-on-active uppercase">
             {{ current.label }}
           </span>
         </div>
@@ -224,7 +235,7 @@
             class="absolute flat-sm p-[6px]"
             [class]="
               isHot(side, true)
-                ? 'bevel-edge-gold bevel-fill-gold'
+                ? 'bevel-edge-active-ink bevel-fill-active-ink'
                 : drag.edgesOff.includes(side)
                   ? 'bevel-edge-line bevel-fill-inset opacity-30'
                   : 'bevel-edge-line-strong bevel-fill-raised'
@@ -244,7 +255,7 @@
               class="absolute flat-sm p-[6px]"
               [class]="
                 isHot(zone, false)
-                  ? 'bevel-edge-gold bevel-fill-gold'
+                  ? 'bevel-edge-active-ink bevel-fill-active-ink'
                   : compass.off.includes(zone)
                     ? 'bevel-edge-line bevel-fill-inset opacity-30'
                     : 'bevel-edge-line-strong bevel-fill-raised'

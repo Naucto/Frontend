@@ -29,10 +29,12 @@ const couch = (): ReturnType<typeof collection> =>
     gameIds: ids(11, 12, 13, 14),
   });
 
-/** The four of the tray's disks, by the name on each, in the order they stand. */
+/** The four of the tray's disks, by the name written under each, in the order they stand. */
 const tray = (page: Page): Locator => page.getByTestId('tray').getByRole('link');
 const names = (disks: Locator): Promise<(string | null)[]> =>
-  disks.evaluateAll((links) => links.map((link) => link.getAttribute('aria-label')));
+  disks
+    .locator('nc-disk-name')
+    .evaluateAll((labels) => labels.map((label) => label.textContent?.trim() ?? null));
 
 async function asAlexis(page: Page, api: CollectionsApi): Promise<void> {
   await mockSignedIn(page, ALEXIS);
@@ -53,9 +55,10 @@ test.describe('a collection page', () => {
     await page.goto('/collections/couch');
 
     await expect(page.getByRole('heading', { level: 1, name: 'Couch co-op' })).toBeVisible();
+    await expect(page).toHaveTitle('Couch co-op — Naucto');
     await expect(page.getByText('Two pads, one sofa.')).toBeVisible();
     await expect(page.locator('nc-visibility-chip')).toHaveText('Public');
-    await expect(page.getByRole('link', { name: 'by alexis' })).toHaveAttribute(
+    await expect(page.getByRole('link', { name: /by alexis$/ })).toHaveAttribute(
       'href',
       '/u/alexis',
     );
@@ -108,17 +111,31 @@ test.describe('a collection page', () => {
       ],
     });
     await page.goto('/collections/secret');
-    await expect(page.getByRole('heading', { name: 'Nothing here' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Nothing here' })).toBeVisible();
     await expect(page.getByText('To try later')).toHaveCount(0);
 
     await page.goto('/collections/no-such-one');
-    await expect(page.getByRole('heading', { name: 'Nothing here' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Nothing here' })).toBeVisible();
 
     await asAlexis(page, api);
     await page.goto('/collections/secret');
     await expect(page.getByRole('heading', { level: 1, name: 'To try later' })).toBeVisible();
     await expect(page.locator('nc-visibility-chip')).toHaveText('Private');
     await expect(page.getByTestId('copy-link')).toHaveCount(0);
+  });
+
+  test('is titled by its failure when it cannot be loaded', async ({ page }) => {
+    await page.route('**/auth/refresh', answer(401, {}));
+    await page.route('**/collections/couch', (route) =>
+      route.request().resourceType() === 'document' ? route.fallback() : answer(500, {})(route),
+    );
+    await page.goto('/collections/couch');
+
+    // The client tries a server error twice more before it gives up.
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+      'Could not load this collection',
+      { timeout: 15_000 },
+    );
   });
 
   test('offers a reader no Report while the moderation feature is off', async ({ page }) => {
@@ -229,6 +246,19 @@ test.describe('a collection page', () => {
       'Hightide',
       'Night Courier',
     ]);
+  });
+
+  test('names a game whose name reads like a placeholder as it is written', async ({ page }) => {
+    // Substituted again, `{{name}}x` would grow forever and freeze the tab of whoever organizes.
+    const api = await mockCollections(page, [...GAMES, hubGame(15, '{{name}}x', by(ADA))], {
+      collections: [collection('couch', 'Couch co-op', { gameIds: ids(11, 15) })],
+    });
+    await asAlexis(page, api);
+    await page.goto('/collections/couch');
+    await page.getByRole('switch', { name: 'Organize' }).click();
+
+    await expect(page.getByRole('button', { name: 'Move {{name}}x earlier' })).toBeVisible();
+    await expect(page.getByRole('checkbox', { name: 'Select {{name}}x' })).toBeVisible();
   });
 
   test('shows its owner the games that left the hub, to take out', async ({ page }) => {
@@ -498,14 +528,15 @@ test.describe('my games', () => {
     ]);
     await page.goto('/games');
 
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('My games');
     const drafts = page.getByTestId('shelf-drafts');
     await expect(drafts.getByRole('heading', { name: 'Drafts' })).toBeVisible();
-    await expect(drafts.locator('h3 + nc-chip')).toHaveText('9');
+    await expect(drafts.locator('h2 + nc-chip')).toHaveText('9');
     await expect(drafts.getByRole('link', { name: 'New game' })).toHaveAttribute(
       'href',
       '/games/new',
     );
-    await expect(drafts.getByRole('link', { name: 'Draft 1', exact: true })).toHaveAttribute(
+    await expect(drafts.getByRole('link', { name: /^Draft 1,/ })).toHaveAttribute(
       'href',
       `/edit/${uuidOf(100)}`,
     );
@@ -516,7 +547,7 @@ test.describe('my games', () => {
     expect(secondRow?.y).toBeGreaterThan((firstRow?.y ?? 0) + (firstRow?.height ?? 0) - 1);
 
     const published = page.getByTestId('shelf-published');
-    await expect(published.locator('h3 + nc-chip')).toHaveText('2');
+    await expect(published.locator('h2 + nc-chip')).toHaveText('2');
     await expect(published.getByRole('link', { name: 'See all' })).toHaveCount(0);
     await expect(published.getByRole('link', { name: 'Pong Royale' })).toHaveAttribute(
       'href',
@@ -524,7 +555,7 @@ test.describe('my games', () => {
     );
 
     const boxes = page.getByTestId('shelf-collections');
-    await expect(boxes.locator('h3 + nc-chip')).toHaveText('2');
+    await expect(boxes.locator('h2 + nc-chip')).toHaveText('2');
     await expect(
       boxes.locator('[role="listitem"]').first().getByTestId('new-collection'),
     ).toBeVisible();
@@ -537,7 +568,7 @@ test.describe('my games', () => {
     await drafts.getByRole('link', { name: 'See all' }).click();
     await expect(page).toHaveURL(/\/games\?all=drafts$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Drafts' })).toBeVisible();
-    await expect(page.getByRole('link', { name: /^Draft \d$/ })).toHaveCount(9);
+    await expect(page.getByRole('link', { name: /^Draft \d,/ })).toHaveCount(9);
     await page.getByRole('link', { name: 'My games' }).last().click();
     await expect(page.getByTestId('shelf-published')).toBeVisible();
   });
@@ -553,15 +584,28 @@ test.describe('my games', () => {
     await expect(
       page.getByTestId('shelf-drafts').getByRole('link', { name: 'New game' }),
     ).toBeVisible();
-    await expect(page.getByTestId('shelf-drafts').locator('h3 + nc-chip')).toHaveText('0');
+    await expect(page.getByTestId('shelf-drafts').locator('h2 + nc-chip')).toHaveText('0');
     await expect(page.getByTestId('shelf-published')).toHaveCount(0);
     await expect(page.getByTestId('shelf-collections').getByTestId('new-collection')).toBeVisible();
-    await expect(page.getByTestId('shelf-collections').locator('h3 + nc-chip')).toHaveText('0');
+    await expect(page.getByTestId('shelf-collections').locator('h2 + nc-chip')).toHaveText('0');
 
     await mockProjects(page, [project(201, 'Pong Royale', true)]);
     await page.reload();
     await expect(page.getByTestId('shelf-published')).toBeVisible();
     await expect(page.getByTestId('shelf-drafts')).toHaveCount(0);
+  });
+
+  test('says under the page heading when the games cannot be loaded', async ({ page }) => {
+    const api = await mockCollections(page, GAMES);
+    await asAlexis(page, api);
+    await page.route(/\/projects\?/, answer(500, {}));
+    await page.goto('/games');
+
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('My games');
+    // The client tries a server error twice more before it gives up.
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText('Could not load your games', {
+      timeout: 15_000,
+    });
   });
 
   test('does not scroll sideways on a phone', async ({ page }) => {

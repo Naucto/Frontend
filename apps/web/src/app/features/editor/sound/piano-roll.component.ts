@@ -7,11 +7,13 @@ import {
   ElementRef,
   inject,
   input,
+  linkedSignal,
   output,
   signal,
   untracked,
   viewChild,
 } from '@angular/core';
+import { TranslocoPipe } from '@jsverse/transloco';
 import {
   type Instrument,
   MAX_SHEET_STEPS,
@@ -108,7 +110,7 @@ export function grown(
 /** The pattern grid: pitches down, steps across; notes are painted with their instrument's colour. */
 @Component({
   selector: 'nc-piano-roll',
-  imports: [PianoKeysComponent, PresenceLayerComponent],
+  imports: [PianoKeysComponent, PresenceLayerComponent, TranslocoPipe],
   templateUrl: './piano-roll.component.html',
   host: { class: 'block overflow-auto', tabindex: '0' },
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -151,6 +153,13 @@ export class PianoRollComponent {
   private readonly canvas = viewChild<ElementRef<HTMLCanvasElement>>('canvas');
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly working = signal<Note[] | null>(null);
+  /**
+   * The notes as last written from here, until the pattern comes back with them. The pattern is an
+   * input, refreshed only when the parents are next checked: a press that lands before that (a
+   * second click in the same frame) would otherwise build on the notes from before the first, and
+   * its write would take the first note out.
+   */
+  private readonly written = linkedSignal(() => this.pattern().notes);
   private readonly fin = signal<number | null>(null);
   private finFrom: { steps: number; x: number } | null = null;
   protected readonly overEnd = signal(false);
@@ -270,6 +279,7 @@ export class PianoRollComponent {
       this.instrumentId();
       this.zoom();
       this.working();
+      this.written();
       this.fin();
       this.hoverCell();
       this.scrollY();
@@ -306,7 +316,7 @@ export class PianoRollComponent {
   // ---- pointer --------------------------------------------------------------
 
   private notes(): Note[] {
-    return this.working() ?? this.pattern().notes;
+    return this.working() ?? this.written();
   }
 
   private canvasRect(): DOMRect {
@@ -421,6 +431,7 @@ export class PianoRollComponent {
     if (event.button === 2) {
       if (index >= 0) {
         notes.splice(index, 1);
+        this.written.set(notes);
         this.notesChange.emit(notes);
       }
       return;
@@ -572,6 +583,7 @@ export class PianoRollComponent {
     const notes = this.working();
     this.working.set(null);
     if (notes) {
+      this.written.set(notes);
       this.notesChange.emit(notes);
     }
   }

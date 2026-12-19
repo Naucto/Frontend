@@ -1,19 +1,15 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { TranslocoDirective } from '@jsverse/transloco';
 import {
-  ButtonDirective,
   HelpDotComponent,
   IconComponent,
   LooksOnlyDirective,
-  MarkComponent,
-  PopoverDirective,
   PopoverPanelComponent,
   SegmentedComponent,
   type SegmentOption,
   SliderComponent,
-  ToggleButtonComponent,
+  SplitButtonComponent,
   ToggleComponent,
-  TooltipDirective,
 } from '@naucto/ui';
 
 import { METRONOME_DIVISIONS, type MetronomeDivision, SoundStore } from '../sound.store';
@@ -24,17 +20,13 @@ const DIVISION_LABEL: Record<MetronomeDivision, string> = { 1: '1/4', 2: '1/8', 
   selector: 'nc-metronome-button',
   imports: [
     TranslocoDirective,
-    ButtonDirective,
     HelpDotComponent,
     IconComponent,
-    MarkComponent,
-    PopoverDirective,
     PopoverPanelComponent,
     SegmentedComponent,
     SliderComponent,
-    ToggleButtonComponent,
+    SplitButtonComponent,
     ToggleComponent,
-    TooltipDirective,
   ],
   templateUrl: './metronome-button.component.html',
   hostDirectives: [LooksOnlyDirective],

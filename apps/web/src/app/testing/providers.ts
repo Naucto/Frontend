@@ -1,10 +1,16 @@
 import { type EnvironmentProviders, Injectable, type Provider } from '@angular/core';
 import { provideRouter, type Routes } from '@angular/router';
-import { provideTransloco, type Translation, type TranslocoLoader } from '@jsverse/transloco';
+import {
+  provideTransloco,
+  provideTranslocoTranspiler,
+  type Translation,
+  type TranslocoLoader,
+} from '@jsverse/transloco';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query-experimental';
 import { type Observable, of } from 'rxjs';
 
 import en from '../../../public/i18n/en.json';
+import { SinglePassTranspiler } from '../core/i18n/single-pass-transpiler';
 
 @Injectable()
 class InlineLoader implements TranslocoLoader {
@@ -26,6 +32,7 @@ export function testProviders(routes: Routes = []): (Provider | EnvironmentProvi
       },
       loader: InlineLoader,
     }),
+    provideTranslocoTranspiler(SinglePassTranspiler),
     provideTanStackQuery(new QueryClient({ defaultOptions: { queries: { retry: false } } })),
   ];
 }

@@ -53,6 +53,7 @@
     "needAccount": "This needs an account. Sign in here and carry on where you were.",
     "email": "Email",
     "password": "Password",
+    "required": "Required",
     "passwordHint": "At least {{length}} characters, mixing {{classes}} of letters, digits and symbols",
     "username": "Username",
     "signIn": "Sign in",
@@ -137,8 +138,23 @@
       "revokeFailed": "Not disconnected: try again",
       "loadFailed": "Could not load your assistants: try again later.",
       "none": "No assistant connected",
-      "howTo": "Connect one from the assistant itself: it shows a code to type here.",
-      "enterCode": "Enter a code"
+      "howTo": "Your assistant opens Naucto to ask for access. If it shows a code instead, type it here.",
+      "enterCode": "Enter a code",
+      "connect": {
+        "title": "Connect an assistant",
+        "hint": "Claude Code, Codex, OpenCode or any MCP client reaches your games through {{url}}. It opens Naucto in your browser to ask for access.",
+        "ask": "Ask your assistant",
+        "prompt": "Connect to the Naucto MCP server at {{url}}, then sign me in.",
+        "run": "Or add it yourself",
+        "runHint": "Run this in a terminal, then approve the assistant when Naucto opens",
+        "client": "Assistant",
+        "other": "Another assistant",
+        "otherHint": "The guide covers Cursor, VS Code and any other MCP client",
+        "guide": "Open the guide",
+        "copy": "Copy",
+        "copied": "Copied",
+        "copyFailed": "Could not copy"
+      }
     },
     "title": "Settings",
     "account": "Account",
@@ -150,6 +166,7 @@
     "saved": "Saved",
     "saveFailed": "Could not save that. Nothing changed.",
     "groups": {
+      "signIn": "Sign-in",
       "identity": "Identity",
       "identityHint": "How other people see you",
       "sessions": "Sessions",
@@ -185,6 +202,23 @@
       "FRIENDS": "Friends",
       "CODE_ONLY": "Code only"
     },
+    "password": "Password",
+    "passwordHint": "What you sign in with, beside your email.",
+    "passwordNoneHint": "None yet: you sign in through an outside account.",
+    "changePassword": "Change",
+    "setPassword": "Set a password",
+    "changePasswordTitle": "Change your password",
+    "changePasswordLead": "Every other device signed in to your account is signed out once it changes.",
+    "setPasswordTitle": "Set a password",
+    "setPasswordLead": "You sign in through an outside account. A password lets you sign in with your email too.",
+    "currentPassword": "Current password",
+    "newPassword": "New password",
+    "changePasswordConfirm": "Change password",
+    "setPasswordConfirm": "Set password",
+    "passwordWrong": "That is not your current password.",
+    "passwordFailed": "Could not change the password. Try again in a moment.",
+    "passwordChanged": "Password changed",
+    "passwordSet": "Password set",
     "deleteAccount": "Delete account",
     "deleteHint": "Your published games stay up unless you remove them first",
     "delete": "Delete",
@@ -302,8 +336,10 @@
     "friendsEmpty": "No friends online. Add some and they show up here.",
     "pile": {
       "label": "Featured games",
-      "play": "Play {{name}}",
-      "show": "Show {{name}}",
+      "pause": "Pause the carousel",
+      "play": "play",
+      "resume": "Play the carousel",
+      "show": "show",
       "status": "{{index}} of {{count}}: {{name}}, by {{author}}, {{plays}} plays. {{description}}",
       "yours": "Your game"
     },
@@ -397,6 +433,18 @@
     "drafts": "Drafts",
     "draft": "Draft",
     "hidden": "Hidden",
+    "disk": {
+      "by": "by",
+      "likes": {
+        "one": "1 like",
+        "other": "{{n}} likes"
+      },
+      "comments": {
+        "one": "1 comment",
+        "other": "{{n}} comments"
+      },
+      "hidden": "hidden"
+    },
     "published": "Published",
     "editorSoon": "The editor lands in the next stack layer.",
     "backToGames": "Back to my games",
@@ -530,6 +578,8 @@
   "game": {
     "haltedTitle": "The game stopped on an error",
     "haltedRestart": "Restart",
+    "webglUnavailableTitle": "This browser cannot run games",
+    "webglUnavailable": "Naucto draws games with WebGL2, which this browser has turned off. Turn on hardware acceleration in its settings, or open the game in another browser.",
     "published": "published",
     "views": "views",
     "players": "players",
@@ -562,6 +612,7 @@
     "showLess": "Show less",
     "screen": {
       "canvas": "Game screen. Click to focus, then use the keyboard or a gamepad.",
+      "keyboard": "Shift+Tab leaves the game screen at any time. Tab leaves it too while the game is not running; while it runs, the game keeps Tab.",
       "play": "Play",
       "pause": "Pause",
       "restart": "Restart",
@@ -597,11 +648,9 @@
   "editor": {
     "diff": {
       "toggle": "Diff",
-      "from": "Compare from",
-      "to": "Compare to",
-      "current": "Current project",
-      "currentHint": "Your working copy",
+      "compareWith": "Compare with",
       "ai": "AI changes",
+      "autosaveAt": "Autosave, {{when}}",
       "before": "Before",
       "after": "After",
       "item": {
@@ -610,7 +659,6 @@
         "flags": "Flags of {{n}}",
         "flagBits": "{{before}} → {{after}}"
       },
-      "aiHint": "Pending changes sent through the MCP",
       "aiNothing": "No AI changes",
       "reviewNotSent": "Nothing applied: the review could not be sent. Your choices are kept",
       "reviewStale": "Nothing applied: the assistant wrote meanwhile. Look at what changed",
@@ -642,7 +690,6 @@
       "loading": "Loading version",
       "loadFailed": "Version not loaded",
       "reviewed": "{{n}} of {{max}} reviewed",
-      "diffs": "{{n}} diffs",
       "previous": "Previous change",
       "next": "Next change",
       "rejectAll": "Reject all",
@@ -653,7 +700,6 @@
       "spritesComputed": "Sheets move, and sprite numbers follow them. Lines that compute one cannot follow, check them yourself ({{n}}): {{at}}.",
       "spritesGone": "Lines naming a sprite that is not kept ({{n}}): {{at}}.",
       "applied": "{{n}} changes applied",
-      "readOnly": "Read only",
       "accept": "Accept",
       "reject": "Reject",
       "accepted": "Accepted",
@@ -804,7 +850,7 @@
       "summaryHelp": "One line under the game on its hub card, and what search shows for it.\n\nSay what it is, not how it was made.",
       "summaryPlaceholder": "What is it, in one line?",
       "description": "Description",
-      "descriptionPlaceholder": "The long version. Markdown is fine.",
+      "descriptionPlaceholder": "The long version.",
       "tags": "Tags",
       "tagPlaceholder": "Type a tag and press enter",
       "inputs": {
@@ -888,7 +934,7 @@
       "forkedFrom": "Forked from",
       "anotherGame": "another game",
       "unversioned": "draft",
-      "versionLimit": "{{count}} versions out of {{max}} — delete one to save another",
+      "versionPushesOut": "May make room by letting go of \"{{name}}\", the oldest named version.",
       "versionSaved": "Saved version \"{{name}}\"",
       "versionSaveFailed": "Could not save that version. Nothing was lost — the game is still autosaving.",
       "versionDeleteFailed": "Could not delete that version.",
@@ -896,10 +942,10 @@
       "restoreFailed": "Could not restore that version.",
       "versions": "Versions",
       "saveVersion": "Save a version",
-      "saveVersionLead": "A named version is a snapshot you can come back to. Autosaves come and go; a name stays until you delete it.",
+      "saveVersionLead": "A named version is a snapshot you can come back to. Past the limit, the oldest autosaves go first, then the oldest named version.",
       "saveVersionConfirm": "Save",
       "versionName": "Name",
-      "versionCount": "{{count}} of {{max}} named versions",
+      "versionCount": "{{count}} of {{max}} versions",
       "versionOverwrites": "Overwrites the version \"{{name}}\" with the game as it is now.",
       "untitled": "Untitled game",
       "autosave": "Autosave",
@@ -931,6 +977,7 @@
         "reserved": "That name belongs to Lua itself."
       },
       "fileName": "Tab name",
+      "content": "Code of",
       "newFile": "New tab",
       "renameFile": "Rename tab",
       "create": "Create",
@@ -956,7 +1003,8 @@
       "regexp": "Regexp",
       "wholeWord": "Whole word",
       "closeSearch": "Close find",
-      "find": "Find"
+      "find": "Find",
+      "leaveHint": "Tab indents. To leave the code, press Escape, then Tab or Shift+Tab."
     },
     "publishBlockedSize": "Blocked — the game is over the size ceiling",
     "publishBlockedHidden": "Blocked: a moderator hid this game",
@@ -1124,6 +1172,7 @@
       "loop": "Loop",
       "bpm": "BPM",
       "snap": "Snap",
+      "snapAt": "{{snap}}, snap",
       "zoom": "Zoom",
       "liveOut": "live out",
       "pianoRoll": "Piano roll",
@@ -1147,8 +1196,15 @@
         "fx": "Effects"
       },
       "envelope": "Envelope",
+      "envStage": {
+        "attack": "Attack",
+        "decay": "Decay",
+        "sustain": "Sustain",
+        "release": "Release"
+      },
       "envHelp": "How loud the note is over its life.\n\n`Attack` is the rise, `decay` the fall to the `sustain` level, `release` the fade once the note ends.",
       "modFilter": "Modulation & filter",
+      "filterType": "FILT, filter type",
       "modHelp": "Vibrato wobbles the pitch.\n\nArp walks a chord with one voice: write several notes on one step.\n\nThe filter shapes the tone, keeping the lows, the highs or a band between.",
       "mix": "Mix",
       "mixHelp": "Per-instrument level and stereo position.\n\nEvery note this instrument plays goes through them.",
@@ -1164,7 +1220,7 @@
       "sampleHint": "Any audio file. Mixed to mono and resampled to 8-bit / 8 kHz — {{seconds}} s fits the budget.",
       "zoomIn": "Zoom in",
       "zoomOut": "Zoom out",
-      "zoomReset": "Back to one step per cell",
+      "zoomResetAt": "{{percent}}, back to one step per cell",
       "shortenTitle": "Shorten this pattern?",
       "shortenMessage": "{{n}} note(s) past the new end will go. Undo brings them back.",
       "shorten": "Shorten",
@@ -1220,7 +1276,7 @@
       "voicesShort": "{{n}} of {{need}} voices",
       "voicesHelp": "As many voices as its patterns play notes at once.",
       "voicesShortHelp": "Its patterns play {{need}} notes at once on {{n}} voice(s): a note is cut.",
-      "sfxVoices": "Voices kept for the SFX",
+      "sfxVoices": "SFX voices, kept from the music",
       "renameTrack": "Rename {{name}}",
       "removeTrack": "Remove {{name}}",
       "mute": "Mute",
@@ -1228,13 +1284,14 @@
       "muteTrack": "Mute {{name}}",
       "soloTrack": "Solo {{name}}",
       "sfxVoicesHelp": "Voices kept for sound.play_sfx() while this music plays. With none, a sound effect takes the oldest note of the music.",
-      "snapBars": "Snap to a fraction of a bar",
+      "snapBars": "{{division}}, snap to a fraction of a bar",
       "duplicateBlocks": "Duplicate the selection",
       "removeBlocks": "Remove the selection",
       "blockLabel": "{{name}}, bar {{bar}}",
       "ruler": "Bars: click to move the playhead",
       "loopStart": "Loop start",
       "loopEnd": "Loop end",
+      "barAt": "Bar {{bar}}",
       "placeHere": "Drop on the track",
       "window": {
         "timeline": "Timeline",
@@ -1276,6 +1333,7 @@
         "notesCleared": "{{n}} note(s) cleared from {{what}}."
       },
       "musics": "Musics",
+      "pickerName": "{{number}} {{name}}, {{list}}",
       "remove": "Remove",
       "metro": {
         "settings": "Metronome settings",

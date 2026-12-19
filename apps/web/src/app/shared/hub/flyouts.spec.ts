@@ -100,9 +100,33 @@ describe('ShelfDiskComponent', () => {
 
   it('is the link to the game, named for it, around its disk', () => {
     expect(link().getAttribute('href')).toBe(`/play/${uuidOf(7)}`);
-    expect(link().getAttribute('aria-label')).toBe('Game 7');
+    // Its name, then everything the disk shows: who made it and its counts.
+    expect(link().getAttribute('aria-label')).toBe('Game 7, by maker7, 70 likes, 7 comments');
     expect(link().querySelector('nc-floppy')).not.toBeNull();
     expect(link().hasAttribute('aria-expanded')).toBe(false);
+  });
+
+  it('reads a name that looks like a placeholder as it is written', () => {
+    // A name is text a person wrote: nothing in it is read as a placeholder.
+    fixture.componentRef.setInput('game', { ...gameOf(7), name: '{{name}}x' });
+    fixture.detectChanges();
+    expect(link().getAttribute('aria-label')).toBe('{{name}}x, by maker7, 70 likes, 7 comments');
+  });
+
+  it('says a count of one in the singular', () => {
+    fixture.componentRef.setInput('game', { ...gameOf(7), likes: 1, commentCount: 1 });
+    fixture.detectChanges();
+    expect(link().getAttribute('aria-label')).toBe('Game 7, by maker7, 1 like, 1 comment');
+  });
+
+  it('leaves out the comments it does not show, and says it is hidden', () => {
+    fixture.componentRef.setInput('game', {
+      ...gameOf(7),
+      commentCount: undefined,
+      hiddenAt: '2026-12-01T00:00:00.000Z',
+    });
+    fixture.detectChanges();
+    expect(link().getAttribute('aria-label')).toBe('Game 7, by maker7, 70 likes, hidden');
   });
 
   it('says which flyout it controls, and that it describes the link while it is open', () => {

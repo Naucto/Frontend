@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+
 import { uuidOf } from '../packages/api-client/testing';
 import { expect, test } from './fixtures';
 import { collection, mockCollections } from './mocks/collections';
@@ -7,6 +9,8 @@ import { JOINS_FROM_INIT, mockRoom } from './mocks/netplay';
 import { answer, mockSignedIn } from './mocks/session';
 
 test.use({ viewport: { width: 1440, height: 900 } });
+
+const CLIP = readFileSync(new URL('./mocks/clip.webm', import.meta.url));
 
 test.describe('the hub', () => {
   test('stacks the hero from the feed and says why each game is there', async ({ page }) => {
@@ -21,24 +25,88 @@ test.describe('the hub', () => {
     await hero.getByRole('tab', { name: 'Ferry Click' }).click();
     await expect(hero.getByText('Because you played Orbit Run')).toBeVisible();
 
-    await hero.getByRole('button', { name: 'Play Ferry Click' }).click();
+    await hero
+      .getByRole('button', { name: 'Ferry Click, by ada, 3 likes, 2 comments, play', exact: true })
+      .click();
     await expect(page).toHaveURL(new RegExp(`/play/${uuidOf(3)}$`));
+  });
+
+  /**
+   * Whatever moves on its own for more than five seconds can be stopped (RGAA 13.8): the pause
+   * button before the dots holds the turn where it is and the clips on their frame, and Play runs
+   * both again.
+   */
+  test('stops the turning pile and its clips on its pause button, and runs them again', async ({
+    page,
+  }) => {
+    await page.route('**/e2e/clip.webm', (route) =>
+      route.fulfill({ body: CLIP, contentType: 'video/webm' }),
+    );
+    await mockHub(page, {
+      feed: {
+        ...FEED,
+        hero: FEED.hero.map((entry) => ({
+          ...entry,
+          game: { ...entry.game, clipUrl: '/e2e/clip.webm' },
+        })),
+      },
+    });
+    await page.goto('/hub');
+    const hero = page.locator('nc-hero-pile');
+    const backdrop = hero.locator('nc-hero-backdrop video').first();
+    const fill = (): Promise<{ state: string; time: number }> =>
+      hero.locator('[role="tab"][aria-selected="true"] span').evaluate((element) => {
+        const [run] = element.getAnimations();
+        return { state: run?.playState ?? 'none', time: Number(run?.currentTime ?? 0) };
+      });
+    const playing = (): Promise<boolean> =>
+      backdrop.evaluate((video: HTMLVideoElement) => !video.paused);
+    await expect.poll(playing).toBe(true);
+    await expect.poll(async () => (await fill()).state).toBe('running');
+
+    const pause = hero.getByRole('button', { name: 'Pause the carousel' });
+    await expect(pause).not.toHaveAttribute('aria-pressed');
+    await pause.click();
+    // Away from the pile, which a pointer on it would hold anyway.
+    await page.mouse.move(5, 890);
+    const play = hero.getByRole('button', { name: 'Play the carousel' });
+    await expect(play).toBeVisible();
+    await expect.poll(async () => (await fill()).state).toBe('paused');
+    await expect.poll(playing).toBe(false);
+    await expect(hero.locator('nc-floppy video')).toHaveCount(0);
+    const held = await fill();
+    const selected = await hero
+      .locator('[role="tab"][aria-selected="true"]')
+      .getAttribute('aria-label');
+    await page.waitForTimeout(800);
+    expect((await fill()).time).toBe(held.time);
+    await expect(hero.locator('[role="tab"][aria-selected="true"]')).toHaveAttribute(
+      'aria-label',
+      selected ?? '',
+    );
+
+    await play.click();
+    await page.mouse.move(5, 890);
+    await expect(hero.getByRole('button', { name: 'Pause the carousel' })).toBeVisible();
+    await expect.poll(async () => (await fill()).state).toBe('running');
+    await expect.poll(playing).toBe(true);
   });
 
   test('shows a visitor the shelves of the day and none of the personal ones', async ({ page }) => {
     await mockHub(page);
     await page.goto('/hub');
 
-    await expect(page.getByRole('heading', { level: 3 })).toHaveText([
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Hub');
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText([
       'Popular this month',
       'Trending this week',
       'Collections',
     ]);
     const popular = page.locator('[data-shelf="popular"]');
-    await expect(popular.getByRole('link', { name: 'Popular 1', exact: true })).toHaveAttribute(
-      'href',
-      `/play/${uuidOf(100)}`,
-    );
+    // A disk is named by its title first, then everything it shows.
+    await expect(
+      popular.getByRole('link', { name: 'Popular 1, by ada, 100 likes, 2 comments', exact: true }),
+    ).toHaveAttribute('href', `/play/${uuidOf(100)}`);
     await expect(popular.getByRole('link', { name: 'See all 30' })).toHaveAttribute(
       'href',
       '/hub?shelf=popular',
@@ -60,7 +128,7 @@ test.describe('the hub', () => {
     });
     await page.goto('/hub');
 
-    await expect(page.getByRole('heading', { level: 3 })).toHaveText(['Popular this month']);
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Popular this month']);
     await expect(page.locator('nc-hero-pile')).toHaveCount(0);
   });
 
@@ -104,6 +172,7 @@ test.describe('the hub', () => {
     await page.goto('/hub');
     const failed = page.getByRole('alert').filter({ hasText: 'Could not load the hub' });
     await expect(failed).toBeVisible();
+    await expect(failed.getByRole('heading', { level: 2 })).toHaveText('Could not load the hub');
 
     await mockHub(page);
     await failed.getByRole('button', { name: 'Try again' }).click();
@@ -128,7 +197,7 @@ test.describe('the hub', () => {
     const room = await mockRoom(page, SESSION);
     await page.goto('/hub');
 
-    await expect(page.getByRole('heading', { level: 3 })).toHaveText([
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText([
       'Your games',
       'Open sessions',
       'Popular this month',
@@ -183,9 +252,7 @@ test.describe('the results view', () => {
     const arcade = page.getByRole('region', { name: 'Arcade' });
     await expect(arcade.locator('[role="listitem"]')).toHaveCount(12);
     await expect(arcade.locator('nc-chip').first()).toHaveText('12');
-    await expect(arcade.getByRole('link', { name: 'Popular 1', exact: true })).toContainText(
-      'Popular 1',
-    );
+    await expect(arcade.getByRole('link', { name: /^Popular 1,/ })).toContainText('Popular 1');
     await expect(
       page.getByRole('region', { name: 'Puzzle' }).locator('[role="listitem"]'),
     ).toHaveCount(12);

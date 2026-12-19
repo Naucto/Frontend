@@ -25,4 +25,68 @@
       }
     }
   </nc-settings-group>
+
+  @if (grants.isSuccess() && grants.data().length === 0 && mcpUrl(); as url) {
+    <nc-settings-group
+      [title]="t('settings.ai.connect.title')"
+      [hint]="t('settings.ai.connect.hint', { url })">
+      <nc-setting-row
+        icon="message"
+        [title]="t('settings.ai.connect.ask')"
+        [hint]="t('settings.ai.connect.prompt', { url })">
+        <button
+          ncButton
+          variant="secondary"
+          size="sm"
+          (click)="copy(t('settings.ai.connect.prompt', { url }), 'prompt')">
+          {{
+            copied() === 'prompt' ? t('settings.ai.connect.copied') : t('settings.ai.connect.copy')
+          }}
+        </button>
+      </nc-setting-row>
+      <nc-setting-row
+        icon="code"
+        [title]="t('settings.ai.connect.run')"
+        [hint]="t('settings.ai.connect.runHint')">
+        <nc-segmented
+          size="sm"
+          [options]="clients"
+          [(value)]="client"
+          [label]="t('settings.ai.connect.client')" />
+      </nc-setting-row>
+      <div class="grid gap-1 px-2.25 pb-1.5">
+        @for (command of commands(); track command; let i = $index) {
+          <div class="flex items-center gap-1">
+            <code
+              class="min-w-0 flex-1 flat-sm bevel-fill-inset px-1.5 py-0.75 font-mono text-meta wrap-anywhere text-ink-body">
+              {{ command }}
+            </code>
+            <button
+              type="button"
+              ncButton
+              variant="ghost"
+              size="sm"
+              iconOnly
+              [attr.aria-label]="t('settings.ai.connect.copy')"
+              [attr.title]="
+                copied() === 'command' + i
+                  ? t('settings.ai.connect.copied')
+                  : t('settings.ai.connect.copy')
+              "
+              (click)="copy(command, 'command' + i)">
+              <nc-mark [name]="copied() === 'command' + i ? 'check' : 'copy'" />
+            </button>
+          </div>
+        }
+      </div>
+      <nc-setting-row
+        icon="book-open"
+        [title]="t('settings.ai.connect.other')"
+        [hint]="t('settings.ai.connect.otherHint')">
+        <a ncButton variant="secondary" size="sm" routerLink="/learn/assistant">
+          {{ t('settings.ai.connect.guide') }}
+        </a>
+      </nc-setting-row>
+    </nc-settings-group>
+  }
 </div>

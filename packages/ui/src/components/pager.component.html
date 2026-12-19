@@ -9,6 +9,17 @@
     <nc-mark name="chevron-left" />
   </button>
 }
+@if (autoplay() > 0 && count() > 1) {
+  <button
+    ncButton
+    size="sm"
+    iconOnly
+    type="button"
+    [attr.aria-label]="stopped() ? playLabel() : pauseLabel()"
+    (click)="stopped.set(!stopped())">
+    <nc-mark [name]="stopped() ? 'play' : 'pause'" />
+  </button>
+}
 <span role="tablist" class="flex items-center gap-[6px]" [attr.aria-label]="label()">
   @for (page of pages(); track page) {
     <button

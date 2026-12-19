@@ -228,7 +228,7 @@ test.describe('a staff member who does not collaborate on the game', () => {
     await expect(page.getByRole('button', { name: 'Add instrument' }).first()).toBeDisabled();
     await expect(page.getByRole('textbox', { name: 'BPM' }).first()).toBeDisabled();
     // Which pattern is shown, and whether it plays, are not edits.
-    await expect(page.getByRole('button', { name: 'Patterns', exact: true })).toBeEnabled();
+    await expect(page.getByRole('button', { name: /, Patterns$/ })).toBeEnabled();
     await expect(page.getByRole('button', { name: 'Play', exact: true }).first()).toBeEnabled();
     await expect(page.getByRole('button', { name: 'Zoom in' }).first()).toBeEnabled();
 
@@ -252,7 +252,9 @@ test.describe('a staff member who does not collaborate on the game', () => {
     await expect(block).toHaveCount(1);
     await expect(page.getByRole('button', { name: 'New pattern', exact: true })).toBeDisabled();
     await expect(page.getByRole('button', { name: 'New track' })).toBeDisabled();
-    await expect(page.getByRole('textbox', { name: 'Voices kept for the SFX' })).toBeDisabled();
+    await expect(
+      page.getByRole('textbox', { name: 'SFX voices, kept from the music' }),
+    ).toBeDisabled();
     await expect(page.getByRole('button', { name: 'Mute Track 1' })).toBeEnabled();
 
     await page.getByRole('tab', { name: /Instruments/ }).click();

@@ -1,5 +1,6 @@
 @if (size() === 'md') {
-  <!-- The well sinks its content a pixel; the glyph is set back on the middle of the whole box. -->
+  <!-- The well sinks its content a pixel; the glyph and the text are set back on the middle of the
+       whole box. -->
   <nc-icon name="search" class="-mt-[3px]" />
 } @else {
   <nc-mark name="search" />
@@ -14,11 +15,11 @@
   [attr.aria-label]="placeholder()"
   [attr.role]="list() ? 'combobox' : null"
   [attr.aria-autocomplete]="list() ? 'list' : null"
-  [attr.aria-controls]="list()"
+  [attr.aria-controls]="expanded() ? list() : null"
   [attr.aria-expanded]="list() ? expanded() : null"
   (input)="onInput($event)"
   (keydown.enter)="submitted.emit(value())"
-  class="min-w-0 flex-1 text-ink outline-none placeholder:text-ink-4 disabled:cursor-not-allowed disabled:text-ink-4"
+  class="min-w-0 flex-1 pb-[2px] text-ink outline-none placeholder:text-ink-4 disabled:cursor-not-allowed disabled:text-ink-4"
   [class]="chrome().input" />
 <!-- The key never shrinks; a placeholder has no ellipsis, so a narrow box needs a placeholder
      written to fit beside it. -->

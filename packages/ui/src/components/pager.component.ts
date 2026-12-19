@@ -24,6 +24,11 @@ const SQUARE = 8 / 34;
  * Where you are among a few pages: a row of dots, the current one drawn wide, between two arrows
  * that wrap around. With `autoplay` the current dot fills over that many milliseconds and the
  * pager moves on when it is full; the pointer being on the pager holds the fill where it is.
+ * Whatever turns on its own can be stopped, so an autoplaying pager carries a pause button before
+ * its dots: pressed, it stops the run (`stopped`), and the owner stops whatever else plays with it.
+ * Its name says what it will do, Pause or Play, rather than a pressed state: a name that changes
+ * and a pressed state together would say the same thing twice, and a "Pause, pressed" button
+ * reads as one that is paused already.
  *
  * The dots are one tab stop: the current one takes the focus, and the arrow keys move it and the
  * page together, wrapping as the arrows do.
@@ -51,6 +56,11 @@ export class PagerComponent {
   readonly autoplay = input(0);
   /** Holds the run where it is, as a pointer on the dots does: whatever is paged is being read. */
   readonly paused = input(false, { transform: booleanAttribute });
+  /** The run was stopped by its pause button, and stays so until it is pressed again. */
+  readonly stopped = model(false);
+  /** What the pause button is called while the pages turn, and once they are stopped. */
+  readonly pauseLabel = input('Pause');
+  readonly playLabel = input('Play');
   readonly label = input('Pages');
   /** What a dot is called, before its number. */
   readonly pageLabel = input('Page');
@@ -116,7 +126,7 @@ export class PagerComponent {
     });
     effect(() => {
       const run = this.run();
-      if (this.held() || this.paused()) {
+      if (this.held() || this.paused() || this.stopped()) {
         run?.pause();
       } else {
         run?.play();

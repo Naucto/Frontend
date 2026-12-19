@@ -8,7 +8,7 @@
      and the links under it; the header never scrolls sideways. -->
 <header
   *transloco="let t"
-  class="relative z-30 flex min-h-[56px] flex-wrap items-center gap-x-[10px] border-b-3 border-line-strong bg-panel pr-[10px] pl-[6px] md:grid md:h-[56px] md:grid-cols-[auto_auto_minmax(0,1fr)_auto] md:gap-x-[18px] md:pr-[14px] md:pl-[20px]">
+  class="relative z-30 flex min-h-[56px] flex-wrap items-center gap-x-[10px] border-b-3 border-line-strong bg-panel pr-[10px] pl-[6px] md:grid md:h-[56px] md:grid-cols-[auto_auto_minmax(0,1fr)_auto] md:gap-x-[12px] lg:gap-x-[18px] md:pr-[14px] md:pl-[20px]">
   <a routerLink="/hub" class="order-2 flex shrink-0 items-center md:order-none" aria-label="Naucto">
     <nc-logo variant="wordmark" link [size]="18" />
   </a>
@@ -27,25 +27,27 @@
     <nc-icon [name]="menuOpen() ? 'close' : 'menu'" [size]="24" />
   </button>
 
+  <!-- The current page is the pressed entry, as the chosen segment of a strip is. Below md the
+       entries stack the full width of the open menu; up to lg they hug their words, or the search
+       would have no room left on a tablet. -->
   <nav
-    class="order-5 w-full pb-[14px] md:order-none md:flex md:w-auto md:items-center md:gap-[14px] md:p-0 lg:gap-[22px]"
+    class="order-5 w-full gap-[6px] pb-[14px] md:max-lg:gap-[3px] md:order-none md:flex md:w-auto md:items-center md:p-0"
     [class.grid]="menuOpen()"
     [class.hidden]="!menuOpen()"
     [attr.aria-label]="t('nav.main')">
-    <a routerLink="/hub" routerLinkActive ariaCurrentWhenActive="page" [class]="navLink">
-      {{ t('nav.hub') }}
-    </a>
-    @if (auth.isAuthenticated()) {
-      <a routerLink="/games" routerLinkActive ariaCurrentWhenActive="page" [class]="navLink">
-        {{ t('nav.myGames') }}
-      </a>
-      <a routerLink="/friends" routerLinkActive ariaCurrentWhenActive="page" [class]="navLink">
-        {{ t('nav.friends') }}
+    @for (entry of navEntries(); track entry.route) {
+      <a
+        ncButton
+        [routerLink]="entry.route"
+        routerLinkActive
+        #active="routerLinkActive"
+        ariaCurrentWhenActive="page"
+        class="max-md:w-full max-md:justify-start md:max-lg:px-[6px]"
+        [variant]="active.isActive ? 'primary' : 'ghost'"
+        [pressed]="active.isActive">
+        {{ t(entry.label) }}
       </a>
     }
-    <a routerLink="/learn" routerLinkActive ariaCurrentWhenActive="page" [class]="navLink">
-      {{ t('nav.learn') }}
-    </a>
   </nav>
 
   <nc-search-suggest

@@ -5,7 +5,13 @@
     size="strip"
     class="min-w-0 normal-case!"
     [ncPopover]="menu"
-    [attr.aria-label]="title()">
+    [attr.aria-label]="
+      t('editor.sound.pickerName', {
+        number: current().number,
+        name: current().name,
+        list: title(),
+      })
+    ">
     @if (current().swatch; as swatch) {
       <span class="size-1.5 shrink-0" [style.background]="swatch"></span>
     }

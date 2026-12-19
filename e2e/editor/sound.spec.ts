@@ -244,6 +244,7 @@ test('an instrument is born from a preset, under its name', async ({ page }) => 
     'aria-checked',
     'true',
   );
+  await expect(page.getByRole('radiogroup', { name: 'FILT, filter type' })).toBeVisible();
 
   await born();
   await expect(rows).toHaveCount(2);
@@ -255,7 +256,7 @@ test('the pattern menu creates a pattern and renames the chosen one in place', a
   await addInstrument(page);
   const roll = await boxOf(page.getByRole('img', { name: 'Piano roll' }));
   await page.mouse.click(roll.x + FIRST_NOTE_X, roll.y + roll.height / 2);
-  const menu = page.getByRole('button', { name: 'Patterns', exact: true });
+  const menu = page.getByRole('button', { name: /, Patterns$/ });
   await menu.click();
   await page.getByRole('button', { name: 'New pattern', exact: true }).click();
   await expect(menu).toContainText('01');
@@ -347,6 +348,8 @@ test('timeline blocks move, duplicate, paste and leave the lane', async ({ page 
   await page.mouse.click(roll.x + FIRST_NOTE_X, roll.y + roll.height / 2);
 
   await tab(page, 'Timeline').click();
+  // The snap switch is named by what it shows first.
+  await expect(page.getByRole('switch', { name: /^1\/1, snap/ })).toBeVisible();
   const row = page.getByRole('list', { name: 'Patterns' }).getByRole('listitem').first();
   await row.click({ position: { x: 40, y: 10 } });
   const lane = page.locator('[data-lane]');
@@ -440,7 +443,7 @@ test('a music splits into tracks, each given the voices its patterns ask for', a
   await expect(tracks.nth(1)).toContainText('2 voice(s)');
 
   // Keeping three voices for the sound effects leaves the second track one: it says so.
-  const sfx = page.getByRole('textbox', { name: 'Voices kept for the SFX' });
+  const sfx = page.getByRole('textbox', { name: 'SFX voices, kept from the music' });
   await sfx.fill('3');
   await sfx.press('Enter');
   await expect(tracks.nth(1)).toContainText('1 of 2 voices');

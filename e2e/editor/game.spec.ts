@@ -118,11 +118,21 @@ test.beforeEach(async ({ page }) => {
   await mockEditor(page);
 });
 
+test('a project that would not open is the title of the page', async ({ page }) => {
+  await page.route(projectRoute(), (route) => route.fulfill({ status: 500, json: {} }));
+  await page.goto(editorUrl('game'));
+
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('This project would not open');
+});
+
 test('GAME tab binds the project meta, in three tabs beside the Publishing sidebar', async ({
   page,
 }) => {
   await page.goto(editorUrl('game'));
   await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Platformer');
+  await expect(page).toHaveTitle('Platformer, Game — Naucto');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Platformer');
+  await expect(page.getByRole('heading', { level: 2, name: 'Game', exact: true })).toBeAttached();
   await expect(page.getByText('10 of 25')).toBeVisible();
   await expect(sidebar(page).getByText('Forked from')).toBeVisible();
   await expect(sidebar(page).getByRole('list', { name: 'In session' })).toContainText('alexis');
@@ -194,8 +204,25 @@ test('the sidebar shows the game the other tabs run, and the cover is grabbed fr
   const leaving = await frameOf(page);
   await page.locator('nc-rail').getByRole('button', { name: 'Code' }).click();
   await expect(page.locator('nc-console-column nc-game-screen canvas')).toBeVisible();
+  await expect(page).toHaveTitle('Platformer, Code — Naucto');
   await expect(page.locator('nc-game-screen')).toHaveCount(1);
   await expect.poll(() => frameOf(page)).toBeGreaterThan(leaving);
+});
+
+/** The preview of the GAME tab is the same screen: it says what the game is, and lets Tab out. */
+test('the GAME tab preview describes the game and lets the keyboard leave it', async ({ page }) => {
+  await page.goto(editorUrl('game'));
+  const canvas = sidebar(page).getByRole('application', { name: /Game screen/ });
+  await expect(canvas).toHaveAccessibleDescription(
+    /^Platformer\. A tiny run-and-jump built as a tutorial\. Shift\+Tab leaves/,
+  );
+
+  await sidebar(page).getByRole('button', { name: 'Play' }).first().click();
+  await expect(canvas).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(canvas).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(canvas).not.toBeFocused();
 });
 
 test('a clip is recorded from the running game, played back, and deleted', async ({ page }) => {
@@ -790,27 +817,37 @@ test('a collaborator who is not the host may publish and name a version', async 
 });
 
 /**
- * The cap is said before the save is refused, and the way through it is said with it: a name the
- * list already holds rewrites that version and does not count.
+ * Autosaves and named versions share one cap, and a save is never refused for it: the older
+ * autosaves make room first, and a named version that may go instead is said before the save,
+ * rewritten name or not, since saving a version saves the game first.
  */
-test('the cap on named versions is explained before the save is refused', async ({ page }) => {
+test('at the cap, a save says which named version it lets go', async ({ page }) => {
   await mockEditor(page, {
-    maxCheckpoints: 1,
-    checkpoints: [{ name: 'v1', date: '2026-09-11T09:00:00.000Z' }],
+    maxVersions: 3,
+    versions: [{ name: 'save-1', date: '2026-09-11T10:00:00.000Z' }],
+    checkpoints: [
+      { name: 'v2', date: '2026-09-11T09:00:00.000Z' },
+      { name: 'v1', date: '2026-09-11T08:00:00.000Z' },
+    ],
   });
 
   await page.goto(editorUrl('game'));
   await versionsChip(page).click();
   await page.locator('nc-popover-panel').getByRole('button', { name: 'Save a version' }).click();
   const dialog = page.getByRole('dialog', { name: 'Save a version' });
-  await expect(dialog.getByText('1 of 1 named versions')).toBeVisible();
-  await expect(dialog.getByText('1 versions out of 1')).toBeVisible();
+  await expect(dialog.getByText('3 of 3 versions')).toBeVisible();
   const save = dialog.getByRole('button', { name: 'Save', exact: true });
 
   const name = dialog.getByRole('textbox', { name: 'Name' });
+  await name.fill('v3');
+  await expect(dialog.getByText('May make room by letting go of "v1"')).toBeVisible();
+  await expect(save).toBeEnabled();
+  // Rewriting a name still saves the game first, which may open an autosave that needs room.
   await name.fill('v2');
-  await expect(save).toBeDisabled();
+  await expect(dialog.getByText('Overwrites the version "v2"')).toBeVisible();
+  await expect(dialog.getByText('May make room by letting go of "v1"')).toBeVisible();
+  // Rewriting the oldest lets nothing else go: the server drops it before writing it again.
   await name.fill('v1');
   await expect(dialog.getByText('Overwrites the version "v1"')).toBeVisible();
-  await expect(save).toBeEnabled();
+  await expect(dialog.getByText(/May make room/)).toHaveCount(0);
 });

@@ -19,6 +19,7 @@ import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { multiplayerControllerGet, type ProjectExResponseDto } from '@naucto/api-client';
 import type { Game } from '@naucto/engine';
 import {
+  ArrowLinkDirective,
   ButtonDirective,
   ChipComponent,
   ErrorStateComponent,
@@ -37,6 +38,7 @@ import { AuthStore } from '../../core/auth/auth.store';
 import { FeaturesService } from '../../core/config/features.service';
 import type { SessionInvite } from '../../core/net/net-bridge.service';
 import { PresenceStore } from '../../core/presence/presence.store';
+import { injectPageTitle } from '../../core/seo/page-title';
 import { GameDiskComponent } from '../../shared/game-card/game-disk.component';
 import { GameScreenComponent } from '../../shared/game-screen/game-screen.component';
 import { ContentFlagLauncher } from '../../shared/moderation/content-flag-launcher.service';
@@ -82,6 +84,7 @@ function topRelated(
 @Component({
   selector: 'nc-game-page',
   imports: [
+    ArrowLinkDirective,
     DatePipe,
     RouterLink,
     TranslocoDirective,
@@ -320,6 +323,7 @@ export default class GamePage {
   });
 
   constructor() {
+    injectPageTitle(() => this.release.data()?.name);
     effect((onCleanup) => {
       const id = this.id();
       if (!this.auth.isAuthenticated()) {

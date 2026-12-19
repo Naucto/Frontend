@@ -4,6 +4,7 @@
   }
   <input
     type="text"
+    [attr.id]="inputId()"
     [value]="draft()"
     [placeholder]="prompt()"
     [disabled]="closed() || tags().length >= max()"

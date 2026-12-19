@@ -1,24 +1,15 @@
 <ng-container *transloco="let t">
-  <nc-toggle-button
+  <nc-split-button
     size="strip"
     accent="jade"
     [label]="t('editor.sound.metronome')"
+    [menuLabel]="t('editor.sound.metro.settings')"
+    [menu]="settings"
     [checked]="store.metronome()"
     (checkedChange)="store.setMetronome($event)">
     <nc-icon name="metronome" />
     <span class="hidden @min-[900px]:inline">{{ t('editor.sound.metronome') }}</span>
-  </nc-toggle-button>
-  <button
-    ncButton
-    variant="ghost"
-    size="sm"
-    iconOnly
-    popoverAlign="end"
-    [ncPopover]="settings"
-    [attr.aria-label]="t('editor.sound.metro.settings')"
-    [ncTooltip]="t('editor.sound.metro.settings')">
-    <nc-mark name="chevron-down" />
-  </button>
+  </nc-split-button>
   <ng-template #settings>
     <nc-popover-panel>
       <div class="grid w-[340px] gap-1.5 p-1.5">

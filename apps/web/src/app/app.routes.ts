@@ -2,6 +2,7 @@ import { type Routes } from '@angular/router';
 
 import { authGuard, guestGuard } from './core/auth/auth.guard';
 import { gameAddressGuard } from './core/ids/game-address.guard';
+import { SITE_DESCRIPTION } from './core/seo/seo.service';
 
 /**
  * The literal `false` in a production build, where the builder substitutes it; undefined or an
@@ -9,6 +10,10 @@ import { gameAddressGuard } from './core/ids/game-address.guard';
  * first runs, which is after this file is evaluated.
  */
 declare const ngDevMode: unknown;
+
+/** The Learn pages say their own; this is what a page says until the docs have loaded. */
+const LEARN_DESCRIPTION =
+  'Learn to make games on Naucto: guided tutorials, the Lua API reference and a tour of the sprite, map, sound and code editors.';
 
 export const routes: Routes = [
   {
@@ -54,7 +59,8 @@ export const routes: Routes = [
       {
         path: 'hub',
         loadComponent: () => import('./features/hub/hub.page'),
-        title: 'Naucto',
+        title: 'Naucto — Make and play retro games in your browser',
+        data: { description: SITE_DESCRIPTION },
       },
       { path: 'hub/all/:row', redirectTo: ({ params }) => `/hub?shelf=${String(params.row)}` },
       {
@@ -62,6 +68,10 @@ export const routes: Routes = [
         canMatch: [gameAddressGuard],
         loadComponent: () => import('./features/game/game.page'),
         title: 'Play — Naucto',
+        data: {
+          description:
+            'A game made on Naucto, the fantasy console in your browser: play it, then open it to see how it is made.',
+        },
       },
       {
         path: 'games',
@@ -79,26 +89,36 @@ export const routes: Routes = [
         path: 'collections',
         loadComponent: () => import('./features/collections/collections.page'),
         title: 'Collections — Naucto',
+        data: {
+          description:
+            'Collections of games made on Naucto, the fantasy console in your browser, gathered by its players.',
+        },
       },
       {
         path: 'collections/:id',
         loadComponent: () => import('./features/collections/collection.page'),
         title: 'Collection — Naucto',
+        data: {
+          description: 'A collection of games made on Naucto, the fantasy console in your browser.',
+        },
       },
       {
         path: 'learn',
         loadComponent: () => import('./features/learn/learn.page'),
         title: 'Learn — Naucto',
+        data: { description: LEARN_DESCRIPTION },
       },
       {
         path: 'learn/:path',
         loadComponent: () => import('./features/learn/learn.page'),
         title: 'Learn — Naucto',
+        data: { description: LEARN_DESCRIPTION },
       },
       {
         path: 'learn/:a/:b',
         loadComponent: () => import('./features/learn/learn-nested.page'),
         title: 'Learn — Naucto',
+        data: { description: LEARN_DESCRIPTION },
       },
       {
         path: 'friends',
@@ -110,6 +130,10 @@ export const routes: Routes = [
         path: 'u/:username',
         loadComponent: () => import('./features/profile/profile.page'),
         title: 'Profile — Naucto',
+        data: {
+          description:
+            'A Naucto player: the games they made on the fantasy console in your browser.',
+        },
       },
       {
         path: 'sign-in',
@@ -131,6 +155,9 @@ export const routes: Routes = [
       {
         path: 'reset-password',
         loadComponent: () => import('./features/auth/reset-password.page'),
+        // Opened while signed in, a link someone else sent would set a password on the account
+        // whose token it carries and sign this browser into it.
+        canActivate: [guestGuard],
         title: 'Reset your password — Naucto',
       },
       {
@@ -160,6 +187,7 @@ export const routes: Routes = [
         path: 'privacy',
         loadComponent: () => import('./features/privacy/privacy.page'),
         title: 'Privacy | Naucto',
+        data: { description: 'How Naucto handles your data, and the choices you have over it.' },
       },
       {
         path: '**',

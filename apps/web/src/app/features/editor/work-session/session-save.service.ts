@@ -203,8 +203,12 @@ export class SessionSaveService {
       this.saveFailed.set(false);
       this.lastSavedAt.set(new Date());
       // Every save is a new autosave on the server, and the panel listing them would otherwise
-      // hold the list as it stood when the editor opened.
-      await invalidateProjectHistory(this.queries, session.id, 'versions');
+      // hold the list as it stood when the editor opened. Making room for it under the one cap may
+      // have let a named version go too.
+      await Promise.all([
+        invalidateProjectHistory(this.queries, session.id, 'versions'),
+        invalidateProjectHistory(this.queries, session.id, 'checkpoints'),
+      ]);
     } catch (error) {
       this.saveFailed.set(true);
       throw error;
@@ -266,7 +270,11 @@ export class SessionSaveService {
         body: { file: session.snapshot() },
       }),
     );
-    await invalidateProjectHistory(this.queries, session.id, 'checkpoints');
+    // Under the one cap, the new version may have let an autosave or an older named one go.
+    await Promise.all([
+      invalidateProjectHistory(this.queries, session.id, 'checkpoints'),
+      invalidateProjectHistory(this.queries, session.id, 'versions'),
+    ]);
   }
 
   async refreshProject(): Promise<void> {

@@ -6,6 +6,7 @@
   } @else if (shelves.isError()) {
     <nc-error-state
       tone="neutral"
+      [level]="2"
       [title]="t('hub.shelvesError')"
       [retryLabel]="t('game.retry')"
       (retry)="shelves.refetch()" />

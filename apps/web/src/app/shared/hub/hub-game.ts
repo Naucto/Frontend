@@ -1,3 +1,5 @@
+import { formatCompact } from '@naucto/ui';
+
 import type { DiskStyle } from '../game-card/disk-style';
 
 /** What the hub's pieces show of a game, under the names the API gives a game's fields. */
@@ -17,6 +19,39 @@ export interface HubGame {
   disk?: DiskStyle | null;
   /** Since when moderation withholds it. Only its owner's own shelves are handed such a game. */
   hiddenAt?: string | null;
+}
+
+/** The template's translate function, as `*transloco="let t"` hands it over. */
+type Translate = (key: string, params?: Record<string, unknown>) => string;
+
+/**
+ * What a screen reader calls a game's disk: its name first, then what the disk shows of it (who
+ * made it, its likes, its comments when it shows them, the Hidden chip). Transloco has no plural
+ * rule, so a count of one takes a key of its own.
+ *
+ * The name and the author are text a person wrote, so they are joined here rather than handed to the
+ * catalogue: whatever they hold, `{{name}}` included, reaches the label as it was written.
+ */
+export function diskLabel(translate: Translate, game: HubGame): string {
+  const parts = [
+    game.name,
+    `${translate('games.disk.by')} ${game.creator.username}`,
+    game.likes === 1
+      ? translate('games.disk.likes.one')
+      : translate('games.disk.likes.other', { n: formatCompact(game.likes) }),
+  ];
+  const commentCount = game.commentCount ?? null;
+  if (commentCount !== null) {
+    parts.push(
+      commentCount === 1
+        ? translate('games.disk.comments.one')
+        : translate('games.disk.comments.other', { n: formatCompact(commentCount) }),
+    );
+  }
+  if (game.hiddenAt) {
+    parts.push(translate('games.disk.hidden'));
+  }
+  return parts.join(', ');
 }
 
 export interface SessionPlayer {

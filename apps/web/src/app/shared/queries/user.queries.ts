@@ -1,4 +1,9 @@
-import { userPublicControllerGetPublicProfile } from '@naucto/api-client';
+import { type TranslocoService } from '@jsverse/transloco';
+import {
+  authControllerGetPasswordPolicy,
+  type PasswordPolicyDto,
+  userPublicControllerGetPublicProfile,
+} from '@naucto/api-client';
 import { type CreateQueryResult, injectQuery } from '@tanstack/angular-query-experimental';
 
 import { unwrap } from '../../core/api/api-errors';
@@ -18,4 +23,32 @@ export function injectUserAvatar(id: () => string | null): CreateQueryResult<str
       return res.data.profileImageUrl ?? null;
     },
   }));
+}
+
+/**
+ * The password rule as the API states it, so no form keeps a second copy of the numbers. Asked for
+ * only while `wanted` holds: most visits never choose a password. A failure leaves no data, and the
+ * server still enforces the rule.
+ */
+export function injectPasswordPolicy(wanted: () => boolean): CreateQueryResult<PasswordPolicyDto> {
+  return injectQuery(() => ({
+    queryKey: qk.passwordPolicy(),
+    enabled: wanted(),
+    staleTime: 10 * 60 * 1000,
+    retry: false,
+    queryFn: async () => unwrap(await authControllerGetPasswordPolicy()),
+  }));
+}
+
+/** The policy put into words for a form's hint; empty until it is known. */
+export function passwordHint(
+  policy: PasswordPolicyDto | undefined,
+  i18n: TranslocoService,
+): string {
+  return policy
+    ? i18n.translate('auth.passwordHint', {
+        length: policy.minLength,
+        classes: policy.minCharacterClasses,
+      })
+    : '';
 }

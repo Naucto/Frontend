@@ -43,6 +43,8 @@ import { JoinDialogComponent } from '../netplay/join.dialog';
 import { RuntimeHostService } from './runtime-host.service';
 import { VirtualPadComponent } from './virtual-pad.component';
 
+let nextId = 0;
+
 /**
  * The 320×180 screen with its transport. Scales to the container with integer
  * multiples when `fit` is 'integer', or to the full width when 'width'.
@@ -131,6 +133,15 @@ export class GameScreenComponent {
   readonly invite = input<SessionInvite | null>(null);
   /** Rooms hosted from this screen are the editor testing its own game, not the game being played. */
   readonly editorTest = input(false, { transform: booleanAttribute });
+  /** The game's title and description, which a screen reader is told as the canvas's description. */
+  readonly gameTitle = input('');
+  readonly gameDescription = input('');
+  /**
+   * The rank of the title of a state drawn over the picture (no WebGL, a game that stopped): 2
+   * right under the page's h1, as on the game page, 3 under the heading of a section, as in the
+   * editor.
+   */
+  readonly headingLevel = input<2 | 3>(3);
   readonly mounted = output();
   readonly inviteJoined = output();
   /** The invite leads nowhere any more: its session was left, ended, or would not let the player in. */
@@ -161,6 +172,8 @@ export class GameScreenComponent {
   private readonly toasts = inject(ToastService);
   private readonly transloco = inject(TranslocoService);
   protected readonly canvasLabel = this.transloco.translate('game.screen.canvas');
+  protected readonly aboutId = `nc-game-screen-about-${String(nextId)}`;
+  protected readonly keysId = `nc-game-screen-keys-${String(nextId++)}`;
   /**
    * The invite while its session may still be entered. It ends here, before whoever gave it hears,
    * the moment the session is left, ended or refuses the player: the game may ask again within the
@@ -213,13 +226,16 @@ export class GameScreenComponent {
       // A game boots synchronously in here, so whatever it reads or writes must not remount it.
       untracked(() => {
         this.bridge.permissions.set(netPermissionsOf(game));
-        this.host.mount(canvas, game, {
+        const engine = this.host.mount(canvas, game, {
           netUi: this.bridge,
           netPermissions: netPermissionsOf(game),
           // Nothing while in a session: what the game reads says whether its next `net.join()`
           // goes straight in.
           netInvite: () => (this.bridge.session() ? null : (this.open()?.session ?? null)),
         });
+        if (!engine) {
+          return;
+        }
         this.mounted.emit();
         if (this.autoPlay()) {
           this.host.play();

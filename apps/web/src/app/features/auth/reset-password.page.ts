@@ -9,7 +9,6 @@ import {
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
-import { authControllerGetPasswordPolicy, type PasswordPolicyDto } from '@naucto/api-client';
 import {
   ButtonDirective,
   FieldComponent,
@@ -18,8 +17,9 @@ import {
   ToastService,
 } from '@naucto/ui';
 
-import { ApiError, unwrap, violationsOf } from '../../core/api/api-errors';
+import { ApiError, violationsOf } from '../../core/api/api-errors';
 import { AuthStore } from '../../core/auth/auth.store';
+import { injectPasswordPolicy, passwordHint } from '../../shared/queries/user.queries';
 
 /**
  * Where the password reset link lands: a new password, which ends every other session and signs
@@ -47,31 +47,19 @@ export default class ResetPasswordPage implements OnInit {
   private readonly i18n = inject(TranslocoService);
   protected readonly busy = signal(false);
   protected readonly expired = signal(false);
-  protected readonly policy = signal<PasswordPolicyDto | null>(null);
+  /** What the server refused in the password, under the field until the next try. */
+  protected readonly passwordError = signal('');
+  protected readonly policy = injectPasswordPolicy(() => !!this.token());
   protected password = '';
 
   ngOnInit(): void {
     if (!this.token()) {
       this.expired.set(true);
-      return;
     }
-    // A failure leaves the hint empty; the server still enforces the rule.
-    void authControllerGetPasswordPolicy()
-      .then(unwrap)
-      .then((policy) => {
-        this.policy.set(policy);
-      })
-      .catch(() => undefined);
   }
 
   protected passwordHint(): string {
-    const policy = this.policy();
-    return policy
-      ? this.i18n.translate('auth.passwordHint', {
-          length: policy.minLength,
-          classes: policy.minCharacterClasses,
-        })
-      : '';
+    return passwordHint(this.policy.data(), this.i18n);
   }
 
   protected async submit(): Promise<void> {
@@ -80,13 +68,14 @@ export default class ResetPasswordPage implements OnInit {
       return;
     }
     this.busy.set(true);
+    this.passwordError.set('');
     try {
       await this.auth.resetPassword(token, this.password);
     } catch (err) {
       if (err instanceof ApiError && err.code === 'INVALID_EMAIL_TOKEN') {
         this.expired.set(true);
       } else {
-        this.toasts.show(this.explain(err), 'error');
+        this.explain(err);
       }
       return;
     } finally {
@@ -97,14 +86,24 @@ export default class ResetPasswordPage implements OnInit {
     await this.router.navigateByUrl('/hub', { replaceUrl: true });
   }
 
-  private explain(err: unknown): string {
-    for (const violation of violationsOf(err)) {
-      const key = `auth.errors.${violation.code}`;
-      const said = this.i18n.translate(key);
-      if (said !== key) {
-        return said;
-      }
+  /**
+   * One password can break both rules (a short one of a single kind), so every rule the server
+   * names is said, then the policy, since the error takes the hint's place. Anything else can be
+   * tried again.
+   */
+  private explain(err: unknown): void {
+    const said = violationsOf(err)
+      .filter((violation) => violation.field === 'newPassword')
+      .map((violation) => {
+        const key = `auth.errors.${violation.code}`;
+        const text = this.i18n.translate(key);
+        return text === key ? '' : text;
+      })
+      .filter((text) => text !== '');
+    if (said.length > 0) {
+      this.passwordError.set([...said, this.passwordHint()].filter(Boolean).join(' '));
+      return;
     }
-    return this.i18n.translate('auth.reset.failed');
+    this.toasts.show(this.i18n.translate('auth.reset.failed'), 'error');
   }
 }

@@ -12,7 +12,7 @@ import { ChipComponent } from '@naucto/ui';
 import { DiskNameComponent } from '../game-card/disk-name.component';
 import { diskStyleFor } from '../game-card/disk-style';
 import { type FloppyAction, FloppyComponent } from '../game-card/floppy.component';
-import type { HubGame } from './hub-game';
+import { diskLabel, type HubGame } from './hub-game';
 
 /**
  * A game on a shelf: its disk inside the link that opens it, marked Hidden while moderation
@@ -35,5 +35,6 @@ export class ShelfDiskComponent {
   readonly open = input(false);
   readonly flyoutId = input<string | null>(null);
 
+  protected readonly diskLabel = diskLabel;
   protected readonly disk = computed(() => diskStyleFor(this.game()));
 }

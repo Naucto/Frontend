@@ -153,7 +153,9 @@ test.describe('moderation', () => {
     await page.goto(PLAY);
 
     const state = page.locator('nc-error-state');
-    await expect(state.getByRole('heading', { name: 'This game is unavailable' })).toBeVisible();
+    await expect(
+      state.getByRole('heading', { level: 1, name: 'This game is unavailable' }),
+    ).toBeVisible();
     await expect(state).toContainText('A moderator took it off Naucto.');
     await expect(state.getByRole('button', { name: 'Retry' })).toHaveCount(0);
   });
@@ -386,7 +388,7 @@ test.describe('moderation', () => {
       api.viewer = ADA.id;
       await page.goto('/collections/couch');
 
-      await expect(page.getByRole('heading', { name: 'Nothing here' })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1, name: 'Nothing here' })).toBeVisible();
       await expect(page.getByTestId('collection-hidden-notice')).toHaveCount(0);
     });
 
@@ -458,10 +460,10 @@ test.describe('moderation', () => {
 
     const hero = page.locator('nc-hero-pile');
     await expect(
-      hero.getByRole('button', { name: 'Play Cave Diver' }).locator('nc-chip'),
+      hero.getByRole('button', { name: /^Cave Diver, .*, hidden, play$/ }).locator('nc-chip'),
     ).toHaveText('Hidden');
     await expect(
-      hero.getByRole('button', { name: 'Show Neon Drift' }).locator('nc-chip'),
+      hero.getByRole('button', { name: /^Neon Drift, .*, show$/ }).locator('nc-chip'),
     ).toHaveCount(0);
   });
 

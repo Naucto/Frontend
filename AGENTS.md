@@ -485,6 +485,10 @@ broken; an absence reads as not built.
 - **`Interface sounds` in the account panel.** The interface makes no sound for a switch to
   silence.
 
+- **The current page and the links.** The artboards mark the current page of the main menu and
+  a link in running text by colour alone. RGAA 3.1 and 10.6 refuse that: the current page is the
+  menu's pressed, filled entry, and every link is underlined with a pixel arrow (`ncArrowLink`).
+
 - **Drag-to-reposition in the touch pad panel.** SIZE and OPACITY are real and drive the pad; moving
   individual buttons is not built, and the panel's copy does not claim it.
 
@@ -596,8 +600,8 @@ broken; an absence reads as not built.
   (`xs`), an `nc-mark` at 30 (`sm`, a toggle), an icon of 18 at 36 (`md`, a transport key), an
   icon of 24 from 40 (`lg` and up, a tool). A control too low for the glyph it needs takes the
   mark of that name, drawn in `marks.txt` if it is not there yet, or grows a step; the glyph is
-  never the one to give. `pixel:check` (`icon-fit`) reads the size written on an `ncButton` or an
-  `nc-toggle-button` and fails on a glyph too large for it; a kit component that frames its own
+  never the one to give. `pixel:check` (`icon-fit`) reads the size written on an `ncButton`, an
+  `nc-toggle-button` or an `nc-split-button` and fails on a glyph too large for it; a kit component that frames its own
   glyph chooses the tier itself. The disk's diamond shows the 24 drawing from 175px across and
   the 18 one under it, and its band is never lower than a mark and its clearance.
 - TypeScript 6: `baseUrl` is deprecated; path aliases are relative to each `tsconfig.json`.

@@ -61,6 +61,9 @@ export class PatternEditorComponent {
       this.library.setPatternNotes(pattern.id, notes);
     } else {
       this.library.putPattern({ ...pattern, notes, steps: stepsAfterEdit(pattern, notes) });
+      // The blank now has a stored pattern behind it. An undo back to empty must hand the roll a new
+      // blank, or the roll would keep the notes it last wrote on the old one and write them again.
+      this.blanks.delete(pattern.slot);
     }
   }
 

@@ -24,7 +24,10 @@
   font-style: normal;
   font-display: block;
 }
-/* Ticketing is drawn small on its em: the adjustment puts its x-height beside the LCD faces. */
+/* Ticketing is drawn small on its em: the adjustment puts its x-height beside the LCD faces. Its own
+   metrics set its capitals up to 2px above the middle of a line, so beside an icon centred in the
+   same box they sat high. The overrides put them in the middle: measured at 11, 12, 15 and 16px and
+   at every line height the kit sets, 86% leaves them within a pixel of it. */
 @font-face {
   font-family: 'Ticketing';
   src: url('/fonts/Ticketing.ttf') format('truetype');
@@ -32,6 +35,9 @@
   font-style: normal;
   font-display: block;
   size-adjust: 125%;
+  ascent-override: 86%;
+  descent-override: 20%;
+  line-gap-override: 0%;
 }
 
 @theme {
@@ -128,6 +134,8 @@
   --color-gutter: var(--nc-gutter);
   /* The ink of whatever is hovered, pressed, selected or current, and the edge that lights with it. */
   --color-active-ink: var(--nc-active-ink);
+  /* What sits on a ground of the active ink, as a dock zone the pointer is over: the page's own tone. */
+  --color-on-active: var(--nc-panel);
   /* Accents: the fill, its -ink twin for text, its -wash twin for a tinted ground. */
   --color-gold: var(--nc-gold);
   --color-gold-ink: var(--nc-gold-ink);
@@ -149,6 +157,7 @@
   --color-magenta: var(--nc-magenta);
   /* An accent thinned to a tint that is dithered over a row, an unread notification for one. */
   --color-wash-gold: color-mix(in srgb, var(--nc-gold) var(--nc-wash-opacity), transparent);
+  --color-wash-active: color-mix(in srgb, var(--nc-active-ink) var(--nc-wash-opacity), transparent);
   --color-wash-jade: color-mix(in srgb, var(--nc-jade) var(--nc-wash-opacity), transparent);
   --color-wash-sky: color-mix(in srgb, var(--nc-sky) var(--nc-wash-opacity), transparent);
   --color-wash-orange: color-mix(in srgb, var(--nc-orange) var(--nc-wash-opacity), transparent);
@@ -641,7 +650,7 @@
     }
   }
   :focus-visible {
-    outline: var(--nc-px) solid var(--nc-gold);
+    outline: var(--nc-px) solid var(--nc-active-ink);
     outline-offset: var(--nc-px);
   }
   ::selection {
@@ -666,6 +675,29 @@
   letter-spacing: var(--tracking-label);
   text-transform: uppercase;
   color: var(--nc-ink-3);
+}
+
+/*
+ * What tells a link from the words around it: a kit-pixel underline, then the arrow up and to
+ * the right, drawn on four cells for this size, filled by the link's ink. The underline is the
+ * link's own text decoration, so it stops at its last word only if no space follows that word
+ * inside the link; in a flex box (`ncArrowLink`) the box drops that space itself.
+ */
+@utility link-arrow {
+  text-decoration: underline;
+  text-decoration-thickness: var(--nc-px);
+  text-underline-offset: 4px;
+  &::after {
+    content: '';
+    display: inline-block;
+    flex-shrink: 0;
+    width: 12px;
+    height: 12px;
+    margin-left: 6px;
+    vertical-align: 0;
+    background: currentColor;
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 4 4' shape-rendering='crispEdges'%3E%3Cpath d='M1 0h3v1H1zM2 1h2v1H2zM1 2h1v1H1zM3 2h1v1H3zM0 3h1v1H0z'/%3E%3C/svg%3E");
+  }
 }
 
 @utility pixelated {
@@ -773,6 +805,10 @@
   --bv-nb: calc(var(--bv-b) * var(--bv-steps));
   --bv-nl: calc(var(--bv-l) * var(--bv-steps));
   --bv-step: calc(var(--nc-px) * (var(--bv-steps) - 1));
+  /* A left or right side left open has no corner to step, so a large bevel joins its neighbour in a
+     row square. A large bevel opened at the top or bottom still steps its corners. */
+  --bv-step-l: min(var(--bv-step), var(--bv-l));
+  --bv-step-r: min(var(--bv-step), var(--bv-r));
   --bv-run: calc(100% - var(--bv-nl) - var(--bv-nr));
   --bv-rise: calc(var(--bv-foot) * (1 - var(--bv-flat)));
   --bv-skirt-h: calc(var(--bv-rise) - var(--bv-drop));
@@ -790,20 +826,20 @@
       calc(100% - var(--bv-nt) - var(--bv-nb) - var(--bv-rise)),
     linear-gradient(var(--bv-edge) var(--bv-shade), var(--bv-lo) 0) 100% var(--bv-nt) / var(--bv-r)
       calc(100% - var(--bv-nt) - var(--bv-nb) - var(--bv-rise)),
-    linear-gradient(var(--bv-edge) 0 0) var(--nc-px) var(--nc-px) / var(--bv-step) var(--bv-step),
-    linear-gradient(var(--bv-edge) 0 0) calc(100% - var(--nc-px)) var(--nc-px) / var(--bv-step)
+    linear-gradient(var(--bv-edge) 0 0) var(--nc-px) var(--nc-px) / var(--bv-step-l) var(--bv-step),
+    linear-gradient(var(--bv-edge) 0 0) calc(100% - var(--nc-px)) var(--nc-px) / var(--bv-step-r)
       var(--bv-step),
     linear-gradient(var(--bv-edge) 0 0) var(--nc-px) calc(100% - var(--nc-px) - var(--bv-rise)) /
-      var(--bv-step) var(--bv-step),
+      var(--bv-step-l) var(--bv-step),
     linear-gradient(var(--bv-edge) 0 0) calc(100% - var(--nc-px))
-      calc(100% - var(--nc-px) - var(--bv-rise)) / var(--bv-step) var(--bv-step),
+      calc(100% - var(--nc-px) - var(--bv-rise)) / var(--bv-step-r) var(--bv-step),
     linear-gradient(var(--bv-skirt) 0 0) 0 calc(100% - var(--bv-nb)) / var(--bv-l) var(--bv-skirt-h),
     linear-gradient(var(--bv-skirt) 0 0) 100% calc(100% - var(--bv-nb)) / var(--bv-r)
       var(--bv-skirt-h),
-    linear-gradient(var(--bv-skirt) 0 0) var(--nc-px) calc(100% - var(--nc-px)) / var(--bv-step)
+    linear-gradient(var(--bv-skirt) 0 0) var(--nc-px) calc(100% - var(--nc-px)) / var(--bv-step-l)
       var(--bv-skirt-h),
     linear-gradient(var(--bv-skirt) 0 0) calc(100% - var(--nc-px)) calc(100% - var(--nc-px)) /
-      var(--bv-step) var(--bv-skirt-h),
+      var(--bv-step-r) var(--bv-skirt-h),
     linear-gradient(var(--bv-skirt) 0 0) var(--bv-nl) 100% / var(--bv-run) var(--bv-skirt-h),
     linear-gradient(var(--bv-fill) 0 0) var(--bv-l) var(--bv-t) /
       calc(100% - var(--bv-l) - var(--bv-r)) calc(100% - var(--bv-t) - var(--bv-b) - var(--bv-rise));
@@ -856,8 +892,8 @@
 /*
  * An edge left open: its line is not drawn and its neighbours run to the end, square. A tab opens
  * onto its panel (`bevel-open-b`, or `bevel-open-r` in a rail), a joined segment onto the next
- * (`bevel-open-r` on the first, both sides in the middle, `bevel-open-l` on the last). Small bevels
- * only.
+ * (`bevel-open-r` on the first, both sides in the middle, `bevel-open-l` on the last). A large bevel
+ * opens square on its left and right only.
  */
 @utility bevel-open-t {
   --bv-t: 0px;

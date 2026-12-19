@@ -46,6 +46,7 @@ import {
   ViewPlugin,
   type ViewUpdate,
 } from '@codemirror/view';
+import { TranslocoDirective } from '@jsverse/transloco';
 import type { EngineError, MigrationWarning } from '@naucto/engine';
 import type { PresenceColour } from '@naucto/ui';
 import { yCollab, ySyncAnnotation, yUndoManagerKeymap } from 'y-codemirror.next';
@@ -81,10 +82,22 @@ function writability(canWrite: boolean): Extension {
       ];
 }
 
+function contentLabel(label: string): Extension {
+  return EditorView.contentAttributes.of({ 'aria-label': label });
+}
+
+let nextId = 0;
+
 /** CodeMirror 6 bound to a Y.Text through y-codemirror.next (collaborator carets included). */
 @Component({
   selector: 'nc-code-editor',
-  template: '<div #host class="h-full"></div>',
+  imports: [TranslocoDirective],
+  template: `
+    <div #host class="h-full"></div>
+    <span *transloco="let t" [id]="leaveHintId" class="sr-only">
+      {{ t('editor.code.leaveHint') }}
+    </span>
+  `,
   host: { class: 'block h-full min-h-0' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -93,6 +106,8 @@ export class CodeEditorComponent {
   private readonly mode = inject(EditorModeService);
 
   readonly text = input.required<Y.Text>();
+  /** What a screen reader calls the text area: which file it holds. */
+  readonly label = input.required<string>();
   readonly awareness = input<Awareness | null>(null);
   readonly colour = input<PresenceColour>('sky');
   readonly userName = input('you');
@@ -105,6 +120,7 @@ export class CodeEditorComponent {
   /** Mod-f was pressed in the editor. */
   readonly findRequested = output();
   readonly host = viewChild.required<ElementRef<HTMLDivElement>>('host');
+  protected readonly leaveHintId = `nc-code-editor-leave-${String(nextId++)}`;
 
   private view: EditorView | null = null;
   /**
@@ -194,6 +210,7 @@ export class CodeEditorComponent {
   private readonly lintCompartment = new Compartment();
   private readonly errorLineCompartment = new Compartment();
   private readonly writeCompartment = new Compartment();
+  private readonly labelCompartment = new Compartment();
 
   constructor() {
     effect((cleanup) => {
@@ -223,6 +240,10 @@ export class CodeEditorComponent {
       if (this.docs.ready()) {
         this.view?.dispatch({});
       }
+    });
+    effect(() => {
+      const label = this.label();
+      this.view?.dispatch({ effects: this.labelCompartment.reconfigure(contentLabel(label)) });
     });
     effect(() => {
       const canWrite = this.mode.canWrite();
@@ -324,6 +345,23 @@ export class CodeEditorComponent {
         ...defaultKeymap,
         indentWithTab,
       ]),
+      // Tab indents, so Escape is the way out: the next Tab or Shift+Tab moves focus on instead.
+      // The way stays open, however long a screen reader takes to say so, until another key is
+      // typed or the field is left. Observed rather than bound, so it holds even when Escape also
+      // closes a completion or drops a selection.
+      EditorView.domEventObservers({
+        keydown: (event, view) => {
+          if (event.key === 'Escape') {
+            view.setTabFocusMode(true);
+          } else if (!['Tab', 'Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) {
+            view.setTabFocusMode(false);
+          }
+        },
+        blur: (_event, view) => {
+          view.setTabFocusMode(false);
+        },
+      }),
+      EditorView.contentAttributes.of({ 'aria-describedby': this.leaveHintId }),
       EditorState.tabSize.of(2),
       EditorView.updateListener.of((update) => {
         if (update.selectionSet || update.docChanged) {
@@ -336,6 +374,7 @@ export class CodeEditorComponent {
     extensions.push(
       yCollab(text, awareness),
       this.writeCompartment.of(writability(untracked(this.mode.canWrite))),
+      this.labelCompartment.of(contentLabel(untracked(this.label))),
     );
     void this.docs.load();
     this.view = new EditorView({

@@ -25,7 +25,7 @@ import {
 import { diskStyleFor } from '../game-card/disk-style';
 import { FloppyComponent } from '../game-card/floppy.component';
 import { HeroBackdropComponent } from './hero-backdrop.component';
-import type { HubGame } from './hub-game';
+import { diskLabel, type HubGame } from './hub-game';
 
 /** How long a featured game stays in front before the next one takes its place. */
 const TURN_MS = 6000;
@@ -100,6 +100,7 @@ export class HeroPileComponent {
   protected readonly entry = computed(() => this.entries()[this.current()]);
   protected readonly names = computed(() => this.entries().map((entry) => entry.game.name));
   protected readonly formatCompact = formatCompact;
+  protected readonly diskLabel = diskLabel;
 
   /** Each disk by how far it is from the front: fanned out, smaller, dimmer. */
   protected readonly cards = computed(() =>
@@ -124,6 +125,8 @@ export class HeroPileComponent {
   protected readonly turnMs = signal(TURN_MS);
   protected readonly pointed = signal(false);
   protected readonly focused = signal(false);
+  /** Stopped by its pause button: neither the pile nor any clip moves until it is pressed again. */
+  protected readonly stopped = signal(false);
   private readonly seen = signal(true);
   /** Someone is reading it, or nobody can see it: the turning holds. */
   protected readonly held = computed(
@@ -136,6 +139,17 @@ export class HeroPileComponent {
 
   protected go(index: number): void {
     this.index.set(Math.max(0, Math.min(this.entries().length - 1, index)));
+  }
+
+  /**
+   * Play is a request to turn now, though the button pressed keeps the focus inside the pile; the
+   * next focus that arrives holds it again.
+   */
+  protected stop(stopped: boolean): void {
+    this.stopped.set(stopped);
+    if (!stopped) {
+      this.focused.set(false);
+    }
   }
 
   protected pick(index: number, game: HubGame): void {

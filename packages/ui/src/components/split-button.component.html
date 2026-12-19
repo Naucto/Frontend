@@ -1,0 +1,34 @@
+<button
+  type="button"
+  role="switch"
+  [attr.aria-checked]="checked()"
+  [attr.data-on]="checked() ? '' : null"
+  [attr.aria-label]="label()"
+  [disabled]="closed()"
+  [class]="mainClass()"
+  (click)="toggle()">
+  <ng-content />
+</button>
+<button
+  type="button"
+  [attr.aria-label]="menuLabel()"
+  [ncTooltip]="menuLabel()"
+  [disabled]="closed()"
+  [class]="menuClass()"
+  popoverAlign="end"
+  [ncPopover]="menu()">
+  @if (size() === 'sm') {
+    <!-- A chevron drawn for the small size: three cells by two, where the mark has five by three. -->
+    <svg
+      width="9"
+      height="6"
+      viewBox="0 0 9 6"
+      shape-rendering="crispEdges"
+      class="block"
+      aria-hidden="true">
+      <path d="M0 0h3v3h3V0h3v3H6v3H3V3H0z" fill="currentColor" />
+    </svg>
+  } @else {
+    <nc-mark name="chevron-down" />
+  }
+</button>

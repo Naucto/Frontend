@@ -177,6 +177,8 @@
       @let env_attack = changeOf('env.attack');
       <nc-slider
         label="A"
+        [ariaLabel]="t('editor.sound.envStage.attack')"
+        [valueText]="envReadout('attack')"
         compact
         [min]="0"
         [max]="100"
@@ -192,6 +194,8 @@
       @let env_decay = changeOf('env.decay');
       <nc-slider
         label="D"
+        [ariaLabel]="t('editor.sound.envStage.decay')"
+        [valueText]="envReadout('decay')"
         compact
         [min]="0"
         [max]="100"
@@ -207,6 +211,8 @@
       @let env_sustain = changeOf('env.sustain');
       <nc-slider
         label="S"
+        [ariaLabel]="t('editor.sound.envStage.sustain')"
+        [valueText]="envReadout('sustain')"
         compact
         [min]="0"
         [max]="100"
@@ -222,6 +228,8 @@
       @let env_release = changeOf('env.release');
       <nc-slider
         label="R"
+        [ariaLabel]="t('editor.sound.envStage.release')"
+        [valueText]="envReadout('release')"
         compact
         [min]="0"
         [max]="100"
@@ -322,6 +330,7 @@
           [options]="filters"
           [value]="inst().filter.type"
           (valueChange)="filter({ type: asFilter($event) })"
+          [label]="t('editor.sound.filterType')"
           size="sm"
           fill />
         @if (changeOf('filter.type'); as change) {

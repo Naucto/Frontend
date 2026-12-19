@@ -15,6 +15,7 @@ test('CODE tab runs the starter game', async ({ page }) => {
   await page.goto(editorUrl('code'));
   await expect(page.getByRole('tab', { name: 'main', exact: true })).toBeVisible();
   await expect(page.getByText('Welcome to Naucto!').first()).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Code of main' })).toBeVisible();
   await page.screenshot({ path: 'test-results/v-editor-code.png' });
 });
 
@@ -273,6 +274,29 @@ test('typing does not put the editor into a syncing state', async ({ page }) => 
   // request per keystroke, and not synced, which would claim the server holds text it has never
   // been sent.
   await expect(bar).toHaveText(/Unsaved changes/);
+});
+
+/**
+ * Tab indents in the code, so the way out is the one CodeMirror documents: Escape, then Tab. The
+ * field says so to a screen reader, and the game preview beside it says what the game is.
+ */
+test('Escape then Tab leaves the code, and both fields say how', async ({ page }) => {
+  await page.goto(editorUrl('code'));
+  const code = page.locator('.cm-content');
+  await expect(code).toHaveAccessibleDescription(/press Escape, then Tab/);
+  const canvas = page
+    .locator('nc-console-column')
+    .getByRole('application', { name: /Game screen/ });
+  await expect(canvas).toHaveAccessibleDescription(
+    /^Platformer\. A tiny run-and-jump built as a tutorial\. Shift\+Tab leaves/,
+  );
+
+  await code.click();
+  await page.keyboard.press('Tab');
+  await expect(code).toBeFocused();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Tab');
+  await expect(code).not.toBeFocused();
 });
 
 /**

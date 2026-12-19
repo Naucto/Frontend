@@ -73,6 +73,7 @@ test.describe('a profile', () => {
     await mockAda(page, true);
     await page.goto('/u/ada');
     await expect(page.getByRole('heading', { level: 1, name: 'ada' })).toBeVisible();
+    await expect(page).toHaveTitle('ada — Naucto');
     await expect.poll(() => coloursOf(page, 'nc-dither-banner', 'top')).toBeGreaterThan(4);
     // The banner stands in the page, so it scrolls with it rather than being drawn after it.
     expect(await bannerOffset(page)).toBe(0);
@@ -89,6 +90,13 @@ test.describe('a profile', () => {
     // Without a banner the ground takes the colours of the person's disks, not the bare page.
     await expect.poll(() => coloursOf(page, 'nc-dither-backdrop', 'root')).toBeGreaterThan(1);
     expect(await coloursOf(page, 'nc-dither-banner', 'top')).toBe(0);
+  });
+
+  test('is titled by its absence when nobody has that name', async ({ page }) => {
+    await page.route('**/auth/refresh', answer(401, {}));
+    await page.goto('/u/nobody');
+
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('No such person.');
   });
 
   test('shows each kind of game on a shelf of its own, and no shelf for an empty one', async ({

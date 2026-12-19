@@ -47,6 +47,7 @@ test.describe('play page', () => {
 
   test('cancelling the sign-in leaves the page where it was', async ({ page }) => {
     await page.goto(PLAY);
+    await expect(page).toHaveTitle(`${release.name} — Naucto`);
     await page.getByRole('button', { name: 'Remix' }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
@@ -67,12 +68,77 @@ test('a game that errors tells the player, and restarts from the banner', async 
   await page.getByRole('button', { name: 'Play' }).first().click();
   const alert = page.getByRole('alert');
   await expect(alert).toContainText('The game stopped on an error');
+  // Under the game's h1, which comes first though the panel beside shows the name.
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cave Diver');
+  await expect(alert.getByRole('heading', { level: 2 })).toHaveText('The game stopped on an error');
   await expect(alert).toContainText('main:3');
   await expect(alert).toContainText('update:');
 
   // Restart runs the game again from the top; it errors again, so the banner comes back.
   await alert.getByRole('button', { name: 'Restart' }).click();
   await expect(alert).toContainText('main:3');
+});
+
+/**
+ * WebGL2 turned off is the person's browser, not a crash: the screen says what to change, and
+ * nothing is reported.
+ */
+test('a browser without WebGL2 is told so, and no crash is reported', async ({ page }) => {
+  await serveGame(page, 'function _update() end');
+  const crashes: string[] = [];
+  await page.route('**/reports/crash', (route) => {
+    crashes.push(route.request().postData() ?? '');
+    return route.fulfill({ status: 204 });
+  });
+  await page.addInitScript(() => {
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (
+      this: HTMLCanvasElement,
+      kind: string,
+      ...rest: unknown[]
+    ) {
+      return kind === 'webgl2'
+        ? null
+        : (getContext as (...args: unknown[]) => unknown).call(this, kind, ...rest);
+    } as typeof getContext;
+  });
+
+  await page.goto(PLAY);
+  await expect(page.getByRole('alert')).toContainText('This browser cannot run games');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cave Diver');
+  await expect(page.getByRole('alert').getByRole('heading', { level: 2 })).toHaveText(
+    'This browser cannot run games',
+  );
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeDisabled();
+  expect(crashes).toEqual([]);
+});
+
+/** A page that fails says so under its one h1: the game's name when it came, the failure's when not. */
+test.describe('a play page that fails', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.route('**/auth/refresh', answer(401, {}));
+  });
+
+  test('is titled by the failure when the game itself did not come', async ({ page }) => {
+    await page.route(`**/projects/releases/${release.id}`, answer(500, {}));
+    await page.goto(PLAY);
+
+    // The client tries a server error twice more before it gives up.
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('This game would not start', {
+      timeout: 15_000,
+    });
+  });
+
+  test("keeps the game's name as its h1 when only its content failed", async ({ page }) => {
+    await serveGame(page, 'function _update() end');
+    await page.route('**/e2e/game.bin', (route) => route.fulfill({ status: 500, body: '' }));
+    await page.goto(PLAY);
+
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cave Diver');
+    await expect(page.getByRole('alert').getByRole('heading', { level: 2 })).toHaveText(
+      'This game would not start',
+    );
+  });
 });
 
 /**
@@ -364,6 +430,68 @@ test('a game saved before it had actions of its own answers to the keys it alway
   await page.keyboard.down('Space');
   await expect(alert).toContainText('player one pressed a');
   await page.keyboard.up('Space');
+});
+
+/**
+ * The canvas holds the keys a running game plays with, Tab among them, and the keyboard can always
+ * leave it: Shift+Tab whenever, Tab while the game does not run. A screen reader is told what the
+ * game is and how to leave, without a word on screen.
+ */
+test('the game screen says what the game is, and the keyboard can always leave it', async ({
+  page,
+}) => {
+  await serveGame(page, 'function _update() end');
+  await page.goto(PLAY);
+  const canvas = page.getByRole('application', { name: /Game screen/ });
+  await expect(canvas).toHaveAccessibleDescription(/^Cave Diver\. Dive\. Shift\+Tab leaves/);
+
+  await page.getByRole('button', { name: 'Play' }).first().click();
+  await expect(canvas).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(canvas).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(canvas).not.toBeFocused();
+
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await canvas.focus();
+  await page.keyboard.press('Tab');
+  await expect(canvas).not.toBeFocused();
+});
+
+/**
+ * Where the keyboard is must be seen (RGAA 10.7): the canvas draws no outline, so its screen frames
+ * itself from the inside in the active ink, over the Play button that covers an idle game.
+ */
+test('the game screen frames itself while the keyboard is on it', async ({ page }) => {
+  await serveGame(page, 'function _update() end');
+  await page.goto(PLAY);
+  const canvas = page.getByRole('application', { name: /Game screen/ });
+  const frame = (): Promise<string> =>
+    canvas.locator('..').evaluate((screen) => getComputedStyle(screen, '::after').boxShadow);
+  const ink = await page.evaluate(() => {
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--color-active-ink)';
+    document.body.append(probe);
+    const color = getComputedStyle(probe).color;
+    probe.remove();
+    return color;
+  });
+  const lit = `${ink} 0px 0px 0px 3px inset`;
+  expect(await frame()).not.toContain(lit);
+
+  // The Play button over the idle game follows the canvas: going back from it reaches the canvas.
+  await page.getByRole('button', { name: 'Play' }).first().focus();
+  await page.keyboard.press('Shift+Tab');
+  await expect(canvas).toBeFocused();
+  await expect.poll(frame).toContain(lit);
+  const layer = await canvas.locator('..').evaluate((screen) => {
+    const after = getComputedStyle(screen, '::after');
+    return { position: after.position, inset: after.inset, events: after.pointerEvents };
+  });
+  expect(layer).toEqual({ position: 'absolute', inset: '0px', events: 'none' });
+
+  await page.keyboard.press('Tab');
+  await expect.poll(frame).not.toContain(lit);
 });
 
 /**

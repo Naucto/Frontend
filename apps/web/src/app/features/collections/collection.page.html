@@ -4,6 +4,7 @@
   } @else if (query.isError()) {
     <div class="flat-lg bevel-fill-panel">
       <nc-error-state
+        [level]="1"
         [title]="t('collections.loadFailed')"
         [retryLabel]="t('game.retry')"
         (retry)="query.refetch()" />
@@ -47,15 +48,19 @@
                 [textContent]="description"></p>
             }
             <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <a
-                class="inline-flex items-center gap-1 text-meta text-ink-2 hover:text-ink"
-                [routerLink]="['/u', collection.owner.username]">
+              <span class="inline-flex items-center gap-1 text-meta text-ink-2">
                 <nc-user-avatar
                   [name]="collection.owner.username"
                   [userId]="collection.owner.id"
                   [size]="24" />
-                {{ t('hub.by', { name: collection.owner.username }) }}
-              </a>
+                <a
+                  ncArrowLink
+                  plain
+                  class="hover:text-ink"
+                  [routerLink]="['/u', collection.owner.username]">
+                  {{ t('hub.by', { name: collection.owner.username }) }}
+                </a>
+              </span>
               <nc-stat
                 icon="save"
                 data-testid="game-count"
@@ -228,6 +233,7 @@
             @if (owned()) {
               <nc-empty-state
                 icon="save"
+                [level]="2"
                 [title]="t('collections.emptyOwnerTitle')"
                 [hint]="t('collections.emptyOwnerHint')">
                 <a ncButton variant="primary" size="lg" routerLink="/hub">
@@ -235,7 +241,7 @@
                 </a>
               </nc-empty-state>
             } @else {
-              <nc-empty-state icon="save" [title]="t('collections.emptyTitle')">
+              <nc-empty-state icon="save" [level]="2" [title]="t('collections.emptyTitle')">
                 <a ncButton size="lg" routerLink="/collections">{{ t('collections.seeOthers') }}</a>
               </nc-empty-state>
             }

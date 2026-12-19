@@ -244,6 +244,62 @@ test.describe('app shell', () => {
     await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
   });
 
+  /** Left out of the tab order, a popover's items come after the whole page for a keyboard. */
+  test('a popover opened from the keyboard takes the focus, keeps Tab inside and gives it back', async ({
+    page,
+  }) => {
+    await mockSignedIn(page);
+    await page.goto('/hub');
+
+    const trigger = page.getByRole('button', { name: 'Account' });
+    await trigger.focus();
+    await page.keyboard.press('Enter');
+    const menu = page.getByRole('dialog', { name: 'Account' });
+    await expect(menu.getByRole('link', { name: 'View profile' })).toBeFocused();
+
+    for (let i = 0; i < 8; i++) {
+      await page.keyboard.press('Tab');
+      await expect(menu.locator(':focus')).toHaveCount(1);
+    }
+
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+  });
+
+  test('the reset page says under the field every rule the new password broke', async ({
+    page,
+  }) => {
+    await page.route(
+      '**/auth/reset-password',
+      answer(400, {
+        statusCode: 400,
+        error: 'Bad Request',
+        message: ['weak', 'short'],
+        violations: [
+          { field: 'newPassword', code: 'PASSWORD_TOO_WEAK' },
+          { field: 'newPassword', code: 'PASSWORD_TOO_SHORT' },
+        ],
+      }),
+    );
+    await page.goto('/reset-password?token=the-token');
+
+    await page.getByLabel('New password').fill('aaa');
+    await page.getByRole('button', { name: 'Save and sign in' }).click();
+
+    const field = page.locator('nc-field', { has: page.getByLabel('New password') });
+    await expect(field.getByRole('alert')).toContainText('That password is too short.');
+    await expect(field.getByRole('alert')).toContainText('only one kind of character');
+  });
+
+  /** A link someone else sent would otherwise sign this browser into the account it resets. */
+  test('the reset page turns a signed-in player away', async ({ page }) => {
+    await mockSignedIn(page);
+    await page.goto('/reset-password?token=the-token');
+
+    await expect(page).toHaveURL(/\/hub$/);
+  });
+
   /** The frame is painted from its roles, so the roles are what a browser can be asked about. */
   test('the account avatar is lit from above at rest, and its whole frame takes the active ink under the pointer', async ({
     page,
@@ -376,32 +432,26 @@ test.describe('app shell', () => {
   });
 
   /**
-   * Tailwind resolves conflicting utilities by stylesheet order, not attribute order, so the active
-   * link's colour is pinned.
+   * The current page is the main menu's pressed, filled entry, as the chosen segment of a strip:
+   * RGAA 3.1 refuses a current page told apart by its colour alone.
    */
-  test('the current page nav link is drawn in the active ink, not the dim colour', async ({
-    page,
-  }) => {
+  test('the current page is the pressed and filled entry of the main menu', async ({ page }) => {
     await page.goto('/hub');
-    const current = page.locator('a[aria-current="page"]');
-    await expect(current).toHaveText(/hub/i);
+    const menu = page.getByRole('navigation', { name: 'Main navigation' });
+    const hub = menu.getByRole('link', { name: 'Hub' });
+    const learn = menu.getByRole('link', { name: 'Learn' });
+    await expect(hub).toHaveAttribute('aria-current', 'page');
+    await expect(hub).toHaveAttribute('data-pressed', '');
+    await expect(hub).toHaveAttribute('data-variant', 'primary');
+    await expect(learn).not.toHaveAttribute('aria-current');
+    await expect(learn).not.toHaveAttribute('data-pressed');
+    await expect(learn).toHaveAttribute('data-variant', 'ghost');
 
-    const { lit, dim } = await page.evaluate(() => {
-      const probe = document.createElement('span');
-      document.body.appendChild(probe);
-      const read = (token: string): string => {
-        probe.style.color = `var(${token})`;
-        return getComputedStyle(probe).color;
-      };
-      const lit = read('--color-active-ink');
-      const dim = read('--color-ink-3');
-      probe.remove();
-      return { lit, dim };
-    });
-
-    expect(lit).not.toBe(dim);
-    // Retried: the link eases into its colour, and a single read can land on the way there.
-    await expect(current).toHaveCSS('color', lit);
+    await learn.click();
+    await expect(learn).toHaveAttribute('aria-current', 'page');
+    await expect(learn).toHaveAttribute('data-pressed', '');
+    await expect(hub).not.toHaveAttribute('aria-current');
+    await expect(hub).toHaveAttribute('data-variant', 'ghost');
   });
 
   /**
@@ -461,12 +511,59 @@ test.describe('app shell', () => {
 
   test('unknown routes show the not-found page', async ({ page }) => {
     await page.goto('/definitely-not-here');
-    await expect(page.getByRole('heading', { name: 'Nothing here' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Nothing here' })).toBeVisible();
   });
 
   test('settings redirects anonymous users to sign-in', async ({ page }) => {
     await page.goto('/settings');
     await expect(page).toHaveURL(/\/sign-in\?next=%2Fsettings/);
+  });
+
+  test('Settings, Account changes the password, and says so when the current one is wrong', async ({
+    page,
+  }) => {
+    await mockSignedIn(page);
+    await page.route(
+      '**/users/me',
+      answer(200, { friendCode: 'ABC', sessionJoinPolicy: 'ANYONE', hasPassword: true }),
+    );
+    await page.route(
+      '**/auth/password-policy',
+      answer(200, { minLength: 8, minCharacterClasses: 2 }),
+    );
+    const sent: unknown[] = [];
+    await page.route('**/auth/password', async (route) => {
+      const body = route.request().postDataJSON() as { currentPassword?: string };
+      sent.push(body);
+      return body.currentPassword === 'right-one'
+        ? route.fulfill({ json: { success: true } })
+        : route.fulfill({
+            status: 401,
+            json: { statusCode: 401, message: 'Current password is incorrect' },
+          });
+    });
+    await page.goto('/settings');
+    await expect(page.getByRole('radiogroup', { name: 'Who can join my sessions' })).toBeVisible();
+    await expect(page.getByRole('radiogroup', { name: 'Appearance' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Change', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Change your password' });
+    await dialog.getByLabel('Current password').fill('wrong-one');
+    await dialog.getByLabel('New password').fill('correcthorse42');
+    await dialog.getByRole('button', { name: 'Change password' }).click();
+    await expect(dialog.getByText('That is not your current password.')).toBeVisible();
+
+    await dialog.getByLabel('Current password').fill('right-one');
+    await dialog.getByRole('button', { name: 'Change password' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByText('Password changed')).toBeVisible();
+    // A refused current password is sent again once, after the token is refreshed, so the refusal
+    // cannot be an expired session; the change then goes through with the right one.
+    expect(sent.map((body) => (body as { currentPassword: string }).currentPassword)).toEqual([
+      'wrong-one',
+      'wrong-one',
+      'right-one',
+    ]);
   });
 
   test('Settings, Controls seats each gamepad as a player and trades two seats', async ({

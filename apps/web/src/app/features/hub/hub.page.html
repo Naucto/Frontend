@@ -6,6 +6,7 @@
 <!-- The backdrop lies under the whole shell; the shelves and disks keep their own stacking to
      themselves. -->
 <div class="isolate">
+  <h1 *transloco="let t" class="sr-only">{{ t('nav.hub') }}</h1>
   @if (results(); as query) {
     <nc-hub-results [query]="query" />
   } @else {

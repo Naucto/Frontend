@@ -92,6 +92,18 @@ describe('NotificationsBellComponent', () => {
     expect(markAllRead).toHaveBeenCalledOnce();
   });
 
+  it('draws a notification of a kind it does not know, among the others', async () => {
+    items.set([
+      notification({ kind: 'SOMETHING_NEW' as NotificationPayloadDto['kind'], title: 'Mystery' }),
+      notification({ id: uuidOf(72), title: 'Known' }),
+    ]);
+    await open();
+
+    const panel = screen.getByRole('dialog', { name: 'Notifications' });
+    expect(within(panel).getByRole('button', { name: /Mystery/ })).toBeTruthy();
+    expect(within(panel).getByRole('button', { name: /Known/ })).toBeTruthy();
+  });
+
   it('opens the game of a session invite on the session, with its code', async () => {
     items.set([
       notification({ data: { projectId: uuidOf(4), sessionId: 'room-1', joinCode: 'WXYZ' } }),

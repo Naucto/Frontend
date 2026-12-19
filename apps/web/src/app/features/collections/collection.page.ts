@@ -14,6 +14,7 @@ import { Router, RouterLink } from '@angular/router';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import type { CollectionDto } from '@naucto/api-client';
 import {
+  ArrowLinkDirective,
   ButtonDirective,
   CheckboxComponent,
   ChipComponent,
@@ -36,6 +37,7 @@ import {
 import { ApiError } from '../../core/api/api-errors';
 import { AuthStore } from '../../core/auth/auth.store';
 import { FeaturesService } from '../../core/config/features.service';
+import { injectPageTitle } from '../../core/seo/page-title';
 import {
   CollectionDialogComponent,
   type CollectionDialogData,
@@ -70,6 +72,7 @@ const COPIED_MS = 1600;
 @Component({
   selector: 'nc-collection-page',
   imports: [
+    ArrowLinkDirective,
     CdkDrag,
     CdkDropList,
     RouterLink,
@@ -329,6 +332,7 @@ export default class CollectionPage {
   }
 
   constructor() {
+    injectPageTitle(() => this.query.data()?.title);
     afterRenderEffect(() => {
       const follow = this.following();
       if (!follow || this.games()[follow.to]?.id !== follow.game) {

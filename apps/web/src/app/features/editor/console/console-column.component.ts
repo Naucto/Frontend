@@ -1,4 +1,4 @@
-import type { ElementRef } from '@angular/core';
+import type { ElementRef, Signal } from '@angular/core';
 import {
   afterRenderEffect,
   ChangeDetectionStrategy,
@@ -13,7 +13,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
-import { STEP_MS } from '@naucto/engine';
+import { KEYS, STEP_MS } from '@naucto/engine';
 import {
   ButtonDirective,
   IconComponent,
@@ -26,6 +26,7 @@ import {
 } from '@naucto/ui';
 
 import { GameScreenComponent } from '../../../shared/game-screen/game-screen.component';
+import { ySignal } from '../../../shared/yjs/y-signal';
 import { EditorRuntimeService } from '../state/editor-runtime.service';
 import {
   EditorUiStore,
@@ -111,6 +112,12 @@ export class ConsoleColumnComponent {
       (!this.popped() && !this.lent() && this.ui.activeTab() !== 'code'),
   );
   protected readonly session = inject(WorkSessionService);
+  /**
+   * What the screen tells a screen reader the game is: the title and summary as the document
+   * holds them, which the GAME tab edits before any save reaches the server.
+   */
+  protected readonly gameTitle = this.textOf(KEYS.projectName);
+  protected readonly gameDescription = this.textOf(KEYS.shortDescription);
   private readonly transloco = inject(TranslocoService);
   private readonly pipAt = signal<{ x: number; y: number } | null>(null);
   /** The title bar's height as drawn, which is the least of the card that must stay in reach. */
@@ -134,6 +141,19 @@ export class ConsoleColumnComponent {
     },
     { value: 'perf', label: this.transloco.translate('editor.perf'), mark: 'chart' as const },
   ]);
+
+  private textOf(key: string): Signal<string> {
+    const text = this.session.doc.getText(key);
+    return ySignal(
+      () => text.toString(),
+      (changed) => {
+        text.observe(changed);
+        return () => {
+          text.unobserve(changed);
+        };
+      },
+    );
+  }
 
   get runtime(): GameScreenComponent['runtime'] {
     const screen = this.screen();

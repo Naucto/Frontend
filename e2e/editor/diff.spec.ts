@@ -132,37 +132,20 @@ async function mockAssistant(
   return { reviews, refuse };
 }
 
-test('compares the project with a saved version, read only', async ({ page }) => {
-  await mockAssistant(page);
-  await page.goto(editorUrl('code'));
-  await expect(page.getByRole('tab', { name: 'main', exact: true })).toBeVisible();
-  await page.getByRole('switch', { name: 'Diff' }).click();
-  await page.getByRole('button', { name: 'Compare from' }).click();
-  await page.getByRole('button', { name: /first level/ }).click();
-  await page.getByRole('button', { name: 'Compare to' }).click();
-  await page.getByRole('button', { name: /Current project/ }).click();
-
-  await expect(page.getByRole('status').filter({ hasText: '10 diffs' })).toBeVisible();
-  // Five in CODE, the tile in MAP.
-  await expect(page.getByRole('button', { name: '5 Code' })).toBeVisible();
-  await expect(page.getByText('Read only')).toBeVisible();
-  // The tab of a file the version did not have, and one of a file it had and the project lost.
-  await expect(page.getByRole('tab', { name: 'player' })).toBeVisible();
-  await expect(page.getByRole('tab', { name: 'enemy' })).toBeVisible();
-  await expect(page.getByText('speed = 2').first()).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Accept file' })).toHaveCount(0);
-  await page.screenshot({ path: 'test-results/diff-compare.png' });
-});
-
 test('takes back part of a saved version, change by change', async ({ page }) => {
   await mockAssistant(page);
   await page.goto(editorUrl('code'));
   await expect(page.getByRole('tab', { name: 'main', exact: true })).toBeVisible();
   await page.getByRole('switch', { name: 'Diff' }).click();
-  await page.getByRole('button', { name: 'Compare to' }).click();
-  await page.getByRole('button', { name: /first level/ }).click();
+  await page.getByRole('combobox', { name: 'Compare with' }).click();
+  await page.getByRole('option', { name: /first level/ }).click();
 
   await expect(page.getByText(/0 of \d+ reviewed/)).toBeVisible();
+  // Five in CODE, the tile in MAP.
+  await expect(page.getByRole('button', { name: '5 Code' })).toBeVisible();
+  // The tab of a file the version did not have, and one of a file it had and the project lost.
+  await expect(page.getByRole('tab', { name: 'player' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'enemy' })).toBeVisible();
   // Take back the version's first change to main (`y = 80`, no `speed`) and refuse the rest.
   await page.getByRole('button', { name: 'Accept', exact: true }).first().click();
   await expect(page.getByText('1 of 10 reviewed')).toBeVisible();
@@ -179,13 +162,29 @@ test('takes back part of a saved version, change by change', async ({ page }) =>
   await expect(page.getByRole('tab', { name: 'enemy' })).toHaveCount(0);
 });
 
+test('a version is not restored while diff mode writes nothing', async ({ page }) => {
+  // An autosave older than the named version, so the panel offers one to restore.
+  await page.route(projectRoute('versions'), (route) =>
+    route.fulfill({ json: { versions: [{ name: 'save-1', date: '2026-11-01T10:00:00.000Z' }] } }),
+  );
+  await page.goto(editorUrl('code'));
+  await expect(page.getByRole('tab', { name: 'main', exact: true })).toBeVisible();
+  await page.getByRole('switch', { name: 'Diff' }).click();
+  await page.locator('nc-versions-popover').getByRole('button').first().click();
+  const restores = page.getByRole('button', { name: /^Restore/ });
+  await expect(restores.first()).toBeVisible();
+  for (const restore of await restores.all()) {
+    await expect(restore).toBeDisabled();
+  }
+});
+
 test('reviews what the assistant made, and tells it what is left', async ({ page }) => {
   const { reviews } = await mockAssistant(page);
   await page.goto(editorUrl('code'));
   await expect(page.getByRole('tab', { name: 'main', exact: true })).toBeVisible();
   await page.getByRole('switch', { name: 'Diff' }).click();
 
-  await expect(page.getByRole('button', { name: 'Compare to' })).toContainText('AI changes');
+  await expect(page.getByRole('combobox', { name: 'Compare with' })).toContainText('AI changes');
   await expect(page.getByText('0 of 10 reviewed')).toBeVisible();
   await page.getByRole('button', { name: 'Accept', exact: true }).first().click();
   await expect(page.getByText('1 of 10 reviewed')).toBeVisible();
@@ -231,7 +230,7 @@ test('accepting all leaves a conflict to be decided by itself', async ({ page })
   await expect(page.getByRole('tab', { name: 'main', exact: true })).toBeVisible();
   await page.getByRole('switch', { name: 'Diff' }).click();
   await expect(page.getByText('0 of 1 reviewed')).toBeVisible();
-  await expect(page.getByText('Also changed in the project since')).toBeVisible();
+  await expect(page.locator('nc-chip', { hasText: 'Conflict' })).toBeVisible();
   await page.getByRole('button', { name: 'Accept all' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByText('0 of 1 reviewed')).toBeVisible();
@@ -267,8 +266,8 @@ async function rollback(
   await mockAssistant(page);
   await page.goto(editorUrl(editor));
   await page.getByRole('switch', { name: 'Diff' }).click();
-  await page.getByRole('button', { name: 'Compare to' }).click();
-  await page.getByRole('button', { name: /first level/ }).click();
+  await page.getByRole('combobox', { name: 'Compare with' }).click();
+  await page.getByRole('option', { name: /first level/ }).click();
 }
 
 const note = (step: number, pitch: number, instrument: string, length = 2): Note => ({
@@ -542,7 +541,7 @@ test('SOUND marks the notes of a pattern, by instrument and one by one', async (
 test('SOUND marks an effect and the blocks of a music', async ({ page }) => {
   await review(page, 'sound');
   await page.getByRole('tab', { name: /SFX/i }).click();
-  await page.getByRole('button', { name: 'SFX', exact: true }).click();
+  await page.getByRole('button', { name: /, SFX$/ }).click();
   await page.getByRole('menuitem', { name: /coin/ }).click();
   await page.keyboard.press('Escape');
   await expect(page.locator('del', { hasText: '240' })).toBeVisible();
@@ -599,7 +598,7 @@ test('SOUND decides an instrument, a pattern, an effect and a music whole', asyn
   await page.getByRole('button', { name: 'Accept instrument' }).click();
   await expect(page.locator('del')).toHaveCount(0);
   await page.getByRole('tab', { name: /SFX/i }).click();
-  await page.getByRole('button', { name: 'SFX', exact: true }).click();
+  await page.getByRole('button', { name: /, SFX$/ }).click();
   await page.getByRole('menuitem', { name: /coin/ }).click();
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Reject effect' }).click();

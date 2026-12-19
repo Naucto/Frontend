@@ -1,6 +1,8 @@
 <div #frame [class]="frameClass()">
+  <!-- The canvas draws no outline of its own: the frame of its keyboard focus is this box's last
+       child, so it lies over the picture and over every layer above it, the Play button included. -->
   <div
-    class="relative mx-auto flex max-w-[1600px] items-center justify-center overflow-hidden bg-black"
+    class="relative mx-auto flex max-w-[1600px] items-center justify-center overflow-hidden bg-black after:pointer-events-none after:absolute after:inset-0 has-[canvas:focus-visible]:after:shadow-[inset_0_0_0_3px_var(--color-active-ink)]"
     [class.border-3]="!overlay() && !compact()"
     [class.border-line]="!overlay() && !compact()"
     [class.aspect-video]="fit() === 'width'">
@@ -9,9 +11,14 @@
       tabindex="0"
       role="application"
       [attr.aria-label]="canvasLabel"
+      [attr.aria-describedby]="gameTitle() ? aboutId + ' ' + keysId : keysId"
       class="pixelated block touch-none outline-none"
       [style.width]="isFullscreen() ? null : fit() === 'width' ? '100%' : null"
       [style.imageRendering]="'pixelated'"></canvas>
+    @if (gameTitle()) {
+      <span [id]="aboutId" class="sr-only">{{ gameTitle() }}. {{ gameDescription() }}</span>
+    }
+    <span *transloco="let t" [id]="keysId" class="sr-only">{{ t('game.screen.keyboard') }}</span>
     @if (fpsVisible()) {
       <span
         class="absolute top-1.5 left-1.5 flex gap-1.5 border-3 border-line-strong bg-page/80 px-1 py-0.5 text-micro text-jade-ink">
@@ -21,7 +28,7 @@
         }
       </span>
     }
-    @if (host.state() === 'idle') {
+    @if (host.state() === 'idle' && !host.unsupported()) {
       <button
         type="button"
         class="@container absolute inset-0 flex items-center justify-center bg-page/60 text-ink hover:text-gold-ink"
@@ -36,12 +43,24 @@
         </span>
       </button>
     }
+    @if (host.unsupported()) {
+      <div
+        *transloco="let t"
+        class="absolute inset-0 flex items-center justify-center overflow-hidden bg-page/80">
+        <nc-error-state
+          [level]="headingLevel()"
+          [title]="t('game.webglUnavailableTitle')"
+          [hint]="t('game.webglUnavailable')"
+          tone="neutral" />
+      </div>
+    }
     <!-- A player has no console to read: outside the editor the screen says it stopped. -->
     @if (!debug() && host.state() === 'halted') {
       <div
         *transloco="let t"
         class="absolute inset-0 flex items-center justify-center overflow-hidden bg-page/80">
         <nc-error-state
+          [level]="headingLevel()"
           [title]="t('game.haltedTitle')"
           [retryLabel]="t('game.haltedRestart')"
           (retry)="restart()">
@@ -94,8 +113,9 @@
             size="lg"
             iconOnly
             [attr.aria-label]="t('game.screen.play')"
+            [disabled]="host.unsupported()"
             (click)="host.state() === 'paused' ? resume() : play()">
-            <nc-icon name="play" class="text-hot-ink" />
+            <nc-icon name="play" [class.text-hot-ink]="!host.unsupported()" />
           </button>
         }
         <button
@@ -104,6 +124,7 @@
           size="lg"
           iconOnly
           [attr.aria-label]="t('game.screen.restart')"
+          [disabled]="host.unsupported()"
           (click)="restart()">
           <nc-icon name="reload" />
         </button>
