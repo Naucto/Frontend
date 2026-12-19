@@ -27,7 +27,7 @@ const SCALE = 3;
 @Component({
   selector: 'nc-minimap',
   templateUrl: './minimap.component.html',
-  host: { class: 'block flat-sm bevel-fill-inset' },
+  host: { class: 'block bg-inset' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MinimapComponent {
