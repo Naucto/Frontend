@@ -464,3 +464,92 @@ test('each editor names what it is on, and follows a rename', async ({ page }) =
 
   await expect(page.getByText('Tileset clouds')).toBeVisible();
 });
+
+test.describe('from the keyboard', () => {
+  const panel = (page: Page): Locator => page.getByRole('group', { name: 'Canvas keys' });
+  const keyboardSwitch = (page: Page): Locator => page.getByRole('switch', { name: 'Keyboard' });
+
+  test('the arrows move a tile at a time, Shift eight, and Space stamps the brush', async ({
+    page,
+  }) => {
+    await page.goto(editorUrl('map'));
+    await expect(page.getByRole('radio', { name: 'Stamp' })).toBeChecked();
+    await keyboardSwitch(page).click();
+    await expect(panel(page)).toBeVisible();
+    await expect(page.locator('nc-map-canvas')).toBeFocused();
+    // The cursor starts in the middle of what the well shows, wherever that is.
+    const [x, y] = /TILE (\d+),(\d+)/
+      .exec((await statusLine(page).textContent()) ?? '')!
+      .slice(1)
+      .map(Number) as [number, number];
+    const tile = new RegExp(`^TILE ${String((Math.floor(x / 8) + 1) * 8)},${String(y + 1)}$`);
+
+    await page.keyboard.press('Shift+ArrowRight');
+    await page.keyboard.press('ArrowDown');
+    await expect(statusLine(page, tile)).toContainText('SPR 000');
+    // Read out as the brush left it, not as it was.
+    await page.keyboard.press(' ');
+    await expect(statusLine(page, tile)).not.toContainText('SPR 000');
+    await expect(page.getByRole('group', { name: 'Canvas keys' })).toContainText(
+      'Jump eight tiles',
+    );
+
+    await page.keyboard.press('Escape');
+    await expect(panel(page)).toBeHidden();
+    await expect(keyboardSwitch(page)).toBeFocused();
+  });
+
+  test('the cursor starts in the middle of a map smaller than the well', async ({ page }) => {
+    await page.goto(editorUrl('map'));
+    const zoomOut = page.getByRole('button', { name: 'Zoom out' });
+    // Down to the smallest zoom, where the map is smaller than the well.
+    for (let i = 0; i < 4; i++) {
+      await zoomOut.click();
+    }
+    await keyboardSwitch(page).click();
+    await expect(panel(page)).toBeVisible();
+    // The Platformer's map is 32 tiles tall: its middle row, not its last.
+    const y = Number(/TILE \d+,(\d+)/.exec((await statusLine(page).textContent()) ?? '')?.[1]);
+    expect(y).toBeGreaterThanOrEqual(12);
+    expect(y).toBeLessThanOrEqual(20);
+  });
+
+  test('a stroke stamped from the keyboard is one undo step', async ({ page }) => {
+    await page.goto(editorUrl('map'));
+    await keyboardSwitch(page).click();
+    await expect(panel(page)).toBeVisible();
+    const start = statusLine(page);
+    const first = /TILE \d+,\d+/.exec((await start.textContent()) ?? '')?.[0] ?? '';
+    await page.keyboard.down(' ');
+    for (let i = 0; i < 3; i++) {
+      await page.waitForTimeout(350);
+      await page.keyboard.press('ArrowRight');
+    }
+    await page.keyboard.up(' ');
+    for (let i = 0; i < 3; i++) {
+      await page.keyboard.press('ArrowLeft');
+    }
+    await expect(statusLine(page, new RegExp(`^${first}$`))).not.toContainText('SPR 000');
+    await page.keyboard.press('Control+z');
+    // Read again from a step away and back: the readout follows moves, not undos.
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowLeft');
+    await expect(statusLine(page, new RegExp(`^${first}$`))).toContainText('SPR 000');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await expect(statusLine(page)).toContainText('SPR 000');
+  });
+
+  test('plus and minus zoom the map', async ({ page }) => {
+    await page.goto(editorUrl('map'));
+    const width = (): Promise<number> =>
+      page.locator('nc-map-canvas').evaluate((el) => el.scrollWidth);
+    await keyboardSwitch(page).click();
+    await expect(panel(page)).toBeVisible();
+    const before = await width();
+    await page.keyboard.press('+');
+    await expect.poll(width).toBeGreaterThan(before);
+    await page.keyboard.press('-');
+    await expect.poll(width).toBe(before);
+  });
+});

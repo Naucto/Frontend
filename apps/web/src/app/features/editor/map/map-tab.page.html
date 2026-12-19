@@ -17,6 +17,19 @@
         [value]="tool()"
         (valueChange)="setTool($event)" />
       <div class="flex items-center justify-end gap-0.5">
+        <!-- The focus stays on the map: a press that took it would end the mode on the way down, and
+             the click that follows would turn it back on. -->
+        <nc-toggle-button
+          #keyboardToggle
+          ncLooksOnly
+          size="strip"
+          class="mr-1 shrink-0"
+          [label]="t('editor.keyboard.toggle')"
+          [checked]="keyboard()"
+          (mousedown)="$event.preventDefault()"
+          (checkedChange)="$event ? canvas.enterKeyboard() : keyboard.set(false)">
+          <nc-icon name="keyboard" />
+        </nc-toggle-button>
         <button
           type="button"
           ncButton
@@ -81,6 +94,9 @@
         (selectionChange)="map.setSelection($event)"
         [collaborators]="presence.collaborators()"
         [label]="t('editor.map.canvas')"
+        [keysHint]="t('editor.keyboard.hint')"
+        [(keyboard)]="keyboard"
+        (keyboardLeft)="onKeyboardLeft()"
         (hover)="onHover($event)"
         (pointer)="onPointer($event)"
         (zoomBy)="map.zoomBy($event)"
@@ -97,6 +113,12 @@
           <nc-map-diff-layer [mapId]="map.mapId()" [tilePx]="8 * map.zoom()" />
         }
       </nc-map-canvas>
+      @if (keyboard()) {
+        <nc-canvas-keys
+          [cursor]="canvas.cursorBox()"
+          [spoken]="spoken()"
+          [jumpLabel]="t('editor.keyboard.jumpEight')" />
+      }
       @if (diff.on()) {
         <div class="absolute top-1.5 left-1.5 flex items-center gap-1 bg-page/85 p-[4px] pr-1">
           <button

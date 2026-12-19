@@ -24,6 +24,7 @@ import {
 import {
   DragPanDirective,
   FLAG_ACCENTS,
+  type PanelBox,
   PresenceLayerComponent,
   type PresenceMark,
   type PresenceViewport,
@@ -42,10 +43,12 @@ import { FloatingLayer, slideInside } from '../../../shared/pixel/floating-layer
 import { geometrySignal } from '../../../shared/pixel/geometry.signal';
 import {
   cssVar,
+  cursorKey,
   floodFill,
   linePoints,
   type Pt,
   spanning,
+  stepCell,
   withinBounds,
 } from '../../../shared/pixel/pixel-tools';
 import { type SheetAtlas } from '../../../shared/pixel/sheet-atlas';
@@ -86,6 +89,9 @@ interface Paint {
   flagColours: string[] | null;
 }
 
+/** Numbers the canvases of a page, so each names its own keyboard hint. */
+let nextCanvasId = 0;
+
 /** The whole tile map in a scrollable well; stamps tiles from the sheet. The canvases hold only a
  * window of the map — the well plus a margin on every side — so the backing store is bounded by
  * the well and a pan scrolls over pixels already painted; the window is resized in the frame that
@@ -99,9 +105,17 @@ interface Paint {
   // map smaller than the well is centred in.
   // `safe` centring keeps the origin reachable once the map is larger than the well.
   host: {
-    class: 'flex overflow-auto [align-items:safe_center] [justify-content:safe_center]',
+    class:
+      'flex overflow-auto outline-none [align-items:safe_center] [justify-content:safe_center]',
     tabindex: '0',
+    role: 'application',
+    '[attr.aria-label]': 'label()',
+    '[attr.aria-describedby]': 'hintId',
     '(wheel)': 'onWheel($event)',
+    '(focus)': 'onFocus()',
+    '(blur)': 'onBlur()',
+    '(keydown)': 'onKeyDown($event)',
+    '(keyup)': 'onKeyUp($event)',
   },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -121,6 +135,18 @@ export class MapCanvasComponent {
   readonly selection = model<TileRect | null>(null);
   readonly collaborators = input<readonly Collaborator[]>([]);
   readonly label = input('Map canvas');
+  /** Told to a screen reader with the canvas's name: how the keyboard drives it. */
+  readonly keysHint = input('');
+  /**
+   * Whether the map is driven from the keyboard: a cursor the arrows move and Space uses the tool
+   * at. On while the map has the focus by the keyboard, or by `enterKeyboard`; off on a press of the
+   * pointer, on Escape and when the focus leaves.
+   */
+  readonly keyboard = model(false);
+  /** Escape left the keyboard mode. Where the focus goes then is the caller's to decide. */
+  readonly keyboardLeft = output();
+  /** The keyboard cursor's box in the well, in CSS pixels, for a panel over it to keep clear of. */
+  readonly cursorBox = signal<PanelBox | null>(null);
   readonly hover = output<Pt | null>();
   /**
    * Where the pointer actually is, in fractional tiles.
@@ -155,6 +181,10 @@ export class MapCanvasComponent {
   /** Cells to repaint on the next frame, or null when every cell in the window is. */
   private dirty: Set<number> | null = null;
   private readonly hoverCell = signal<Pt | null>(null);
+  private readonly keyboardCell = signal<Pt | null>(null);
+  /** Space is the pointer's button: held, the tool drags along the cursor's moves. */
+  private spaceHeld = false;
+  protected readonly hintId = `map-canvas-keys-${String(nextCanvasId++)}`;
   private drag: {
     start: Pt;
     last: Pt;
@@ -262,6 +292,7 @@ export class MapCanvasComponent {
       if (this.measure()) {
         this.requestBase();
       }
+      this.placeCursorBox();
     };
     el.addEventListener('scroll', onScroll, { passive: true });
     const ro = new ResizeObserver(onScroll);
@@ -287,6 +318,7 @@ export class MapCanvasComponent {
     });
     effect(() => {
       this.hoverCell();
+      this.keyboardCell();
       this.selection();
       this.zoom();
       this.brush();
@@ -296,6 +328,37 @@ export class MapCanvasComponent {
       this.theme.effective();
       untracked(() => {
         this.requestOverlay();
+      });
+    });
+    // The cursor starts where the pointer last was, or in the middle of what the well shows: the
+    // view stays where it is.
+    effect(() => {
+      const on = this.keyboard();
+      untracked(() => {
+        if (on && !this.keyboardCell()) {
+          const centre = this.visibleCentre();
+          this.moveCursor(
+            this.hoverCell() ?? {
+              x: Math.max(0, Math.min(this.mapW() - 1, Math.floor(centre.x))),
+              y: Math.max(0, Math.min(this.mapH() - 1, Math.floor(centre.y))),
+            },
+          );
+        } else if (!on && this.keyboardCell()) {
+          if (this.spaceHeld) {
+            this.spaceHeld = false;
+            this.release();
+          }
+          this.keyboardCell.set(null);
+          this.cursorBox.set(null);
+          // Back to the pointer's cell: a pointer that moved on in the meantime has said it already.
+          this.hover.emit(this.hoverCell());
+        }
+      });
+    });
+    effect(() => {
+      this.zoom();
+      untracked(() => {
+        this.placeCursorBox();
       });
     });
     // A placed paste settles when the tool stops being the one that moves it; untracked, so placing
@@ -547,18 +610,34 @@ export class MapCanvasComponent {
     });
   }
 
+  /** A map that is only looked at takes the tools that look, whatever the tool it is handed. */
+  private mayPress(): boolean {
+    return this.mode.canWrite() || MAP_LOOKING_TOOLS.includes(this.tool());
+  }
+
   protected onDown(event: PointerEvent): void {
     if (event.button !== 0 && event.button !== 2) {
       return;
     }
+    // A press ends the keyboard's stroke where the keyboard left it, then takes over.
+    if (this.spaceHeld) {
+      this.spaceHeld = false;
+      this.release();
+    }
+    // Focused first: a focus the browser deems visible would turn the mode on, and the press
+    // turns it off after it.
     this.host.nativeElement.focus({ preventScroll: true });
-    // A map that is only looked at takes the tools that look, whatever the tool it is handed.
-    if (!this.mode.canWrite() && !MAP_LOOKING_TOOLS.includes(this.tool())) {
+    this.keyboard.set(false);
+    if (!this.mayPress()) {
       return;
     }
     this.overlay().nativeElement.setPointerCapture(event.pointerId);
-    const cell = this.cellOf(event);
-    const erase = event.button === 2 || this.tool() === 'erase';
+    this.press(this.cellOf(event), event.button === 2);
+  }
+
+  /** The start of a stroke at `cell`, by the pointer's button or by Space; `erase` is the right one. */
+  private press(cell: Pt, rightButton: boolean): void {
+    const erase = rightButton || this.tool() === 'erase';
     const layer = this.floating.placed();
     if (layer && this.tool() === 'move' && withinBounds(layer.rect, cell)) {
       this.drag = { start: cell, last: cell, erase, carrying: true };
@@ -611,10 +690,20 @@ export class MapCanvasComponent {
   }
 
   protected onMove(event: PointerEvent): void {
+    // While the keyboard drives the map, its cursor is the one that says where things happen: a
+    // pointer resting over the map would otherwise stamp, and talk, over it.
+    if (this.keyboard()) {
+      return;
+    }
     const cell = this.cellOf(event);
     this.hoverCell.set(cell);
     this.hover.emit(cell);
     this.pointer.emit(this.pointOf(event));
+    this.extend(cell);
+  }
+
+  /** A stroke under way reaches `cell`. */
+  private extend(cell: Pt): void {
     const drag = this.drag;
     if (!drag || (cell.x === drag.last.x && cell.y === drag.last.y)) {
       return;
@@ -632,6 +721,11 @@ export class MapCanvasComponent {
   }
 
   protected onUp(): void {
+    this.release();
+  }
+
+  /** The end of a stroke: what a move waited for is written. */
+  private release(): void {
     const drag = this.drag;
     this.drag = null;
     const off = this.moveOffset();
@@ -663,6 +757,136 @@ export class MapCanvasComponent {
     this.hoverCell.set(null);
     this.hover.emit(null);
     this.pointer.emit(null);
+  }
+
+  /** Turns the keyboard mode on and gives the map the focus, for a control outside it. */
+  enterKeyboard(): void {
+    this.keyboard.set(true);
+    this.host.nativeElement.focus({ preventScroll: true });
+  }
+
+  /** Reached with Tab rather than by a press: the keyboard drives it. */
+  protected onFocus(): void {
+    if (this.host.nativeElement.matches(':focus-visible')) {
+      this.keyboard.set(true);
+    }
+  }
+
+  protected onBlur(): void {
+    this.keyboard.set(false);
+  }
+
+  protected onKeyDown(event: KeyboardEvent): void {
+    const cell = this.keyboardCell();
+    if (!this.keyboard() || !cell || event.ctrlKey || event.metaKey || event.altKey) {
+      return;
+    }
+    const direction = cursorKey(event.key);
+    const handled = (): void => {
+      // The host scrolls itself on these keys, and the tab around it must not see them twice.
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    if (direction) {
+      handled();
+      this.moveCursor(stepCell(cell, direction, this.mapBounds(), event.shiftKey));
+    } else if (event.key === ' ') {
+      handled();
+      if (!event.repeat && !this.spaceHeld) {
+        this.spaceHeld = true;
+        if (this.mayPress()) {
+          // One stroke, one undo step, however long the keys between its press and its release.
+          this.undo()?.stopCapturing();
+          this.press(cell, false);
+          this.hover.emit(cell);
+        }
+      }
+    } else if (event.key === '+' || event.key === '=' || event.key === '-') {
+      handled();
+      this.zoomBy.emit(event.key === '-' ? -1 : 1);
+    } else if (event.key === 'Escape') {
+      handled();
+      this.escape();
+    }
+  }
+
+  protected onKeyUp(event: KeyboardEvent): void {
+    if (event.key === ' ' && this.spaceHeld) {
+      event.preventDefault();
+      this.spaceHeld = false;
+      this.release();
+      this.undo()?.stopCapturing();
+    }
+  }
+
+  /**
+   * Escape ends the nearest thing first: a stroke under way (what was stamped stays, a move not yet
+   * dropped is), then a paste, then the mode.
+   */
+  private escape(): void {
+    if (this.drag) {
+      this.drag = null;
+      this.spaceHeld = false;
+      this.moveOffset.set(null);
+      return;
+    }
+    if (this.discardFloating()) {
+      return;
+    }
+    this.keyboard.set(false);
+    this.keyboardLeft.emit();
+  }
+
+  private moveCursor(cell: Pt): void {
+    this.keyboardCell.set(cell);
+    this.pointer.emit({ x: cell.x + 0.5, y: cell.y + 0.5 });
+    if (this.spaceHeld) {
+      // The arrows come slower than the manager's capture window: kept open, every step of the
+      // stroke joins the one undo step it started.
+      const undo = this.undo();
+      if (undo && this.drag) {
+        undo.lastChange = Date.now();
+      }
+      this.extend(cell);
+    }
+    // Said once the stroke has reached the tile: what it reads is what is there now.
+    this.hover.emit(cell);
+    this.revealTile(cell);
+    this.placeCursorBox();
+  }
+
+  /** Scrolls the least that brings `cell` into the well, a tile clear of its edge. */
+  private revealTile(cell: Pt): void {
+    const el = this.host.nativeElement;
+    const tileSize = this.tilePx();
+    const axis = (at: number, scroll: number, client: number): number => {
+      const start = (at - 1) * tileSize;
+      const end = (at + 2) * tileSize;
+      if (start < scroll) {
+        return start;
+      }
+      return end > scroll + client ? end - client : scroll;
+    };
+    el.scrollTo({
+      left: axis(cell.x, el.scrollLeft, el.clientWidth),
+      top: axis(cell.y, el.scrollTop, el.clientHeight),
+    });
+  }
+
+  private placeCursorBox(): void {
+    const cell = this.keyboardCell();
+    if (!cell) {
+      return;
+    }
+    const well = this.host.nativeElement.getBoundingClientRect();
+    const map = this.spacer().nativeElement.getBoundingClientRect();
+    const tileSize = this.tilePx();
+    this.cursorBox.set({
+      x: map.left - well.left + cell.x * tileSize,
+      y: map.top - well.top + cell.y * tileSize,
+      w: tileSize,
+      h: tileSize,
+    });
   }
 
   // ---- drawing --------------------------------------------------------------
@@ -933,6 +1157,16 @@ export class MapCanvasComponent {
       this.drawTiles(ctx, lifted.rect, lifted.cells, off, tileSize);
     }
 
+    // The keyboard cursor: its row and its column across the map, and the tile it stands on.
+    const cursor = this.keyboardCell();
+    if (cursor) {
+      ctx.strokeStyle = cssVar(el, '--nc-active-ink');
+      ctx.globalAlpha = 0.45;
+      outlineCells(ctx, { x: 0, y: cursor.y, w: this.mapW(), h: 1 }, tileSize, MARK_LINE_WIDTH);
+      outlineCells(ctx, { x: cursor.x, y: 0, w: 1, h: this.mapH() }, tileSize, MARK_LINE_WIDTH);
+      ctx.globalAlpha = 1;
+      outlineCells(ctx, { ...cursor, w: 1, h: 1 }, tileSize, MARK_LINE_WIDTH * 2);
+    }
     const hoveredCell = this.hoverCell();
     if (hoveredCell) {
       const stamps = this.tool() === 'stamp' || this.tool() === 'erase';
