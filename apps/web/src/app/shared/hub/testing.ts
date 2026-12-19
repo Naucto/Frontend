@@ -65,9 +65,14 @@ export function pointer(
   target: Element,
   type: string,
   pointerType: string,
-  at: { x?: number; y?: number; time?: number } = {},
+  at: { x?: number; y?: number; time?: number; button?: number } = {},
 ): void {
-  const event = new MouseEvent(type, { bubbles: true, clientX: at.x ?? 0, clientY: at.y ?? 0 });
+  const event = new MouseEvent(type, {
+    bubbles: true,
+    clientX: at.x ?? 0,
+    clientY: at.y ?? 0,
+    button: at.button ?? 0,
+  });
   Object.defineProperty(event, 'pointerType', { value: pointerType });
   Object.defineProperty(event, 'pointerId', { value: 1 });
   Object.defineProperty(event, 'timeStamp', { value: at.time ?? 0 });

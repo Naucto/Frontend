@@ -96,4 +96,29 @@ describe('PianoRollComponent', () => {
 
     expect(written.at(-1)?.map((note) => note.pitch)).toEqual([PITCH_MAX - 10, PITCH_MAX - 8]);
   });
+
+  it('keeps a note removed when the next click lands before the pattern comes back without it', () => {
+    installLayoutStubs();
+    TestBed.configureTestingModule({ providers: [...testProviders(), EditorModeService] });
+    const fixture = TestBed.createComponent(PianoRollComponent);
+    fixture.componentRef.setInput('pattern', defaultPattern('pattern'));
+    fixture.componentRef.setInput('instruments', new Map());
+    fixture.componentRef.setInput('palette', []);
+    fixture.componentRef.setInput('instrumentId', 'lead');
+    fixture.componentRef.setInput('label', 'Piano roll');
+    fixture.detectChanges();
+    const written: Note[][] = [];
+    fixture.componentInstance.notesChange.subscribe((notes) => written.push(notes));
+    const canvas = (fixture.nativeElement as HTMLElement).querySelector('canvas')!;
+    const placed = RULER_H + 10 * ROW_H;
+
+    // Place, take away with a right click, then place another: all in one frame.
+    pointer(canvas, 'pointerdown', 'mouse', { x: 30, y: placed });
+    pointer(canvas, 'pointerup', 'mouse', { x: 30, y: placed });
+    pointer(canvas, 'pointerdown', 'mouse', { x: 30, y: placed, button: 2 });
+    pointer(canvas, 'pointerdown', 'mouse', { x: 30, y: RULER_H + 8 * ROW_H });
+    pointer(canvas, 'pointerup', 'mouse', { x: 30, y: RULER_H + 8 * ROW_H });
+
+    expect(written.at(-1)?.map((note) => note.pitch)).toEqual([PITCH_MAX - 8]);
+  });
 });
