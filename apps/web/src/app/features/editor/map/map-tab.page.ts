@@ -488,10 +488,12 @@ export default class MapTabPage {
    * the grid there is. What falls outside stays in the file and comes back if it grows again.
    */
   protected openMapSize(): void {
+    const title = this.i18n.translate('editor.map.mapSize');
     this.dialogs
       .open<SizeDialog, SizeDialogData, SizeDialogResult | undefined>(SizeDialog, {
+        ariaLabel: title,
         data: {
-          title: this.i18n.translate('editor.map.mapSize'),
+          title,
           note: this.i18n.translate('editor.map.sizeNote'),
           confirmLabel: this.i18n.translate('editor.map.shrinkConfirm'),
           width: this.mapW(),

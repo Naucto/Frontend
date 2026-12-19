@@ -125,10 +125,12 @@ export class DocPaneComponent {
 
   /** The pane sits in a game being edited: the copy is another game, so the editor is left. */
   protected copyToNewGame(page: DocPage): void {
+    const title = this.i18n.translate('docs.copyFromEditorTitle');
     this.dialogs
       .open<ConfirmDialogComponent, ConfirmDialogData, boolean>(ConfirmDialogComponent, {
+        ariaLabel: title,
         data: {
-          title: this.i18n.translate('docs.copyFromEditorTitle'),
+          title,
           message: this.i18n.translate('docs.copyFromEditorMessage'),
           confirmLabel: this.i18n.translate('docs.copyFromEditorConfirm'),
         },

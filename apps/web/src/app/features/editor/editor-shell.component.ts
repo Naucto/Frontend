@@ -362,6 +362,7 @@ export default class EditorShellComponent implements OnInit {
   protected share(): void {
     this.dialogs.open(ShareDialogComponent, {
       data: { session: this.session, saves: this.saves, presence: this.sessionPresence },
+      ariaLabel: this.transloco.translate('share.title'),
     });
   }
 
@@ -399,7 +400,10 @@ export default class EditorShellComponent implements OnInit {
 
   protected publish(): void {
     this.dialogs
-      .open(PublishDialogComponent, { data: { session: this.session, saves: this.saves } })
+      .open(PublishDialogComponent, {
+        data: { session: this.session, saves: this.saves },
+        ariaLabel: this.transloco.translate('editor.publishDialog.title'),
+      })
       .closed.subscribe((ok) => {
         if (ok) {
           this.toasts.show(this.transloco.translate('editor.game.published'), 'success');

@@ -418,9 +418,7 @@ test('publishing is held to the ceiling the server gives, once it has given it',
   const headerPublish = page.locator('header').getByRole('button', { name: 'Publish' });
   await expect(headerPublish).toBeEnabled();
   await headerPublish.click();
-  const dialog = page
-    .getByRole('dialog')
-    .filter({ has: page.getByRole('heading', { name: 'Publish' }) });
+  const dialog = page.getByRole('dialog', { name: 'Publish' });
   const publish = dialog.getByRole('button', { name: 'Publish', exact: true });
   await expect(publish).toBeEnabled();
   await expect(dialog.getByText('Over by')).toHaveCount(0);

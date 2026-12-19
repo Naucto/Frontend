@@ -565,7 +565,10 @@ export class SoundDeck {
     return firstValueFrom(
       this.dialogs.open<InstrumentDialog, InstrumentDialogData, InstrumentDialogResult | undefined>(
         InstrumentDialog,
-        { data },
+        {
+          data,
+          ariaLabel: data.title ?? this.transloco.translate('editor.sound.renameInstrument'),
+        },
       ).closed,
     );
   }
