@@ -1,14 +1,15 @@
 <!-- Stacked above the page because the bar opens panels over it; a z-index on a dropdown would only
      order it inside the bar. Above the editor's edge handles, below the toasts. -->
-<!-- From md, a grid of mark | nav | search | actions: the search takes the track left between the
-     two clusters, so it shrinks before anything overlaps it. A signed-in bar holds more than a
-     tablet is wide, so what has another way in gives the search its room: NEW GAME is its plus
-     below xl, and the theme and the report button, which Settings and the account menu also hold,
-     show from lg. Below md the row is menu | mark | actions, and the menu button opens the search
-     and the links under it; the header never scrolls sideways. -->
+<!-- From lg, one row of mark | nav | search | actions: the search takes the track left between the
+     two clusters, so it shrinks before anything overlaps it. On a tablet (md to lg) the menu takes
+     a second row of its own, so every page stays one press away and the search keeps its room. A
+     signed-in bar still holds more than a tablet is wide, so what has another way in steps back:
+     NEW GAME is its plus below xl, and the theme and the report button, which Settings and the
+     account menu also hold, show from lg. Below md the row is menu | mark | actions, and the menu
+     button opens the search and the links under it; the header never scrolls sideways. -->
 <header
   *transloco="let t"
-  class="relative z-30 flex min-h-[56px] flex-wrap items-center gap-x-[10px] border-b-3 border-line-strong bg-panel pr-[10px] pl-[6px] md:grid md:h-[56px] md:grid-cols-[auto_auto_minmax(0,1fr)_auto] md:gap-x-[12px] lg:gap-x-[18px] md:pr-[14px] md:pl-[20px]">
+  class="relative z-30 flex min-h-[56px] flex-wrap items-center gap-x-[10px] border-b-3 border-line-strong bg-panel pr-[10px] pl-[6px] md:grid md:grid-cols-[auto_minmax(0,1fr)_auto] md:grid-rows-[56px_auto] md:gap-x-[12px] md:pr-[14px] md:pl-[20px] lg:h-[56px] lg:grid-cols-[auto_auto_minmax(0,1fr)_auto] lg:grid-rows-[56px] lg:gap-x-[18px]">
   <a routerLink="/hub" class="order-2 flex shrink-0 items-center md:order-none" aria-label="Naucto">
     <nc-logo variant="wordmark" link [size]="18" />
   </a>
@@ -28,10 +29,9 @@
   </button>
 
   <!-- The current page is the pressed entry, as the chosen segment of a strip is. Below md the
-       entries stack the full width of the open menu; up to lg they hug their words, or the search
-       would have no room left on a tablet. -->
+       entries stack the full width of the open menu; on a tablet they line the second row. -->
   <nav
-    class="order-5 w-full gap-[6px] pb-[14px] md:max-lg:gap-[3px] md:order-none md:flex md:w-auto md:items-center md:p-0"
+    class="order-5 w-full gap-[6px] pb-[14px] md:order-none md:col-span-3 md:row-start-2 md:flex md:w-auto md:items-center md:pt-0 md:pb-[10px] lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:pb-0"
     [class.grid]="menuOpen()"
     [class.hidden]="!menuOpen()"
     [attr.aria-label]="t('nav.main')">
@@ -42,7 +42,7 @@
         routerLinkActive
         #active="routerLinkActive"
         ariaCurrentWhenActive="page"
-        class="max-md:w-full max-md:justify-start md:max-lg:px-[6px]"
+        class="max-md:w-full max-md:justify-start"
         [variant]="active.isActive ? 'primary' : 'ghost'"
         [pressed]="active.isActive">
         {{ t(entry.label) }}
