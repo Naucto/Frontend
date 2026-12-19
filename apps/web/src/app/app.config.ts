@@ -15,12 +15,13 @@ import {
   withComponentInputBinding,
   withInMemoryScrolling,
 } from '@angular/router';
-import { provideTransloco } from '@jsverse/transloco';
+import { provideTransloco, provideTranslocoTranspiler } from '@jsverse/transloco';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query-experimental';
 
 import { routes } from './app.routes';
 import { provideApiClient } from './core/api/api-client.provider';
 import { GlobalErrorHandler } from './core/errors/global-error-handler';
+import { SinglePassTranspiler } from './core/i18n/single-pass-transpiler';
 import { TranslocoHttpLoader } from './core/i18n/transloco-loader';
 
 /** The editor owns one work session per instance, so another project id builds another editor. */
@@ -63,6 +64,7 @@ export const appConfig: ApplicationConfig = {
       },
       loader: TranslocoHttpLoader,
     }),
+    provideTranslocoTranspiler(SinglePassTranspiler),
     provideTanStackQuery(
       new QueryClient({
         defaultOptions: {
