@@ -3,6 +3,7 @@
     #panel
     class="pointer-events-auto absolute"
     [class]="cornerClass()"
+    [style.top.px]="topOffset()"
     [style.bottom.px]="bottomOffset()"
     [label]="t('editor.keyboard.panel')"
     [move]="t('editor.keyboard.move')"
@@ -29,5 +30,14 @@
     ]"
     [shown]="prefs.keyHelp()"
     (shownChange)="prefs.setKeyHelp($event)" />
+  @for (tool of toolKeys(); track tool.key) {
+    <nc-keycap
+      size="sm"
+      aria-hidden="true"
+      class="absolute top-1 -translate-x-1/2"
+      [style.left.px]="tool.x">
+      {{ tool.key }}
+    </nc-keycap>
+  }
   <span class="sr-only" aria-live="polite">{{ spoken() }}</span>
 </ng-container>

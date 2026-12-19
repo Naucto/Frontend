@@ -12,6 +12,7 @@
       </div>
       <!-- Let through whole: the tools that lay tiles are closed one by one in the list itself. -->
       <nc-tool-group
+        #toolGroup
         ncLooksOnly
         [items]="tools()"
         [value]="tool()"
@@ -115,6 +116,7 @@
       </nc-map-canvas>
       @if (keyboard()) {
         <nc-canvas-keys
+          [tools]="toolKeys()"
           [cursor]="canvas.cursorBox()"
           [spoken]="spoken()"
           [jumpLabel]="t('editor.keyboard.jumpEight')" />

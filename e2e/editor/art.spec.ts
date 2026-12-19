@@ -532,6 +532,29 @@ test.describe('from the keyboard', () => {
     await expect.poll(() => inked(page)).toBe(before + 3);
   });
 
+  test('each tool shows its key under it, the chosen one level with the others', async ({
+    page,
+  }) => {
+    await page.goto(editorUrl('art'));
+    await keyboardSwitch(page).click();
+    await expect(panel(page)).toBeVisible();
+    const keyOf = (letter: string): Locator =>
+      page
+        .locator('nc-canvas-keys nc-keycap')
+        .filter({ hasText: new RegExp(`^\\s*${letter}\\s*$`) });
+    for (const [letter, tool] of [
+      ['P', 'Pen'],
+      ['F', 'Fill'],
+    ] as const) {
+      const key = await boxOf(keyOf(letter));
+      const button = await boxOf(page.getByRole('radio', { name: tool }));
+      expect(key.x + key.width / 2).toBeGreaterThan(button.x);
+      expect(key.x + key.width / 2).toBeLessThan(button.x + button.width);
+    }
+    // The Pen is the pressed one: its key is not pressed down with it.
+    expect((await boxOf(keyOf('P'))).y).toBe((await boxOf(keyOf('F'))).y);
+  });
+
   test('K folds the keys away for good, and a press of the mouse leaves the mode', async ({
     page,
   }) => {

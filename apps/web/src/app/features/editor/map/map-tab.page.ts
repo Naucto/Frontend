@@ -269,6 +269,14 @@ export default class MapTabPage {
   });
   /** The map is driven from the keyboard: its cursor, its panel of keys, its words read out. */
   protected readonly keyboard = signal(false);
+  private readonly toolGroup = viewChild<unknown, ElementRef<HTMLElement>>('toolGroup', {
+    read: ElementRef,
+  });
+  /** What the keyboard mode shows under the tools: each one's key. */
+  protected readonly toolKeys = computed(() => {
+    const group = this.toolGroup()?.nativeElement;
+    return group ? { group, keys: this.tools().map((tool) => tool.key) } : null;
+  });
   /** What a screen reader says after a move of the keyboard cursor. */
   protected readonly spoken = signal('');
   private readonly prefs = inject(EditorPrefsStore);
