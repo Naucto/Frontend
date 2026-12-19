@@ -110,14 +110,13 @@ export class VersionsPopoverComponent {
   });
   protected readonly sizeTone = computed<'over' | 'near' | null>(() => {
     const ceiling = this.ceiling();
-    const stored = this.size().encoded;
     if (ceiling === undefined) {
       return null;
     }
-    if (stored > ceiling) {
+    if (this.size().encoded > ceiling) {
       return 'over';
     }
-    return stored >= ceiling * 0.9 ? 'near' : null;
+    return this.size().encoded >= ceiling * 0.9 ? 'near' : null;
   });
 
   protected readonly segments = computed(() => sizeSegments(this.size()));

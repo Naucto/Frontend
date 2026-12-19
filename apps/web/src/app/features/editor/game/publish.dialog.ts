@@ -80,8 +80,9 @@ export class PublishDialogComponent {
   /** Bytes past the ceiling; nothing while the server has not said it, which then decides alone. */
   protected readonly overBy = computed(() => {
     const ceiling = this.ceiling();
-    const stored = this.size().encoded;
-    return ceiling !== undefined && stored > ceiling ? stored - ceiling : null;
+    return ceiling !== undefined && this.size().encoded > ceiling
+      ? this.size().encoded - ceiling
+      : null;
   });
   protected readonly kb = formatBytes;
 

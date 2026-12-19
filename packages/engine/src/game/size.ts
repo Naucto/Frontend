@@ -21,7 +21,8 @@ export function computeSizeReport(game: EditableGame): SizeReport {
   for (const file of game.files) {
     code += utf8(file.text.toString());
   }
-  // Every sheet and map counts, since this meter gates publishing.
+  // Every sheet and map counts. These logical counts label the meter's categories; publishing is
+  // decided on `encoded`, against the cap the server gives.
   let sprites = 0;
   for (const sheet of game.sheets) {
     for (const pixel of sheet.pixels) {
