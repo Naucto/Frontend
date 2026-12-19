@@ -532,6 +532,71 @@ test.describe('from the keyboard', () => {
     await expect.poll(() => inked(page)).toBe(before + 3);
   });
 
+  test('T opens the palette beside the cursor: Enter keeps the colour, Escape the one before', async ({
+    page,
+  }) => {
+    await page.goto(editorUrl('art'));
+    await keyboardSwitch(page).click();
+    await expect(panel(page)).toContainText('Pick a colour');
+    await page.keyboard.press('Shift+ArrowRight');
+    await page.keyboard.press('Shift+ArrowDown');
+
+    await page.keyboard.press('t');
+    const picker = page.getByRole('group', { name: 'Pick a colour' });
+    await expect(picker.getByRole('button', { name: 'SLOT 4' })).toBeFocused();
+    // Still in the keyboard mode, over the canvas.
+    await expect(panel(page)).toBeVisible();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Enter');
+    await expect(picker).toBeHidden();
+    await expect(page.locator('nc-sprite-canvas')).toBeFocused();
+    await page.keyboard.press(' ');
+    await expect(page.getByText(/^COL 05$/)).toBeVisible();
+
+    // Escape puts back the colour the palette opened on.
+    await page.keyboard.press('t');
+    await expect(picker.getByRole('button', { name: 'SLOT 5' })).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('nc-sprite-canvas')).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press(' ');
+    await expect(page.getByText(/^COL 05$/)).toBeVisible();
+  });
+
+  test('a Space held across T is let go there, and paints nothing once the palette closes', async ({
+    page,
+  }) => {
+    await page.goto(editorUrl('art'));
+    await keyboardSwitch(page).click();
+    await expect(panel(page)).toBeVisible();
+    await page.keyboard.down(' ');
+    await page.keyboard.press('t');
+    await expect(page.getByRole('group', { name: 'Pick a colour' })).toBeVisible();
+    await page.keyboard.up(' ');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('nc-sprite-canvas')).toBeFocused();
+
+    const before = await inked(page);
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    expect(await inked(page)).toBe(before);
+  });
+
+  test('the Keyboard switch turned off takes the open palette with it', async ({ page }) => {
+    await page.goto(editorUrl('art'));
+    await keyboardSwitch(page).click();
+    await page.keyboard.press('t');
+    const picker = page.getByRole('group', { name: 'Pick a colour' });
+    await expect(picker).toBeVisible();
+
+    await keyboardSwitch(page).click();
+    await expect(panel(page)).toBeHidden();
+    await keyboardSwitch(page).click();
+    await expect(panel(page)).toBeVisible();
+    await expect(picker).toBeHidden();
+  });
+
   test('each tool shows its key under it, the chosen one level with the others', async ({
     page,
   }) => {

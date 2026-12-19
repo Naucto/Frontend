@@ -1099,6 +1099,7 @@
     },
     "keyboard": {
       "toggle": "Keyboard",
+      "pickColour": "Pick a colour",
       "pickTile": "Pick a tile",
       "picker": { "use": "Use it", "cancel": "Cancel" },
       "panel": "Canvas keys",

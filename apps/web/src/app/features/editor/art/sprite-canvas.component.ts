@@ -200,6 +200,8 @@ export class SpriteCanvasComponent {
    * the pointer, on Escape and when the focus leaves.
    */
   readonly keyboard = model(false);
+  /** The focus is away in a choice the keyboard mode opened, and the mode waits for it back. */
+  readonly holdKeyboard = input(false);
   /** Escape left the keyboard mode. Where the focus goes then is the caller's to decide. */
   readonly keyboardLeft = output();
   /** The keyboard cursor's box in the well, in CSS pixels, for a panel over it to keep clear of. */
@@ -783,7 +785,16 @@ export class SpriteCanvasComponent {
   }
 
   protected onBlur(): void {
-    this.keyboard.set(false);
+    // Its keyup will land wherever the focus went, so a Space held now is let go now, held mode or not.
+    const cell = this.keyboardCell();
+    if (this.spaceHeld && cell) {
+      this.spaceHeld = false;
+      this.release(cell);
+      this.undo()?.stopCapturing();
+    }
+    if (!this.holdKeyboard()) {
+      this.keyboard.set(false);
+    }
   }
 
   protected onKeyDown(event: KeyboardEvent): void {
