@@ -332,10 +332,10 @@ someone who may not change it.
   minus to zoom, Escape back to the switch. `nc-canvas-keys` lays the frame, the panel of keys
   (`nc-key-panel`, folded or not with K, the editor's preference) and the words read out after a
   move over the canvas's well. A choice the canvas draws from a side panel opens beside the cursor
-  instead of sending the focus there (T and the tile picker in MAP): it is projected into
-  `nc-canvas-keys` as `[keysPop]`, and the canvas holds its mode (`holdKeyboard`) while the focus is
-  in it. Space goes through the same gates as a press, so a canvas that may not be written takes no
-  write from it. A new canvas owes the same mode, and its keys go on its panel.
+  instead of sending the focus there (T opens the tile picker in MAP, the palette in ART): it is
+  projected into `nc-canvas-keys` as `[keysPop]`, and the canvas holds its mode (`holdKeyboard`)
+  while the focus is in it. Space goes through the same gates as a press, so a canvas that may not
+  be written takes no write from it. A new canvas owes the same mode, and its keys go on its panel.
 - **Checking it.** `e2e/editor/read-only.spec.ts` opens a game as a staff member who does not
   collaborate on it and compares the document byte for byte after trying to change it in every
   tab. The method for working on an editor is in `.claude/skills/naucto-editor-modes/SKILL.md`.
