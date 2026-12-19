@@ -336,7 +336,8 @@
             (regionChange)="art.setRegion($event)"
             [viewport]="canvas.view()"
             (panTo)="canvas.scrollToCell($event.x, $event.y)"
-            [label]="t('editor.art.pickSprite')" />
+            [label]="t('editor.art.pickSprite')"
+            [hint]="t('editor.sheetMap.hint')" />
           @if (diff.on()) {
             @if (diff.marks() && sizeChange(); as change) {
               <nc-size-mark [change]="change" [unit]="8" [label]="false" />

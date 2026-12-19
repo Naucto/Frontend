@@ -10,8 +10,9 @@
   #surface
   class="absolute inset-0 cursor-crosshair touch-none"
   [attr.viewBox]="'0 0 ' + width() + ' ' + height()"
-  role="img"
+  role="application"
   [attr.aria-label]="label()"
+  [attr.aria-describedby]="hintId"
   tabindex="0"
   (pointerdown)="onDown($event)"
   (pointermove)="onMove($event)"
@@ -54,3 +55,6 @@
       stroke="var(--nc-inset)" />
   }
 </svg>
+<!-- Its keys, said with its name, and the cells they chose, said after each press. -->
+<span class="sr-only" [id]="hintId">{{ hint() }}</span>
+<span class="sr-only" aria-live="polite">{{ spoken() }}</span>

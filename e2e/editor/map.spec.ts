@@ -117,7 +117,7 @@ test('MAP rotates the arrangement of a selection', async ({ page }) => {
   const bar = page.getByRole('toolbar', { name: 'Transform the selection' });
 
   // A two-wide brush lays two different sprites in one press, which a rotation can be seen on.
-  const picker = page.getByRole('img', { name: 'Tile picker' });
+  const picker = page.getByRole('application', { name: 'Tile picker' });
   const pick = await boxOf(picker);
   const cell = pick.width / 16;
   await drag(
@@ -212,7 +212,7 @@ test('MAP stamps and draws a tile from the sheet its picker is on', async ({ pag
   expect(spriteNumber).toBeGreaterThan(0);
 
   await page.locator('nc-rail').getByRole('button', { name: 'Map' }).click();
-  const picker = page.getByRole('img', { name: 'Tile picker' });
+  const picker = page.getByRole('application', { name: 'Tile picker' });
   await expect(picker).toBeVisible();
 
   // The picker starts on the first sheet, whose first cell is empty here.
@@ -331,7 +331,7 @@ test('a running game draws map 2 with map.draw(..., 2)', async ({ page }) => {
 
 test('MAP picks a brush by dragging a rectangle on the sheet', async ({ page }) => {
   await page.goto(editorUrl('map'));
-  const picker = page.getByRole('img', { name: 'Tile picker' });
+  const picker = page.getByRole('application', { name: 'Tile picker' });
   await expect(picker).toBeVisible();
 
   const box = await boxOf(picker);
