@@ -66,6 +66,7 @@ export * from './components/shelf-flyout.component';
 export * from './components/shelf-item.directive';
 export * from './components/shelf-layout';
 export * from './components/skeleton.component';
+export * from './components/skip-link.component';
 export * from './components/slider.component';
 export * from './components/slot-grid.component';
 export * from './components/split-button.component';

@@ -1,0 +1,17 @@
+<!-- Clipped rather than `sr-only`, whose undoing on focus would also undo the button's padding.
+     Clipped, the link takes no click either, and the layer around it never does: the logo under
+     it stays a link. -->
+<div
+  #layer
+  popover="manual"
+  class="pointer-events-none m-0 overflow-visible border-0 bg-transparent p-0 [inset:13px_auto_auto_12px]">
+  <a
+    ncButton
+    variant="primary"
+    size="sm"
+    href="#"
+    class="pointer-events-auto [clip-path:inset(50%)] focus:[clip-path:none]"
+    (click)="skip($event)">
+    {{ label() }}
+  </a>
+</div>

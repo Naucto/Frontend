@@ -4,6 +4,9 @@
   <!-- The mark sits in the rail's own column, so the vertical seam runs unbroken from the logo
        down past every rail item. The hub's bar gives it the same cell, which is what makes that
        safe. -->
+  @if (workspace(); as section) {
+    <nc-skip-link [target]="section.nativeElement" [label]="t('editor.skipToWorkspace')" />
+  }
   <header class="flex items-center gap-1.5 border-b-3 border-line bg-panel pr-2 pl-0">
     <a
       routerLink="/games"
@@ -95,7 +98,11 @@
               [label]="t('editor.tools')" />
             <!-- The one place a session that may not be written closes its controls: every tab
                  is routed under it. -->
-            <section class="min-h-0 overflow-auto" [ncDisabledScope]="!mode.canWrite()">
+            <section
+              #workspace
+              tabindex="-1"
+              class="min-h-0 overflow-auto outline-none"
+              [ncDisabledScope]="!mode.canWrite()">
               <h2 class="sr-only">{{ t('editor.rail.' + ui.activeTab()) }}</h2>
               <router-outlet />
             </section>
