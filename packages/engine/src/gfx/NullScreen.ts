@@ -3,8 +3,8 @@ import type { Game } from '../game/Game';
 import { FONT_WIDTH } from './Font';
 
 /**
- * The screen of an engine with none attached: it draws nothing, and answers what a game reads back
- * (the palette, the width of a text) as a screen would, so the game runs the same unwatched.
+ * The screen of an engine with none attached: it draws nothing. The palette and the width of a
+ * text read back as a screen would answer them; `gfx.get_pixel` reads 0, since nothing is drawn.
  */
 export class NullScreen implements GfxBackend {
   private readonly palette: string[] = [];

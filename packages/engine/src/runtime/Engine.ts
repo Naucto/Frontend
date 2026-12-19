@@ -1,5 +1,11 @@
 import type { ApiContext } from '../api/ApiContext';
-import type { Clock, ConsoleLevel, GfxBackend, SoundPort } from '../api/ports';
+import {
+  type Clock,
+  type ConsoleLevel,
+  type GfxBackend,
+  NO_EFFECT,
+  type SoundPort,
+} from '../api/ports';
 import { type ApiRegistry, defaultApis } from '../api/registry';
 import type { Game } from '../game/Game';
 import type { GameMap } from '../game/GameMap';
@@ -160,23 +166,30 @@ export class Engine {
   }
 
   /**
-   * Draws on `screen` from the next frame on. The tiles the running game changed are handed over;
-   * the palette, remap and effects it set live in the screen it set them on, so the new one starts
-   * from the document's until the game sets them again.
+   * Draws on `screen` from the next frame on. A screen keeps what a run set in it, which may be a
+   * run long gone, so it starts from the document's palette, remap, clip and camera, as a run that
+   * ends leaves its screen. The tiles the running game changed are handed over, and the frame
+   * effect follows the gfx API, which sets it again on the screen it is told of.
    */
   attachScreen(screen: GfxBackend): void {
     this.screen = screen;
+    screen.setFrameEffect(NO_EFFECT);
+    screen.resetPalette();
+    screen.resetCol();
+    screen.resetClip();
+    screen.camera(0, 0);
     screen.clearTileOverrides();
     this.opts.game.maps.forEach((map, index) => {
       for (const [cell, sprite] of this.tileOverrides.get(map.id) ?? []) {
         screen.setTileOverride(cell % map.width, Math.floor(cell / map.width), sprite, index);
       }
     });
+    this.hub.emit('screen', screen);
   }
 
   /** Back to a screen that draws nothing. The one detached is its owner's to destroy. */
   detachScreen(): void {
-    this.screen = new NullScreen(this.opts.game);
+    this.attachScreen(new NullScreen(this.opts.game));
   }
 
   get currentState(): EngineState {

@@ -1,3 +1,4 @@
+import type { GfxBackend } from '../api/ports';
 import type { LuaEnvironment } from '../vm/LuaEnvironment';
 import type { EngineState } from './Engine';
 import type { EngineError } from './EngineError';
@@ -19,7 +20,7 @@ interface FrameTiming {
  *
  * A listener that throws in an event that sits in a phase (`load:*`, `init:after`, `update:*`,
  * `draw:*`) fails that phase as the game's own code would, which is what lets a hook stop the run
- * it watches. `frame:end`, `state`, `error` and `fault` sit outside any phase.
+ * it watches. `frame:end`, `screen`, `state`, `error` and `fault` sit outside any phase.
  */
 interface EngineEventMap {
   /** Before the game's files run. */
@@ -34,6 +35,8 @@ interface EngineEventMap {
   'draw:after': number;
   /** The step ran whole. */
   'frame:end': FrameTiming;
+  /** The screen drawn on changed, and starts from the document's palette, remap, clip and camera. */
+  screen: GfxBackend;
   state: EngineState;
   error: EngineError;
   /** Failures of the engine itself, never the game's own errors: see {@link EngineFault}. */
