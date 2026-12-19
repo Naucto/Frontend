@@ -39,7 +39,7 @@ describe('engine faults', () => {
       driver,
     });
     const faults: EngineFault[] = [];
-    engine.onFault((fault) => {
+    engine.events.on('fault', (fault) => {
       faults.push(fault);
     });
 
@@ -58,7 +58,7 @@ describe('engine faults', () => {
       driver,
     });
     const faults: EngineFault[] = [];
-    engine.onFault((fault) => {
+    engine.events.on('fault', (fault) => {
       faults.push(fault);
     });
 

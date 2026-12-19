@@ -224,7 +224,7 @@ in `.claude/skills/naucto-frontend-change/SKILL.md`.
   - **Who can send.** Ratings and bug reports need an account. `FeedbackLauncher` asks a signed-out
     reader to sign in over the page.
   - **Crash reports.** `CrashReporter` (`core/reports`) sends uncaught errors (`GlobalErrorHandler`)
-    and engine faults (`Engine.onFault`, plus the WebGL and audio backends' `onFault`) to
+    and engine faults (the engine's `fault` event, plus the WebGL and audio backends' `onFault`) to
     `/reports/crash`. It goes through `AnalyticsTransport`, so a report carries no account and no
     identifier whatever the consent answer, once per message and at most three per tab. A Lua error
     in a game is the game's own and is never reported, and neither is an app that fails to boot:

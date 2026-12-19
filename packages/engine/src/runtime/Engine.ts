@@ -20,7 +20,8 @@ import type { NetInvite, NetUi } from '../net/NetUi';
 import type { SharedTableSession } from '../net/SharedTableSession';
 import { LuaEnvironment, LuaError, type LuaSample } from '../vm/LuaEnvironment';
 import type { EngineError, EnginePhase } from './EngineError';
-import { type FaultListener, faultOf } from './EngineFault';
+import { EngineEventHub, type EngineEvents } from './EngineEvents';
+import { faultOf } from './EngineFault';
 
 export type EngineState = 'idle' | 'running' | 'paused' | 'halted';
 
@@ -107,9 +108,8 @@ export class Engine {
   private elapsed = 0;
   /** Per map, by id, keyed on that map's own width. */
   private readonly tileOverrides = new Map<string, Map<number, number>>();
-  private readonly errorListeners = new Set<(error: EngineError) => void>();
-  private readonly faultListeners = new Set<FaultListener>();
-  private readonly stateListeners = new Set<(state: EngineState) => void>();
+  private readonly hub = new EngineEventHub();
+  readonly events: EngineEvents = this.hub;
   private lastError: EngineError | null = null;
 
   constructor(private readonly opts: EngineOptions) {
@@ -186,10 +186,7 @@ export class Engine {
     const inspection = this.opts.inspection;
     const lua = new LuaEnvironment(inspection?.sample);
     lua.onHostFault = (error): void => {
-      const fault = faultOf('internal', error);
-      this.faultListeners.forEach((listener) => {
-        listener(fault);
-      });
+      this.hub.emit('fault', faultOf('internal', error));
     };
     this.lua = lua;
     const ctx: ApiContext = {
@@ -263,6 +260,7 @@ export class Engine {
       const files = this.opts.game.sources();
       lua.knowChunks(files.map((file) => file.name));
       lua.evaluate(LOADER.hide, LOADER.chunk);
+      this.hub.emit('load:before', { lua });
       if (inspection?.beforeLoad) {
         lua.evaluate(inspection.beforeLoad, 'before-load');
       }
@@ -277,6 +275,7 @@ export class Engine {
         lua.evaluate(LOADER.run(file.name), LOADER.chunk);
       }
       lua.evaluate(LOADER.clear, LOADER.chunk);
+      this.hub.emit('load:after', { lua });
     } catch (error) {
       return this.fail('load', error);
     }
@@ -286,6 +285,7 @@ export class Engine {
       if (inspection?.afterInit) {
         lua.evaluate(inspection.afterInit, 'setup');
       }
+      this.hub.emit('init:after', { lua });
     } catch (error) {
       return this.fail('init', error);
     }
@@ -353,9 +353,7 @@ export class Engine {
       src.detach();
     }
     this.sources.clear();
-    this.errorListeners.clear();
-    this.faultListeners.clear();
-    this.stateListeners.clear();
+    this.hub.clear();
   }
 
   /** Drive the loop manually (tests / headless). */
@@ -365,22 +363,6 @@ export class Engine {
 
   screenshot(): Uint8ClampedArray | null {
     return this.opts.gfx.screenshot();
-  }
-
-  onError(listener: (error: EngineError) => void): () => void {
-    this.errorListeners.add(listener);
-    return () => this.errorListeners.delete(listener);
-  }
-
-  /** Failures of the engine itself, never the game's own errors: see {@link EngineFault}. */
-  onFault(listener: FaultListener): () => void {
-    this.faultListeners.add(listener);
-    return () => this.faultListeners.delete(listener);
-  }
-
-  onStateChange(listener: (state: EngineState) => void): () => void {
-    this.stateListeners.add(listener);
-    return () => this.stateListeners.delete(listener);
   }
 
   // ---- internals ------------------------------------------------------------
@@ -396,46 +378,55 @@ export class Engine {
     }
     this.input.commit();
     const inspection = this.opts.inspection;
-    const timing = inspection?.timing;
-    let updated = 0;
+    let updated: number;
     this.stats.frame++;
-    this.elapsed = this.stats.frame * (STEP_MS / 1000);
+    const frame = this.stats.frame;
+    this.elapsed = frame * (STEP_MS / 1000);
     try {
+      this.hub.emit('update:before', frame);
       lua.callGlobal('_update');
-      if (timing) {
-        updated = performance.now();
-      }
+      updated = performance.now();
       if (this.readWatches) {
-        inspection?.observe?.(this.stats.frame, this.readWatches());
+        inspection?.observe?.(frame, this.readWatches());
       }
+      this.hub.emit('update:after', frame);
     } catch (error) {
       this.fail('update', error);
       return false;
     }
-    const drawStart = timing ? performance.now() : 0;
+    const drawStart = performance.now();
     this.opts.gfx.begin();
     try {
+      this.hub.emit('draw:before', frame);
       lua.callGlobal('_draw');
     } catch (error) {
       this.fail('draw', error);
       return false;
     }
-    // Looked up every step, since a game may define or replace it at any time; a game without one
-    // pays this one lookup and nothing else.
-    const drawn = timing ? performance.now() : 0;
-    const scanline = lua.getGlobalFunction('_scanline');
-    if (scanline && this.gfxApi) {
-      try {
+    const drawn = performance.now();
+    try {
+      this.hub.emit('draw:after', frame);
+      // Looked up every step, since a game may define or replace it at any time; a game without
+      // one pays this one lookup and nothing else.
+      const scanline = lua.getGlobalFunction('_scanline');
+      if (scanline && this.gfxApi) {
         this.gfxApi.beam(scanline);
-      } catch (error) {
-        this.fail('scanline', error);
-        return false;
       }
+    } catch (error) {
+      this.fail('scanline', error);
+      return false;
     }
     this.opts.sound?.flush();
     const end = performance.now();
     this.stats.recordStep(end - t0);
-    timing?.(this.stats.frame, updated - t0, drawn - drawStart, end - drawn);
+    const timing = {
+      frame,
+      updateMs: updated - t0,
+      drawMs: drawn - drawStart,
+      scanlineMs: end - drawn,
+    };
+    inspection?.timing?.(frame, timing.updateMs, timing.drawMs, timing.scanlineMs);
+    this.hub.emit('frame:end', timing);
     return true;
   }
 
@@ -491,9 +482,7 @@ export class Engine {
     // is stopped here.
     this.opts.sound?.stopAll();
     this.setState('halted');
-    this.errorListeners.forEach((listener) => {
-      listener(engineError);
-    });
+    this.hub.emit('error', engineError);
     return engineError;
   }
 
@@ -513,8 +502,6 @@ export class Engine {
       return;
     }
     this.state = state;
-    this.stateListeners.forEach((listener) => {
-      listener(state);
-    });
+    this.hub.emit('state', state);
   }
 }
