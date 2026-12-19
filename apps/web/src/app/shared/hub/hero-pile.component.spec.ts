@@ -4,6 +4,7 @@ import { uuidOf } from '@naucto/api-client/testing';
 import { PagerComponent } from '@naucto/ui';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ThemeService } from '../../core/theme/theme.service';
 import { testProviders } from '../../testing/providers';
 import { HeroBackdropComponent } from './hero-backdrop.component';
 import { type HeroEntry, HeroPileComponent } from './hero-pile.component';
@@ -209,6 +210,17 @@ describe('HeroPileComponent', () => {
     expect(pager.paused()).toBe(false);
     expect(backdrop.paused()).toBe(false);
     expect(toggle('Pause the carousel')).not.toBeNull();
+  });
+
+  it('does not turn on its own where the app is asked for less motion', () => {
+    const pager = (): PagerComponent =>
+      fixture.debugElement.query(By.directive(PagerComponent)).componentInstance as PagerComponent;
+    expect(pager().autoplay()).toBeGreaterThan(0);
+
+    TestBed.inject(ThemeService).reduceMotion.set(true);
+    fixture.detectChanges();
+    expect(pager().autoplay()).toBe(0);
+    expect(hero.querySelector('button[aria-label="Pause the carousel"]')).toBeNull();
   });
 
   it('names its dots after the games', () => {

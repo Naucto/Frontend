@@ -8,7 +8,6 @@ import {
   input,
   model,
   output,
-  signal,
 } from '@angular/core';
 import { TranslocoDirective } from '@jsverse/transloco';
 import {
@@ -17,11 +16,11 @@ import {
   FitTextDirective,
   formatCompact,
   PagerComponent,
-  prefersStill,
   ScrambleDirective,
   StatComponent,
 } from '@naucto/ui';
 
+import { ThemeService } from '../../core/theme/theme.service';
 import { diskStyleFor } from '../game-card/disk-style';
 import { FloppyComponent } from '../game-card/floppy.component';
 import { CarouselHoldDirective } from './carousel-hold.directive';
@@ -116,8 +115,9 @@ export class HeroPileComponent {
     }),
   );
 
+  private readonly theme = inject(ThemeService);
   /** The pile turns on its own, unless motion is asked to stay still. */
-  protected readonly turnMs = signal(TURN_MS);
+  protected readonly turnMs = computed(() => (this.theme.still() ? 0 : TURN_MS));
   /** Someone is reading it, nobody can see it, or its pause button stopped it. */
   protected readonly hold = inject(CarouselHoldDirective);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
@@ -235,9 +235,6 @@ export class HeroPileComponent {
 
   constructor() {
     const host = this.host;
-    if (prefersStill(host)) {
-      this.turnMs.set(0);
-    }
     const onClick = (event: MouseEvent): void => {
       if (this.swiped) {
         this.swiped = false;
