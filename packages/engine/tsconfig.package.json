@@ -7,6 +7,12 @@
     "rootDir": "./src",
     "types": []
   },
-  "include": ["src/headless.ts", "src/sound.ts", "src/runtime.ts", "src/inspection.ts"],
+  "include": [
+    "src/index.ts",
+    "src/headless.ts",
+    "src/sound.ts",
+    "src/runtime.ts",
+    "src/inspection.ts"
+  ],
   "exclude": ["src/**/*.test.ts", "src/**/*.bench.ts"]
 }

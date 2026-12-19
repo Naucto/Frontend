@@ -160,6 +160,11 @@ in `.claude/skills/naucto-frontend-change/SKILL.md`.
     package's `./inspection` entry) is the MCP's: Lua at the hooks with `observe`, the timings,
     the profiler's samples (`LuaEnvironment.profile`), and a seed that replaces the `sys` entry
     with one tying `math.random`, `os.time` and `os.clock` to the frame. `startHeadless` builds it.
+  - **The package.** The app reads the engine's source through the workspace. What the MCP
+    installs is built into `packages/engine/dist`, with a manifest of its own and fengari inside,
+    patched, by `npm run build:package -w @naucto/engine` (after `docs:build`), and published to
+    GitHub Packages by `.github/workflows/engine-package.yml`. Its entries are listed in
+    `scripts/build-package.mjs`.
 - **Game document shape**: every sheet, every map and every action is an entry of its collection
   (`gfx.sheets`, `map.maps`, `input.actions`); a sheet and a map hold their own cells and size,
   and nothing is read from document roots or meta sizes. That shape moved inside schema v2 without

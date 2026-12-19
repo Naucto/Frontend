@@ -1,21 +1,51 @@
-// Build the engine as an npm archive for the Naucto MCP (Naucto/Naucto-AI), its only Node consumer:
-// the Backend never runs the engine, and keeps game documents as opaque blobs.
-// No registry credentials or frontend checkout are needed to install the resulting archive.
+// Build `@naucto/engine` as the package the Naucto MCP (Naucto/Naucto-AI) installs from GitHub
+// Packages: it is the engine's only consumer outside this repository. The Backend never runs the
+// engine and keeps game documents as opaque blobs; the app reads the TypeScript source through the
+// workspace, so the published shape lives in dist/, with a manifest of its own.
 import { build } from 'esbuild';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const ENTRIES = ['headless', 'sound', 'runtime', 'inspection'];
+const ENTRIES = ['index', 'headless', 'sound', 'runtime', 'inspection'];
+// Installed beside the package, not inside it: a consumer that passes Y documents in must share
+// the engine's Yjs, and the rest are libraries it may already hold.
+const DEPENDENCIES = ['yjs', 'luaparse', 'diff'];
 // The reference a tool reads is the one the site shows, built from the same engine.
 const docsIndex = resolve(root, '../../apps/web/public/docs/index.json');
 if (!existsSync(docsIndex)) {
   throw new Error('Build the reference first: npm run docs:build');
 }
 const source = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
+rmSync(resolve(root, 'dist'), { recursive: true, force: true });
+// fengari ships inside the package, as patch-package left it in node_modules, so a consumer never
+// installs the unpatched copy. The patch hides fengari's Node modules from browser bundlers behind
+// `eval('require')`; here they become plain requires again so they bundle. `readline-sync`, the
+// terminal prompt of `debug.debug`, reaches for the host's internals as it loads: it is replaced
+// by one that answers nothing.
+const fengariForNode = {
+  name: 'fengari-for-node',
+  setup(builder) {
+    builder.onResolve({ filter: /^readline-sync$/ }, () => ({
+      path: 'readline-sync',
+      namespace: 'no-terminal',
+    }));
+    builder.onLoad({ filter: /.*/, namespace: 'no-terminal' }, () => ({
+      contents: `module.exports = { setDefaultOptions() {}, prompt: () => 'cont' };`,
+      loader: 'js',
+    }));
+    builder.onLoad({ filter: /[\\/]fengari[\\/]src[\\/].*\.js$/ }, async ({ path }) => ({
+      contents: (await readFile(path, 'utf8'))
+        .replaceAll(`eval('require')`, 'require')
+        .replaceAll('nodeRequire(', 'require('),
+      loader: 'js',
+    }));
+  },
+};
 for (const [format, extension] of [
   ['esm', 'js'],
   ['cjs', 'cjs'],
@@ -29,7 +59,15 @@ for (const [format, extension] of [
     target: 'node22',
     format,
     outExtension: { '.js': `.${extension}` },
-    packages: 'external',
+    external: DEPENDENCIES.flatMap((name) => [name, `${name}/*`]),
+    plugins: [fengariForNode],
+    // fengari is CommonJS: its requires of Node's modules need a `require` in an ES module too.
+    banner:
+      format === 'esm'
+        ? {
+            js: `import { createRequire as __createRequire } from 'node:module';\nconst require = __createRequire(import.meta.url);`,
+          }
+        : {},
   });
 }
 // The browser uses exactly the same engine, shaders and synth processor as the editor.
@@ -70,7 +108,7 @@ await build({
   external: ['fs', 'path', 'child_process', 'os', 'crypto'],
   globalName: 'Naucto',
   format: 'iife',
-  outfile: 'dist/preview.js',
+  outfile: 'dist/inspection.browser.js',
 });
 execFileSync('tsc', ['-p', 'tsconfig.package.json'], { cwd: root, stdio: 'inherit' });
 // The reference as text: what a page says and what each function takes, without the site's markup.
@@ -140,40 +178,50 @@ for (const entry of ENTRIES) {
     stdio: 'inherit',
   });
 }
-// Stage a manifest with an immutable source revision and no frontend lifecycle scripts.
+// The published manifest: the source one names TypeScript files for the workspace, and runs the
+// app's lifecycle scripts. The version is the source's; the publish workflow sets the one it
+// releases under.
 const manifest = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8'));
-manifest.version = `${manifest.version}-node.${source.slice(0, 12)}`;
-manifest.main = './headless.cjs';
-manifest.types = './types/headless.d.ts';
-manifest.typesVersions = {
-  '*': Object.fromEntries([...ENTRIES, 'docs'].map((name) => [name, [`types/${name}.d.ts`]])),
+const subpath = (name) => (name === 'index' ? '.' : `./${name}`);
+const published = {
+  name: manifest.name,
+  version: manifest.version,
+  description: 'The Naucto game engine: game documents, a headless Lua runtime, offline sound.',
+  license: 'GPL-3.0',
+  repository: {
+    type: 'git',
+    url: 'git+https://github.com/Naucto/Frontend.git',
+    directory: 'packages/engine',
+  },
+  type: 'module',
+  main: './index.cjs',
+  module: './index.js',
+  types: './types/index.d.ts',
+  exports: {
+    ...Object.fromEntries(
+      [...ENTRIES, 'docs'].map((name) => [
+        subpath(name),
+        { types: `./types/${name}.d.ts`, import: `./${name}.js`, require: `./${name}.cjs` },
+      ]),
+    ),
+    // A script for a page, not a module: it defines the global `Naucto`.
+    './inspection/browser': './inspection.browser.js',
+  },
+  typesVersions: {
+    '*': Object.fromEntries(
+      [...ENTRIES, 'docs']
+        .filter((name) => name !== 'index')
+        .map((name) => [name, [`types/${name}.d.ts`]]),
+    ),
+  },
+  dependencies: Object.fromEntries(DEPENDENCIES.map((name) => [name, manifest.dependencies[name]])),
+  publishConfig: { registry: 'https://npm.pkg.github.com' },
+  engineSource: { repository: 'https://github.com/Naucto/Frontend', commit: source },
 };
-manifest.license = 'GPL-3.0';
-manifest.exports = Object.fromEntries(
-  [...ENTRIES, 'docs'].map((name) => [
-    `./${name}`,
-    { types: `./types/${name}.d.ts`, import: `./${name}.js`, require: `./${name}.cjs` },
-  ]),
-);
-manifest.exports['./preview'] = './preview.js';
-manifest.engineSource = { repository: 'https://github.com/Naucto/Frontend', commit: source };
 // A local integration build must never be confused with the unmodified commit.
 const changes = execFileSync('git', ['diff', 'HEAD', '--', 'src', 'scripts'], { cwd: root });
 if (changes.length) {
-  manifest.engineSource.patchHash = createHash('sha256').update(changes).digest('hex');
-  manifest.version += `.local.${manifest.engineSource.patchHash.slice(0, 12)}`;
+  published.engineSource.patchHash = createHash('sha256').update(changes).digest('hex');
+  published.version += `-local.${published.engineSource.patchHash.slice(0, 12)}`;
 }
-manifest.scripts = {};
-manifest.dependencies = {
-  yjs: manifest.dependencies.yjs,
-  luaparse: manifest.dependencies.luaparse,
-  fengari: manifest.dependencies.fengari,
-  diff: manifest.dependencies.diff,
-};
-manifest.devDependencies = {};
-writeFileSync(resolve(root, 'dist/package.json'), `${JSON.stringify(manifest, null, 2)}\n`);
-execFileSync(
-  'npm',
-  ['pack', './dist', '--ignore-scripts', '--pack-destination', process.env.NAUCTO_PACK_DIR || root],
-  { cwd: root, stdio: 'inherit' },
-);
+writeFileSync(resolve(root, 'dist/package.json'), `${JSON.stringify(published, null, 2)}\n`);
