@@ -24,6 +24,12 @@ describe('SinglePassTranspiler', () => {
     },
   );
 
+  it('inserts a value holding a placeholder as it is through a referenced translation', () => {
+    // A placeholder naming another key is filled with the same params: the value it inserts is not
+    // read again either.
+    expect(transpile('Says {{greeting}}', { name: '{{name}}' })).toBe('Says Hello {{name}}');
+  });
+
   it.each<[string, Record<string, unknown> | undefined]>([
     ['No placeholder', { name: 'Ada' }],
     ['By {{name}}', { name: 'Ada' }],
