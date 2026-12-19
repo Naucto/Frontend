@@ -97,7 +97,7 @@ test('the hero pile moves one disk for a turn of the wheel and keeps the page st
   // One turn is several wheel events in a row. They are sent from the page in one go: sent one
   // call at a time, a slow machine spreads them past the pile's lock and it reads two turns.
   const claimed = await hero
-    .getByRole('button', { name: 'Play High Tide Plinko' })
+    .getByRole('button', { name: /^High Tide Plinko, .*, play$/ })
     .evaluate((under) =>
       Array.from(
         { length: 6 },
@@ -109,7 +109,7 @@ test('the hero pile moves one disk for a turn of the wheel and keeps the page st
     );
 
   await expect(hero.getByRole('status')).toContainText('2 of 4: Night Survivors');
-  await expect(hero.getByRole('button', { name: 'Play Night Survivors' })).toBeVisible();
+  await expect(hero.getByRole('button', { name: /^Night Survivors, .*, play$/ })).toBeVisible();
   await expect(hero.locator('h2')).toHaveText('Night Survivors');
   // The pile keeps every event of the turn to itself, so none of them scrolls the page.
   expect(claimed).toEqual([true, true, true, true, true, true]);

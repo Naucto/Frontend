@@ -25,7 +25,7 @@ import {
 import { diskStyleFor } from '../game-card/disk-style';
 import { FloppyComponent } from '../game-card/floppy.component';
 import { HeroBackdropComponent } from './hero-backdrop.component';
-import type { HubGame } from './hub-game';
+import { diskLabel, type HubGame } from './hub-game';
 
 /** How long a featured game stays in front before the next one takes its place. */
 const TURN_MS = 6000;
@@ -100,6 +100,7 @@ export class HeroPileComponent {
   protected readonly entry = computed(() => this.entries()[this.current()]);
   protected readonly names = computed(() => this.entries().map((entry) => entry.game.name));
   protected readonly formatCompact = formatCompact;
+  protected readonly diskLabel = diskLabel;
 
   /** Each disk by how far it is from the front: fanned out, smaller, dimmer. */
   protected readonly cards = computed(() =>

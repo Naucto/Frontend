@@ -43,6 +43,10 @@ test('ART tab gives the canvas the console’s width, and paints with the pen', 
 
   // Lock off, or the lock clips the stroke to the single sprite in hand.
   await expect(page.getByRole('switch', { name: 'Lock' })).toHaveAttribute('aria-checked', 'false');
+  // The R, G and B sliders are one group, named by the slot they edit.
+  await expect(page.getByRole('group', { name: /^SLOT \d{2}$/ }).getByRole('slider')).toHaveCount(
+    3,
+  );
 
   // Drawn before the viewer is floated, because the pip lands over the canvas and would take
   // the stroke instead.

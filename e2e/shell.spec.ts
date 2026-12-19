@@ -549,6 +549,8 @@ test.describe('app shell', () => {
           });
     });
     await page.goto('/settings');
+    await expect(page.getByRole('radiogroup', { name: 'Who can join my sessions' })).toBeVisible();
+    await expect(page.getByRole('radiogroup', { name: 'Appearance' })).toBeVisible();
 
     await page.getByRole('button', { name: 'Change', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Change your password' });

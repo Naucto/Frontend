@@ -169,7 +169,7 @@
         ncLooksOnly
         [controlled]="true"
         [checked]="true"
-        [label]="t('editor.sound.snapBars')"
+        [label]="t('editor.sound.snapBars', { division: '1/' + store.barDivision() })"
         (activated)="cycleDivision()">
         <nc-mark name="grid" />
         1/{{ store.barDivision() }}

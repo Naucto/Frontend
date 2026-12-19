@@ -29,10 +29,12 @@ const couch = (): ReturnType<typeof collection> =>
     gameIds: ids(11, 12, 13, 14),
   });
 
-/** The four of the tray's disks, by the name on each, in the order they stand. */
+/** The four of the tray's disks, by the name written under each, in the order they stand. */
 const tray = (page: Page): Locator => page.getByTestId('tray').getByRole('link');
 const names = (disks: Locator): Promise<(string | null)[]> =>
-  disks.evaluateAll((links) => links.map((link) => link.getAttribute('aria-label')));
+  disks
+    .locator('nc-disk-name')
+    .evaluateAll((labels) => labels.map((label) => label.textContent?.trim() ?? null));
 
 async function asAlexis(page: Page, api: CollectionsApi): Promise<void> {
   await mockSignedIn(page, ALEXIS);
@@ -55,7 +57,7 @@ test.describe('a collection page', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Couch co-op' })).toBeVisible();
     await expect(page.getByText('Two pads, one sofa.')).toBeVisible();
     await expect(page.locator('nc-visibility-chip')).toHaveText('Public');
-    await expect(page.getByRole('link', { name: 'by alexis' })).toHaveAttribute(
+    await expect(page.getByRole('link', { name: /by alexis$/ })).toHaveAttribute(
       'href',
       '/u/alexis',
     );
@@ -518,7 +520,7 @@ test.describe('my games', () => {
       'href',
       '/games/new',
     );
-    await expect(drafts.getByRole('link', { name: 'Draft 1', exact: true })).toHaveAttribute(
+    await expect(drafts.getByRole('link', { name: /^Draft 1,/ })).toHaveAttribute(
       'href',
       `/edit/${uuidOf(100)}`,
     );
@@ -550,7 +552,7 @@ test.describe('my games', () => {
     await drafts.getByRole('link', { name: 'See all' }).click();
     await expect(page).toHaveURL(/\/games\?all=drafts$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Drafts' })).toBeVisible();
-    await expect(page.getByRole('link', { name: /^Draft \d$/ })).toHaveCount(9);
+    await expect(page.getByRole('link', { name: /^Draft \d,/ })).toHaveCount(9);
     await page.getByRole('link', { name: 'My games' }).last().click();
     await expect(page.getByTestId('shelf-published')).toBeVisible();
   });

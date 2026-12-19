@@ -73,9 +73,9 @@
               type="button"
               class="block w-full cursor-pointer"
               [attr.aria-label]="
-                card.front
-                  ? t('hub.pile.play', { name: card.entry.game.name })
-                  : t('hub.pile.show', { name: card.entry.game.name })
+                diskLabel(t, card.entry.game) +
+                ', ' +
+                t(card.front ? 'hub.pile.play' : 'hub.pile.show')
               "
               [attr.tabindex]="card.front ? 0 : -1"
               (click)="pick(i, card.entry.game)">
