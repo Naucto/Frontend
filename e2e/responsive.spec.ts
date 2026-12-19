@@ -85,9 +85,12 @@ test.describe('editor gate', () => {
   });
 });
 
-/** A signed-in bar is the full one: on a tablet the search keeps room to type a few words in. */
+/**
+ * A signed-in bar is the full one. On a tablet the menu takes a second row, which leaves the
+ * search room to type a few words in; from lg the menu sits on the row, left of the search.
+ */
 const BARS = [
-  { width: 768, least: 160 },
+  { width: 768, least: 200 },
   { width: 900, least: 240 },
   { width: 1100, least: 240 },
   { width: 1280, least: 240 },
@@ -109,7 +112,11 @@ for (const { width, least } of BARS) {
         throw new Error('top bar is not laid out');
       }
 
-      expect(nav.x + nav.width).toBeLessThanOrEqual(search.x);
+      if (width < 1024) {
+        expect(nav.y).toBeGreaterThanOrEqual(search.y + search.height);
+      } else {
+        expect(nav.x + nav.width).toBeLessThanOrEqual(search.x);
+      }
       expect(search.x + search.width).toBeLessThanOrEqual(actions.x);
       expect(search.width).toBeGreaterThanOrEqual(least);
     });
