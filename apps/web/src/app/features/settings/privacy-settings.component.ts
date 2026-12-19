@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { userAnalyticsControllerErase, userAnalyticsControllerExport } from '@naucto/api-client';
 import {
+  ArrowLinkDirective,
   ButtonDirective,
   ChipComponent,
   ConfirmDialogComponent,
@@ -35,6 +36,7 @@ import { playTime } from './play-time';
 @Component({
   selector: 'nc-privacy-settings',
   imports: [
+    ArrowLinkDirective,
     TranslocoDirective,
     DatePipe,
     DecimalPipe,

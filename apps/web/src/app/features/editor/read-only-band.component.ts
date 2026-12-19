@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import { RouterLink } from '@angular/router';
 import { TranslocoDirective } from '@jsverse/transloco';
 import type { ProjectExResponseDto } from '@naucto/api-client';
-import { ChipComponent, type ChipTone, NoticeComponent } from '@naucto/ui';
+import { ArrowLinkDirective, ChipComponent, type ChipTone, NoticeComponent } from '@naucto/ui';
 
 import { UserAvatarComponent } from '../../shared/user-avatar.component';
 import type { PreviewKind } from './work-session/work-session.service';
@@ -14,7 +14,14 @@ import type { PreviewKind } from './work-session/work-session.service';
  */
 @Component({
   selector: 'nc-read-only-band',
-  imports: [RouterLink, TranslocoDirective, ChipComponent, NoticeComponent, UserAvatarComponent],
+  imports: [
+    ArrowLinkDirective,
+    RouterLink,
+    TranslocoDirective,
+    ChipComponent,
+    NoticeComponent,
+    UserAvatarComponent,
+  ],
   templateUrl: './read-only-band.component.html',
   host: { class: 'block' },
   changeDetection: ChangeDetectionStrategy.OnPush,

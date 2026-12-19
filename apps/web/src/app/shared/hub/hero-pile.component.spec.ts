@@ -5,6 +5,7 @@ import { PagerComponent } from '@naucto/ui';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { testProviders } from '../../testing/providers';
+import { HeroBackdropComponent } from './hero-backdrop.component';
 import { type HeroEntry, HeroPileComponent } from './hero-pile.component';
 import type { HubGame } from './hub-game';
 import { gameOf, installLayoutStubs, pointer } from './testing';
@@ -64,7 +65,7 @@ describe('HeroPileComponent', () => {
   });
 
   it('offers the disk in front to play and the others to show, one tab stop among them', () => {
-    const buttons = [...hero.querySelectorAll<HTMLButtonElement>('button:not([role="tab"])')];
+    const buttons = [...hero.querySelectorAll('nc-floppy')].map((disk) => disk.closest('button')!);
     expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual([
       'Game 1, by maker1, 10 likes, 1 comment, play',
       'Game 2, by maker2, 20 likes, 2 comments, show',
@@ -184,6 +185,30 @@ describe('HeroPileComponent', () => {
     hero.querySelector('section')!.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
     fixture.detectChanges();
     expect(pager().paused()).toBe(true);
+  });
+
+  it('stops turning and playing on its pause button, and starts both again on Play', () => {
+    const pager = fixture.debugElement.query(By.directive(PagerComponent))
+      .componentInstance as PagerComponent;
+    const backdrop = fixture.debugElement.query(By.directive(HeroBackdropComponent))
+      .componentInstance as HeroBackdropComponent;
+    const toggle = (name: string): HTMLButtonElement =>
+      hero.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!;
+
+    toggle('Pause the carousel').click();
+    fixture.detectChanges();
+    expect(pager.stopped()).toBe(true);
+    expect(backdrop.paused()).toBe(true);
+    expect(hero.querySelector('[role="status"]')!.getAttribute('aria-live')).toBe('polite');
+
+    // Play is asked for from inside the pile, where the focus would otherwise hold it.
+    hero.querySelector('section')!.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    toggle('Play the carousel').click();
+    fixture.detectChanges();
+    expect(pager.stopped()).toBe(false);
+    expect(pager.paused()).toBe(false);
+    expect(backdrop.paused()).toBe(false);
+    expect(toggle('Pause the carousel')).not.toBeNull();
   });
 
   it('names its dots after the games', () => {

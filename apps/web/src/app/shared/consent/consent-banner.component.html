@@ -9,9 +9,7 @@
       {{ t('consent.title') }}
     </div>
     <p class="text-small leading-[1.55] text-ink-2">{{ t('consent.body') }}</p>
-    <a
-      routerLink="/privacy"
-      class="justify-self-start text-small text-ink-2 underline decoration-3 underline-offset-[6px] hover:text-ink">
+    <a ncArrowLink plain routerLink="/privacy" class="text-small text-ink-2 hover:text-ink">
       {{ t('consent.learnMore') }}
     </a>
     <!-- Both answers are the same button: refusing is as easy as accepting. -->

@@ -29,13 +29,13 @@
         [ngTemplateOutletContext]="{ group: 'product', title: t('footer.product') }" />
       <ul [class]="links" [class.max-md:hidden]="open() !== 'product'">
         <li>
-          <a routerLink="/hub" [class]="link">{{ t('nav.hub') }}</a>
+          <a ncArrowLink plain routerLink="/hub" [class]="link">{{ t('nav.hub') }}</a>
         </li>
         <li>
-          <a routerLink="/learn" [class]="link">{{ t('nav.learn') }}</a>
+          <a ncArrowLink plain routerLink="/learn" [class]="link">{{ t('nav.learn') }}</a>
         </li>
         <li>
-          <a routerLink="/games/new" [class]="link">{{ t('footer.makeGame') }}</a>
+          <a ncArrowLink plain routerLink="/games/new" [class]="link">{{ t('footer.makeGame') }}</a>
         </li>
       </ul>
     </nav>
@@ -45,20 +45,26 @@
         [ngTemplateOutletContext]="{ group: 'community', title: t('footer.community') }" />
       <ul [class]="links" [class.max-md:hidden]="open() !== 'community'">
         <li>
-          <a routerLink="/friends" [class]="link">{{ t('nav.friends') }}</a>
+          <a ncArrowLink plain routerLink="/friends" [class]="link">{{ t('nav.friends') }}</a>
         </li>
         <li>
-          <a href="https://github.com/Naucto" target="_blank" rel="noopener" [class]="link">
+          <a
+            ncArrowLink
+            plain
+            href="https://github.com/Naucto"
+            target="_blank"
+            rel="noopener"
+            [class]="link">
             GitHub
           </a>
         </li>
         <li>
-          <button type="button" [class]="link" (click)="feedback.rate()">
+          <button ncArrowLink plain type="button" [class]="link" (click)="feedback.rate()">
             {{ t('footer.feedback') }}
           </button>
         </li>
         <li>
-          <button type="button" [class]="link" (click)="feedback.reportBug()">
+          <button ncArrowLink plain type="button" [class]="link" (click)="feedback.reportBug()">
             {{ t('footer.reportBug') }}
           </button>
         </li>
@@ -71,6 +77,8 @@
       <ul [class]="links" [class.max-md:hidden]="open() !== 'legal'">
         <li>
           <a
+            ncArrowLink
+            plain
             href="https://github.com/Naucto/Frontend/blob/main/license.txt"
             target="_blank"
             rel="noopener"
@@ -79,10 +87,12 @@
           </a>
         </li>
         <li>
-          <a routerLink="/privacy" [class]="link">{{ t('footer.privacy') }}</a>
+          <a ncArrowLink plain routerLink="/privacy" [class]="link">{{ t('footer.privacy') }}</a>
         </li>
         <li>
           <a
+            ncArrowLink
+            plain
             href="https://github.com/Naucto/Frontend/security"
             target="_blank"
             rel="noopener"

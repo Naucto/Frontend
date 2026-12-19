@@ -11,6 +11,7 @@ import {
 } from '@naucto/api-client';
 import { type PresenceDto } from '@naucto/api-client';
 import {
+  ArrowLinkDirective,
   ButtonDirective,
   ChipComponent,
   DialogService,
@@ -48,6 +49,7 @@ const ACCENT: Record<string, { rule: string; name: string }> = {
 @Component({
   selector: 'nc-friends-page',
   imports: [
+    ArrowLinkDirective,
     ChipComponent,
     DatePipe,
     RouterLink,

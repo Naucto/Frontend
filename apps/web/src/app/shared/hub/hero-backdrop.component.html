@@ -13,12 +13,13 @@
     (animationend)="settle($index)">
     @if (layer?.clip; as clip) {
       <video
+        #video
         class="pixelated absolute inset-0 size-full object-cover object-[80%_50%]"
-        autoplay
         loop
         playsinline
         preload="auto"
         [src]="clip"
+        [autoplay]="!paused()"
         [muted]="true"
         (loadedmetadata)="seek($event)"
         (playing)="show($index)"></video>

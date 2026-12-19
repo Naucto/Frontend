@@ -80,9 +80,11 @@
             <li class="flex items-center justify-between gap-2 py-1 text-body">
               @if (game.name; as name) {
                 <a
-                  [routerLink]="['/play', game.releaseId]"
-                  class="truncate text-ink hover:underline">
-                  {{ name }}
+                  ncArrowLink
+                  plain
+                  class="min-w-0 text-ink hover:text-gold-ink"
+                  [routerLink]="['/play', game.releaseId]">
+                  <span class="truncate">{{ name }}</span>
                 </a>
               } @else {
                 <span class="truncate text-ink-3">{{ t('settings.analytics.deletedGame') }}</span>

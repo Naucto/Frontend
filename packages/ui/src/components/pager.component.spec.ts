@@ -115,8 +115,29 @@ describe('PagerComponent on autoplay', () => {
     expect(run.play).toHaveBeenCalled();
   });
 
-  it('runs nothing without a duration', async () => {
+  it('runs nothing without a duration, and offers nothing to pause', async () => {
     await render(PagerComponent, { inputs: { count: 3, value: 0 } });
     expect(started).toBe(0);
+    expect(screen.queryByRole('button', { name: 'Pause' })).toBeNull();
+  });
+
+  it('stops on its pause button, which then offers to play, and runs again on it', async () => {
+    const { fixture } = await render(PagerComponent, {
+      inputs: { count: 3, value: 0, autoplay: 5000 },
+    });
+    const toggle = screen.getByRole('button', { name: 'Pause' });
+    expect(toggle.nextElementSibling).toBe(screen.getByRole('tablist'));
+    expect(toggle).not.toHaveAttribute('aria-pressed');
+
+    toggle.click();
+    await fixture.whenStable();
+    expect(run.pause).toHaveBeenCalled();
+    expect(fixture.componentInstance.stopped()).toBe(true);
+
+    screen.getByRole('button', { name: 'Play' }).click();
+    await fixture.whenStable();
+    expect(run.play).toHaveBeenCalled();
+    expect(fixture.componentInstance.stopped()).toBe(false);
+    expect(selected()).toBe('Page 1');
   });
 });

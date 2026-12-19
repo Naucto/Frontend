@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { ArrowLinkDirective } from '@naucto/ui';
 
 import { UserAvatarComponent } from '../user-avatar.component';
 
@@ -10,7 +11,7 @@ import { UserAvatarComponent } from '../user-avatar.component';
  */
 @Component({
   selector: 'nc-comment-bubble',
-  imports: [RouterLink, UserAvatarComponent],
+  imports: [ArrowLinkDirective, RouterLink, UserAvatarComponent],
   templateUrl: './comment-bubble.component.html',
   styleUrl: './speech-tail.css',
   host: { class: 'flex items-start gap-[18px]' },

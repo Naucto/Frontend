@@ -14,6 +14,7 @@ import { Router, RouterLink } from '@angular/router';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import type { CollectionDto } from '@naucto/api-client';
 import {
+  ArrowLinkDirective,
   ButtonDirective,
   CheckboxComponent,
   ChipComponent,
@@ -71,6 +72,7 @@ const COPIED_MS = 1600;
 @Component({
   selector: 'nc-collection-page',
   imports: [
+    ArrowLinkDirective,
     CdkDrag,
     CdkDropList,
     RouterLink,

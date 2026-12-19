@@ -1,6 +1,8 @@
 <div #frame [class]="frameClass()">
+  <!-- The canvas draws no outline of its own: the frame of its keyboard focus is this box's last
+       child, so it lies over the picture and over every layer above it, the Play button included. -->
   <div
-    class="relative mx-auto flex max-w-[1600px] items-center justify-center overflow-hidden bg-black"
+    class="relative mx-auto flex max-w-[1600px] items-center justify-center overflow-hidden bg-black after:pointer-events-none after:absolute after:inset-0 has-[canvas:focus-visible]:after:shadow-[inset_0_0_0_3px_var(--color-active-ink)]"
     [class.border-3]="!overlay() && !compact()"
     [class.border-line]="!overlay() && !compact()"
     [class.aspect-video]="fit() === 'width'">

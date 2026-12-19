@@ -459,6 +459,42 @@ test('the game screen says what the game is, and the keyboard can always leave i
 });
 
 /**
+ * Where the keyboard is must be seen (RGAA 10.7): the canvas draws no outline, so its screen frames
+ * itself from the inside in the active ink, over the Play button that covers an idle game.
+ */
+test('the game screen frames itself while the keyboard is on it', async ({ page }) => {
+  await serveGame(page, 'function _update() end');
+  await page.goto(PLAY);
+  const canvas = page.getByRole('application', { name: /Game screen/ });
+  const frame = (): Promise<string> =>
+    canvas.locator('..').evaluate((screen) => getComputedStyle(screen, '::after').boxShadow);
+  const ink = await page.evaluate(() => {
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--color-active-ink)';
+    document.body.append(probe);
+    const color = getComputedStyle(probe).color;
+    probe.remove();
+    return color;
+  });
+  const lit = `${ink} 0px 0px 0px 3px inset`;
+  expect(await frame()).not.toContain(lit);
+
+  // The Play button over the idle game follows the canvas: going back from it reaches the canvas.
+  await page.getByRole('button', { name: 'Play' }).first().focus();
+  await page.keyboard.press('Shift+Tab');
+  await expect(canvas).toBeFocused();
+  await expect.poll(frame).toContain(lit);
+  const layer = await canvas.locator('..').evaluate((screen) => {
+    const after = getComputedStyle(screen, '::after');
+    return { position: after.position, inset: after.inset, events: after.pointerEvents };
+  });
+  expect(layer).toEqual({ position: 'absolute', inset: '0px', events: 'none' });
+
+  await page.keyboard.press('Tab');
+  await expect.poll(frame).not.toContain(lit);
+});
+
+/**
  * A room is created reached by its code, which is what mints the code, and listed right after: the
  * host dialog then shows both the code and the switch on.
  */

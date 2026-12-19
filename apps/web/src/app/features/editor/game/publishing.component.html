@@ -118,8 +118,10 @@
                deleted, it is another game: an id says nothing to whoever reads it. -->
             <div class="flex items-center gap-1">
               {{ t('editor.game.forkedFrom') }}
-              <a [href]="'/play/' + from" class="min-w-0 truncate text-sky-ink">
-                {{ parent.data()?.name ?? t('editor.game.anotherGame') }}
+              <a ncArrowLink plain class="min-w-0 text-sky-ink" [href]="'/play/' + from">
+                <span class="truncate">
+                  {{ parent.data()?.name ?? t('editor.game.anotherGame') }}
+                </span>
               </a>
               @if (parent.data()?.creator; as creator) {
                 <nc-user-avatar [userId]="creator.id" [name]="creator.username" [size]="24" />

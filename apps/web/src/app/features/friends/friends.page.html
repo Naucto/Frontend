@@ -69,9 +69,11 @@
                 [size]="40" />
               <div class="relative min-w-0">
                 <a
-                  [routerLink]="['/u', friend.username]"
-                  class="block truncate text-ui text-ink hover:text-gold-ink">
-                  {{ friend.nickname || friend.username }}
+                  ncArrowLink
+                  plain
+                  class="max-w-full text-ui text-ink hover:text-gold-ink"
+                  [routerLink]="['/u', friend.username]">
+                  <span class="truncate">{{ friend.nickname || friend.username }}</span>
                 </a>
                 <div class="flex items-baseline gap-1 text-meta text-ink-3">
                   <span class="truncate">

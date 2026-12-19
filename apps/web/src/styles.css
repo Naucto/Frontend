@@ -77,13 +77,10 @@
   .doc-html li {
     margin: 2px 0;
   }
+  /* Built from Markdown, a link holds its words and no space around them. */
   .doc-html a {
+    @apply link-arrow;
     color: var(--nc-gold-ink);
-  }
-  .doc-html a:hover {
-    text-decoration: underline;
-    text-decoration-thickness: var(--nc-px);
-    text-underline-offset: var(--nc-px);
   }
   .doc-html code {
     font-family: var(--font-mono);

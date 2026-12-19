@@ -8,6 +8,7 @@ import {
   input,
   signal,
   untracked,
+  viewChildren,
 } from '@angular/core';
 import { prefersStill } from '@naucto/ui';
 
@@ -34,7 +35,7 @@ const CLIP_PATIENCE = 1200;
  * showing — so there is never an empty frame between two games. A game with nothing to show
  * brings no layer: the picture in front dithers out instead, onto the ground of the page, which
  * already takes that game's colour. Where motion is reduced the clip is left out and the cover
- * stands.
+ * stands. Paused, a clip holds the frame it is on.
  */
 @Component({
   selector: 'nc-hero-backdrop',
@@ -52,6 +53,7 @@ const CLIP_PATIENCE = 1200;
 export class HeroBackdropComponent {
   readonly cover = input<string | null>(null);
   readonly clip = input<string | null>(null);
+  readonly paused = input(false);
 
   protected readonly bleed = HERO_BLEED;
   protected readonly layers = signal<readonly (Picture | null)[]>([null, null]);
@@ -69,6 +71,7 @@ export class HeroBackdropComponent {
    */
   protected readonly loading = signal<number | null>(null);
   private patience: ReturnType<typeof setTimeout> | undefined;
+  private readonly videos = viewChildren<ElementRef<HTMLVideoElement>>('video');
 
   protected show(layer: number): void {
     if (this.loading() !== layer) {
@@ -154,6 +157,18 @@ export class HeroBackdropComponent {
           this.show(under);
         };
         cover.src = next.cover;
+      }
+    });
+
+    effect(() => {
+      const paused = this.paused();
+      for (const { nativeElement: video } of this.videos()) {
+        if (paused) {
+          video.pause();
+        } else {
+          // A refused play leaves the frame it holds, which a backdrop can stand.
+          video.play().catch(() => undefined);
+        }
       }
     });
 

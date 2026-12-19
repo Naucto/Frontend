@@ -67,13 +67,8 @@
             data-testid="shelf-drafts"
             [heading]="t('games.drafts')"
             [count]="drafts().length">
-            <a
-              shelfMore
-              routerLink="/games"
-              class="inline-flex items-center gap-[6px] text-label tracking-wide text-gold-ink uppercase"
-              [queryParams]="{ all: 'drafts' }">
+            <a ncArrowLink shelfMore routerLink="/games" [queryParams]="{ all: 'drafts' }">
               {{ t('hub.seeAll') }}
-              <nc-mark name="arrow-right" />
             </a>
             <ng-container
               *ncShelfItem="let game of draftItems(); open as open; flyoutId as flyoutId">
@@ -103,13 +98,8 @@
             data-testid="shelf-published"
             [heading]="t('games.published')"
             [count]="published().length">
-            <a
-              shelfMore
-              routerLink="/games"
-              class="inline-flex items-center gap-[6px] text-label tracking-wide text-gold-ink uppercase"
-              [queryParams]="{ all: 'published' }">
+            <a ncArrowLink shelfMore routerLink="/games" [queryParams]="{ all: 'published' }">
               {{ t('hub.seeAll') }}
-              <nc-mark name="arrow-right" />
             </a>
             <nc-shelf-disk
               *ncShelfItem="let game of published(); open as open; flyoutId as flyoutId"
@@ -134,13 +124,8 @@
             data-testid="shelf-collections"
             [heading]="t('collections.title')"
             [count]="collections.data()?.length ?? 0">
-            <a
-              shelfMore
-              routerLink="/games"
-              class="inline-flex items-center gap-[6px] text-label tracking-wide text-gold-ink uppercase"
-              [queryParams]="{ all: 'collections' }">
+            <a ncArrowLink shelfMore routerLink="/games" [queryParams]="{ all: 'collections' }">
               {{ t('hub.seeAll') }}
-              <nc-mark name="arrow-right" />
             </a>
             <ng-container *ncShelfItem="let collection of collectionItems()">
               @if (collection) {

@@ -314,22 +314,8 @@
         </span>
       </div>
       <div class="flex flex-wrap items-center gap-3">
-        <span class="label">Text link: active ink and a pixel arrow</span>
-        <a
-          class="inline-flex items-center gap-[6px] text-label tracking-wide text-active-ink uppercase hover:text-hot-ink"
-          href="/ui-kit#buttons">
-          See all
-          <svg
-            width="15"
-            height="15"
-            viewBox="0 0 5 5"
-            shape-rendering="crispEdges"
-            aria-hidden="true">
-            <path
-              d="M1 0h4v1H1zM4 1h1v3H4zM3 1h1v1H3zM2 2h1v1H2zM1 3h1v1H1zM0 4h1v1H0z"
-              fill="currentColor" />
-          </svg>
-        </a>
+        <span class="label">Text link</span>
+        <a ncArrowLink href="/ui-kit#buttons">See all</a>
       </div>
     </div>
   </section>
@@ -939,12 +925,14 @@
       </div>
       <div class="flat-lg bevel-fill-panel grid content-start gap-[14px] px-2.5 py-[18px]">
         <div class="label">Top-bar links</div>
-        <nav class="flex gap-[28px] text-body tracking-button uppercase" aria-label="Top bar">
+        <nav class="flex flex-wrap gap-[6px]" aria-label="Top bar">
           @for (link of topLinks; track link) {
             <a
+              ncButton
               href="/ui-kit#navigation"
-              [attr.aria-current]="$first ? 'page' : null"
-              class="text-ink-3 hover:text-active-ink aria-[current]:text-active-ink">
+              [variant]="$first ? 'primary' : 'ghost'"
+              [pressed]="$first"
+              [attr.aria-current]="$first ? 'page' : null">
               {{ link }}
             </a>
           }
@@ -956,6 +944,15 @@
           <a ncArrowLink href="/ui-kit#navigation" data-testid="arrow-link">See all 24</a>
           <a ncArrowLink href="/ui-kit#navigation">View profile</a>
         </div>
+        <p class="text-meta text-ink-3">
+          No account?
+          <a ncArrowLink plain href="/ui-kit#navigation" class="text-gold-ink">Make one</a>
+          in a sentence, or
+          <button ncArrowLink plain type="button" class="text-ink-2 hover:text-ink">
+            an action
+          </button>
+          written as a link.
+        </p>
       </div>
       <div class="flat-lg bevel-fill-panel grid content-start gap-[14px] px-2.5 py-[18px]">
         <div class="label">Page tabs</div>

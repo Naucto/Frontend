@@ -19,6 +19,7 @@ import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { multiplayerControllerGet, type ProjectExResponseDto } from '@naucto/api-client';
 import type { Game } from '@naucto/engine';
 import {
+  ArrowLinkDirective,
   ButtonDirective,
   ChipComponent,
   ErrorStateComponent,
@@ -83,6 +84,7 @@ function topRelated(
 @Component({
   selector: 'nc-game-page',
   imports: [
+    ArrowLinkDirective,
     DatePipe,
     RouterLink,
     TranslocoDirective,
