@@ -485,6 +485,10 @@ broken; an absence reads as not built.
 - **`Interface sounds` in the account panel.** The interface makes no sound for a switch to
   silence.
 
+- **The current page and the links.** The artboards mark the current page of the main menu and
+  a link in running text by colour alone. RGAA 3.1 and 10.6 refuse that: the current page is the
+  menu's pressed, filled entry, and every link is underlined with a pixel arrow (`ncArrowLink`).
+
 - **Drag-to-reposition in the touch pad panel.** SIZE and OPACITY are real and drive the pad; moving
   individual buttons is not built, and the panel's copy does not claim it.
 

@@ -110,6 +110,24 @@ describe('HeroBackdropComponent', () => {
     expect(front().style.backgroundImage).toContain('/covers/2.png');
   });
 
+  it('holds every clip on its frame while paused, and plays them again once let go', () => {
+    const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause');
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play');
+    show('/covers/2.png', '/clips/2.webm');
+    const video = host.querySelector('video')!;
+
+    fixture.componentRef.setInput('paused', true);
+    fixture.detectChanges();
+    expect(video.autoplay).toBe(false);
+    expect(pause).toHaveBeenCalled();
+
+    play.mockClear();
+    fixture.componentRef.setInput('paused', false);
+    fixture.detectChanges();
+    expect(video.autoplay).toBe(true);
+    expect(play).toHaveBeenCalled();
+  });
+
   it('leaves the clip out where motion is reduced', () => {
     vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: true } as MediaQueryList);
     show('/covers/2.png', '/clips/2.webm');

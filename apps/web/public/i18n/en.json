@@ -336,7 +336,9 @@
     "friendsEmpty": "No friends online. Add some and they show up here.",
     "pile": {
       "label": "Featured games",
+      "pause": "Pause the carousel",
       "play": "play",
+      "resume": "Play the carousel",
       "show": "show",
       "status": "{{index}} of {{count}}: {{name}}, by {{author}}, {{plays}} plays. {{description}}",
       "yours": "Your game"

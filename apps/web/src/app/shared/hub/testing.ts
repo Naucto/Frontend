@@ -43,7 +43,10 @@ export function sessionOf(
   };
 }
 
-/** jsdom lays nothing out and has no pointer capture; the pieces only ask them when to measure. */
+/**
+ * jsdom lays nothing out, has no pointer capture and plays no media; the pieces only ask them when
+ * to measure, and a browser's `play` answers a promise where jsdom's answers nothing.
+ */
 export function installLayoutStubs(): void {
   (globalThis as { ResizeObserver?: unknown }).ResizeObserver = class {
     observe(): void {
@@ -54,6 +57,8 @@ export function installLayoutStubs(): void {
     }
   };
   HTMLElement.prototype.setPointerCapture = (): void => undefined;
+  HTMLMediaElement.prototype.play = (): Promise<void> => Promise.resolve();
+  HTMLMediaElement.prototype.pause = (): void => undefined;
   Object.defineProperty(document, 'fonts', {
     configurable: true,
     value: { ready: Promise.resolve() },

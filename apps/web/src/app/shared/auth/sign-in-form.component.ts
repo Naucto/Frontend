@@ -12,6 +12,7 @@ import {
 import { FormsModule } from '@angular/forms';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import {
+  ArrowLinkDirective,
   BrandMarkComponent,
   ButtonDirective,
   FieldComponent,
@@ -48,6 +49,7 @@ export type SignInMode = 'login' | 'register' | 'forgot' | 'inbox';
   imports: [
     FormsModule,
     TranslocoDirective,
+    ArrowLinkDirective,
     BrandMarkComponent,
     ButtonDirective,
     FieldComponent,

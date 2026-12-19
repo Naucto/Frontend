@@ -8,6 +8,10 @@ import { ArrowLinkDirective } from './arrow-link.directive';
   imports: [ArrowLinkDirective, RouterLink],
   template: `
     <a ncArrowLink routerLink="/u/louis">View profile</a>
+    <p>
+      No account?
+      <button ncArrowLink plain type="button" class="text-gold-ink">Make one</button>
+    </p>
   `,
 })
 class Host {}
@@ -22,12 +26,17 @@ describe('ArrowLinkDirective', () => {
     );
   });
 
-  it('draws the arrow after the words from the five-pixel drawing', async () => {
+  it('underlines the words and draws the arrow after them', async () => {
     await render(Host, { providers: [provideRouter([])] });
-    const link = screen.getByRole('link');
-    expect(link.className).toContain('after:[mask-image:var(--nc-arrow)]');
-    expect(link.style.getPropertyValue('--nc-arrow')).toContain(
-      'M1 0h4v1H1zM4 1h1v3H4zM3 1h1v1H3zM2 2h1v1H2zM1 3h1v1H1zM0 4h1v1H0z',
-    );
+    expect(screen.getByRole('link').className.split(' ')).toContain('link-arrow');
+  });
+
+  it('leaves the case and the colour of a plain link to the words around it', async () => {
+    await render(Host, { providers: [provideRouter([])] });
+    const action = screen.getByRole('button', { name: 'Make one' });
+    const classes = action.className.split(' ');
+    expect(classes).toEqual(expect.arrayContaining(['link-arrow', 'text-gold-ink']));
+    expect(classes).not.toContain('uppercase');
+    expect(classes).not.toContain('text-label');
   });
 });

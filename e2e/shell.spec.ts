@@ -432,32 +432,26 @@ test.describe('app shell', () => {
   });
 
   /**
-   * Tailwind resolves conflicting utilities by stylesheet order, not attribute order, so the active
-   * link's colour is pinned.
+   * The current page is the main menu's pressed, filled entry, as the chosen segment of a strip:
+   * RGAA 3.1 refuses a current page told apart by its colour alone.
    */
-  test('the current page nav link is drawn in the active ink, not the dim colour', async ({
-    page,
-  }) => {
+  test('the current page is the pressed and filled entry of the main menu', async ({ page }) => {
     await page.goto('/hub');
-    const current = page.locator('a[aria-current="page"]');
-    await expect(current).toHaveText(/hub/i);
+    const menu = page.getByRole('navigation', { name: 'Main navigation' });
+    const hub = menu.getByRole('link', { name: 'Hub' });
+    const learn = menu.getByRole('link', { name: 'Learn' });
+    await expect(hub).toHaveAttribute('aria-current', 'page');
+    await expect(hub).toHaveAttribute('data-pressed', '');
+    await expect(hub).toHaveAttribute('data-variant', 'primary');
+    await expect(learn).not.toHaveAttribute('aria-current');
+    await expect(learn).not.toHaveAttribute('data-pressed');
+    await expect(learn).toHaveAttribute('data-variant', 'ghost');
 
-    const { lit, dim } = await page.evaluate(() => {
-      const probe = document.createElement('span');
-      document.body.appendChild(probe);
-      const read = (token: string): string => {
-        probe.style.color = `var(${token})`;
-        return getComputedStyle(probe).color;
-      };
-      const lit = read('--color-active-ink');
-      const dim = read('--color-ink-3');
-      probe.remove();
-      return { lit, dim };
-    });
-
-    expect(lit).not.toBe(dim);
-    // Retried: the link eases into its colour, and a single read can land on the way there.
-    await expect(current).toHaveCSS('color', lit);
+    await learn.click();
+    await expect(learn).toHaveAttribute('aria-current', 'page');
+    await expect(learn).toHaveAttribute('data-pressed', '');
+    await expect(hub).not.toHaveAttribute('aria-current');
+    await expect(hub).toHaveAttribute('data-variant', 'ghost');
   });
 
   /**

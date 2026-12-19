@@ -125,6 +125,8 @@ export class HeroPileComponent {
   protected readonly turnMs = signal(TURN_MS);
   protected readonly pointed = signal(false);
   protected readonly focused = signal(false);
+  /** Stopped by its pause button: neither the pile nor any clip moves until it is pressed again. */
+  protected readonly stopped = signal(false);
   private readonly seen = signal(true);
   /** Someone is reading it, or nobody can see it: the turning holds. */
   protected readonly held = computed(
@@ -137,6 +139,17 @@ export class HeroPileComponent {
 
   protected go(index: number): void {
     this.index.set(Math.max(0, Math.min(this.entries().length - 1, index)));
+  }
+
+  /**
+   * Play is a request to turn now, though the button pressed keeps the focus inside the pile; the
+   * next focus that arrives holds it again.
+   */
+  protected stop(stopped: boolean): void {
+    this.stopped.set(stopped);
+    if (!stopped) {
+      this.focused.set(false);
+    }
   }
 
   protected pick(index: number, game: HubGame): void {

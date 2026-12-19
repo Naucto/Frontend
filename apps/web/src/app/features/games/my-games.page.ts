@@ -4,6 +4,7 @@ import { Router, RouterLink } from '@angular/router';
 import { TranslocoDirective } from '@jsverse/transloco';
 import type { CollectionDto } from '@naucto/api-client';
 import {
+  ArrowLinkDirective,
   ButtonDirective,
   ChipComponent,
   DialogService,
@@ -38,6 +39,7 @@ type Shelf = 'drafts' | 'published' | 'collections';
 @Component({
   selector: 'nc-my-games-page',
   imports: [
+    ArrowLinkDirective,
     NgTemplateOutlet,
     TranslocoDirective,
     RouterLink,

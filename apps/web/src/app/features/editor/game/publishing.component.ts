@@ -19,6 +19,7 @@ import {
   type UpdateProjectDto,
 } from '@naucto/api-client';
 import {
+  ArrowLinkDirective,
   ButtonDirective,
   ChipComponent,
   DialogService,
@@ -62,6 +63,7 @@ type Monetization = ProjectExResponseDto['monetization'];
 @Component({
   selector: 'nc-game-publishing',
   imports: [
+    ArrowLinkDirective,
     FormsModule,
     TranslocoDirective,
     UserAvatarComponent,

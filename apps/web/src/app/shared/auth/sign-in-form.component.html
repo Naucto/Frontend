@@ -22,8 +22,10 @@
         </button>
       }
       <button
+        ncArrowLink
+        plain
         type="button"
-        class="text-meta text-gold-ink hover:underline"
+        class="justify-self-center text-meta text-gold-ink"
         (click)="backToSignIn()">
         {{ t('auth.backToSignIn') }}
       </button>
@@ -71,8 +73,10 @@
       }
       @if (mode() === 'login') {
         <button
+          ncArrowLink
+          plain
           type="button"
-          class="justify-self-end text-meta text-ink-3 hover:text-gold-ink hover:underline"
+          class="justify-self-end text-meta text-ink-3 hover:text-gold-ink"
           (click)="forgot()">
           {{ t('auth.forgot.link') }}
         </button>
@@ -126,19 +130,19 @@
       @switch (mode()) {
         @case ('login') {
           {{ t('auth.noAccount') }}
-          <button type="button" class="text-gold-ink hover:underline" (click)="register()">
+          <button ncArrowLink plain type="button" class="text-gold-ink" (click)="register()">
             {{ t('auth.register') }}
           </button>
           {{ t('auth.takes20') }}
         }
         @case ('forgot') {
-          <button type="button" class="text-gold-ink hover:underline" (click)="backToSignIn()">
+          <button ncArrowLink plain type="button" class="text-gold-ink" (click)="backToSignIn()">
             {{ t('auth.backToSignIn') }}
           </button>
         }
         @default {
           {{ t('auth.haveAccount') }}
-          <button type="button" class="text-gold-ink hover:underline" (click)="backToSignIn()">
+          <button ncArrowLink plain type="button" class="text-gold-ink" (click)="backToSignIn()">
             {{ t('auth.signIn') }}
           </button>
         }

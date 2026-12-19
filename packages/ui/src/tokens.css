@@ -677,6 +677,29 @@
   color: var(--nc-ink-3);
 }
 
+/*
+ * What tells a link from the words around it: a kit-pixel underline, then the arrow up and to
+ * the right, drawn on four cells for this size, filled by the link's ink. The underline is the
+ * link's own text decoration, so it stops at its last word only if no space follows that word
+ * inside the link; in a flex box (`ncArrowLink`) the box drops that space itself.
+ */
+@utility link-arrow {
+  text-decoration: underline;
+  text-decoration-thickness: var(--nc-px);
+  text-underline-offset: 4px;
+  &::after {
+    content: '';
+    display: inline-block;
+    flex-shrink: 0;
+    width: 12px;
+    height: 12px;
+    margin-left: 6px;
+    vertical-align: 0;
+    background: currentColor;
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 4 4' shape-rendering='crispEdges'%3E%3Cpath d='M1 0h3v1H1zM2 1h2v1H2zM1 2h1v1H1zM3 2h1v1H3zM0 3h1v1H0z'/%3E%3C/svg%3E");
+  }
+}
+
 @utility pixelated {
   image-rendering: pixelated;
   image-rendering: crisp-edges;
