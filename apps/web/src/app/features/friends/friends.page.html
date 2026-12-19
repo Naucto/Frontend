@@ -19,7 +19,7 @@
   @if (empty()) {
     <!-- Centred in the height the shell leaves, not in a fraction of the viewport. -->
     <div class="flex flex-1 items-center justify-center">
-      <nc-empty-state icon="users" [title]="t('friends.emptyTitle')">
+      <nc-empty-state icon="users" [level]="2" [title]="t('friends.emptyTitle')">
         <p hint class="max-w-[420px] text-meta leading-[1.6] text-ink-3">
           {{ t('friends.emptyHint') }}
         </p>

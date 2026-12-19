@@ -86,6 +86,8 @@ let shelves = 0;
 })
 export class ShelfComponent<T> {
   readonly heading = input.required<string>();
+  /** The rank of the heading: a section of the page, or one under a heading of its own. */
+  readonly level = input<2 | 3>(2);
   /** How many things the shelf holds, shown beside its heading; left out, nothing is. */
   readonly count = input<number | null>(null);
   /** The page shown, from 0. */

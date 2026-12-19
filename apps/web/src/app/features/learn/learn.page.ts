@@ -13,7 +13,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { Meta, Title } from '@angular/platform-browser';
+import { Meta } from '@angular/platform-browser';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslocoDirective } from '@jsverse/transloco';
 import {
@@ -25,6 +25,7 @@ import {
   SearchComponent,
 } from '@naucto/ui';
 
+import { injectPageTitle } from '../../core/seo/page-title';
 import { DocAnchorComponent } from '../../shared/docs/doc-anchor.component';
 import { DocArticleComponent } from '../../shared/docs/doc-article.component';
 import { DocTreeComponent } from '../../shared/docs/doc-tree.component';
@@ -71,7 +72,6 @@ export default class LearnPage {
   private readonly standing = inject(GoodStandingAction);
   private readonly router = inject(Router);
   private readonly location = inject(Location);
-  private readonly title = inject(Title);
   private readonly meta = inject(Meta);
   /** The route's fragment, which the step bar moves ahead of the router. */
   protected readonly fragment = linkedSignal(
@@ -88,13 +88,13 @@ export default class LearnPage {
   constructor() {
     void this.docs.load();
     // Each doc page is its own search result, under its own title and summary.
+    injectPageTitle(() => {
+      const page = this.page();
+      return page?.slug === 'index' ? null : page?.title;
+    });
     effect(() => {
       const page = this.page();
-      if (!page) {
-        return;
-      }
-      this.title.setTitle(page.slug === 'index' ? 'Learn — Naucto' : `${page.title} — Naucto`);
-      if (page.description) {
+      if (page?.description) {
         this.meta.updateTag({ name: 'description', content: page.description });
         this.meta.updateTag({ property: 'og:description', content: page.description });
       }
