@@ -14,6 +14,7 @@ import { TranslocoDirective } from '@jsverse/transloco';
 import {
   KeycapComponent,
   KeyPanelComponent,
+  type KeyRow,
   type PanelBox,
   type PanelCorner,
   panelCorner,
@@ -30,6 +31,26 @@ const CORNER_CLASS: Record<PanelCorner, string> = {
   'bottom-left': 'left-1.5',
   'top-left': 'left-1.5',
 };
+
+/** Between the cursor and a box opened beside it; half of it keeps the box off the head and the foot. */
+const POP_GAP = 12;
+
+/**
+ * Where a box opened beside the keyboard cursor goes in its well: right of the cursor where it
+ * fits, else left of it; level with the cursor, kept under the head and over the foot of the well.
+ */
+export function besideCursor(
+  cursor: PanelBox,
+  pop: { w: number; h: number },
+  well: { w: number; h: number },
+  { head = 0, foot = 0 }: { head?: number; foot?: number } = {},
+): { x: number; y: number } {
+  const right = cursor.x + cursor.w + POP_GAP;
+  const x = right + pop.w <= well.w ? right : Math.max(0, cursor.x - POP_GAP - pop.w);
+  const top = head + POP_GAP / 2;
+  const bottom = well.h - foot - POP_GAP / 2 - pop.h;
+  return { x, y: Math.max(top, Math.min(cursor.y, bottom)) };
+}
 
 /**
  * What a canvas shows while the keyboard drives it, laid over its well: the frame the focus draws,
@@ -61,6 +82,8 @@ export class CanvasKeysComponent {
   readonly spoken = input('');
   /** How much of the well's foot the bottom corner keeps clear, for a status line along it. */
   readonly foot = input(30);
+  /** A key that opens a choice beside the cursor, put on the panel; what it opens is projected as `[keysPop]`. */
+  readonly pick = input<{ key: string; label: string } | null>(null);
   protected readonly prefs = inject(EditorPrefsStore);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly panel = viewChild<unknown, ElementRef<HTMLElement>>('panel', {
@@ -77,6 +100,30 @@ export class CanvasKeysComponent {
   protected readonly bottomOffset = computed(() =>
     this.corner() === 'bottom-left' ? this.foot() + 6 : null,
   );
+  private readonly pop = viewChild<ElementRef<HTMLElement>>('pop');
+  private readonly popSize = signal({ w: 0, h: 0 });
+  /** Where the projected choice goes; none while there is nothing in it to measure. */
+  protected readonly popAt = computed(() => {
+    const cursor = this.cursor();
+    if (!cursor || !this.popSize().w) {
+      return null;
+    }
+    const well = this.host.nativeElement;
+    return besideCursor(
+      cursor,
+      this.popSize(),
+      { w: well.clientWidth, h: well.clientHeight },
+      { head: this.head(), foot: this.foot() },
+    );
+  });
+
+  /** The pick key goes after Space: what the cursor does, then what it holds. */
+  protected withPick(rows: KeyRow[]): KeyRow[] {
+    const pick = this.pick();
+    return pick
+      ? [...rows.slice(0, 2), { keys: [pick.key], label: pick.label }, ...rows.slice(2)]
+      : rows;
+  }
 
   constructor() {
     // Measured rather than laid out under the buttons: a key there would move with a pressed
@@ -104,6 +151,20 @@ export class CanvasKeysComponent {
         observer.observe(element);
       }
       place();
+      onCleanup(() => {
+        observer.disconnect();
+      });
+    });
+    // Measured as it comes and goes: the box is projected, and only takes a size while it is open.
+    effect((onCleanup) => {
+      const pop = this.pop()?.nativeElement;
+      if (!pop) {
+        return;
+      }
+      const observer = new ResizeObserver(() => {
+        this.popSize.set({ w: pop.offsetWidth, h: pop.offsetHeight });
+      });
+      observer.observe(pop);
       onCleanup(() => {
         observer.disconnect();
       });

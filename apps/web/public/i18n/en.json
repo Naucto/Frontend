@@ -1099,6 +1099,8 @@
     },
     "keyboard": {
       "toggle": "Keyboard",
+      "pickTile": "Pick a tile",
+      "picker": { "use": "Use it", "cancel": "Cancel" },
       "panel": "Canvas keys",
       "hint": "Arrows move a cursor, Space uses the tool, plus or minus zooms, Escape leaves, K shows or hides the keys.",
       "notesHint": "Arrows move a cursor, Space adds or removes a note, Shift with left or right makes it longer or shorter, plus or minus zooms, Escape leaves, K shows or hides the keys.",
@@ -1119,6 +1121,7 @@
         "arrows": "Arrows",
         "space": "Space",
         "esc": "Esc",
+        "enter": "Enter",
         "k": "K",
         "plus": "Plus",
         "minus": "Minus"

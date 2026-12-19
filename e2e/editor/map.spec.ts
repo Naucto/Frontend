@@ -499,6 +499,84 @@ test.describe('from the keyboard', () => {
     await expect(keyboardSwitch(page)).toBeFocused();
   });
 
+  test('T opens the tile picker beside the cursor: Enter keeps a tile, Escape the one before', async ({
+    page,
+  }) => {
+    await page.goto(editorUrl('map'));
+    await keyboardSwitch(page).click();
+    await expect(panel(page)).toContainText('Pick a tile');
+    // The cursor starts in the middle of what the well shows.
+    const middle = await wellMiddle(page);
+
+    await page.keyboard.press('t');
+    const picker = page.getByRole('group', { name: 'Pick a tile' });
+    await expect(picker.getByRole('application', { name: 'Tile picker' })).toBeFocused();
+    // Still in the keyboard mode, over the map.
+    await expect(panel(page)).toBeVisible();
+    const box = await picker.boundingBox();
+    expect(box!.x).toBeGreaterThan(middle.x);
+    expect(box!.x).toBeLessThan(middle.x + 40);
+    await page.keyboard.press('ArrowRight');
+    const cells = /^Cells from (\d+), (\d+), 1 by 1$/;
+    await expect(picker.locator('[aria-live]')).toHaveText(cells);
+    const [x, y] = cells
+      .exec((await picker.locator('[aria-live]').textContent()) ?? '')!
+      .slice(1)
+      .map(Number) as [number, number];
+    const chosen = `SPR ${String(y * 16 + x).padStart(3, '0')}`;
+
+    await page.keyboard.press('Enter');
+    await expect(picker).toBeHidden();
+    await expect(page.locator('nc-map-canvas')).toBeFocused();
+    await expect(panel(page)).toBeVisible();
+    await page.keyboard.press(' ');
+    await expect(statusLine(page)).toContainText(chosen);
+
+    // Escape puts back the brush the picker opened on: the next stamp is the same tile.
+    await page.keyboard.press('t');
+    await expect(picker.getByRole('application', { name: 'Tile picker' })).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Escape');
+    await expect(picker).toBeHidden();
+    await expect(page.locator('nc-map-canvas')).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press(' ');
+    await expect(statusLine(page)).toContainText(chosen);
+  });
+
+  test('a Space held across T is let go there, and stamps nothing once the picker closes', async ({
+    page,
+  }) => {
+    await page.goto(editorUrl('map'));
+    await keyboardSwitch(page).click();
+    await expect(panel(page)).toBeVisible();
+    await page.keyboard.down(' ');
+    await page.keyboard.press('t');
+    const view = page.getByRole('group', { name: 'Pick a tile' }).getByRole('application');
+    await expect(view).toBeFocused();
+    await page.keyboard.up(' ');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('nc-map-canvas')).toBeFocused();
+
+    await page.keyboard.press('ArrowRight');
+    await expect(statusLine(page)).toContainText('SPR 000');
+  });
+
+  test('the Keyboard switch turned off takes the open picker with it', async ({ page }) => {
+    await page.goto(editorUrl('map'));
+    await keyboardSwitch(page).click();
+    await page.keyboard.press('t');
+    const picker = page.getByRole('group', { name: 'Pick a tile' });
+    await expect(picker).toBeVisible();
+
+    await keyboardSwitch(page).click();
+    await expect(panel(page)).toBeHidden();
+    await keyboardSwitch(page).click();
+    await expect(panel(page)).toBeVisible();
+    await expect(picker).toBeHidden();
+  });
+
   test('the cursor starts in the middle of a map smaller than the well', async ({ page }) => {
     await page.goto(editorUrl('map'));
     const zoomOut = page.getByRole('button', { name: 'Zoom out' });

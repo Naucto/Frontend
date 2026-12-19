@@ -13,21 +13,23 @@
     [toggleKey]="t('editor.keyboard.keys.k')"
     [hideLabel]="t('editor.keyboard.hideHelp')"
     [showLabel]="t('editor.keyboard.showHelp')"
-    [rows]="[
-      {
-        keys: [t('editor.keyboard.keys.shift'), t('editor.keyboard.keys.arrows')],
-        label:
-          kind() === 'notes'
-            ? t('editor.keyboard.noteLength')
-            : jumpLabel() || t('editor.keyboard.jumpTile'),
-      },
-      {
-        keys: [t('editor.keyboard.keys.space')],
-        label: kind() === 'notes' ? t('editor.keyboard.addRemove') : t('editor.keyboard.useTool'),
-      },
-      { keys: ['plus', 'minus'], label: t('editor.keyboard.zoom'), or: true },
-      { keys: [t('editor.keyboard.keys.esc')], label: t('editor.keyboard.leave') },
-    ]"
+    [rows]="
+      withPick([
+        {
+          keys: [t('editor.keyboard.keys.shift'), t('editor.keyboard.keys.arrows')],
+          label:
+            kind() === 'notes'
+              ? t('editor.keyboard.noteLength')
+              : jumpLabel() || t('editor.keyboard.jumpTile'),
+        },
+        {
+          keys: [t('editor.keyboard.keys.space')],
+          label: kind() === 'notes' ? t('editor.keyboard.addRemove') : t('editor.keyboard.useTool'),
+        },
+        { keys: ['plus', 'minus'], label: t('editor.keyboard.zoom'), or: true },
+        { keys: [t('editor.keyboard.keys.esc')], label: t('editor.keyboard.leave') },
+      ])
+    "
     [shown]="prefs.keyHelp()"
     (shownChange)="prefs.setKeyHelp($event)" />
   @for (tool of toolKeys(); track tool.key) {
@@ -39,5 +41,14 @@
       {{ tool.key }}
     </nc-keycap>
   }
+  <!-- Transparent until measured, not hidden: what opens in it takes the focus at once. -->
+  <div
+    #pop
+    class="pointer-events-auto absolute"
+    [class.opacity-0]="!popAt()"
+    [style.left.px]="popAt()?.x"
+    [style.top.px]="popAt()?.y">
+    <ng-content select="[keysPop]" />
+  </div>
   <span class="sr-only" aria-live="polite">{{ spoken() }}</span>
 </ng-container>
