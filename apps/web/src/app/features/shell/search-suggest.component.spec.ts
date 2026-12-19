@@ -154,14 +154,29 @@ describe('SearchSuggestComponent', () => {
 
     await userEvent.keyboard('{End}');
     expect(last).toHaveFocus();
-    await userEvent.keyboard('{Tab}');
-    expect(box()).toHaveFocus();
+    await userEvent.keyboard('{ArrowDown}');
+    expect(first).toHaveFocus();
 
-    await userEvent.keyboard('{Shift>}{Tab}{/Shift}');
-    expect(last).toHaveFocus();
     await userEvent.keyboard('{Home}{ArrowUp}');
     expect(box()).toHaveFocus();
     expect(screen.getByRole('listbox')).toBeTruthy();
+  });
+
+  it('lets TAB go on past the list, from the box or from an option, and closes it', async () => {
+    await mount();
+
+    await userEvent.type(box(), 'ca');
+    expect(await screen.findByRole('listbox')).toBeTruthy();
+    await userEvent.keyboard('{Tab}');
+    expect(box()).not.toHaveFocus();
+    expect(screen.queryAllByRole('option')).toEqual([]);
+
+    await userEvent.click(box());
+    await screen.findByRole('listbox');
+    await userEvent.keyboard('{ArrowDown}');
+    expect(screen.getAllByRole('option')[0]).toHaveFocus();
+    await userEvent.keyboard('{Tab}');
+    expect(screen.queryAllByRole('option')).toEqual([]);
   });
 
   it('returns to the box when a character is typed from the list', async () => {
