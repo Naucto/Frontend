@@ -138,6 +138,28 @@ in `.claude/skills/naucto-frontend-change/SKILL.md`.
   (`migrations/v0_to_v1/globals.ts`, `migrations/v1_to_v2/renames.ts` and `actions.ts`,
   `migrations/v2_to_v3/legacy.ts`, `migrations/v3_to_v4/legacy.ts`), never against the live API or the live presets; what a
   migration cannot rewrite is a warning on its line in the CODE tab.
+- **Engine runtime**: `Engine` runs the APIs it is given, on the ports attached to it, and names
+  none of them.
+  - **Registry.** `new Engine({ apis })` builds, for each run, the entries of a registry keyed by
+    namespace (`api/registry.ts`), each a `spec` (what the reference and the completions show) and
+    a `create(ctx)`. `defaultApis()` holds the six every game is written against, and is what
+    `luaApiTable.ts` reads.
+  - **Events.** `engine.events.on(name, fn)` answers the call that stops listening. The run's
+    phases (`load:before` to `frame:end`, with its timings) and its notices (`screen`, `state`,
+    `error`, `fault`) go through it. An API that acts on a phase rather than on a call listens from
+    its context, as `gfx` runs `_scanline` on `draw:after`. A listener that throws in an event
+    that sits in a phase (`load:*`, `init:after`, `update:*`, `draw:*`) fails that phase;
+    `frame:end` and the notices sit outside any.
+  - **Attached ports.** The screen is optional: without one a `NullScreen` draws nothing, answers
+    the palette and the width of a text as a screen would, and reads every pixel as 0.
+    `attachScreen` / `detachScreen` change it while the game runs, the new one starting from the
+    document's palette, remap, clip and camera. Steps and the frame rate are timed on the `clock` port, and inputs come
+    and go with `addInputSource` / `removeInputSource`.
+  - **Derived engines.** What one consumer needs is a subclass that replaces registry entries and
+    listens to the events, never an option of `Engine`. `InspectedEngine` (`inspection/`, the
+    package's `./inspection` entry) is the MCP's: Lua at the hooks with `observe`, the timings,
+    the profiler's samples (`LuaEnvironment.profile`), and a seed that replaces the `sys` entry
+    with one tying `math.random`, `os.time` and `os.clock` to the frame. `startHeadless` builds it.
 - **Game document shape**: every sheet, every map and every action is an entry of its collection
   (`gfx.sheets`, `map.maps`, `input.actions`); a sheet and a map hold their own cells and size,
   and nothing is read from document roots or meta sizes. That shape moved inside schema v2 without
