@@ -124,11 +124,6 @@ export class NetAPI extends EngineModule {
   // A dialog may resolve after this run is torn down; what it hands over then is not this run's.
   private destroyed = false;
 
-  /** The live session, for editor tooling (null when the game is not in one). */
-  get session(): SharedTableSession | null {
-    return this.activeSession;
-  }
-
   constructor(ctx: ApiContext) {
     super(ctx);
     ctx.lua.registerNamespace(NET_API, this);

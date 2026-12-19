@@ -301,10 +301,19 @@ export class GfxAPI extends EngineModule {
   private frameEffect: DisplayEffect = NO_EFFECT;
   /** Set while `_scanline` runs; the calls read it to know which scope they write. */
   private beamLine: LineState | null = null;
+  private readonly stopBeam: () => void;
 
   constructor(ctx: ApiContext) {
     super(ctx);
     ctx.lua.registerNamespace(GFX_API, this);
+    // Looked up every frame, since a game may define or replace `_scanline` at any time; a game
+    // without one pays this one lookup and nothing else.
+    this.stopBeam = ctx.events.on('draw:after', () => {
+      const scanline = ctx.lua.getGlobalFunction('_scanline');
+      if (scanline) {
+        this.beam(scanline);
+      }
+    });
   }
 
   clear(colour: number): void {
@@ -481,7 +490,7 @@ export class GfxAPI extends EngineModule {
    * The line palette starts as a copy of the frame's, read back from the renderer rather than kept
    * here, so that a `set_color` in `_draw` and a document palette edit are both seen.
    */
-  beam(scanline: (y: number) => unknown): void {
+  private beam(scanline: (y: number) => unknown): void {
     const gfx = this.ctx.gfx;
     const line: LineState = {
       palette: Array.from({ length: 16 }, (_, i) => gfx.getColour(i)),
@@ -509,6 +518,7 @@ export class GfxAPI extends EngineModule {
    */
   override destroy(): void {
     const gfx = this.ctx.gfx;
+    this.stopBeam();
     this.beamLine = null;
     this.frameEffect = NO_EFFECT;
     gfx.setFrameEffect(NO_EFFECT);

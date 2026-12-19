@@ -1,5 +1,6 @@
 import { InputState } from '../input/InputState';
 import type { SessionTransport } from '../net/SessionTransport';
+import { EngineEventHub } from '../runtime/EngineEvents';
 import type { LuaEnvironment } from '../vm/LuaEnvironment';
 import type { ApiContext } from './ApiContext';
 import type { GameData, GfxBackend, SysPort } from './ports';
@@ -16,6 +17,7 @@ export const makeApiContext = (
   data: stub as GameData,
   sys: stub as SysPort,
   input: new InputState(),
+  events: new EngineEventHub(),
   log: () => undefined,
   print: () => undefined,
   ...overrides,

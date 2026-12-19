@@ -4,6 +4,7 @@ import { DEFAULT_GEOMETRY } from '../game/geometry';
 import { RecordingBackend } from '../gfx/RecordingBackend';
 import { InputState } from '../input/InputState';
 import { tableOf } from '../input/test-table';
+import { EngineEventHub } from '../runtime/EngineEvents';
 import { LuaEnvironment } from '../vm/LuaEnvironment';
 import { GfxAPI } from './GfxAPI';
 import { InputAPI } from './InputAPI';
@@ -16,7 +17,8 @@ import { makeApiContext } from './test-context';
 function setup(): {
   lua: LuaEnvironment;
   gfx: RecordingBackend;
-  gfxApi: GfxAPI;
+  /** One beam pass over the frame, as the engine starts it once `_draw` returns. */
+  beam: () => void;
   input: InputState;
   logs: string[];
   tiles: Map<string, number>;
@@ -26,7 +28,9 @@ function setup(): {
   const input = new InputState();
   const logs: string[] = [];
   const tiles = new Map<string, number>();
+  const events = new EngineEventHub();
   const ctx = makeApiContext(lua, {
+    events,
     gfx,
     input,
     // Two maps: the first at the default geometry, a second sixteen tiles square.
@@ -45,20 +49,20 @@ function setup(): {
     print: (text) => logs.push(`log:${text}`),
   });
   new SysAPI(ctx);
-  const gfxApi = new GfxAPI(ctx);
+  new GfxAPI(ctx);
   new MapAPI(ctx);
   new InputAPI(ctx);
   new SoundAPI(ctx);
-  return { lua, gfx, gfxApi, input, logs, tiles };
-}
-
-/** One beam pass over the */
-function beam(lua: LuaEnvironment, gfxApi: GfxAPI): void {
-  const fn = lua.getGlobalFunction('_scanline');
-  if (!fn) {
-    throw new Error('no _scanline');
-  }
-  gfxApi.beam(fn);
+  return {
+    lua,
+    gfx,
+    beam: () => {
+      events.emit('draw:after', 1);
+    },
+    input,
+    logs,
+    tiles,
+  };
 }
 
 describe('Lua API namespaces', () => {
@@ -117,7 +121,7 @@ describe('Lua API namespaces', () => {
   });
 
   it('inside _scanline, set_color changes the line and the ones below it until changed again', () => {
-    const { lua, gfx, gfxApi } = setup();
+    const { lua, gfx, beam } = setup();
     lua.evaluate(
       'gfx.set_color(0, "#111111")\n' +
         'function _scanline(y)\n' +
@@ -126,7 +130,7 @@ describe('Lua API namespaces', () => {
         '  if y == 20 then gfx.reset_palette() end\n' +
         'end',
     );
-    beam(lua, gfxApi);
+    beam();
     const rows = gfx.ops('setLinePalette');
     expect(rows.map((call) => call.args[0])).toEqual([10, 11, 12, 13, 14, 15, 16, 17, 18, 19]);
     expect(rows.map((call) => (call.args[1] as string[]).slice(0, 2))).toEqual([
@@ -141,7 +145,7 @@ describe('Lua API namespaces', () => {
   });
 
   it('inside _scanline, shift and blank set the line and carry down; the next pass starts over', () => {
-    const { lua, gfx, gfxApi } = setup();
+    const { lua, gfx, beam } = setup();
     lua.evaluate(
       'gfx.shift(1)\n' +
         'function _scanline(y)\n' +
@@ -150,7 +154,7 @@ describe('Lua API namespaces', () => {
         '  if y == 170 then gfx.blank(false) gfx.shift(0, 0) end\n' +
         'end',
     );
-    beam(lua, gfxApi);
+    beam();
     const fx = gfx.ops('setLineEffect').map((call) => call.args[1]);
     expect(fx[0]).toEqual({ ...NO_EFFECT, shiftX: 1 });
     expect(fx[99]).toEqual({ ...NO_EFFECT, shiftX: 1 });
@@ -163,7 +167,7 @@ describe('Lua API namespaces', () => {
     expect(gfx.ops('setFrameEffect')).toHaveLength(1);
 
     gfx.calls.length = 0;
-    beam(lua, gfxApi);
+    beam();
     expect(gfx.ops('setLineEffect')[0]?.args).toEqual([0, { ...NO_EFFECT, shiftX: 1 }]);
   });
 
