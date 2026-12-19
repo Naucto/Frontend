@@ -4,7 +4,7 @@ import type { EngineError } from './EngineError';
 import type { EngineFault } from './EngineFault';
 
 /** How long the phases of one step took, in milliseconds. */
-export interface FrameTiming {
+interface FrameTiming {
   frame: number;
   /** From the step's start, input polling included, to the end of `_update`. */
   updateMs: number;
@@ -17,10 +17,11 @@ export interface FrameTiming {
  * What the engine tells its observers, by name. The load events hand over the Lua machine of the
  * run, built and given its APIs; the step events carry the frame they belong to.
  *
- * A listener that throws in a load or step event fails that phase as the game's own code would,
- * which is what lets a hook stop the run it watches.
+ * A listener that throws in an event that sits in a phase (`load:*`, `init:after`, `update:*`,
+ * `draw:*`) fails that phase as the game's own code would, which is what lets a hook stop the run
+ * it watches. `frame:end`, `state`, `error` and `fault` sit outside any phase.
  */
-export interface EngineEventMap {
+interface EngineEventMap {
   /** Before the game's files run. */
   'load:before': { lua: LuaEnvironment };
   /** Every file has run; `_init` has not. */
@@ -39,9 +40,9 @@ export interface EngineEventMap {
   fault: EngineFault;
 }
 
-export type EngineEventName = keyof EngineEventMap;
+type EngineEventName = keyof EngineEventMap;
 
-export type EngineListener<Name extends EngineEventName> = (payload: EngineEventMap[Name]) => void;
+type EngineListener<Name extends EngineEventName> = (payload: EngineEventMap[Name]) => void;
 
 /** Emitting stays with whoever owns the hub; everyone else is handed {@link EngineEvents}. */
 export class EngineEventHub {
