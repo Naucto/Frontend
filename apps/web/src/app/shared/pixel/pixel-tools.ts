@@ -25,6 +25,38 @@ export function withinBounds(rect: Rect, point: Pt): boolean {
   );
 }
 
+/** The arrow keys a keyboard cursor answers to, and which way each goes. */
+export const CURSOR_KEYS = {
+  ArrowLeft: { x: -1, y: 0 },
+  ArrowRight: { x: 1, y: 0 },
+  ArrowUp: { x: 0, y: -1 },
+  ArrowDown: { x: 0, y: 1 },
+} as const satisfies Record<string, Pt>;
+
+/** The direction an arrow key moves a cursor, or null for any other key. */
+export const cursorKey = (key: string): Pt | null =>
+  (CURSOR_KEYS as Readonly<Record<string, Pt>>)[key] ?? null;
+
+/**
+ * Where a keyboard cursor goes from `cell` on an arrow key, kept inside `bounds`. One cell at a
+ * time, or with `jump` to the start of the next tile that way: from inside a tile, left lands on
+ * that tile's own first cell, so a press always reaches a tile's corner before leaving it.
+ */
+export function stepCell(cell: Pt, direction: Pt, bounds: Rect, jump = false, tile = 8): Pt {
+  const along = (at: number, delta: number): number => {
+    if (!jump || delta === 0) {
+      return at + delta;
+    }
+    return delta > 0 ? (Math.floor(at / tile) + 1) * tile : Math.ceil(at / tile) * tile - tile;
+  };
+  const clamp = (value: number, start: number, size: number): number =>
+    Math.max(start, Math.min(start + size - 1, value));
+  return {
+    x: clamp(along(cell.x, direction.x), bounds.x, bounds.w),
+    y: clamp(along(cell.y, direction.y), bounds.y, bounds.h),
+  };
+}
+
 /** Bresenham line, inclusive of both ends. */
 export function linePoints(from: Pt, to: Pt): Pt[] {
   const out: Pt[] = [];

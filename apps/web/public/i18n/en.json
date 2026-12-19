@@ -1091,6 +1091,30 @@
       "taken": "That name is taken",
       "tooLong": "At most {{n}} characters"
     },
+    "keyboard": {
+      "toggle": "Keyboard",
+      "panel": "Canvas keys",
+      "hint": "Arrows move a cursor, Space uses the tool, plus or minus zooms, Escape leaves, K shows or hides the keys.",
+      "move": "Move",
+      "arrows": "Arrows",
+      "or": "or",
+      "hideHelp": "Hide help",
+      "showHelp": "Show help",
+      "jumpTile": "Jump tile by tile",
+      "useTool": "Use the tool",
+      "zoom": "Zoom in or out",
+      "leave": "Leave",
+      "keys": {
+        "shift": "Shift",
+        "arrows": "Arrows",
+        "space": "Space",
+        "esc": "Esc",
+        "k": "K",
+        "plus": "Plus",
+        "minus": "Minus"
+      },
+      "artAt": "X {{x}} Y {{y}}, colour {{col}}"
+    },
     "map": {
       "tiles": "{{w}} × {{h}} tiles",
       "mapTitle": "Map {{name}}",

@@ -1,0 +1,27 @@
+<ng-container *transloco="let t">
+  <nc-key-panel
+    #panel
+    class="pointer-events-auto absolute"
+    [class]="cornerClass()"
+    [style.bottom.px]="bottomOffset()"
+    [label]="t('editor.keyboard.panel')"
+    [move]="t('editor.keyboard.move')"
+    [arrowsLabel]="t('editor.keyboard.arrows')"
+    [orLabel]="t('editor.keyboard.or')"
+    [spoken]="{ plus: t('editor.keyboard.keys.plus'), minus: t('editor.keyboard.keys.minus') }"
+    [toggleKey]="t('editor.keyboard.keys.k')"
+    [hideLabel]="t('editor.keyboard.hideHelp')"
+    [showLabel]="t('editor.keyboard.showHelp')"
+    [rows]="[
+      {
+        keys: [t('editor.keyboard.keys.shift'), t('editor.keyboard.keys.arrows')],
+        label: t('editor.keyboard.jumpTile'),
+      },
+      { keys: [t('editor.keyboard.keys.space')], label: t('editor.keyboard.useTool') },
+      { keys: ['plus', 'minus'], label: t('editor.keyboard.zoom'), or: true },
+      { keys: [t('editor.keyboard.keys.esc')], label: t('editor.keyboard.leave') },
+    ]"
+    [shown]="prefs.keyHelp()"
+    (shownChange)="prefs.setKeyHelp($event)" />
+  <span class="sr-only" aria-live="polite">{{ spoken() }}</span>
+</ng-container>

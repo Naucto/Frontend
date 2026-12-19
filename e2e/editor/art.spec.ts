@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 import { editorUrl, mockEditor } from '../editor-mocks';
 import { expect, test } from '../fixtures';
@@ -450,4 +450,107 @@ test('the sheet navigator fits its panel and keeps its tiles square', async ({ p
   }
   expect(tall.height / tall.width).toBeCloseTo(4, 1);
   expect(tall.height).toBeLessThanOrEqual(384);
+});
+
+test.describe('from the keyboard', () => {
+  const panel = (page: Page): Locator => page.getByRole('group', { name: 'Canvas keys' });
+  const keyboardSwitch = (page: Page): Locator => page.getByRole('switch', { name: 'Keyboard' });
+  // Padded, as the status line writes it: the words read out after a move say the same unpadded.
+  const status = (page: Page): Locator => page.getByText(/X \d{3} Y \d{3}/);
+
+  test('Tab reaches the canvas and turns the keyboard mode on, Escape gives the focus back', async ({
+    page,
+  }) => {
+    await page.goto(editorUrl('art'));
+    await keyboardSwitch(page).focus();
+    const canvas = page.locator('nc-sprite-canvas');
+    for (
+      let i = 0;
+      i < 12 && !(await canvas.evaluate((el) => el === document.activeElement));
+      i++
+    ) {
+      await page.keyboard.press('Tab');
+    }
+    await expect(canvas).toBeFocused();
+    await expect(panel(page)).toBeVisible();
+    await expect(keyboardSwitch(page)).toHaveAttribute('aria-checked', 'true');
+    await expect(canvas).toHaveAccessibleDescription(/Arrows move a cursor/);
+
+    await page.keyboard.press('Escape');
+    await expect(panel(page)).toBeHidden();
+    await expect(keyboardSwitch(page)).toBeFocused();
+    await expect(keyboardSwitch(page)).toHaveAttribute('aria-checked', 'false');
+
+    // Tab out of the canvas lands on what follows it, not on the panel that goes with the mode.
+    await canvas.focus();
+    await page.keyboard.press('Tab');
+    await expect(canvas).not.toBeFocused();
+    expect(await page.evaluate(() => document.activeElement?.tagName)).not.toBe('BODY');
+  });
+
+  test('a stroke from the keyboard is one undo step, and the mouse does not paint over it', async ({
+    page,
+  }) => {
+    await page.goto(editorUrl('art'));
+    await keyboardSwitch(page).click();
+    await expect(panel(page)).toBeVisible();
+    const before = await inked(page);
+    const box = await boxOf(page.getByRole('img', { name: 'Sprite canvas' }));
+    await page.keyboard.down(' ');
+    // Slower than the undo manager's capture window, as a person presses arrows.
+    for (let i = 0; i < 3; i++) {
+      await page.waitForTimeout(350);
+      await page.keyboard.press('ArrowRight');
+    }
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.move(box.x + box.width / 2 + 60, box.y + box.height / 2 + 40, { steps: 5 });
+    await page.keyboard.up(' ');
+    await expect.poll(() => inked(page)).toBe(before + 4);
+    await page.keyboard.press('Control+z');
+    await expect.poll(() => inked(page)).toBe(before);
+  });
+
+  test('the arrows move the cursor, Shift jumps a tile, Space paints with the pen', async ({
+    page,
+  }) => {
+    await page.goto(editorUrl('art'));
+    await expect(page.getByRole('radio', { name: 'Pen' })).toHaveAttribute('aria-checked', 'true');
+    await keyboardSwitch(page).click();
+    await expect(panel(page)).toBeVisible();
+    await expect(status(page)).toHaveText('X 000 Y 000');
+    await page.keyboard.press('Shift+ArrowRight');
+    await page.keyboard.press('ArrowDown');
+    await expect(status(page)).toHaveText('X 008 Y 001');
+
+    const before = await inked(page);
+    await page.keyboard.down(' ');
+    // What is read out is the pixel as the pen left it.
+    await expect(page.getByText(/^COL 04$/)).toBeVisible();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.up(' ');
+    await expect.poll(() => inked(page)).toBe(before + 3);
+  });
+
+  test('K folds the keys away for good, and a press of the mouse leaves the mode', async ({
+    page,
+  }) => {
+    await page.goto(editorUrl('art'));
+    await keyboardSwitch(page).click();
+    await expect(panel(page)).toBeVisible();
+    await page.keyboard.press('k');
+    await expect(panel(page)).toBeHidden();
+    await expect(page.getByRole('button', { name: /Show help/ })).toBeVisible();
+
+    await page.reload();
+    await keyboardSwitch(page).click();
+    await expect(page.getByRole('button', { name: /Show help/ })).toBeVisible();
+    await page.keyboard.press('k');
+    await expect(panel(page)).toBeVisible();
+
+    const box = await boxOf(page.getByRole('img', { name: 'Sprite canvas' }));
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(panel(page)).toBeHidden();
+    await expect(keyboardSwitch(page)).toHaveAttribute('aria-checked', 'false');
+  });
 });

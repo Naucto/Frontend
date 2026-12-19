@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { ellipsePoints, floodFill, linePoints, rectPoints } from './pixel-tools';
+import {
+  CURSOR_KEYS,
+  ellipsePoints,
+  floodFill,
+  linePoints,
+  rectPoints,
+  stepCell,
+} from './pixel-tools';
 
 describe('ellipsePoints', () => {
   it.each([
@@ -118,5 +125,50 @@ describe('rectPoints', () => {
   it('fills every cell when asked to', () => {
     const pts = rectPoints({ x: 0, y: 0 }, { x: 3, y: 2 }, true);
     expect(pts.length).toBe(4 * 3);
+  });
+});
+
+describe('stepCell', () => {
+  const sheet = { x: 0, y: 0, w: 128, h: 128 };
+
+  it('moves one cell, and stops at the edge', () => {
+    expect(stepCell({ x: 5, y: 5 }, CURSOR_KEYS.ArrowRight, sheet)).toEqual({ x: 6, y: 5 });
+    expect(stepCell({ x: 0, y: 5 }, CURSOR_KEYS.ArrowLeft, sheet)).toEqual({ x: 0, y: 5 });
+    expect(stepCell({ x: 5, y: 127 }, CURSOR_KEYS.ArrowDown, sheet)).toEqual({ x: 5, y: 127 });
+  });
+
+  it('jumps to the start of the next tile, and from inside one back to its own first cell', () => {
+    expect(stepCell({ x: 3, y: 0 }, CURSOR_KEYS.ArrowRight, sheet, true)).toEqual({
+      x: 8,
+      y: 0,
+    });
+    expect(stepCell({ x: 8, y: 0 }, CURSOR_KEYS.ArrowRight, sheet, true)).toEqual({
+      x: 16,
+      y: 0,
+    });
+    expect(stepCell({ x: 11, y: 0 }, CURSOR_KEYS.ArrowLeft, sheet, true)).toEqual({
+      x: 8,
+      y: 0,
+    });
+    expect(stepCell({ x: 8, y: 0 }, CURSOR_KEYS.ArrowLeft, sheet, true)).toEqual({
+      x: 0,
+      y: 0,
+    });
+    expect(stepCell({ x: 0, y: 19 }, CURSOR_KEYS.ArrowUp, sheet, true)).toEqual({
+      x: 0,
+      y: 16,
+    });
+  });
+
+  it('stays inside a region that does not start at the origin', () => {
+    const region = { x: 16, y: 8, w: 16, h: 16 };
+    expect(stepCell({ x: 16, y: 8 }, CURSOR_KEYS.ArrowLeft, region, true)).toEqual({
+      x: 16,
+      y: 8,
+    });
+    expect(stepCell({ x: 30, y: 8 }, CURSOR_KEYS.ArrowRight, region, true)).toEqual({
+      x: 31,
+      y: 8,
+    });
   });
 });

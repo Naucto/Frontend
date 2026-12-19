@@ -48,6 +48,20 @@
           <nc-icon name="frame" />
           <span class="hidden @min-[900px]:inline">{{ t('editor.art.crop') }}</span>
         </nc-toggle-button>
+        <!-- The focus stays on the canvas: a press that took it would end the mode on the way down,
+             and the click that follows would turn it back on. -->
+        <nc-toggle-button
+          #keyboardToggle
+          ncLooksOnly
+          size="strip"
+          class="mr-1 shrink-0"
+          [label]="t('editor.keyboard.toggle')"
+          [checked]="keyboard()"
+          (mousedown)="$event.preventDefault()"
+          (checkedChange)="$event ? canvas.enterKeyboard() : keyboard.set(false)">
+          <nc-icon name="keyboard" />
+          <span class="hidden @min-[1200px]:inline">{{ t('editor.keyboard.toggle') }}</span>
+        </nc-toggle-button>
         <button
           type="button"
           ncButton
@@ -112,6 +126,9 @@
         (selectionChange)="art.setSelection($event)"
         [collaborators]="presence.collaborators()"
         [label]="t('editor.art.canvas')"
+        [keysHint]="t('editor.keyboard.hint')"
+        [(keyboard)]="keyboard"
+        (keyboardLeft)="onKeyboardLeft()"
         (hover)="onHover($event)"
         (pointer)="onPointer($event)"
         (pick)="art.setColour($event)"
@@ -132,6 +149,9 @@
             (picked)="pickCell($event)" />
         }
       </nc-sprite-canvas>
+      @if (keyboard()) {
+        <nc-canvas-keys [cursor]="canvas.cursorBox()" [spoken]="spoken()" />
+      }
       @if (diff.on()) {
         <div class="absolute top-1.5 left-1.5 flex items-center gap-1 bg-page/85 p-[4px]">
           <nc-segmented
