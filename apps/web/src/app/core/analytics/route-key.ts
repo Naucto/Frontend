@@ -5,7 +5,8 @@ const UNMEASURED = new Set(['oauth']);
 
 /**
  * The route template a navigation landed on, as the router declares it, without a leading slash:
- * `play/:id`, never `play/42`. The wildcard is `not-found`. Null for a route that is not measured.
+ * `play/:id`, never `play/42`. The wildcard is `not-found`, and the site's own address, whose
+ * template is empty, is `landing`. Null for a route that is not measured.
  */
 export function routeKey(root: ActivatedRouteSnapshot): string | null {
   const segments: string[] = [];
@@ -19,10 +20,10 @@ export function routeKey(root: ActivatedRouteSnapshot): string | null {
     }
   }
   const key = segments.join('/');
-  if (!key || UNMEASURED.has(key.split('/')[0] ?? '')) {
-    return null;
+  if (!key) {
+    return root.firstChild ? 'landing' : null;
   }
-  return key;
+  return UNMEASURED.has(key.split('/')[0] ?? '') ? null : key;
 }
 
 /** A URL's path alone, which is what tells one page view from the next. */

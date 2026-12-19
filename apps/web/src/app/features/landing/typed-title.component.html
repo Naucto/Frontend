@@ -1,0 +1,13 @@
+<span class="sr-only">{{ whole() }}</span>
+<span aria-hidden="true" class="relative block">
+  <span class="invisible">
+    @for (part of parts(); track $index) {
+      <span [class]="part.look">{{ part.text }}</span>
+    }
+  </span>
+  <span class="absolute inset-0">
+    @for (part of parts(); track $index) {
+      <span [class]="part.look" [ncScramble]="section.shown() ? part.text : ''"></span>
+    }
+  </span>
+</span>

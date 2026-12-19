@@ -362,6 +362,65 @@
       "showAll": "Show all {{n}} games in {{title}}"
     }
   },
+  "landing": {
+    "sections": "Sections of the page",
+    "nav": {
+      "start": "Start",
+      "create": "Create",
+      "watch": "Watch",
+      "team": "Team",
+      "about": "About",
+      "make": "Make"
+    },
+    "hero": {
+      "title": "Build and play",
+      "titleAccent": "in one click.",
+      "lead": "Draw, code and play together, right in your browser.",
+      "browse": "Browse the hub",
+      "tour": "Watch the tour",
+      "play": "Play",
+      "previous": "Previous game",
+      "next": "Next game"
+    },
+    "create": {
+      "title": "Build it",
+      "titleAccent": "together",
+      "lead": "Invite your friends and build the same game, at the same time.",
+      "clips": "Building together",
+      "art": "Draw sprites",
+      "code": "Write code",
+      "pause": "Pause the clip",
+      "resume": "Play the clip",
+      "make": "Make a game"
+    },
+    "watch": {
+      "title": "See it in action",
+      "play": "Play the video",
+      "video": "Introducing Naucto"
+    },
+    "team": {
+      "title": "The team"
+    },
+    "about": {
+      "title": "A passion project, built in the open",
+      "story": "Naucto started during game jams. We wanted to make games quickly, as a team, and every tool we tried meant installing something first. So we made our own. It's small on purpose: a simple retro editor where sprites, code, maps and sound all live in one place, right in your browser.",
+      "elsewhere": "Naucto elsewhere",
+      "github": "github.com/naucto",
+      "learnTitle": "New to code?",
+      "learnBody": "Learn walks you through Lua step by step, from your first line to your first game.",
+      "learnLink": "Open Learn",
+      "hubTitle": "Love retro games?",
+      "hubBody": "Play games made by the community, right in your browser.",
+      "hubLink": "Browse the hub"
+    },
+    "make": {
+      "title": "What will",
+      "titleAccent": "you",
+      "titleAfter": "make today?",
+      "browse": "Browse the hub",
+      "create": "Create a game"
+    }
+  },
   "search": {
     "games": "Games",
     "popular": "Popular",

@@ -32,7 +32,7 @@ rm -f "$HTML/sitemap.xml"
 if [ -n "$SITE" ]; then
   {
     printf '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-    for path in /hub /learn /collections /privacy; do
+    for path in / /hub /learn /collections /privacy; do
       printf '  <url><loc>%s%s</loc></url>\n' "$SITE" "$path"
     done
     # Every doc page is a page of /learn. Slugs are plain path segments, never escaped JSON.

@@ -1,5 +1,5 @@
 import { inject } from '@angular/core';
-import { type CanActivateFn, Router } from '@angular/router';
+import { type CanActivateFn, type CanMatchFn, Router } from '@angular/router';
 
 import { AuthStore } from './auth.store';
 
@@ -17,3 +17,6 @@ export const guestGuard: CanActivateFn = () => {
   const auth = inject(AuthStore);
   return auth.isAuthenticated() ? inject(Router).createUrlTree(['/hub']) : true;
 };
+
+/** Matches only for a visitor who is not signed in: the address then holds what they are shown. */
+export const signedOutMatch: CanMatchFn = () => !inject(AuthStore).isAuthenticated();

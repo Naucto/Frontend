@@ -1,6 +1,6 @@
 import { type Routes } from '@angular/router';
 
-import { authGuard, guestGuard } from './core/auth/auth.guard';
+import { authGuard, guestGuard, signedOutMatch } from './core/auth/auth.guard';
 import { gameAddressGuard } from './core/ids/game-address.guard';
 import { SITE_DESCRIPTION } from './core/seo/seo.service';
 
@@ -55,6 +55,15 @@ export const routes: Routes = [
     path: '',
     loadComponent: () => import('./features/shell/app-shell.component'),
     children: [
+      // The site's address shows a visitor what Naucto is; someone signed in goes on to the hub.
+      {
+        path: '',
+        pathMatch: 'full',
+        canMatch: [signedOutMatch],
+        loadComponent: () => import('./features/landing/landing.page'),
+        title: 'Naucto — Make and play retro games in your browser',
+        data: { description: SITE_DESCRIPTION },
+      },
       { path: '', redirectTo: 'hub', pathMatch: 'full' },
       {
         path: 'hub',
