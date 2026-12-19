@@ -20,6 +20,7 @@
   },
   "count": "{{n}} of {{max}}",
   "nav": {
+    "skipToContent": "Skip to the content",
     "main": "Main navigation",
     "hub": "Hub",
     "myGames": "My games",
@@ -646,6 +647,7 @@
     "loadFailed": "Could not load the comments."
   },
   "editor": {
+    "skipToWorkspace": "Skip to the workspace",
     "diff": {
       "toggle": "Diff",
       "compareWith": "Compare with",

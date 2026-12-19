@@ -10,6 +10,7 @@ import {
   linkedSignal,
   type OnInit,
   signal,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
@@ -27,6 +28,7 @@ import {
   PanelRegionComponent,
   RailComponent,
   type RailItem,
+  SkipLinkComponent,
   ToastService,
   ToggleComponent,
 } from '@naucto/ui';
@@ -93,6 +95,7 @@ const RAIL: Omit<RailItem<EditorTab>, 'label'>[] = [
 @Component({
   selector: 'nc-editor-shell',
   imports: [
+    SkipLinkComponent,
     RouterLink,
     RouterOutlet,
     TranslocoDirective,
@@ -164,6 +167,8 @@ export default class EditorShellComponent implements OnInit {
   private readonly toasts = inject(ToastService);
   private readonly transloco = inject(TranslocoService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  /** Built once the session is ready, and the skip link with it. */
+  protected readonly workspace = viewChild<ElementRef<HTMLElement>>('workspace');
   protected readonly rail = computed<RailItem<EditorTab>[]>(() =>
     RAIL.map((item) => ({
       ...item,

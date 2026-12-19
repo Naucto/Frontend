@@ -737,6 +737,13 @@
           [shown]="false"
           [rows]="[]" />
       </div>
+      <!-- The skip link floats at the top left of the window, and only while it has the focus. -->
+      <div class="flex flex-wrap items-center gap-2.5">
+        <nc-skip-link [target]="skipped" label="Skip to the example" />
+        <div #skipped tabindex="-1" class="well p-1 text-small text-ink-2">
+          Tab to the skip link: it shows at the top left. Enter lands here.
+        </div>
+      </div>
       <div class="flex flex-wrap items-center gap-2.5">
         <nc-stat icon="play" [value]="1247" />
         <nc-stat icon="heart" [value]="318" tone="hot" />

@@ -244,6 +244,26 @@ test.describe('app shell', () => {
     await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
   });
 
+  test('the first Tab floats a skip link over the bar, and Enter goes past the bar', async ({
+    page,
+  }) => {
+    await mockSignedIn(page);
+    await page.goto('/hub');
+    const logo = await page.getByRole('link', { name: 'Naucto' }).first().boundingBox();
+
+    await page.keyboard.press('Tab');
+    const skip = page.getByRole('link', { name: 'Skip to the content' });
+    await expect(skip).toBeFocused();
+    await expect(skip).toBeVisible();
+    // Over the bar, which has not moved to make room for it.
+    expect(await page.getByRole('link', { name: 'Naucto' }).first().boundingBox()).toEqual(logo);
+
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('main')).toBeFocused();
+    // Clipped away again once the focus has gone, and still in the page for a reader.
+    expect(await skip.evaluate((link) => getComputedStyle(link).clipPath)).not.toBe('none');
+  });
+
   /** Left out of the tab order, a popover's items come after the whole page for a keyboard. */
   test('a popover opened from the keyboard takes the focus, keeps Tab inside and gives it back', async ({
     page,
