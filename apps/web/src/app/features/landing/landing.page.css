@@ -1,0 +1,29 @@
+/*
+ * A part of a section waits unseen until its section arrives, then dissolves in through the kit's
+ * dither, after its own delay. The fill runs backwards only, so once in, the part keeps no mask:
+ * a mask would clip a focus ring or a lifted disk at the part's edge.
+ */
+[data-reveal] {
+  mask-image: var(--nc-dither-none);
+  mask-size: 12px 12px;
+}
+[data-shown] [data-reveal] {
+  mask-image: none;
+  animation: nc-dither-fine 320ms step-end backwards;
+  animation-delay: var(--reveal-delay, 0ms);
+}
+
+/*
+ * The sky: a few stars on the kit's pixel, two fields at different steps so no tile repeats in
+ * sight. Their ink is the theme's, so the light theme gets faint specks rather than holes.
+ */
+.stars {
+  background-color: var(--nc-ink);
+  opacity: 0.4;
+  mask-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='423' height='387' shape-rendering='crispEdges'%3E%3Cpath d='M27 39h3v3h-3zM141 12h3v3h-3zM255 87h3v3h-3zM366 30h3v3h-3zM90 150h3v3h-3zM198 207h3v3h-3zM321 174h3v3h-3zM45 282h3v3h-3zM168 330h3v3h-3zM279 300h3v3h-3zM393 252h3v3h-3zM228 375h3v3h-3zM111 243h3v3h-3zM354 351h3v3h-3z'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='609' height='561' shape-rendering='crispEdges'%3E%3Cpath d='M60 60h3v9h-3zM57 63h9v3h-9zM405 129h3v9h-3zM402 132h9v3h-9zM216 438h3v9h-3zM213 441h9v3h-9zM534 480h3v3h-3zM480 21h3v3h-3zM309 255h3v3h-3zM18 465h3v3h-3zM576 312h3v3h-3z'/%3E%3C/svg%3E");
+  mask-size:
+    423px 387px,
+    609px 561px;
+}

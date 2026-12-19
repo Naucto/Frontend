@@ -20,6 +20,11 @@ describe('routeKey', () => {
     expect(routeKey(snapshot({ path: 'oauth' }, { path: 'google/callback' }))).toBeNull();
   });
 
+  it('names the address of the site itself, whose template is empty', () => {
+    expect(routeKey(snapshot({ path: '' }, { path: '' }))).toBe('landing');
+    expect(routeKey(snapshot())).toBeNull();
+  });
+
   it('folds every unknown path into not-found', () => {
     expect(routeKey(snapshot({ path: '' }, { path: '**' }))).toBe('not-found');
   });

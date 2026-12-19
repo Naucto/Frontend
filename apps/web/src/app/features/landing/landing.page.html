@@ -1,0 +1,351 @@
+<ng-container *transloco="let t">
+  <nc-dither-backdrop class="fixed inset-0 -z-[1]" seed="landing" [tints]="aurora" />
+  <div aria-hidden="true" class="stars pointer-events-none fixed inset-0 -z-[1]"></div>
+
+  <nav
+    class="fixed top-1/2 right-[12px] grid -translate-y-1/2 gap-[6px] max-xl:hidden"
+    [attr.aria-label]="t('landing.sections')">
+    @for (stop of stops; track stop.id) {
+      <a
+        ncButton
+        variant="ghost"
+        size="lg"
+        iconOnly
+        [href]="'#' + stop.id"
+        [pressed]="current() === stop.id"
+        [attr.aria-current]="current() === stop.id ? 'location' : null"
+        [attr.aria-label]="t(stop.label)"
+        [ncTooltip]="t(stop.label)"
+        (click)="jump($event, stop.id)">
+        <nc-icon [name]="stop.icon" [size]="24" />
+      </a>
+    }
+  </nav>
+
+  <div class="mx-auto grid w-full max-w-[1240px]">
+    <section
+      id="start"
+      ncReveal
+      tabindex="-1"
+      class="grid min-h-[calc(100svh-80px)] content-center items-center gap-[48px] py-[48px] outline-none lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+      <div class="grid min-w-0 justify-items-start gap-[24px]">
+        <h1 class="font-display text-[clamp(30px,4.6vw,60px)] leading-[1.05] text-ink">
+          <nc-typed-title
+            breakBefore
+            [text]="t('landing.hero.title')"
+            [accent]="t('landing.hero.titleAccent')" />
+        </h1>
+        <p data-reveal class="text-ui leading-[1.6] text-pretty text-ink-body">
+          {{ t('landing.hero.lead') }}
+        </p>
+        <div data-reveal class="[--reveal-delay:300ms] flex flex-wrap gap-[12px]">
+          <a ncButton variant="run" size="bar" routerLink="/hub">{{ t('landing.hero.browse') }}</a>
+          <a ncButton size="bar" href="#watch" (click)="jump($event, 'watch')">
+            {{ t('landing.hero.tour') }}
+          </a>
+        </div>
+      </div>
+
+      @if (feed.isPending()) {
+        <div aria-hidden="true" class="grid justify-items-center gap-[18px]">
+          <nc-skeleton class="aspect-[1/1.02]" width="min(100%, 330px)" height="auto" />
+          <nc-skeleton class="text-label" [words]="[3, 2]" />
+          <nc-skeleton class="text-[36px] leading-[1.1]" [words]="[4, 3]" />
+          <nc-skeleton width="120px" height="8px" />
+        </div>
+      } @else if (entry(); as shown) {
+        <div
+          data-reveal
+          role="region"
+          aria-roledescription="carousel"
+          class="[--reveal-delay:150ms] grid min-w-0 justify-items-center gap-[18px]"
+          ncCarouselHold
+          #hold="ncCarouselHold"
+          [attr.aria-label]="t('hub.pile.label')">
+          <a
+            tabindex="-1"
+            aria-hidden="true"
+            class="block w-[min(100%,330px)]"
+            [routerLink]="['/play', shown.game.id]">
+            <nc-floppy
+              info="bandBottom"
+              action="play"
+              open
+              [disk]="diskStyleFor(shown.game)"
+              [cover]="shown.game.coverUrl ?? null"
+              [preview]="hold.stopped() || !turnMs() ? null : (shown.game.clipUrl ?? null)"
+              [by]="shown.game.creator.username"
+              [likes]="shown.game.likes"
+              [comments]="shown.game.commentCount ?? null" />
+          </a>
+          <div
+            class="grid w-full min-w-0 justify-items-center gap-[8px] text-center"
+            [attr.aria-live]="hold.stopped() || !turnMs() ? 'polite' : 'off'">
+            <span class="text-label tracking-kicker text-gold-ink uppercase">
+              {{ shown.reason }}
+            </span>
+            <span
+              ncFitText
+              class="w-full max-w-[420px] overflow-hidden font-display text-[36px] leading-[1.1] whitespace-nowrap text-ink">
+              <span class="inline-block origin-left truncate align-top">{{ shown.game.name }}</span>
+            </span>
+          </div>
+          <a ncButton size="lg" [routerLink]="['/play', shown.game.id]">
+            <nc-icon name="play" [size]="18" />
+            {{ t('landing.hero.play') }}
+          </a>
+          <nc-pager
+            [count]="hero().length"
+            [value]="front()"
+            [labels]="names()"
+            [label]="t('hub.pile.label')"
+            [previousLabel]="t('landing.hero.previous')"
+            [nextLabel]="t('landing.hero.next')"
+            [autoplay]="turnMs()"
+            [paused]="hold.held()"
+            [stopped]="hold.stopped()"
+            [pauseLabel]="t('hub.pile.pause')"
+            [playLabel]="t('hub.pile.resume')"
+            (stoppedChange)="hold.stop($event)"
+            (valueChange)="front.set($event)" />
+        </div>
+      }
+    </section>
+
+    <section
+      id="create"
+      ncReveal
+      tabindex="-1"
+      class="grid min-h-svh snap-start content-center items-center gap-[48px] py-[48px] outline-none lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+      <div data-reveal class="[--reveal-delay:300ms] min-w-0 lg:order-1">
+        <div class="mx-auto w-[min(100%,calc((100svh-240px)*4/3))]">
+          <nc-tabs
+            [tabs]="[
+              { value: 'art', label: t('landing.create.art'), mark: 'edit' },
+              { value: 'code', label: t('landing.create.code'), mark: 'prompt' },
+            ]"
+            [label]="t('landing.create.clips')"
+            [value]="clip()"
+            (valueChange)="clip.set($any($event))" />
+          <div ncTabPanel role="tabpanel" [attr.aria-label]="t('landing.create.' + clip())">
+            <div class="relative aspect-[4/3] overflow-hidden bg-inset">
+              @for (name of ['art', 'code']; track name) {
+                <video
+                  #clipVideo
+                  aria-hidden="true"
+                  class="absolute inset-0 size-full object-contain"
+                  loop
+                  playsinline
+                  preload="metadata"
+                  [attr.data-clip]="name"
+                  [class.invisible]="clip() !== name"
+                  [src]="'/landing/' + name + '-collab.mp4'"
+                  [muted]="true"></video>
+              }
+              <button
+                ncButton
+                size="md"
+                iconOnly
+                type="button"
+                class="absolute right-[12px] bottom-[12px]"
+                [attr.aria-label]="
+                  t(clipsPlaying() ? 'landing.create.pause' : 'landing.create.resume')
+                "
+                (click)="clipsPlaying.set(!clipsPlaying())">
+                <nc-icon [name]="clipsPlaying() ? 'pause' : 'play'" [size]="18" />
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="grid min-w-0 justify-items-start gap-[18px] lg:order-2">
+        <h2 class="font-display text-[clamp(28px,3.4vw,42px)] leading-[1.1] text-ink">
+          <nc-typed-title
+            [text]="t('landing.create.title')"
+            [accent]="t('landing.create.titleAccent')" />
+        </h2>
+        <p data-reveal class="max-w-[42ch] text-ui leading-[1.6] text-pretty text-ink-body">
+          {{ t('landing.create.lead') }}
+        </p>
+        <a
+          data-reveal
+          ncButton
+          variant="gold"
+          size="bar"
+          class="[--reveal-delay:150ms]"
+          routerLink="/games/new">
+          {{ t('landing.create.make') }}
+        </a>
+      </div>
+    </section>
+
+    <section
+      id="watch"
+      ncReveal
+      tabindex="-1"
+      class="grid min-h-svh snap-start content-center gap-[28px] py-[48px] outline-none">
+      <h2 class="font-display text-[clamp(28px,3.4vw,42px)] leading-[1.1] text-ink">
+        <nc-typed-title [text]="t('landing.watch.title')" />
+      </h2>
+      <nc-media-frame
+        data-reveal
+        ratio="16 / 9"
+        class="[--reveal-delay:150ms] w-[min(100%,calc((100svh-240px)*16/9))]"
+        [src]="videoOpen() ? null : '/landing/introducing-naucto.jpg'"
+        [empty]="false">
+        @if (videoOpen()) {
+          <iframe
+            class="absolute inset-0 size-full"
+            src="https://www.youtube-nocookie.com/embed/vcHByAKbVxU?autoplay=1&rel=0"
+            allow="autoplay; encrypted-media; picture-in-picture"
+            allowfullscreen
+            [title]="t('landing.watch.video')"></iframe>
+        } @else {
+          <button
+            ncButton
+            variant="run"
+            size="bar"
+            type="button"
+            class="absolute top-1/2 left-1/2 -translate-1/2"
+            (click)="videoOpen.set(true)">
+            <nc-icon name="play" [size]="18" />
+            {{ t('landing.watch.play') }}
+          </button>
+        }
+      </nc-media-frame>
+    </section>
+
+    <section
+      id="team"
+      ncReveal
+      tabindex="-1"
+      class="grid min-h-svh snap-start content-center gap-[28px] py-[48px] outline-none">
+      <h2 class="font-display text-[clamp(28px,3.4vw,42px)] leading-[1.1] text-ink">
+        <nc-typed-title [text]="t('landing.team.title')" />
+      </h2>
+      <ul class="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-[18px]">
+        @for (person of team; track person.name; let i = $index) {
+          <li data-reveal [style.--reveal-delay]="i * 90 + 150 + 'ms'">
+            <a
+              target="_blank"
+              rel="noopener"
+              class="grid cursor-pointer gap-[12px] raised-lg p-[12px] text-ink hover:bevel-lit hover:text-active-ink active:bevel-down"
+              [href]="person.href">
+              <img
+                alt=""
+                loading="lazy"
+                class="aspect-square w-full bg-inset object-cover"
+                [src]="'/landing/' + person.photo + '-480.jpg'" />
+              <span class="flex items-center justify-between gap-[8px] px-[3px] text-ui">
+                {{ person.name }}
+                <nc-icon name="external-link" class="text-ink-3" [size]="18" />
+              </span>
+            </a>
+          </li>
+        }
+      </ul>
+    </section>
+
+    <section
+      id="about"
+      ncReveal
+      tabindex="-1"
+      class="grid min-h-svh snap-start content-center items-center gap-[40px] py-[48px] outline-none lg:grid-cols-2">
+      <div class="grid min-w-0 justify-items-start gap-[18px]">
+        <h2 class="font-display text-[clamp(28px,3.4vw,42px)] leading-[1.1] text-ink">
+          <nc-typed-title [text]="t('landing.about.title')" />
+        </h2>
+        <p data-reveal class="max-w-[56ch] text-ui leading-[1.6] text-pretty text-ink-body">
+          {{ t('landing.about.story') }}
+        </p>
+        <ul
+          data-reveal
+          class="[--reveal-delay:150ms] flex flex-wrap gap-[9px]"
+          [attr.aria-label]="t('landing.about.elsewhere')">
+          <li>
+            <a ncButton size="lg" target="_blank" rel="noopener" href="https://github.com/naucto">
+              <nc-brand-mark [mark]="githubMark" [size]="24" />
+              {{ t('landing.about.github') }}
+            </a>
+          </li>
+          @for (link of socials; track link.name) {
+            <li>
+              <a
+                ncButton
+                size="lg"
+                iconOnly
+                target="_blank"
+                rel="noopener"
+                [href]="link.href"
+                [attr.aria-label]="link.name"
+                [ncTooltip]="link.name">
+                <nc-brand-mark [mark]="link.mark" [size]="24" />
+              </a>
+            </li>
+          }
+        </ul>
+      </div>
+      <div class="grid min-w-0 gap-[18px]">
+        <a
+          data-reveal
+          routerLink="/learn"
+          class="[--reveal-delay:150ms] grid cursor-pointer grid-cols-[auto_1fr] items-start gap-[18px] raised-lg p-[18px] hover:bevel-lit active:bevel-down">
+          <span class="grid size-[48px] place-items-center bg-jade-wash text-jade-ink">
+            <nc-icon name="book-open" [size]="24" />
+          </span>
+          <span class="grid gap-[6px]">
+            <span class="text-ui text-ink">{{ t('landing.about.learnTitle') }}</span>
+            <span class="text-small leading-[1.5] text-ink-2">
+              {{ t('landing.about.learnBody') }}
+            </span>
+            <span
+              class="flex items-center gap-[6px] text-label tracking-kicker text-jade-ink uppercase">
+              {{ t('landing.about.learnLink') }}
+              <nc-mark name="arrow-right" />
+            </span>
+          </span>
+        </a>
+        <a
+          data-reveal
+          routerLink="/hub"
+          class="[--reveal-delay:300ms] grid cursor-pointer grid-cols-[auto_1fr] items-start gap-[18px] raised-lg p-[18px] hover:bevel-lit active:bevel-down">
+          <span class="grid size-[48px] place-items-center bg-hot-wash text-hot-ink">
+            <nc-icon name="gamepad" [size]="24" />
+          </span>
+          <span class="grid gap-[6px]">
+            <span class="text-ui text-ink">{{ t('landing.about.hubTitle') }}</span>
+            <span class="text-small leading-[1.5] text-ink-2">
+              {{ t('landing.about.hubBody') }}
+            </span>
+            <span
+              class="flex items-center gap-[6px] text-label tracking-kicker text-hot-ink uppercase">
+              {{ t('landing.about.hubLink') }}
+              <nc-mark name="arrow-right" />
+            </span>
+          </span>
+        </a>
+      </div>
+    </section>
+
+    <section
+      id="make"
+      ncReveal
+      tabindex="-1"
+      class="grid min-h-svh snap-start content-center py-[48px] outline-none">
+      <div
+        class="grid justify-items-center gap-[24px] flat-lg bevel-fill-panel px-[24px] py-[64px] text-center">
+        <nc-logo data-reveal variant="wordmark" [size]="42" />
+        <h2 class="font-display text-[clamp(28px,3.4vw,42px)] leading-[1.1] text-ink">
+          <nc-typed-title
+            [text]="t('landing.make.title')"
+            [accent]="t('landing.make.titleAccent')"
+            [after]="t('landing.make.titleAfter')" />
+        </h2>
+        <div data-reveal class="[--reveal-delay:150ms] flex flex-wrap justify-center gap-[12px]">
+          <a ncButton variant="run" size="bar" routerLink="/hub">{{ t('landing.make.browse') }}</a>
+          <a ncButton size="bar" routerLink="/games/new">{{ t('landing.make.create') }}</a>
+        </div>
+      </div>
+    </section>
+  </div>
+</ng-container>

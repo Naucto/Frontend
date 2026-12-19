@@ -7,12 +7,12 @@
     <nc-hero-backdrop
       [cover]="shown.game.coverUrl ?? null"
       [clip]="shown.game.clipUrl ?? null"
-      [paused]="stopped()" />
+      [paused]="hold.stopped()" />
     <!-- Quiet while the pile turns on its own; it speaks again once someone holds it. -->
     <span
       role="status"
       class="sr-only"
-      [attr.aria-live]="held() || stopped() || !turnMs() ? 'polite' : 'off'">
+      [attr.aria-live]="hold.held() || hold.stopped() || !turnMs() ? 'polite' : 'off'">
       {{
         t('hub.pile.status', {
           index: current() + 1,
@@ -61,7 +61,7 @@
     <div class="relative z-[1] grid min-w-0 justify-items-center gap-[18px]">
       <div
         class="relative h-[440px] w-[min(100%,680px)] min-w-0 touch-pan-y select-none"
-        [class]="dragging() ? 'cursor-grabbing' : 'cursor-grab'"
+        [class]="hold.dragging() ? 'cursor-grabbing' : 'cursor-grab'"
         (pointerdown)="down($event)"
         (pointermove)="move($event)"
         (pointerup)="up()"
@@ -89,7 +89,7 @@
                 info="bandBottom"
                 [disk]="card.disk"
                 [cover]="card.entry.game.coverUrl ?? null"
-                [preview]="card.front && !stopped() ? (card.entry.game.clipUrl ?? null) : null"
+                [preview]="card.front && !hold.stopped() ? (card.entry.game.clipUrl ?? null) : null"
                 [by]="card.entry.game.creator.username"
                 [likes]="card.entry.game.likes"
                 [comments]="card.entry.game.commentCount ?? null"
@@ -110,11 +110,11 @@
         [labels]="names()"
         [label]="t('hub.pile.label')"
         [autoplay]="turnMs()"
-        [paused]="held()"
-        [stopped]="stopped()"
+        [paused]="hold.held()"
+        [stopped]="hold.stopped()"
         [pauseLabel]="t('hub.pile.pause')"
         [playLabel]="t('hub.pile.resume')"
-        (stoppedChange)="stop($event)"
+        (stoppedChange)="hold.stop($event)"
         (valueChange)="go($event)" />
     </div>
   }
