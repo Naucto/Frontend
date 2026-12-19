@@ -20,7 +20,10 @@ const docsIndex = resolve(root, '../../apps/web/public/docs/index.json');
 if (!existsSync(docsIndex)) {
   throw new Error('Build the reference first: npm run docs:build');
 }
-const source = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
+// A pull request's CI checks out a merge commit that exists nowhere else: it names the head instead.
+const source =
+  process.env.ENGINE_SOURCE_COMMIT ||
+  execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
 rmSync(resolve(root, 'dist'), { recursive: true, force: true });
 // fengari ships inside the package, as patch-package left it in node_modules, so a consumer never
 // installs the unpatched copy. The patch hides fengari's Node modules from browser bundlers behind
