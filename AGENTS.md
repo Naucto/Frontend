@@ -145,13 +145,15 @@ in `.claude/skills/naucto-frontend-change/SKILL.md`.
     a `create(ctx)`. `defaultApis()` holds the six every game is written against, and is what
     `luaApiTable.ts` reads.
   - **Events.** `engine.events.on(name, fn)` answers the call that stops listening. The run's
-    phases (`load:before` to `frame:end`, with its timings) and its notices (`state`, `error`,
-    `fault`) go through it. An API that acts on a phase rather than on a call listens from its
-    context, as `gfx` runs `_scanline` on `draw:after`. A listener that throws fails the phase it
-    hooks.
-  - **Attached ports.** The screen is optional: without one a `NullScreen` draws nothing and
-    answers what a game reads back as a screen would, and `attachScreen` / `detachScreen` change it
-    while the game runs. Steps and the frame rate are timed on the `clock` port, and inputs come
+    phases (`load:before` to `frame:end`, with its timings) and its notices (`screen`, `state`,
+    `error`, `fault`) go through it. An API that acts on a phase rather than on a call listens from
+    its context, as `gfx` runs `_scanline` on `draw:after`. A listener that throws in an event
+    that sits in a phase (`load:*`, `init:after`, `update:*`, `draw:*`) fails that phase;
+    `frame:end` and the notices sit outside any.
+  - **Attached ports.** The screen is optional: without one a `NullScreen` draws nothing, answers
+    the palette and the width of a text as a screen would, and reads every pixel as 0.
+    `attachScreen` / `detachScreen` change it while the game runs, the new one starting from the
+    document's palette, remap, clip and camera. Steps and the frame rate are timed on the `clock` port, and inputs come
     and go with `addInputSource` / `removeInputSource`.
   - **Derived engines.** What one consumer needs is a subclass that replaces registry entries and
     listens to the events, never an option of `Engine`. `InspectedEngine` (`inspection/`, the
