@@ -347,6 +347,13 @@ export default class MapTabPage {
   );
 
   constructor() {
+    // However the keyboard mode ends (the switch, a press of the pointer), the picker goes with it:
+    // it lives in the mode's overlay, which may be gone before its focus can say so.
+    effect(() => {
+      if (!this.keyboard()) {
+        this.picking.set(false);
+      }
+    });
     // The brush is bounded by the sheet it is picked from, and the picker draws that sheet: both
     // follow the choice rather than the document's own shape, which is only ever the first sheet's.
     effect(() => {
@@ -441,8 +448,14 @@ export default class MapTabPage {
     }
   }
 
-  /** The picker's keys stay its own: a letter there must not change the map's tool behind it. */
+  /**
+   * The picker's keys stay its own: a letter there must not change the map's tool behind it. A
+   * shortcut with a modifier goes on up, as it does from the map: undo, the command palette.
+   */
   protected onPickerKey(event: KeyboardEvent): void {
+    if (event.ctrlKey || event.metaKey || event.altKey) {
+      return;
+    }
     event.stopPropagation();
     if (event.key !== 'Enter' && event.key !== 'Escape') {
       return;

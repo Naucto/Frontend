@@ -775,6 +775,12 @@ export class MapCanvasComponent {
   }
 
   protected onBlur(): void {
+    // Its keyup will land wherever the focus went, so a Space held now is let go now, held mode or not.
+    if (this.spaceHeld) {
+      this.spaceHeld = false;
+      this.release();
+      this.undo()?.stopCapturing();
+    }
     if (!this.holdKeyboard()) {
       this.keyboard.set(false);
     }

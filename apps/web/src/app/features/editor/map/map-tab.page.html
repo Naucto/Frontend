@@ -97,7 +97,7 @@
         [label]="t('editor.map.canvas')"
         [keysHint]="t('editor.keyboard.hint')"
         [(keyboard)]="keyboard"
-        [holdKeyboard]="picking()"
+        [holdKeyboard]="keyboard() && picking()"
         (keyboardLeft)="onKeyboardLeft()"
         (hover)="onHover($event)"
         (pointer)="onPointer($event)"

@@ -32,7 +32,7 @@ const CORNER_CLASS: Record<PanelCorner, string> = {
   'top-left': 'left-1.5',
 };
 
-/** Between the cursor and a box opened beside it, and between that box and the well's edges. */
+/** Between the cursor and a box opened beside it; half of it keeps the box off the head and the foot. */
 const POP_GAP = 12;
 
 /**
@@ -89,23 +89,6 @@ export class CanvasKeysComponent {
   private readonly panel = viewChild<unknown, ElementRef<HTMLElement>>('panel', {
     read: ElementRef,
   });
-  private readonly pop = viewChild<ElementRef<HTMLElement>>('pop');
-  private readonly popSize = signal({ w: 0, h: 0 });
-  /** Where the projected choice goes; none while there is nothing in it to measure. */
-  protected readonly popAt = computed(() => {
-    const cursor = this.cursor();
-    const size = this.popSize();
-    if (!cursor || !size.w) {
-      return null;
-    }
-    const well = this.host.nativeElement;
-    return besideCursor(
-      cursor,
-      size,
-      { w: well.clientWidth, h: well.clientHeight },
-      { head: this.head(), foot: this.foot() },
-    );
-  });
   private readonly corner = signal<PanelCorner>('top-right');
   /** Where each tool's key goes along the top of the well: under the middle of its button. */
   protected readonly toolKeys = signal<readonly { key: string; x: number }[]>([]);
@@ -117,6 +100,22 @@ export class CanvasKeysComponent {
   protected readonly bottomOffset = computed(() =>
     this.corner() === 'bottom-left' ? this.foot() + 6 : null,
   );
+  private readonly pop = viewChild<ElementRef<HTMLElement>>('pop');
+  private readonly popSize = signal({ w: 0, h: 0 });
+  /** Where the projected choice goes; none while there is nothing in it to measure. */
+  protected readonly popAt = computed(() => {
+    const cursor = this.cursor();
+    if (!cursor || !this.popSize().w) {
+      return null;
+    }
+    const well = this.host.nativeElement;
+    return besideCursor(
+      cursor,
+      this.popSize(),
+      { w: well.clientWidth, h: well.clientHeight },
+      { head: this.head(), foot: this.foot() },
+    );
+  });
 
   /** The pick key goes after Space: what the cursor does, then what it holds. */
   protected withPick(rows: KeyRow[]): KeyRow[] {
