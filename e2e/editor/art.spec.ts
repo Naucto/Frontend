@@ -82,7 +82,7 @@ test('ART paints the pixel under the pointer while cropped', async ({ page }) =>
 
   await page.getByRole('switch', { name: /crop/i }).click();
   // Away from the sheet's origin, so an unoffset coordinate would miss.
-  await page.getByRole('img', { name: /Sheet map/ }).click({ position: { x: 130, y: 90 } });
+  await page.getByRole('application', { name: /Sheet map/ }).click({ position: { x: 130, y: 90 } });
 
   const before = await inked(page);
   const box = await boxOf(canvas);
@@ -553,6 +553,20 @@ test.describe('from the keyboard', () => {
     }
     // The Pen is the pressed one: its key is not pressed down with it.
     expect((await boxOf(keyOf('P'))).y).toBe((await boxOf(keyOf('F'))).y);
+  });
+
+  test('the sheet map is driven by its arrows, says how, and reads out the cells chosen', async ({
+    page,
+  }) => {
+    await page.goto(editorUrl('art'));
+    const map = page.getByRole('application', { name: /Sheet map/ });
+    await expect(map).toHaveAccessibleDescription(/Arrows move the chosen cells/);
+    await map.focus();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Shift+ArrowDown');
+    await expect(page.locator('nc-sheet-view [aria-live]')).toHaveText(
+      /^Cells from \d+, \d+, 1 by 2$/,
+    );
   });
 
   test('K folds the keys away for good, and a press of the mouse leaves the mode', async ({

@@ -1091,6 +1091,10 @@
       "taken": "That name is taken",
       "tooLong": "At most {{n}} characters"
     },
+    "sheetMap": {
+      "hint": "Arrows move the chosen cells, Shift with an arrow changes how many.",
+      "at": "Cells from {{x}}, {{y}}, {{w}} by {{h}}"
+    },
     "keyboard": {
       "toggle": "Keyboard",
       "panel": "Canvas keys",

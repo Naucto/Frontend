@@ -9,9 +9,11 @@ import {
   input,
   model,
   output,
+  signal,
   untracked,
   viewChild,
 } from '@angular/core';
+import { TranslocoService } from '@jsverse/transloco';
 import { SPRITE_SIZE } from '@naucto/engine';
 
 import { spanning, withinBounds } from '../../../shared/pixel/pixel-tools';
@@ -40,6 +42,9 @@ type Drag =
   | { kind: 'span'; anchor: { x: number; y: number } }
   | { kind: 'resize'; anchor: { x: number; y: number } };
 
+/** Numbers the sheet views of a page, so each names its own keyboard hint. */
+let nextSheetViewId = 0;
+
 /** The whole sheet, with the worked-on region on it and — where the caller has one — the
  * frame of what its canvas is currently showing. */
 @Component({
@@ -60,8 +65,14 @@ export class SheetViewComponent {
   /** What the caller's canvas shows, in fractional cells. Drawn as a frame; null draws nothing. */
   readonly viewport = input<SpriteRect | null>(null);
   readonly label = input('Sprite sheet');
+  /** How the keyboard drives it, said with its name. */
+  readonly hint = input('');
   /** Where a middle-button drag has reached, in cells, for a caller that can move its own view. */
   readonly panTo = output<{ x: number; y: number }>();
+  private readonly i18n = inject(TranslocoService);
+  protected readonly hintId = `sheet-view-keys-${String(nextSheetViewId++)}`;
+  /** The cells chosen from the keyboard, read out once the arrows have moved or resized them. */
+  protected readonly spoken = signal('');
   protected readonly GRIP = GRIP;
   protected readonly SPRITE_SIZE = SPRITE_SIZE;
   protected readonly MAX_HEIGHT = MAX_HEIGHT;
@@ -259,19 +270,19 @@ export class SheetViewComponent {
     event.preventDefault();
     const [dx, dy] = step;
     const region = this.region();
-    if (event.shiftKey) {
-      this.region.set({
-        ...region,
-        w: Math.max(1, Math.min(this.cols() - region.x, region.w + dx)),
-        h: Math.max(1, Math.min(this.rows() - region.y, region.h + dy)),
-      });
-      return;
-    }
-    this.region.set({
-      ...region,
-      x: Math.max(0, Math.min(this.cols() - region.w, region.x + dx)),
-      y: Math.max(0, Math.min(this.rows() - region.h, region.y + dy)),
-    });
+    const next = event.shiftKey
+      ? {
+          ...region,
+          w: Math.max(1, Math.min(this.cols() - region.x, region.w + dx)),
+          h: Math.max(1, Math.min(this.rows() - region.y, region.h + dy)),
+        }
+      : {
+          ...region,
+          x: Math.max(0, Math.min(this.cols() - region.w, region.x + dx)),
+          y: Math.max(0, Math.min(this.rows() - region.h, region.y + dy)),
+        };
+    this.region.set(next);
+    this.spoken.set(this.i18n.translate('editor.sheetMap.at', next));
   }
 
   // ---- drawing --------------------------------------------------------------

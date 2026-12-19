@@ -250,7 +250,8 @@
           [painter]="shownPainter()"
           [region]="map.brush()"
           (regionChange)="map.setBrush($event)"
-          [label]="t('editor.map.tilePicker')" />
+          [label]="t('editor.map.tilePicker')"
+          [hint]="t('editor.sheetMap.hint')" />
       </div>
     </nc-section>
 

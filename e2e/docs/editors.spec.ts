@@ -147,7 +147,7 @@ for (const theme of THEMES) {
       await shoot(page, OUT, 'map-tools', theme, page.locator('nc-tool-group').first());
       // A brush of four tiles, dragged on the picker from the first cell to the one under the
       // second: sprites 0, 1, 16 and 17.
-      const picker = await page.getByRole('img', { name: 'Tile picker' }).boundingBox();
+      const picker = await page.getByRole('application', { name: 'Tile picker' }).boundingBox();
       if (!picker) {
         throw new Error('no tile picker');
       }
