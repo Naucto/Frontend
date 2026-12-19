@@ -22,6 +22,11 @@
       "types": "./dist/types/runtime.d.ts",
       "import": "./dist/runtime.js",
       "require": "./dist/runtime.cjs"
+    },
+    "./inspection": {
+      "types": "./dist/types/inspection.d.ts",
+      "import": "./dist/inspection.js",
+      "require": "./dist/inspection.cjs"
     }
   },
   "scripts": {

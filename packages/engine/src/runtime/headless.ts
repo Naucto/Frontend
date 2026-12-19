@@ -2,12 +2,13 @@ import type { Game } from '../game/Game';
 import { type GfxCall, RecordingBackend } from '../gfx/RecordingBackend';
 import type { InputSource } from '../input/InputSource';
 import type { InputState } from '../input/InputState';
+import { type EngineInspection, InspectedEngine } from '../inspection/InspectedEngine';
 import type { ConsoleEntry } from '../loop/ConsoleBuffer';
 import { STEP_MS } from '../loop/GameLoop';
 import type { NetUi } from '../net/NetUi';
 import { netPermissionsOf } from '../net/rules';
 import { LuaEnvironment, LuaError } from '../vm/LuaEnvironment';
-import { Engine, type EngineInspection } from './Engine';
+import type { Engine } from './Engine';
 import type { EngineError } from './EngineError';
 
 /** An action held down over a span of frames, both ends included. */
@@ -110,7 +111,7 @@ export function startHeadless(
   inspection?: EngineInspection,
 ): HeadlessEngine {
   const gfx = new FrameRecorder(game.palette);
-  const engine = new Engine({
+  const engine = new InspectedEngine({
     game,
     inspection,
     gfx,
