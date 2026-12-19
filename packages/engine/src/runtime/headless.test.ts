@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 
 import { EditableGame } from '../game/EditableGame';
-import { luaSyntaxError, runHeadless } from './headless';
+import { STEP_MS } from '../loop/GameLoop';
+import { luaSyntaxError, runHeadless, startHeadless } from './headless';
 
 const gameOf = (source: string): EditableGame => {
   const game = new EditableGame(new Y.Doc());
@@ -61,5 +62,70 @@ describe('a piece of Lua', () => {
   it('is told where it does not parse, and is not run', () => {
     expect(luaSyntaxError('error("ran")', 'main')).toBeNull();
     expect(luaSyntaxError('local a = 1\nlocal = 2', 'main')?.line).toBe(2);
+  });
+});
+
+describe('isolated test instrumentation', () => {
+  it('observes after each update, independent of globals, replacements and console capacity', () => {
+    const game = gameOf(`
+      value = seed
+      function _init() value = value + 1 end
+      function _update()
+        value = value + 1
+        _update = function() value = value + 3 end
+      end
+      function _draw()
+        for i = 1, 250 do print(i) end
+        print = function() end
+      end`);
+    const samples: unknown[] = [];
+    const { engine } = startHeadless(game, [], () => 1, undefined, {
+      beforeLoad: 'seed = 3',
+      afterInit: 'value = value * 2',
+      afterUpdate: 'return value, false, nil, value > 10',
+      observe: (frame, values) => samples.push([frame, ...values]),
+    });
+    try {
+      engine.tick(STEP_MS);
+      engine.tick(STEP_MS);
+      expect(engine.error).toBeNull();
+      expect(samples).toEqual([
+        [1, 9, false, undefined, false],
+        [2, 12, false, undefined, true],
+      ]);
+      expect(engine.console.lines).toHaveLength(200);
+      expect(game.files).toHaveLength(1);
+    } finally {
+      engine.destroy();
+    }
+  });
+
+  it('attributes samples to Lua locations and keeps the instruction guard when profiling', () => {
+    const game = gameOf(`function work()
+  for i = 1, 25000 do sum = sum + i end
+end
+function _update()
+  sum = 0
+  work()
+  if sys.frame() > 1 then while true do end end
+end`);
+    const samples = new Set<string>();
+    const timings: number[][] = [];
+    const { engine } = startHeadless(game, [], () => 1, undefined, {
+      sample: (file, line, name) => samples.add(`${file}:${String(line)}:${String(name)}`),
+      timing: (...values) => timings.push(values),
+    });
+    try {
+      engine.tick(STEP_MS);
+      expect(engine.error).toBeNull();
+      expect(samples).toContain('main:2:work');
+      expect(timings).toHaveLength(1);
+      expect(timings[0]?.every((value) => Number.isFinite(value) && value >= 0)).toBe(true);
+      engine.tick(STEP_MS);
+      expect(engine.error?.kind).toBe('budget');
+      expect(timings).toHaveLength(1);
+    } finally {
+      engine.destroy();
+    }
   });
 });

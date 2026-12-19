@@ -21,6 +21,16 @@ export interface PlayerScript {
   join?: number;
   /** The frame the player closes the game on, without a word to the others. */
   leave?: number;
+  /** Stop before frame from. Start a fresh console at to and let the game rejoin. */
+  disconnects?: readonly { from: number; to: number }[];
+}
+
+export interface NetworkConditions {
+  latencyFrames?: number;
+  jitterFrames?: number;
+  packetLoss?: number;
+  seed?: number;
+  outages?: readonly { from: number; to: number }[];
 }
 
 export interface PlayerRun {
@@ -61,6 +71,12 @@ export interface MultiplayerRun {
   players: PlayerRun[];
   events: SessionEvent[];
   differences: StateDifference[];
+  network?: {
+    sent: number;
+    delivered: number;
+    dropped: number;
+    pending: number;
+  };
 }
 
 type AnyListener = (...args: unknown[]) => void;
@@ -71,10 +87,35 @@ type AnyListener = (...args: unknown[]) => void;
  */
 class Room {
   private readonly mail: (() => void)[] = [];
+  private readonly pending: {
+    due: number;
+    deliver: () => void;
+  }[] = [];
   private readonly seats = new Map<PlayerNumber, RoomTransport>();
+  private readonly network: Required<NetworkConditions> | null;
+  private randomState: number;
+  private readonly delivery = new WeakMap<RoomTransport, number>();
+  private readonly counts = { sent: 0, delivered: 0, dropped: 0 };
   private host: RoomTransport | null = null;
   private lastId = 0;
+  private frame = 0;
   maxPlayers = 0;
+
+  constructor(conditions?: NetworkConditions) {
+    if (conditions === undefined) {
+      this.network = null;
+      this.randomState = 0;
+    } else {
+      this.network = {
+        latencyFrames: Math.min(60, Math.max(1, Math.trunc(conditions.latencyFrames ?? 1))),
+        jitterFrames: Math.min(30, Math.max(0, Math.trunc(conditions.jitterFrames ?? 0))),
+        packetLoss: Math.min(1, Math.max(0, conditions.packetLoss ?? 0)),
+        seed: Math.trunc(conditions.seed ?? 1),
+        outages: conditions.outages ?? [],
+      };
+      this.randomState = this.network.seed >>> 0;
+    }
+  }
 
   get open(): boolean {
     return this.host !== null;
@@ -82,6 +123,10 @@ class Room {
 
   get full(): boolean {
     return this.seats.size >= this.maxPlayers;
+  }
+
+  setFrame(frame: number): void {
+    this.frame = frame;
   }
 
   seat(role: SessionRole): RoomTransport {
@@ -139,16 +184,67 @@ class Room {
     ...args: Parameters<SessionTransportEvents[E]>
   ): void {
     const copy = JSON.parse(JSON.stringify(args)) as typeof args;
-    this.mail.push(() => seat?.fire(event, ...copy));
+    const deliver = (): void => {
+      seat?.fire(event, ...copy);
+    };
+    if (this.network && (event === 'request' || event === 'response' || event === 'state')) {
+      this.counts.sent += 1;
+      const delay =
+        this.network.latencyFrames +
+        Math.floor(this.nextRandom() * (this.network.jitterFrames + 1));
+      // A packet delivered at the end of frame n is visible on frame n + 1.
+      // Keep writes to the same destination ordered even when jitter varies.
+      const due = Math.max(this.frame + delay - 1, seat ? (this.delivery.get(seat) ?? 0) : 0);
+      const outage = this.network.outages.some(
+        ({ from, to }) =>
+          (this.frame >= from && this.frame <= to) || (due + 1 >= from && due + 1 <= to),
+      );
+      if (this.nextRandom() < this.network.packetLoss || outage || this.pending.length >= 4096) {
+        this.counts.dropped += 1;
+        return;
+      }
+      if (seat) {
+        this.delivery.set(seat, due);
+      }
+      this.pending.push({ due, deliver });
+      return;
+    }
+    this.mail.push(deliver);
   }
 
   /** Delivers what was sent so far, and answers whether there was anything. */
-  deliver(): boolean {
+  deliver(frame = 0): boolean {
     const mail = this.mail.splice(0);
     for (const letter of mail) {
       letter();
     }
-    return mail.length > 0;
+    const sent = this.pending.splice(0);
+    for (const packet of sent) {
+      if (packet.due > frame) {
+        this.pending.push(packet);
+      } else {
+        packet.deliver();
+        this.counts.delivered++;
+      }
+    }
+    return mail.length > 0 || sent.length > 0;
+  }
+
+  /** Between runs of the Lua loop we can fast-forward to the next packet. */
+  flush(): boolean {
+    if (!this.mail.length && this.pending.length) {
+      this.frame = Math.min(...this.pending.map((packet) => packet.due));
+    }
+    return this.deliver(this.frame);
+  }
+
+  get stats(): MultiplayerRun['network'] {
+    return { ...this.counts, pending: this.pending.length };
+  }
+
+  private nextRandom(): number {
+    this.randomState = (1664525 * this.randomState + 1013904223) >>> 0;
+    return this.randomState / 0x100000000;
   }
 }
 
@@ -233,6 +329,9 @@ class Seat {
   }
 
   start(game: Game, netUi: NetUi, frame: () => number): void {
+    this.run.id = null;
+    this.run.role = null;
+    this.run.state = null;
     this.headless = startHeadless(game, this.script.held ?? [], frame, netUi);
     this.read();
   }
@@ -285,15 +384,19 @@ const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.str
  * call `net.host` opens it, and `net.join` enters it, or waits for it. The games are started and
  * left by their scripts and find each other by their own code, as players would make them.
  *
- * What is sent takes a frame to arrive and is never lost: this is what the game's own code does,
- * not what a network does to it. As `runHeadless`, it runs the game's code in the calling process.
+ * Data arrives on the next frame unless the caller specifies simulated conditions. Membership
+ * events remain reliable. As `runHeadless`, this runs the game's code in the calling process.
  */
 export async function runMultiplayer(
   game: Game,
-  { frames, players }: { frames: number; players: readonly PlayerScript[] },
+  {
+    frames,
+    players,
+    network,
+  }: { frames: number; players: readonly PlayerScript[]; network?: NetworkConditions },
 ): Promise<MultiplayerRun> {
   let frame = 0;
-  const room = new Room();
+  const room = new Room(network);
   const events: SessionEvent[] = [];
   const seats = players.map((script, i) => new Seat(i + 1, script));
   const waiting: { seat: Seat; enter: () => void }[] = [];
@@ -361,12 +464,19 @@ export async function runMultiplayer(
 
   try {
     for (frame = 1; frame <= frames; frame += 1) {
+      room.setFrame(frame);
       for (const seat of seats) {
-        if (frame === (seat.script.join ?? 1)) {
-          seat.start(game, netUiOf(seat), () => frame);
-        }
-        if (frame === seat.script.leave) {
+        const { disconnects, join = 1, leave } = seat.script;
+        if (frame === leave || disconnects?.some(({ from }) => frame === from)) {
           seat.stop();
+          // A pending join belongs to the old console, even when the new one is online.
+          for (let i = waiting.length - 1; i >= 0; i--) {
+            if (waiting[i]?.seat === seat) {
+              waiting.splice(i, 1);
+            }
+          }
+        } else if (frame === join || disconnects?.some(({ to }) => frame === to)) {
+          seat.start(game, netUiOf(seat), () => frame);
         }
         if (seat.playing) {
           seat.tick();
@@ -380,18 +490,22 @@ export async function runMultiplayer(
         }
       }
       await settle();
-      room.deliver();
+      room.deliver(frame);
       await settle();
       if (
-        seats.every((seat) => !seat.playing && (seat.script.join ?? 1) <= frame) ||
-        seats.every((seat) => seat.run.error)
+        seats.every(
+          ({ playing, script }) =>
+            !playing &&
+            (script.join ?? 1) <= frame &&
+            !script.disconnects?.some(({ to }) => to > frame),
+        )
       ) {
         break;
       }
     }
     const ran = Math.min(frame, frames);
     frame = ran;
-    for (let round = 0; round < LAST_ROUNDS && room.deliver(); round += 1) {
+    for (let round = 0; round < LAST_ROUNDS && room.flush(); round += 1) {
       await settle();
     }
 
@@ -414,7 +528,13 @@ export async function runMultiplayer(
     }
     // Closing the run is no one leaving it.
     events.length = left;
-    return { frames: ran, players: seats.map((seat) => seat.run), events, differences };
+    return {
+      frames: ran,
+      players: seats.map((seat) => seat.run),
+      events,
+      differences,
+      ...(network ? { network: room.stats } : {}),
+    };
   } finally {
     for (const seat of seats) {
       seat.stop();

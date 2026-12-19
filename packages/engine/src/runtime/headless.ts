@@ -7,7 +7,7 @@ import { STEP_MS } from '../loop/GameLoop';
 import type { NetUi } from '../net/NetUi';
 import { netPermissionsOf } from '../net/rules';
 import { LuaEnvironment, LuaError } from '../vm/LuaEnvironment';
-import { Engine } from './Engine';
+import { Engine, type EngineInspection } from './Engine';
 import type { EngineError } from './EngineError';
 
 /** An action held down over a span of frames, both ends included. */
@@ -107,10 +107,12 @@ export function startHeadless(
   held: readonly HeldAction[],
   frame: () => number,
   netUi?: NetUi,
+  inspection?: EngineInspection,
 ): HeadlessEngine {
   const gfx = new FrameRecorder(game.palette);
   const engine = new Engine({
     game,
+    inspection,
     gfx,
     inputs: [heldInput(held, frame)],
     driver: { request: () => 0, cancel: () => undefined },

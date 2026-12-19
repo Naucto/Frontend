@@ -130,6 +130,13 @@ class LuaError extends Error {
     this.traceback = traceback;
   }
 }
+export type LuaSample = (
+  file: string,
+  line: number,
+  name: string | null,
+  definedAt: number,
+) => void;
+
 const HOOK_INTERVAL = 100_000;
 const INSTRUCTION_LIMIT = 10_000_000;
 const HOST_OS = ['execute', 'getenv', 'remove', 'rename', 'tmpname', 'exit'];
@@ -155,12 +162,12 @@ class LuaEnvironment {
   /** Told of each host bug before it reaches the game as a Lua error. */
   onHostFault: ((error: Error) => void) | null = null;
 
-  constructor() {
+  constructor(sample?: LuaSample) {
     this.luaState = fengari.lauxlib.luaL_newstate();
     this.stack = this.luaState;
     fengari.lualib.luaL_openlibs(this.luaState);
     this.hideHostOs();
-    this.installInstructionGuard();
+    this.installInstructionGuard(sample);
   }
 
   /**
@@ -194,18 +201,37 @@ class LuaEnvironment {
    * infinite loops and runaway recursion into a normal runtime error that the
    * caller can catch and report, rather than a hung tab.
    */
-  private installInstructionGuard(): void {
+  private installInstructionGuard(sample?: LuaSample): void {
+    // A Lua state has a single hook. Profiling shares the budget guard and never replaces it.
+    const interval = sample ? 5000 : HOOK_INTERVAL;
+    const location = sample ? new fengari.lua.lua_Debug() : null;
+    const fields = fengari.to_luastring('nSl');
     const hook = (luaState: fengari.lua.lua_State): void => {
-      this.instructionsUsed += HOOK_INTERVAL;
+      this.instructionsUsed += interval;
       if (this.instructionsUsed > INSTRUCTION_LIMIT) {
         fengari.lauxlib.luaL_error(
           luaState,
           fengari.to_luastring('execution aborted: possible infinite loop or recursion'),
         );
       }
+      if (
+        sample &&
+        fengari.lua.lua_getstack(luaState, 0, location) &&
+        fengari.lua.lua_getinfo(luaState, fields, location)
+      ) {
+        const source = fengari.to_jsstring(location.source);
+        if (source.startsWith('=') && this.chunkNames.includes(source.slice(1))) {
+          sample(
+            source.slice(1),
+            location.currentline,
+            location.name ? fengari.to_jsstring(location.name) : null,
+            location.linedefined,
+          );
+        }
+      }
     };
 
-    fengari.lua.lua_sethook(this.luaState, hook, fengari.lua.LUA_MASKCOUNT, HOOK_INTERVAL);
+    fengari.lua.lua_sethook(this.luaState, hook, fengari.lua.LUA_MASKCOUNT, interval);
   }
 
   private getErrorMessage(): string {
@@ -657,7 +683,7 @@ class LuaEnvironment {
   }
 
   /** Compiles `code` without running any of it; throws a {@link LuaError} where it does not parse. */
-  public compile(code: string, chunkName: string): void {
+  public compile(code: string, chunkName: string): () => unknown[] {
     const luaState = this.luaState;
     const stackTop = fengari.lua.lua_gettop(luaState);
     const loaded =
@@ -667,11 +693,18 @@ class LuaEnvironment {
         null,
         fengari.to_luastring(`=${chunkName}`),
       ) === fengari.lua.LUA_OK;
-    const message = loaded ? '' : this.getErrorMessage();
-    fengari.lua.lua_settop(luaState, stackTop);
     if (!loaded) {
-      throw new LuaError(message, undefined, [chunkName]);
+      throw new LuaError(this.getErrorMessage(), undefined, [chunkName]);
     }
+    const push = fengari.lua.lua_toproxy(luaState, -1);
+    fengari.lua.lua_settop(luaState, stackTop);
+    // Keep a private handle, so game globals (including print) cannot replace the probe.
+    return () => {
+      const top = fengari.lua.lua_gettop(luaState);
+      this.instructionsUsed = 0;
+      push(luaState);
+      return this.callTop(top, []);
+    };
   }
 
   /**

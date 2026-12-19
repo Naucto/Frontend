@@ -41,6 +41,47 @@ const at = (
 });
 
 describe('a game run by several players', () => {
+  it('disconnects and lets the game rejoin on a new console before its final leave', async () => {
+    const run = await runMultiplayer(gameOf(LOBBY), {
+      frames: 40,
+      players: [
+        { held: [at('left', 1)] },
+        {
+          held: [at('right', 2), at('right', 12), at('up', 15)],
+          disconnects: [{ from: 6, to: 12 }],
+          leave: 25,
+        },
+      ],
+    });
+    expect(run.events.map(({ frame, player, what }) => [frame, player, what])).toEqual([
+      [1, 1, 'hosts'],
+      [2, 2, 'joins'],
+      [6, 2, 'leaves'],
+      [12, 2, 'joins'],
+      [25, 2, 'leaves'],
+    ]);
+    expect(run.players[0]?.console.map((line) => line.text)).toEqual(
+      expect.arrayContaining(['joined 2', 'left 2', 'joined 3', 'left 3']),
+    );
+    expect(run.players[0]?.state).toMatchObject({ score3: 4 });
+    expect(run.players[1]?.frames).toBe(13);
+  });
+
+  it('drops a waiting join when every console is offline until its next start', async () => {
+    const run = await runMultiplayer(gameOf(LOBBY), {
+      frames: 20,
+      players: [
+        { held: [at('right', 1), at('left', 10)], disconnects: [{ from: 3, to: 10 }] },
+        { held: [at('right', 12)], disconnects: [{ from: 4, to: 11 }] },
+      ],
+    });
+    expect(run.events.map(({ frame, what }) => [frame, what])).toEqual([
+      [1, 'waits for a host'],
+      [10, 'hosts'],
+      [12, 'joins'],
+    ]);
+  });
+
   it('lets them meet, write and hear each other', async () => {
     const run = await runMultiplayer(gameOf(LOBBY), {
       frames: 40,
@@ -115,6 +156,54 @@ describe('a game run by several players', () => {
     expect(run.players[1]?.state).toEqual({ turn: 1 });
     expect(run.differences).toEqual([]);
     expect(run.players[0]?.state).toEqual({ deck: 7, turn: 1 });
+  });
+
+  it('can delay and drop data while membership stays reliable', async () => {
+    const options = {
+      frames: 40,
+      players: [{ held: [at('left', 5), at('up', 20)] }, { held: [at('right', 2), at('up', 22)] }],
+      network: {
+        latencyFrames: 2,
+        jitterFrames: 1,
+        packetLoss: 0.25,
+        seed: 17,
+        outages: [{ from: 20, to: 22 }],
+      },
+    } as const;
+    const first = await runMultiplayer(gameOf(LOBBY), options);
+    const second = await runMultiplayer(gameOf(LOBBY), options);
+    expect(first.network).toEqual(second.network);
+    expect(first.players.map(({ role, id }) => [role, id])).toEqual([
+      ['host', 1],
+      ['slave', 2],
+    ]);
+    expect(first.network).toMatchObject({
+      sent: expect.any(Number),
+      delivered: expect.any(Number),
+      dropped: expect.any(Number),
+      pending: 0,
+    });
+    expect(first.network?.dropped).toBeGreaterThan(0);
+  });
+
+  it('settles delayed data after the final frame without stepping the game again', async () => {
+    const run = await runMultiplayer(gameOf(LOBBY), {
+      frames: 22,
+      players: [{ held: [at('left', 5), at('up', 22)] }, { held: [at('right', 2)] }],
+      network: { latencyFrames: 60, jitterFrames: 30, seed: 12 },
+    });
+    expect(run.network?.pending).toBe(0);
+    expect(run.players[1]?.state?.score1).toBe(22);
+    expect(run.players[1]?.frames).toBe(22);
+  });
+
+  it('keeps the old run shape and behavior without network conditions', async () => {
+    const run = await runMultiplayer(gameOf(LOBBY), {
+      frames: 40,
+      players: [{ held: [at('left', 5), at('up', 20)] }, { held: [at('right', 2), at('up', 22)] }],
+    });
+    expect(run.network).toBeUndefined();
+    expect(run.differences).toEqual([]);
   });
 
   it('names what one player does not have as the host does', async () => {
