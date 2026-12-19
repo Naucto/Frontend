@@ -24,8 +24,9 @@ import { SearchPanelComponent, type SuggestTarget } from './search-panel.compone
  * before anything is typed, then what the words find, grouped by kind. A leading `#` is the
  * literal-tag operator: the panel narrows to tags and ENTER lands on everything carrying one.
  *
- * The keyboard walks into the list and back: the caret is either in the box, where ENTER runs the
- * search, or on an option, where ENTER opens it. The options are found where they are drawn, so
+ * The arrows walk into the list and back: the caret is either in the box, where ENTER runs the
+ * search, or on an option, where ENTER opens it. TAB is not theirs: from the box or from an option
+ * it goes on to the rest of the page and closes the panel, so the list never holds the keyboard. The options are found where they are drawn, so
  * the panel may arrive after the box does.
  *
  * The box keeps its own value; the URL is only written when a search is actually run, so typing
@@ -113,8 +114,8 @@ export class SearchSuggestComponent {
 
     const options = this.options();
     const at = this.cursor();
-    const forward = event.key === 'ArrowDown' || (event.key === 'Tab' && !event.shiftKey);
-    const back = event.key === 'ArrowUp' || (event.key === 'Tab' && event.shiftKey);
+    const forward = event.key === 'ArrowDown';
+    const back = event.key === 'ArrowUp';
 
     if (at < 0) {
       if (event.key === 'ArrowDown' && !this.opened()) {
@@ -131,10 +132,8 @@ export class SearchSuggestComponent {
     const field = this.host.querySelector('input');
     if (forward || back) {
       event.preventDefault();
-      // TAB past the last option and anything back from the first return to the box; the arrow
-      // down wraps instead, so holding it goes round the list.
-      const leaves = back ? at === 0 : event.key === 'Tab' && at === options.length - 1;
-      (leaves ? field : options[(at + (forward ? 1 : -1)) % options.length])?.focus();
+      // Up from the first option returns to the box; down wraps, so holding it goes round the list.
+      (back && at === 0 ? field : options[(at + (forward ? 1 : -1)) % options.length])?.focus();
     } else if (event.key === 'Home' || event.key === 'End') {
       event.preventDefault();
       options.at(event.key === 'Home' ? 0 : -1)?.focus();
