@@ -1095,6 +1095,7 @@
       "toggle": "Keyboard",
       "panel": "Canvas keys",
       "hint": "Arrows move a cursor, Space uses the tool, plus or minus zooms, Escape leaves, K shows or hides the keys.",
+      "notesHint": "Arrows move a cursor, Space adds or removes a note, Shift with left or right makes it longer or shorter, plus or minus zooms, Escape leaves, K shows or hides the keys.",
       "move": "Move",
       "arrows": "Arrows",
       "or": "or",
@@ -1103,6 +1104,8 @@
       "jumpTile": "Jump tile by tile",
       "jumpEight": "Jump eight tiles",
       "useTool": "Use the tool",
+      "noteLength": "Make the note longer or shorter",
+      "addRemove": "Add or remove a note",
       "zoom": "Zoom in or out",
       "leave": "Leave",
       "keys": {
@@ -1115,7 +1118,9 @@
         "minus": "Minus"
       },
       "artAt": "X {{x}} Y {{y}}, colour {{col}}",
-      "mapAt": "Tile {{x}}, {{y}}, sprite {{spr}}"
+      "mapAt": "Tile {{x}}, {{y}}, sprite {{spr}}",
+      "soundAt": "{{pitch}}, step {{step}}, no note",
+      "soundAtNote": "{{pitch}}, step {{step}}, note of length {{n}}"
     },
     "map": {
       "tiles": "{{w}} × {{h}} tiles",
@@ -1428,7 +1433,10 @@
           "setLength": "change the length",
           "playKey": "hear it",
           "playAlong": "play them in turn",
-          "renameIt": "rename it"
+          "renameIt": "rename it",
+          "moveCursor": "move the keyboard cursor",
+          "toggleNote": "add or remove a note, in keyboard mode",
+          "stretchNote": "make the note longer or shorter, in keyboard mode"
         }
       }
     },

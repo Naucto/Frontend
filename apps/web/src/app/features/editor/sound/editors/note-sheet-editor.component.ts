@@ -3,13 +3,15 @@ import {
   Component,
   computed,
   effect,
+  ElementRef,
   inject,
   input,
   output,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
-import { TranslocoDirective } from '@jsverse/transloco';
+import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import {
   type ChangeItem,
   type DiffKind,
@@ -35,6 +37,8 @@ import {
   TransportComponent,
 } from '@naucto/ui';
 
+import { EditorPrefsStore } from '../../../../core/prefs/editor-prefs.store';
+import { CanvasKeysComponent } from '../../canvas-keys/canvas-keys.component';
 import { DiffStore } from '../../diff/diff.store';
 import { DiffChangeComponent } from '../../diff/diff-change.component';
 import { DiffValueComponent } from '../../diff/diff-value.component';
@@ -87,6 +91,7 @@ interface Voice {
     LooksOnlyDirective,
     MarkComponent,
     TooltipDirective,
+    CanvasKeysComponent,
   ],
   templateUrl: './note-sheet-editor.component.html',
   host: { class: 'relative flex h-full min-h-0', '(keydown)': 'onKey($event)' },
@@ -120,6 +125,15 @@ export class NoteSheetEditorComponent {
   );
   protected readonly MIN_ZOOM = MIN_ZOOM;
   protected readonly MAX_ZOOM = MAX_ZOOM;
+  private readonly i18n = inject(TranslocoService);
+  private readonly prefs = inject(EditorPrefsStore);
+  private readonly keyboardToggle = viewChild<unknown, ElementRef<HTMLElement>>('keyboardToggle', {
+    read: ElementRef,
+  });
+  /** The roll is driven from the keyboard: its cursor, its panel of keys, its words read out. */
+  protected readonly keyboard = signal(false);
+  /** What a screen reader says after a move of the keyboard cursor. */
+  protected readonly spoken = signal('');
 
   protected readonly whole = computed(() =>
     this.changes().find((item): item is SoundChange => item.type === 'sound'),
@@ -253,6 +267,26 @@ export class NoteSheetEditorComponent {
     }
   }
 
+  /** Escape left the roll's keyboard mode: back to the control the mode is turned on with. */
+  protected onKeyboardLeft(): void {
+    this.keyboardToggle()?.nativeElement.querySelector('button')?.focus();
+  }
+
+  protected onCursor(cell: { step: number; pitch: number; note: Note | null } | null): void {
+    if (!cell) {
+      this.spoken.set('');
+      return;
+    }
+    this.spoken.set(
+      this.i18n.translate(cell.note ? 'editor.keyboard.soundAtNote' : 'editor.keyboard.soundAt', {
+        pitch: midiToNoteName(cell.pitch),
+        // Counted from 1, as the ruler counts.
+        step: Math.round((cell.step + 1) * 100) / 100,
+        n: cell.note?.length ?? 0,
+      }),
+    );
+  }
+
   protected onPointer(pointer: { x: number; y: number } | null): void {
     this.deck.presence.setCursor(
       pointer
@@ -267,6 +301,16 @@ export class NoteSheetEditorComponent {
   }
 
   protected onKey(event: KeyboardEvent): void {
+    if (
+      this.keyboard() &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey &&
+      event.key.toLowerCase() === 'k'
+    ) {
+      this.prefs.setKeyHelp(!this.prefs.keyHelp());
+      return;
+    }
     const target = event.target as HTMLElement | null;
     if (event.key !== ' ' || target?.tagName === 'INPUT' || target?.closest('button')) {
       return;

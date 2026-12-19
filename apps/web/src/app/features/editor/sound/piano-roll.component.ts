@@ -8,6 +8,7 @@ import {
   inject,
   input,
   linkedSignal,
+  model,
   output,
   signal,
   untracked,
@@ -21,10 +22,15 @@ import {
   type Pattern,
   SUBSTEPS,
 } from '@naucto/engine';
-import { PresenceLayerComponent, type PresenceMark, type PresenceViewport } from '@naucto/ui';
+import {
+  type PanelBox,
+  PresenceLayerComponent,
+  type PresenceMark,
+  type PresenceViewport,
+} from '@naucto/ui';
 
 import { ThemeService } from '../../../core/theme/theme.service';
-import { cssVar } from '../../../shared/pixel/pixel-tools';
+import { cssVar, cursorKey } from '../../../shared/pixel/pixel-tools';
 import { EditorModeService } from '../state/editor-mode.service';
 import { type Collaborator } from '../work-session/session-presence.service';
 import { isBlack, KEY_W, PITCH_MAX, PITCH_MIN, ROW_H, RULER_H } from './piano-geometry';
@@ -107,12 +113,24 @@ export function grown(
   return { step: span.step, length: Math.min(max - span.step, to - span.step) };
 }
 
+/** Numbers the rolls of a page, so each names its own keyboard hint. */
+let nextRollId = 0;
+
 /** The pattern grid: pitches down, steps across; notes are painted with their instrument's colour. */
 @Component({
   selector: 'nc-piano-roll',
   imports: [PianoKeysComponent, PresenceLayerComponent, TranslocoPipe],
   templateUrl: './piano-roll.component.html',
-  host: { class: 'block overflow-auto', tabindex: '0' },
+  host: {
+    class: 'block overflow-auto outline-none',
+    tabindex: '0',
+    role: 'application',
+    '[attr.aria-label]': 'label()',
+    '[attr.aria-describedby]': 'hintId',
+    '(focus)': 'onFocus()',
+    '(blur)': 'onBlur()',
+    '(keydown)': 'onKeyDown($event)',
+  },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PianoRollComponent {
@@ -149,6 +167,22 @@ export class PianoRollComponent {
   readonly seek = output<number>();
   /** The ruler gesture is over, so whatever was following the head can pick it up again. */
   readonly seekEnd = output();
+  /** Told to a screen reader with the roll's name: how the keyboard drives it. */
+  readonly keysHint = input('');
+  /**
+   * Whether the roll is driven from the keyboard: a cursor the arrows move, Space adds or removes
+   * the note under it. On while the roll itself has the focus by the keyboard, or by
+   * `enterKeyboard`; off on a press of the pointer, on Escape and when the focus leaves.
+   */
+  readonly keyboard = model(false);
+  /** Escape left the keyboard mode. Where the focus goes then is the caller's to decide. */
+  readonly keyboardLeft = output();
+  /** Plus or minus from the keyboard: a step of zoom, in or out. */
+  readonly zoomStep = output<1 | -1>();
+  /** The keyboard cursor's cell, for the words read out after a move. */
+  readonly cursorCell = output<{ step: number; pitch: number; note: Note | null } | null>();
+  /** The keyboard cursor's box in the roll, in CSS pixels, for a panel over it to keep clear of. */
+  readonly cursorBox = signal<PanelBox | null>(null);
 
   private readonly canvas = viewChild<ElementRef<HTMLCanvasElement>>('canvas');
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -165,6 +199,8 @@ export class PianoRollComponent {
   protected readonly overEnd = signal(false);
   protected readonly steps = computed(() => this.fin() ?? this.pattern().steps);
   private readonly hoverCell = signal<{ step: number; pitch: number } | null>(null);
+  private readonly keyboardCell = signal<{ step: number; pitch: number } | null>(null);
+  protected readonly hintId = `piano-roll-keys-${String(nextRollId++)}`;
 
   /** Where the head sits and which step it is over, or null while nothing is playing. */
   protected readonly playheadAt = computed(() => {
@@ -237,6 +273,7 @@ export class PianoRollComponent {
       const el = this.host.nativeElement;
       this.scrollX.set(el.scrollLeft);
       this.scrollY.set(el.scrollTop);
+      this.placeCursorBox();
     };
     this.host.nativeElement.addEventListener('scroll', onScroll, { passive: true });
     const ro = new ResizeObserver((entries) => {
@@ -282,6 +319,7 @@ export class PianoRollComponent {
       this.written();
       this.fin();
       this.hoverCell();
+      this.keyboardCell();
       this.scrollY();
       this.dpr();
       this.marks();
@@ -305,6 +343,34 @@ export class PianoRollComponent {
         if (at < el.scrollTop + RULER_H || at > el.scrollTop + el.clientHeight - ROW_H) {
           el.scrollTop = at - el.clientHeight / 2;
         }
+      });
+    });
+    // The cursor starts where the pointer last was, or at the first step of the middle row in view.
+    effect(() => {
+      const on = this.keyboard();
+      untracked(() => {
+        if (on && !this.keyboardCell()) {
+          const el = this.host.nativeElement;
+          const unit = this.snapUnit() || 1 / SUBSTEPS;
+          const middle =
+            PITCH_MAX - Math.floor((el.scrollTop + el.clientHeight / 2 - RULER_H) / ROW_H);
+          this.moveCursor(
+            this.hoverCell() ?? {
+              step: cellStep(el.scrollLeft / this.stepW(), unit),
+              pitch: Math.max(PITCH_MIN, Math.min(PITCH_MAX, middle)),
+            },
+          );
+        } else if (!on && this.keyboardCell()) {
+          this.keyboardCell.set(null);
+          this.cursorBox.set(null);
+          this.cursorCell.emit(null);
+        }
+      });
+    });
+    effect(() => {
+      this.stepW();
+      untracked(() => {
+        this.placeCursorBox();
       });
     });
     // Start around C4 so the useful octaves are in view.
@@ -400,7 +466,10 @@ export class PianoRollComponent {
 
   protected onDown(event: PointerEvent): void {
     const { step, pitch } = this.cellOf(event);
+    // Focused first: a focus the browser deems visible would turn the mode on, and the press
+    // turns it off after it.
     this.host.nativeElement.focus({ preventScroll: true });
+    this.keyboard.set(false);
     // A ruler press seeks and stops here: the pitch clamp would otherwise turn it into a note on
     // the top row.
     if (this.inRuler(event)) {
@@ -474,6 +543,148 @@ export class PianoRollComponent {
     };
     this.working.set(notes);
     this.audition.emit({ instrument: inst, pitch });
+  }
+
+  /** Turns the keyboard mode on and gives the roll the focus, for a control outside it. */
+  enterKeyboard(): void {
+    this.keyboard.set(true);
+    this.host.nativeElement.focus({ preventScroll: true });
+  }
+
+  /** Reached with Tab rather than by a press: the keyboard drives it. */
+  protected onFocus(): void {
+    if (this.host.nativeElement.matches(':focus-visible')) {
+      this.keyboard.set(true);
+    }
+  }
+
+  protected onBlur(): void {
+    this.keyboard.set(false);
+  }
+
+  protected onKeyDown(event: KeyboardEvent): void {
+    const cell = this.keyboardCell();
+    // The keys of the side keyboard are buttons of their own, with keys of their own.
+    if (
+      !this.keyboard() ||
+      !cell ||
+      event.target !== this.host.nativeElement ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.altKey
+    ) {
+      return;
+    }
+    const direction = cursorKey(event.key);
+    const handled = (): void => {
+      // The host scrolls itself on these keys, and the editor around it plays on Space.
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    const unit = this.snapUnit() || 1 / SUBSTEPS;
+    if (direction && event.shiftKey && direction.x !== 0) {
+      handled();
+      this.stretch(cell, direction.x * unit, unit);
+    } else if (direction) {
+      handled();
+      this.moveCursor({
+        step: Math.max(0, Math.min(this.steps() - unit, cell.step + direction.x * unit)),
+        pitch: Math.max(PITCH_MIN, Math.min(PITCH_MAX, cell.pitch - direction.y)),
+      });
+    } else if (event.key === ' ') {
+      handled();
+      if (!event.repeat) {
+        this.toggleNote(cell);
+      }
+    } else if (event.key === '+' || event.key === '=' || event.key === '-') {
+      handled();
+      this.zoomStep.emit(event.key === '-' ? -1 : 1);
+    } else if (event.key === 'Escape') {
+      handled();
+      this.keyboard.set(false);
+      this.keyboardLeft.emit();
+    }
+  }
+
+  /** Space: the note under the cursor goes, or one the snap's length is written there. */
+  private toggleNote(cell: { step: number; pitch: number }): void {
+    if (!this.mode.canWrite()) {
+      return;
+    }
+    const notes = [...this.notes()];
+    const index = this.hit(cell.step, cell.pitch);
+    if (index >= 0) {
+      notes.splice(index, 1);
+    } else {
+      const instrument = this.instrumentId();
+      if (!instrument) {
+        return;
+      }
+      const { step, length } = this.newNote(cell.step);
+      notes.push({ step, pitch: cell.pitch, length, instrument, volume: 1 });
+      this.audition.emit({ instrument, pitch: cell.pitch });
+    }
+    this.written.set(notes);
+    this.notesChange.emit(notes);
+    this.moveCursor(cell);
+  }
+
+  /** Shift with left or right: the note under the cursor ends a snap's length later or earlier. */
+  private stretch(cell: { step: number; pitch: number }, delta: number, unit: number): void {
+    const index = this.hit(cell.step, cell.pitch);
+    const notes = [...this.notes()];
+    const note = notes[index];
+    // A note already a snap long, or shorter, has nothing a snap shorter to become: the pointer's
+    // rule would make it a whole snap long instead.
+    if (!this.mode.canWrite() || !note || (delta < 0 && note.length <= unit)) {
+      return;
+    }
+    const end = note.step + note.length;
+    const span = grown(note, end - unit + delta, unit, MAX_STEPS, 'resize-end');
+    notes[index] = { ...note, length: span.length };
+    this.written.set(notes);
+    this.notesChange.emit(notes);
+    this.moveCursor(cell);
+  }
+
+  private moveCursor(cell: { step: number; pitch: number }): void {
+    this.keyboardCell.set(cell);
+    const index = this.hit(cell.step, cell.pitch);
+    this.cursorCell.emit({ ...cell, note: this.notes()[index] ?? null });
+    this.pointer.emit({ x: cell.step, y: cell.pitch });
+    // Brought into view a row and a cell clear of the edges, under the ruler and right of the keys.
+    const el = this.host.nativeElement;
+    const sw = this.stepW();
+    const x = cell.step * sw;
+    const y = RULER_H + (PITCH_MAX - cell.pitch) * ROW_H;
+    const view = { w: el.clientWidth - KEY_W, h: el.clientHeight - RULER_H };
+    const axis = (at: number, size: number, scroll: number, client: number): number => {
+      if (at - size < scroll) {
+        return Math.max(0, at - size);
+      }
+      return at + 2 * size > scroll + client ? at + 2 * size - client : scroll;
+    };
+    el.scrollTo({
+      left: axis(x, sw, el.scrollLeft, view.w),
+      top: axis(y - RULER_H, ROW_H, el.scrollTop, view.h),
+    });
+    this.placeCursorBox();
+  }
+
+  /** Where the cursor is in the roll's window, after a move, a scroll or a zoom. */
+  private placeCursorBox(): void {
+    const cell = this.keyboardCell();
+    if (!cell) {
+      return;
+    }
+    const el = this.host.nativeElement;
+    const sw = this.stepW();
+    this.cursorBox.set({
+      x: KEY_W + cell.step * sw - el.scrollLeft,
+      y: RULER_H + (PITCH_MAX - cell.pitch) * ROW_H - el.scrollTop,
+      w: (this.snapUnit() || 1 / SUBSTEPS) * sw,
+      h: ROW_H,
+    });
   }
 
   private pickMark(event: PointerEvent, step: number, pitch: number): void {
@@ -759,6 +970,21 @@ export class PianoRollComponent {
     ctx.fillStyle = cssVar(el, '--color-on-accent');
     ctx.fillText(label, endX - labelW + 5, sy + RULER_H / 2);
 
+    // The keyboard cursor: its row and its column, and a frame round the cell it is on.
+    const kb = this.keyboardCell();
+    if (kb) {
+      const ky = RULER_H + (PITCH_MAX - kb.pitch) * ROW_H;
+      const kw = (this.snapUnit() || 1 / SUBSTEPS) * sw;
+      ctx.strokeStyle = cssVar(el, '--nc-active-ink');
+      ctx.globalAlpha = 0.45;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(1.5, ky + 1.5, width - 3, ROW_H - 3);
+      ctx.strokeRect(kb.step * sw + 1.5, sy + RULER_H + 1.5, kw - 3, height - sy - RULER_H - 3);
+      ctx.globalAlpha = 1;
+      ctx.lineWidth = 6;
+      ctx.strokeRect(kb.step * sw - 3, ky - 3, kw + 6, ROW_H + 6);
+      ctx.lineWidth = 1;
+    }
     // Hover cell.
     const hv = this.hoverCell();
     if (hv && !this.drag) {

@@ -122,3 +122,41 @@ describe('PianoRollComponent', () => {
     expect(written.at(-1)?.map((note) => note.pitch)).toEqual([PITCH_MAX - 8]);
   });
 });
+
+describe('PianoRollComponent from the keyboard', () => {
+  const key = (host: HTMLElement, name: string, shiftKey = false): void => {
+    host.dispatchEvent(new KeyboardEvent('keydown', { key: name, shiftKey, bubbles: true }));
+  };
+
+  it('never makes a note longer for Shift and left, even one shorter than the snap', () => {
+    installLayoutStubs();
+    TestBed.configureTestingModule({ providers: [...testProviders(), EditorModeService] });
+    const fixture = TestBed.createComponent(PianoRollComponent);
+    fixture.componentRef.setInput('pattern', defaultPattern('pattern'));
+    fixture.componentRef.setInput('instruments', new Map());
+    fixture.componentRef.setInput('palette', []);
+    fixture.componentRef.setInput('instrumentId', 'lead');
+    fixture.componentRef.setInput('label', 'Piano roll');
+    // Snap off: Space writes a note of the finest length.
+    fixture.componentRef.setInput('snap', 0);
+    fixture.detectChanges();
+    const written: Note[][] = [];
+    fixture.componentInstance.notesChange.subscribe((notes) => written.push(notes));
+    const host = fixture.nativeElement as HTMLElement;
+    // jsdom lays nothing out, so it scrolls nothing either.
+    host.scrollTo = (): void => undefined;
+    fixture.componentInstance.enterKeyboard();
+    fixture.detectChanges();
+
+    key(host, ' ');
+    const short = written.at(-1)?.[0]?.length ?? 0;
+    expect(short).toBeLessThan(1);
+    // Then a quarter-note snap: a step of it is longer than the note.
+    fixture.componentRef.setInput('snap', 4);
+    fixture.detectChanges();
+    key(host, 'ArrowLeft', true);
+    expect(written.at(-1)?.[0]?.length).toBe(short);
+    key(host, 'ArrowRight', true);
+    expect(written.at(-1)?.[0]?.length).toBeGreaterThan(short);
+  });
+});

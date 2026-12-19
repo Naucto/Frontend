@@ -41,6 +41,13 @@ const ROLL: readonly HelpEntry[] = [
   { gesture: 'pressKey', action: 'playKey' },
 ];
 
+/** The roll's keyboard mode, turned on by its Keyboard switch or by Tab onto the roll. */
+const ROLL_KEYS: readonly HelpEntry[] = [
+  { keys: ['Arrows'], action: 'moveCursor' },
+  { keys: ['Space'], action: 'toggleNote' },
+  { keys: ['Shift', 'Arrows'], action: 'stretchNote' },
+];
+
 const HELP: Record<SoundWindow, Help> = {
   timeline: {
     mouse: [
@@ -65,10 +72,10 @@ const HELP: Record<SoundWindow, Help> = {
     ],
     shared: [PLAY, UNDO, REDO],
   },
-  patterns: { mouse: ROLL, keyboard: [], shared: [PLAY, UNDO, REDO] },
+  patterns: { mouse: ROLL, keyboard: ROLL_KEYS, shared: [PLAY, UNDO, REDO] },
   sfx: {
     mouse: [{ gesture: 'clickChosen', action: 'renameIt' }, ...ROLL],
-    keyboard: [],
+    keyboard: ROLL_KEYS,
     shared: [PLAY, UNDO, REDO],
   },
   instruments: {
