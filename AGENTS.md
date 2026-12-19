@@ -325,6 +325,15 @@ someone who may not change it.
     on the first), a kit control for a request to the API.
   - _A tab strip_ that navigates and edits is `ncLooksOnly` with `editable`, `removable` and
     `reorderable` bound to `mode.canWrite()`.
+- **From the keyboard.** Every canvas a person draws or writes on (ART's sheet, MAP's map,
+  SOUND's roll) has a keyboard mode, for whoever does not use a mouse (RGAA 7.3). A Keyboard switch
+  in its toolbar, or Tab onto the canvas, turns it on: a cursor the arrows move, Space as the
+  pointer's button for the tool in hand (on the roll, it adds or removes the note under the
+  cursor), plus and minus to zoom, Escape back to the switch.
+  `nc-canvas-keys` lays the frame, the panel of keys (`nc-key-panel`, folded or not with K, the
+  editor's preference) and the words read out after a move over the canvas's well. Space goes
+  through the same gates as a press, so a canvas that may not be written takes no write from it. A
+  new canvas owes the same mode, and its keys go on its panel.
 - **Checking it.** `e2e/editor/read-only.spec.ts` opens a game as a staff member who does not
   collaborate on it and compares the document byte for byte after trying to change it in every
   tab. The method for working on an editor is in `.claude/skills/naucto-editor-modes/SKILL.md`.
