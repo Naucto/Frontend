@@ -35,8 +35,10 @@ const RESEEDS = `
 first = math.random()
 function _init() math.randomseed(os.time()) value = math.random() end
 function _update() later = math.random(1, 1000) end`;
-const WATCHES =
-  'return first, value, later, os.time(), os.clock(), os.time({ year = 2000, month = 1, day = 1, hour = 0 }), tostring(os.clock()), math.type(os.clock())';
+/** Lua's `os.time` puts the date it is handed right, in the caller's own table. */
+const NORMALISES =
+  'local date = { year = 2000, month = 13, day = 1 } os.time(date) return date.year, date.month, date.yday';
+const WATCHES = `${NORMALISES}, first, value, later, os.time(), os.clock(), os.time({ year = 2000, month = 1, day = 1, hour = 0 }), tostring(os.clock()), math.type(os.clock())`;
 
 describe('a seeded run', () => {
   it('draws the numbers, and reads the clock, a seed written in Lua before the game would', () => {
@@ -53,7 +55,13 @@ os.clock = function() return frame() / 60 end`;
 
     const seeded = watch(RESEEDS, { seed, afterUpdate: WATCHES }, 130);
     expect(seeded).toEqual(watch(RESEEDS, { beforeLoad: inLua, afterUpdate: WATCHES }, 130));
-    expect(seeded[119]?.slice(4, 6)).toEqual([1704067200 + seed + 2, 2]);
+    expect(seeded[119]?.slice(7, 9)).toEqual([1704067200 + seed + 2, 2]);
+  });
+
+  it('lets os.time put a date right in the game’s own table, as an unseeded run does', () => {
+    const seeded = watch('', { seed: 3, afterUpdate: NORMALISES }, 1);
+    expect(seeded).toEqual([[1, 2001, 1, 1]]);
+    expect(seeded).toEqual(watch('', { afterUpdate: NORMALISES }, 1));
   });
 
   it('reads os.clock() as a float, as Lua does, on a whole second too', () => {
@@ -68,6 +76,7 @@ os.clock = function() return frame() / 60 end`;
   it('repeats itself, and another seed draws other numbers', () => {
     const run = (seed: number): unknown[][] => watch(RESEEDS, { seed, afterUpdate: WATCHES }, 3);
     expect(run(7)).toEqual(run(7));
-    expect(run(7)[0]?.[1]).not.toEqual(run(8)[0]?.[1]);
+    // `first`, after the frame and the three fields NORMALISES returns.
+    expect(run(7)[0]?.[4]).not.toEqual(run(8)[0]?.[4]);
   });
 });

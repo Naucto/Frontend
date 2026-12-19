@@ -24,6 +24,21 @@ export interface EngineInspection {
 /** 2024-01-01T00:00:00Z, the first date a seeded `os.time()` can read. */
 const SEEDED_EPOCH = 1704067200;
 const YEAR_SECONDS = 31536000;
+/** Where the host's seeded seconds wait for the closure below to take them, then go. */
+const SEEDED_SECONDS = '__naucto_seeded_seconds';
+
+/**
+ * Lua's `os.time` with a date passed normalises the game's own table in place (month 13 becomes
+ * January of the next year), which a call through the host would do on a copy; so the real one is
+ * kept in a closure, and only the date without one is answered by the host.
+ */
+const SEEDED_TIME = `
+local realTime, seconds = os.time, ${SEEDED_SECONDS}
+os.time = function(date)
+  if date ~= nil then return realTime(date) end
+  return seconds()
+end
+${SEEDED_SECONDS} = nil`;
 
 /**
  * `sys` as `entry` builds it, with Lua's own clock and randomness tied to the frame: a game that
@@ -35,12 +50,10 @@ const seeded = (entry: ApiEntry, seed: number): ApiEntry => ({
     const api = entry.create(ctx);
     const lua = ctx.lua;
     (lua.getField('math', 'randomseed') as LuaCallable)(seed);
-    const realTime = lua.getField('os', 'time') as LuaCallable;
     // Floored, as Lua's `%` is, so a negative seed still lands within the year.
     const epoch = SEEDED_EPOCH + (((seed % YEAR_SECONDS) + YEAR_SECONDS) % YEAR_SECONDS);
-    lua.setField('os', 'time', (date?: unknown) =>
-      date === undefined ? epoch + Math.floor(ctx.sys.frame() / 60) : realTime(date),
-    );
+    lua.setGlobalWith(SEEDED_SECONDS, () => epoch + Math.floor(ctx.sys.frame() / 60));
+    lua.evaluate(SEEDED_TIME, 'seeded-time');
     lua.setField('os', 'clock', () => new LuaFloat(ctx.sys.frame() / 60));
     return api;
   },
