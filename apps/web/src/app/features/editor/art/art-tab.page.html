@@ -320,32 +320,34 @@
           </button>
         </span>
       </nc-tabs>
-      @if (entryChanges().length) {
-        <div class="my-1 flex flex-wrap items-center gap-1">
-          <span class="min-w-0 flex-1 font-mono text-micro whitespace-nowrap text-ink-3">
-            {{ t('editor.diff.fileChanges', { n: entryChanges().length }) }}
-          </span>
-          <nc-diff-change words entry="sheet" [items]="entryChanges()" />
-        </div>
-      }
-      <div class="relative">
-        <nc-sheet-view
-          [painter]="shownPainter()"
-          [region]="art.region()"
-          (regionChange)="art.setRegion($event)"
-          [viewport]="canvas.view()"
-          (panTo)="canvas.scrollToCell($event.x, $event.y)"
-          [label]="t('editor.art.pickSprite')" />
-        @if (diff.on()) {
-          @if (diff.marks() && sizeChange(); as change) {
-            <nc-size-mark [change]="change" [unit]="8" [label]="false" />
-          }
-          <nc-sheet-diff-layer
-            [sheetId]="art.sheetId()"
-            [frame]="sheetFrame()"
-            [chips]="false"
-            (picked)="pickCell($event)" />
+      <div ncTabPanel>
+        @if (entryChanges().length) {
+          <div class="my-1 flex flex-wrap items-center gap-1">
+            <span class="min-w-0 flex-1 font-mono text-micro whitespace-nowrap text-ink-3">
+              {{ t('editor.diff.fileChanges', { n: entryChanges().length }) }}
+            </span>
+            <nc-diff-change words entry="sheet" [items]="entryChanges()" />
+          </div>
         }
+        <div class="relative">
+          <nc-sheet-view
+            [painter]="shownPainter()"
+            [region]="art.region()"
+            (regionChange)="art.setRegion($event)"
+            [viewport]="canvas.view()"
+            (panTo)="canvas.scrollToCell($event.x, $event.y)"
+            [label]="t('editor.art.pickSprite')" />
+          @if (diff.on()) {
+            @if (diff.marks() && sizeChange(); as change) {
+              <nc-size-mark [change]="change" [unit]="8" [label]="false" />
+            }
+            <nc-sheet-diff-layer
+              [sheetId]="art.sheetId()"
+              [frame]="sheetFrame()"
+              [chips]="false"
+              (picked)="pickCell($event)" />
+          }
+        </div>
       </div>
     </nc-section>
 

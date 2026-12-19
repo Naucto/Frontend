@@ -1017,7 +1017,10 @@
         <div class="grid min-w-0 gap-[14px]">
           <nc-tabs [tabs]="consoleTabs" [(value)]="consoleTab" label="Console" variant="console" />
           <nc-tabs [tabs]="shelves" [(value)]="shelf" label="Files" variant="bar" />
-          <nc-tabs [tabs]="shelves" [(value)]="shelf" label="Sheets" variant="small" editable />
+          <div>
+            <nc-tabs [tabs]="shelves" [(value)]="shelf" label="Sheets" variant="small" editable />
+            <div ncTabPanel class="text-body text-ink-2">What the chosen tab opens.</div>
+          </div>
         </div>
       </div>
       <div
