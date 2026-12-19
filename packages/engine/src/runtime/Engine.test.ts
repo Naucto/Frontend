@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 
 import { NO_EFFECT, type SoundPort } from '../api/ports';
+import { defaultApis } from '../api/registry';
 import { hostTransport } from '../api/test-context';
 import { EditableGame } from '../game/EditableGame';
 import { RecordingBackend } from '../gfx/RecordingBackend';
@@ -128,6 +129,19 @@ describe('Engine', () => {
       'draw:after',
     ]);
     expect(timings.every((ms) => Number.isFinite(ms) && ms >= 0)).toBe(true);
+    engine.destroy();
+  });
+
+  it('gives the game the APIs it is handed, and those alone', () => {
+    const game = new EditableGame(new Y.Doc());
+    game.seedDefaults();
+    const main = game.files[0];
+    main?.text.delete(0, main.text.length);
+    main?.text.insert(0, 'print(type(gfx), type(sys))');
+    const { sys } = defaultApis();
+    const engine = new Engine({ game, gfx: new RecordingBackend(), driver, apis: { sys } });
+    expect(engine.load()).toBeNull();
+    expect(engine.console.lines.map((line) => line.text)).toEqual(['nil\ttable']);
     engine.destroy();
   });
 
@@ -648,11 +662,17 @@ describe('Engine', () => {
     );
     let invite: NetInvite | null = { title: 'Tag arena', host: 'ada', players: 1, maxPlayers: 4 };
     let joins = 0;
+    let open = 0;
     const netUi: NetUi = {
       host: () => undefined,
       join: (onReady) => {
         joins++;
-        onReady(new SharedTableSession(hostTransport()));
+        const session = new SharedTableSession(hostTransport());
+        open++;
+        session.onClosed(() => {
+          open--;
+        });
+        onReady(session);
       },
       leave: () => undefined,
     };
@@ -667,10 +687,10 @@ describe('Engine', () => {
 
     engine.run();
     expect(printed()).toEqual(['joined Tag arena as 1']);
-    expect(engine.net).not.toBeNull();
+    expect(open).toBe(1);
 
     engine.stop();
-    expect(engine.net).toBeNull();
+    expect(open).toBe(0);
     engine.run();
     expect(printed()).toEqual(['joined Tag arena as 1']);
     expect(joins).toBe(2);

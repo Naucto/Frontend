@@ -330,7 +330,7 @@ describe('NetAPI net.state', () => {
     ready?.(session);
 
     expect(closed).toBe(true);
-    expect(net.session).toBeNull();
+    expect(() => lua.evaluate('net.id()')).toThrow('no active session');
     expect(lua.evaluate('return _G.called')[0]).toBeUndefined();
   });
 

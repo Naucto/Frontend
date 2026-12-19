@@ -1,12 +1,6 @@
 import type { ApiContext } from '../api/ApiContext';
-import type { EngineModule } from '../api/EngineModule';
-import { GfxAPI } from '../api/GfxAPI';
-import { InputAPI } from '../api/InputAPI';
-import { MapAPI } from '../api/MapAPI';
-import { NetAPI } from '../api/NetAPI';
 import type { ConsoleLevel, GfxBackend, SoundPort } from '../api/ports';
-import { SoundAPI } from '../api/SoundAPI';
-import { SysAPI } from '../api/SysAPI';
+import { type ApiRegistry, defaultApis } from '../api/registry';
 import type { Game } from '../game/Game';
 import type { GameMap } from '../game/GameMap';
 import { buildActionTable } from '../input/ActionTable';
@@ -17,7 +11,7 @@ import { GameLoop, type LoopDriver, STEP_MS } from '../loop/GameLoop';
 import { Stats } from '../loop/Stats';
 import type { NetPermissions } from '../net/NetPermissions';
 import type { NetInvite, NetUi } from '../net/NetUi';
-import type { SharedTableSession } from '../net/SharedTableSession';
+import type { Destroyable } from '../types';
 import { LuaEnvironment, LuaError, type LuaSample } from '../vm/LuaEnvironment';
 import type { EngineError, EnginePhase } from './EngineError';
 import { EngineEventHub, type EngineEvents } from './EngineEvents';
@@ -74,6 +68,8 @@ export interface EngineInspection {
 export interface EngineOptions {
   inspection?: EngineInspection;
   game: Game;
+  /** What the game's Lua is given; {@link defaultApis} when left out. */
+  apis?: ApiRegistry;
   gfx: GfxBackend;
   sound?: SoundPort;
   inputs?: InputSource[];
@@ -87,8 +83,8 @@ export interface EngineOptions {
 }
 
 /**
- * Runs one game: owns the Lua VM, the API modules, the fixed-step loop, the
- * console and the input snapshot. The app creates one Engine per game screen.
+ * Runs one game: owns the Lua VM, the fixed-step loop, the console and the input snapshot, and
+ * builds the APIs it is given for each run. The app creates one Engine per game screen.
  */
 export class Engine {
   readonly console: ConsoleBuffer;
@@ -100,9 +96,8 @@ export class Engine {
 
   private lua: LuaEnvironment | null = null;
   private readWatches?: () => unknown[];
-  private modules: EngineModule[] = [];
-  private gfxApi: GfxAPI | null = null;
-  private netApi: NetAPI | null = null;
+  private readonly apis: ApiRegistry;
+  private modules: Destroyable[] = [];
   private readonly loop: GameLoop;
   private state: EngineState = 'idle';
   private elapsed = 0;
@@ -114,6 +109,7 @@ export class Engine {
 
   constructor(private readonly opts: EngineOptions) {
     this.console = new ConsoleBuffer(opts.consoleCapacity ?? 500);
+    this.apis = opts.apis ?? defaultApis();
     this.loop = new GameLoop(
       () => this.step(),
       () => {
@@ -155,11 +151,6 @@ export class Engine {
     source.detach();
   }
 
-  /** The netplay session the game is in, if any. */
-  get net(): SharedTableSession | null {
-    return this.netApi?.session ?? null;
-  }
-
   get currentState(): EngineState {
     return this.state;
   }
@@ -191,6 +182,7 @@ export class Engine {
     this.lua = lua;
     const ctx: ApiContext = {
       lua,
+      events: this.hub,
       gfx: this.opts.gfx,
       input: this.input,
       sound: this.opts.sound,
@@ -240,16 +232,7 @@ export class Engine {
         this.log('log', line);
       },
     };
-    this.netApi = new NetAPI(ctx);
-    this.gfxApi = new GfxAPI(ctx);
-    this.modules = [
-      new SysAPI(ctx),
-      this.gfxApi,
-      new MapAPI(ctx),
-      new InputAPI(ctx),
-      new SoundAPI(ctx),
-      this.netApi,
-    ];
+    this.modules = Object.values(this.apis).map((entry) => entry.create(ctx));
     if (hold) {
       this.opts.sound?.pause();
     }
@@ -406,12 +389,6 @@ export class Engine {
     const drawn = performance.now();
     try {
       this.hub.emit('draw:after', frame);
-      // Looked up every step, since a game may define or replace it at any time; a game without
-      // one pays this one lookup and nothing else.
-      const scanline = lua.getGlobalFunction('_scanline');
-      if (scanline && this.gfxApi) {
-        this.gfxApi.beam(scanline);
-      }
     } catch (error) {
       this.fail('scanline', error);
       return false;
@@ -491,7 +468,6 @@ export class Engine {
       module.destroy();
     }
     this.modules = [];
-    this.gfxApi = null;
     this.lua?.close();
     this.lua = null;
     this.readWatches = undefined;
