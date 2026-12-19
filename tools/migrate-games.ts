@@ -5,12 +5,13 @@
  * (`checkpoint/<id>/<name>`) and, once published, an independent copy at `release/<id>`, where
  * `<id>` is the project's id, a UUID. Each is a
  * Yjs update, and the editor migrates one transparently when it opens it -- but a release is never
- * opened by the editor, a checkpoint only when restored, and the `Project` row keeps a size
- * breakdown of the latest autosave stamped with the schema it was computed from. This brings all
- * of them forward at once, with the same engine code the editor runs.
+ * opened by the editor, a checkpoint only when restored, and the `Project` row keeps the size in
+ * bytes of the latest autosave as stored, which a rewrite changes. This brings all of them forward
+ * at once, with the same engine code the editor runs, and records the new size of a rewritten
+ * latest autosave.
  *
- * It runs inside the Backend image, where `pg`, `@aws-sdk/client-s3` and the Backend's own
- * `content-size` module live; `tools/migrate-games.mjs` builds the bundle it runs as.
+ * It runs inside the Backend image, where `pg` and `@aws-sdk/client-s3` live;
+ * `tools/migrate-games.mjs` builds the bundle it runs as.
  *
  *   node migrate-games.cjs --dry-run [--project <id>]   reads everything, writes nothing
  *   node migrate-games.cjs --apply   [--project <id>]   rewrites what is behind
@@ -139,16 +140,6 @@ interface S3Module {
   }) => S3Command<unknown>;
 }
 
-interface ContentSizeBreakdown extends Record<string, unknown> {
-  total: number;
-  schemaVersion: number;
-}
-
-interface ContentSizeModule {
-  computeContentSize: (blob: Uint8Array) => ContentSizeBreakdown;
-}
-
-const DEFAULT_CONTENT_SIZE_MODULE = '/app/dist/routes/project/content-size.js';
 const RELEASE_CACHE_CONTROL = 'no-cache';
 
 const nodeRequire = createRequire(import.meta.url);
@@ -171,7 +162,7 @@ interface ProjectResult {
   id: string;
   published: boolean;
   objects: ObjectResult[];
-  contentSize?: { total: number; schemaVersion: number; written: boolean };
+  contentSize?: { bytes: number; written: boolean };
   notes: string[];
 }
 
@@ -375,7 +366,6 @@ interface Run {
   args: Args;
   store: Store;
   db: PgClient;
-  computeContentSize: ContentSizeModule['computeContentSize'] | null;
   report: Report;
 }
 
@@ -385,7 +375,7 @@ interface ProjectRow {
 }
 
 // Prisma names the table after the model (`"Project"`, no `@@map`) and `publishedAt` after the
-// field, while the two size columns are the ones the model maps to snake_case.
+// field, while the size column is one the model maps to snake_case.
 async function listProjects(db: PgClient, only: string | null): Promise<ProjectRow[]> {
   const where = only === null ? '' : 'WHERE id = $1::uuid';
   // Oldest first, so a run that stops can be told how far it got; the id only breaks a tie.
@@ -396,15 +386,9 @@ async function listProjects(db: PgClient, only: string | null): Promise<ProjectR
   return rows.map((row) => ({ id: String(row['id']), published: row['published'] === true }));
 }
 
-async function storeContentSize(
-  db: PgClient,
-  id: string,
-  breakdown: ContentSizeBreakdown,
-): Promise<void> {
-  await db.query(
-    'UPDATE "Project" SET content_size = $1::jsonb, content_size_total = $2 WHERE id = $3::uuid',
-    [JSON.stringify(breakdown), breakdown.total, id],
-  );
+/** What the Backend caps a release on: the bytes of the latest autosave as stored. */
+async function storeContentSize(db: PgClient, id: string, bytes: number): Promise<void> {
+  await db.query('UPDATE "Project" SET content_size_total = $1 WHERE id = $2::uuid', [bytes, id]);
 }
 
 async function processObject(
@@ -476,22 +460,17 @@ async function processProject(run: Run, row: ProjectRow): Promise<ProjectResult>
       console.log(`      ${warning}`);
     }
 
-    if (migrated === null || key !== listed.latestSave || run.computeContentSize === null) {
+    if (migrated === null || key !== listed.latestSave) {
       continue;
     }
     try {
-      const breakdown = run.computeContentSize(migrated);
       const written = run.args.mode === 'apply';
       if (written) {
-        await storeContentSize(run.db, row.id, breakdown);
+        await storeContentSize(run.db, row.id, migrated.byteLength);
       }
-      result.contentSize = {
-        total: breakdown.total,
-        schemaVersion: breakdown.schemaVersion,
-        written,
-      };
+      result.contentSize = { bytes: migrated.byteLength, written };
     } catch (error) {
-      result.notes.push(`content size not recomputed: ${errorMessage(error)}`);
+      result.notes.push(`content size not recorded: ${errorMessage(error)}`);
     }
   }
   return result;
@@ -532,7 +511,7 @@ function printSummary(report: Report, path: string): void {
   );
   console.log(`transitions: ${transitions.length > 0 ? transitions.join(', ') : 'none'}`);
   console.log(
-    `content sizes recomputed: ${String(totals.contentSizes)}${report.mode === 'apply' ? '' : ' (not written)'}`,
+    `content sizes recorded: ${String(totals.contentSizes)}${report.mode === 'apply' ? '' : ' (not written)'}`,
   );
   if (report.warnings.length > 0) {
     console.log(`warnings (${String(report.warnings.length)}):`);
@@ -581,18 +560,6 @@ async function check(run: Run, id: string): Promise<void> {
     } catch (error) {
       console.log(`  ${key}: failed (${errorMessage(error)})`);
     }
-  }
-}
-
-function loadContentSize(warnings: string[]): ContentSizeModule['computeContentSize'] | null {
-  const path = getOptionalEnv('CONTENT_SIZE_MODULE', DEFAULT_CONTENT_SIZE_MODULE);
-  try {
-    return (nodeRequire(path) as ContentSizeModule).computeContentSize;
-  } catch (error) {
-    warnings.push(
-      `content-size module not loaded from ${path}, content_size left as it is (${errorMessage(error)})`,
-    );
-    return null;
   }
 }
 
@@ -654,13 +621,12 @@ async function main(): Promise<void> {
   };
   await db.connect();
   try {
-    const run: Run = { args, store, db, computeContentSize: null, report };
+    const run: Run = { args, store, db, report };
     if (args.mode === 'check') {
       await check(run, args.project);
       return;
     }
 
-    run.computeContentSize = loadContentSize(report.warnings);
     const rows = await listProjects(db, args.project);
     if (args.project !== null && rows.length === 0) {
       throw new Error(`no project ${args.project}`);

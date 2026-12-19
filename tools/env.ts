@@ -47,7 +47,6 @@ const ENV = {
   S3_ACCESS_KEY_ID: text,
   S3_SECRET_ACCESS_KEY: text,
   S3_BUCKET_NAME: text,
-  CONTENT_SIZE_MODULE: text,
   MIGRATE_GAMES_REPORT: text,
 } satisfies Record<string, Parser<unknown>>;
 
