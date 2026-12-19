@@ -9,9 +9,14 @@
       tabindex="0"
       role="application"
       [attr.aria-label]="canvasLabel"
+      [attr.aria-describedby]="gameTitle() ? aboutId + ' ' + keysId : keysId"
       class="pixelated block touch-none outline-none"
       [style.width]="isFullscreen() ? null : fit() === 'width' ? '100%' : null"
       [style.imageRendering]="'pixelated'"></canvas>
+    @if (gameTitle()) {
+      <span [id]="aboutId" class="sr-only">{{ gameTitle() }}. {{ gameDescription() }}</span>
+    }
+    <span *transloco="let t" [id]="keysId" class="sr-only">{{ t('game.screen.keyboard') }}</span>
     @if (fpsVisible()) {
       <span
         class="absolute top-1.5 left-1.5 flex gap-1.5 border-3 border-line-strong bg-page/80 px-1 py-0.5 text-micro text-jade-ink">

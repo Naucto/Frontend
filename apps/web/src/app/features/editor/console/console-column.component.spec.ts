@@ -22,7 +22,7 @@ describe('ConsoleColumnComponent', () => {
         ...testProviders(),
         EditorRuntimeService,
         EditorUiStore,
-        { provide: WorkSessionService, useValue: { game: { codeFiles } } },
+        { provide: WorkSessionService, useValue: { game: { codeFiles }, doc: new Y.Doc() } },
       ],
     });
     // The column's own template brings the game screen with it; what is at stake here is the
