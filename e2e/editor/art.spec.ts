@@ -606,3 +606,10 @@ test('the first Tab offers to skip the bars, and the next one is in the workspac
   await page.keyboard.press('Tab');
   expect(await page.evaluate(() => !!document.activeElement?.closest('section'))).toBe(true);
 });
+
+test('a window narrowed past the workspace takes the skip link with it', async ({ page }) => {
+  await page.goto(editorUrl('art'));
+  await expect(page.getByRole('radiogroup').first()).toBeVisible();
+  await page.setViewportSize({ width: 900, height: 800 });
+  await expect(page.getByRole('link', { name: 'Skip to the workspace' })).toHaveCount(0);
+});

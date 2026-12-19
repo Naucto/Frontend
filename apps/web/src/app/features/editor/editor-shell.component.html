@@ -1,12 +1,14 @@
 <div
   *transloco="let t"
   class="grid h-dvh grid-cols-[minmax(0,1fr)] grid-rows-[56px_auto_1fr] bg-page text-ink">
+  <!-- Only where the workspace is shown: too narrow, it is hidden, and the page is the offer to
+       open it on a computer. -->
+  @if (!ui.tooNarrow() && workspace(); as section) {
+    <nc-skip-link [target]="section.nativeElement" [label]="t('editor.skipToWorkspace')" />
+  }
   <!-- The mark sits in the rail's own column, so the vertical seam runs unbroken from the logo
        down past every rail item. The hub's bar gives it the same cell, which is what makes that
        safe. -->
-  @if (workspace(); as section) {
-    <nc-skip-link [target]="section.nativeElement" [label]="t('editor.skipToWorkspace')" />
-  }
   <header class="flex items-center gap-1.5 border-b-3 border-line bg-panel pr-2 pl-0">
     <a
       routerLink="/games"
