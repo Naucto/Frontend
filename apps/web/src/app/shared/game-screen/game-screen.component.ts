@@ -136,6 +136,12 @@ export class GameScreenComponent {
   /** The game's title and description, which a screen reader is told as the canvas's description. */
   readonly gameTitle = input('');
   readonly gameDescription = input('');
+  /**
+   * The rank of the title of a state drawn over the picture (no WebGL, a game that stopped): 2
+   * right under the page's h1, as on the game page, 3 under the heading of a section, as in the
+   * editor.
+   */
+  readonly headingLevel = input<2 | 3>(3);
   readonly mounted = output();
   readonly inviteJoined = output();
   /** The invite leads nowhere any more: its session was left, ended, or would not let the player in. */

@@ -133,7 +133,12 @@
         }
         @case ('error') {
           <div class="flex items-center justify-center p-6">
-            <nc-error-state [title]="t('editor.cannotOpen')" [hint]="session.error() ?? undefined">
+            <!-- Under the game's h1 when the document named it before failing, the page's own h1
+                 otherwise. -->
+            <nc-error-state
+              [level]="gameName() ? 2 : 1"
+              [title]="t('editor.cannotOpen')"
+              [hint]="session.error() ?? undefined">
               <a ncButton variant="secondary" routerLink="/games">{{ t('nav.myGames') }}</a>
             </nc-error-state>
           </div>

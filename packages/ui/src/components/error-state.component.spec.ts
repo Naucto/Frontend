@@ -18,4 +18,14 @@ describe('ErrorStateComponent', () => {
     ).toBeTruthy();
     expect(screen.queryByRole('heading', { level: 3 })).toBeNull();
   });
+
+  it('is the page heading when the state is the whole page', async () => {
+    await render(ErrorStateComponent, {
+      inputs: { title: 'Could not load this collection', level: 1 },
+    });
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Could not load this collection' }),
+    ).toBeTruthy();
+    expect(screen.getAllByRole('heading')).toHaveLength(1);
+  });
 });

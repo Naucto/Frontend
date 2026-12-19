@@ -18,8 +18,9 @@ export class EmptyStateComponent {
   readonly title = input.required<string>();
   readonly hint = input<string>();
   /**
-   * The rank of the title: 2 where the state stands for a section of the page, right under its h1,
-   * and 3 inside a section that has a heading of its own.
+   * The rank of the title: 1 where the state is the whole page and nothing else names it, 2 where
+   * it stands for a section of the page, right under its h1, and 3 inside a section that has a
+   * heading of its own.
    */
-  readonly level = input<2 | 3>(3);
+  readonly level = input<1 | 2 | 3>(3);
 }
