@@ -162,12 +162,12 @@ class LuaEnvironment {
   /** Told of each host bug before it reaches the game as a Lua error. */
   onHostFault: ((error: Error) => void) | null = null;
 
-  constructor(sample?: LuaSample) {
+  constructor() {
     this.luaState = fengari.lauxlib.luaL_newstate();
     this.stack = this.luaState;
     fengari.lualib.luaL_openlibs(this.luaState);
     this.hideHostOs();
-    this.installInstructionGuard(sample);
+    this.installInstructionGuard();
   }
 
   /**
@@ -235,6 +235,14 @@ class LuaEnvironment {
     };
 
     fengari.lua.lua_sethook(this.luaState, hook, fengari.lua.LUA_MASKCOUNT, interval);
+  }
+
+  /**
+   * Hands `sample` where the game's code stands every few thousand instructions, from the next
+   * call into Lua on. Only the game's own chunks are sampled.
+   */
+  public profile(sample: LuaSample): void {
+    this.installInstructionGuard(sample);
   }
 
   private getErrorMessage(): string {
@@ -600,6 +608,24 @@ class LuaEnvironment {
       };
     }
     this.setGlobalWith(namespace.name, table);
+  }
+
+  /** A field of a global table, such as a function of Lua's own libraries; a function reads as callable. */
+  public getField(table: string, key: string): unknown {
+    fengari.lua.lua_getglobal(this.stack, fengari.to_luastring(table));
+    fengari.lua.lua_getfield(this.stack, -1, fengari.to_luastring(key));
+    try {
+      return this.getObject(-1);
+    } finally {
+      fengari.lua.lua_pop(this.stack, 2);
+    }
+  }
+
+  public setField(table: string, key: string, value: unknown): void {
+    fengari.lua.lua_getglobal(this.stack, fengari.to_luastring(table));
+    this.pushObject(value);
+    fengari.lua.lua_setfield(this.stack, -2, fengari.to_luastring(key));
+    fengari.lua.lua_pop(this.stack, 1);
   }
 
   public setGlobal(name: string): void {

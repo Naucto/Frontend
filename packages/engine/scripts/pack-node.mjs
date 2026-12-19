@@ -9,7 +9,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const ENTRIES = ['headless', 'sound', 'runtime'];
+const ENTRIES = ['headless', 'sound', 'runtime', 'inspection'];
 // The reference a tool reads is the one the site shows, built from the same engine.
 const docsIndex = resolve(root, '../../apps/web/public/docs/index.json');
 if (!existsSync(docsIndex)) {
@@ -51,7 +51,8 @@ await build({
       export { WebGL2Backend } from './gfx/WebGL2Backend';
       export { STEP_MS } from './loop/GameLoop';
       export { netPermissionsOf } from './net/rules';
-      export { Engine } from './runtime/Engine';
+      // The preview page builds Naucto.Engine with its inspection, which the derived engine takes.
+      export { InspectedEngine as Engine } from './inspection/InspectedEngine';
       export { heldInput } from './runtime/headless';
       export { SoundEngine } from './sound/SoundEngine';
       export function createProcessor(sampleRate, port) {

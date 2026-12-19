@@ -19,7 +19,7 @@ import { Stats } from '../loop/Stats';
 import type { NetPermissions } from '../net/NetPermissions';
 import type { NetInvite, NetUi } from '../net/NetUi';
 import type { Destroyable } from '../types';
-import { LuaEnvironment, LuaError, type LuaSample } from '../vm/LuaEnvironment';
+import { LuaEnvironment, LuaError } from '../vm/LuaEnvironment';
 import type { EngineError, EnginePhase } from './EngineError';
 import { EngineEventHub, type EngineEvents } from './EngineEvents';
 import { faultOf } from './EngineFault';
@@ -62,18 +62,7 @@ end
   clear: `${LOADER_PRELOAD}, ${LOADER_REQUIRE}, ${LOADER_SOURCE} = nil, nil, nil`,
 } as const;
 
-/** Optional instrumentation for isolated test runs. No observer is exposed to Lua. */
-export interface EngineInspection {
-  beforeLoad?: string;
-  afterInit?: string;
-  afterUpdate?: string;
-  observe?: (frame: number, values: readonly unknown[]) => void;
-  sample?: LuaSample;
-  timing?: (frame: number, updateMs: number, drawMs: number, scanlineMs: number) => void;
-}
-
 export interface EngineOptions {
-  inspection?: EngineInspection;
   game: Game;
   /** What the game's Lua is given; {@link defaultApis} when left out. */
   apis?: ApiRegistry;
@@ -105,7 +94,6 @@ export class Engine {
   private readonly stopFollowingActions: () => void;
 
   private lua: LuaEnvironment | null = null;
-  private readWatches?: () => unknown[];
   private readonly apis: ApiRegistry;
   private readonly clock: Clock;
   private screen: GfxBackend;
@@ -215,8 +203,7 @@ export class Engine {
     this.elapsed = 0;
     this.lastError = null;
 
-    const inspection = this.opts.inspection;
-    const lua = new LuaEnvironment(inspection?.sample);
+    const lua = new LuaEnvironment();
     lua.onHostFault = (error): void => {
       this.hub.emit('fault', faultOf('internal', error));
     };
@@ -289,12 +276,6 @@ export class Engine {
       lua.knowChunks(files.map((file) => file.name));
       lua.evaluate(LOADER.hide, LOADER.chunk);
       this.hub.emit('load:before', { lua });
-      if (inspection?.beforeLoad) {
-        lua.evaluate(inspection.beforeLoad, 'before-load');
-      }
-      if (inspection?.afterUpdate) {
-        this.readWatches = lua.compile(inspection.afterUpdate, 'watch');
-      }
       for (const file of files) {
         lua.setGlobalWith(LOADER_SOURCE, file.source);
         lua.evaluate(LOADER.register(file.name), LOADER.chunk);
@@ -310,9 +291,6 @@ export class Engine {
     this.screen.begin();
     try {
       lua.callGlobal('_init');
-      if (inspection?.afterInit) {
-        lua.evaluate(inspection.afterInit, 'setup');
-      }
       this.hub.emit('init:after', { lua });
     } catch (error) {
       return this.fail('init', error);
@@ -405,7 +383,6 @@ export class Engine {
       src.poll?.(this.input);
     }
     this.input.commit();
-    const inspection = this.opts.inspection;
     let updated: number;
     this.stats.frame++;
     const frame = this.stats.frame;
@@ -414,9 +391,6 @@ export class Engine {
       this.hub.emit('update:before', frame);
       lua.callGlobal('_update');
       updated = this.clock.now();
-      if (this.readWatches) {
-        inspection?.observe?.(frame, this.readWatches());
-      }
       this.hub.emit('update:after', frame);
     } catch (error) {
       this.fail('update', error);
@@ -441,14 +415,12 @@ export class Engine {
     this.opts.sound?.flush();
     const end = this.clock.now();
     this.stats.recordStep(end - t0);
-    const timing = {
+    this.hub.emit('frame:end', {
       frame,
       updateMs: updated - t0,
       drawMs: drawn - drawStart,
       scanlineMs: end - drawn,
-    };
-    inspection?.timing?.(frame, timing.updateMs, timing.drawMs, timing.scanlineMs);
-    this.hub.emit('frame:end', timing);
+    });
     return true;
   }
 
@@ -515,7 +487,6 @@ export class Engine {
     this.modules = [];
     this.lua?.close();
     this.lua = null;
-    this.readWatches = undefined;
   }
 
   private setState(state: EngineState): void {
