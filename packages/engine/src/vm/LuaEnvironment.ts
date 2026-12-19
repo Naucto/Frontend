@@ -73,6 +73,14 @@ const isLuaProxy = (value: unknown): value is LuaProxy =>
   value !== null &&
   (value as Record<symbol, unknown>)[LUA_PROXY] === true;
 
+/**
+ * A number handed to Lua as a float even when it is whole, as Lua's own `os.clock` answers: a
+ * plain whole number reaches Lua as an integer, which `math.type` and `tostring` tell apart.
+ */
+export class LuaFloat {
+  constructor(readonly value: number) {}
+}
+
 export interface LuaErrorLocation {
   file?: string;
   line?: number;
@@ -415,6 +423,11 @@ class LuaEnvironment {
         break;
 
       case 'object':
+        if (value instanceof LuaFloat) {
+          fengari.lua.lua_pushnumber(this.stack, value.value);
+          break;
+        }
+
         if (isLuaProxy(value)) {
           this.pushBridgedTable(this.buildMetatableHandlers(value));
           this.bridged.set(fengari.lua.lua_topointer(this.stack, -1), value);

@@ -36,7 +36,7 @@ first = math.random()
 function _init() math.randomseed(os.time()) value = math.random() end
 function _update() later = math.random(1, 1000) end`;
 const WATCHES =
-  'return first, value, later, os.time(), os.clock(), os.time({ year = 2000, month = 1, day = 1, hour = 0 })';
+  'return first, value, later, os.time(), os.clock(), os.time({ year = 2000, month = 1, day = 1, hour = 0 }), tostring(os.clock()), math.type(os.clock())';
 
 describe('a seeded run', () => {
   it('draws the numbers, and reads the clock, a seed written in Lua before the game would', () => {
@@ -54,6 +54,15 @@ os.clock = function() return frame() / 60 end`;
     const seeded = watch(RESEEDS, { seed, afterUpdate: WATCHES }, 130);
     expect(seeded).toEqual(watch(RESEEDS, { beforeLoad: inLua, afterUpdate: WATCHES }, 130));
     expect(seeded[119]?.slice(4, 6)).toEqual([1704067200 + seed + 2, 2]);
+  });
+
+  it('reads os.clock() as a float, as Lua does, on a whole second too', () => {
+    const seen = watch(
+      '',
+      { seed: 1, afterUpdate: 'return math.type(os.clock()), tostring(os.clock())' },
+      60,
+    );
+    expect(seen[59]).toEqual([60, 'float', '1.0']);
   });
 
   it('repeats itself, and another seed draws other numbers', () => {

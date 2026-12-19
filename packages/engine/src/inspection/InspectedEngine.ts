@@ -1,6 +1,6 @@
 import { type ApiEntry, defaultApis } from '../api/registry';
 import { Engine, type EngineOptions } from '../runtime/Engine';
-import type { LuaCallable, LuaSample } from '../vm/LuaEnvironment';
+import { type LuaCallable, LuaFloat, type LuaSample } from '../vm/LuaEnvironment';
 
 /** Instrumentation for isolated test runs. No observer is exposed to Lua. */
 export interface EngineInspection {
@@ -41,7 +41,7 @@ const seeded = (entry: ApiEntry, seed: number): ApiEntry => ({
     lua.setField('os', 'time', (date?: unknown) =>
       date === undefined ? epoch + Math.floor(ctx.sys.frame() / 60) : realTime(date),
     );
-    lua.setField('os', 'clock', () => ctx.sys.frame() / 60);
+    lua.setField('os', 'clock', () => new LuaFloat(ctx.sys.frame() / 60));
     return api;
   },
 });
