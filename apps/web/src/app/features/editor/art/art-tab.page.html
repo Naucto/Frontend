@@ -129,6 +129,7 @@
         [label]="t('editor.art.canvas')"
         [keysHint]="t('editor.keyboard.hint')"
         [(keyboard)]="keyboard"
+        [holdKeyboard]="keyboard() && picking()"
         (keyboardLeft)="onKeyboardLeft()"
         (hover)="onHover($event)"
         (pointer)="onPointer($event)"
@@ -151,7 +152,45 @@
         }
       </nc-sprite-canvas>
       @if (keyboard()) {
-        <nc-canvas-keys [tools]="toolKeys()" [cursor]="canvas.cursorBox()" [spoken]="spoken()" />
+        <nc-canvas-keys
+          [tools]="toolKeys()"
+          [cursor]="canvas.cursorBox()"
+          [spoken]="spoken()"
+          [pick]="{ key: 'T', label: t('editor.keyboard.pickColour') }">
+          @if (picking()) {
+            <div
+              #picker
+              keysPop
+              ncLooksOnly
+              role="group"
+              class="flat-lg bevel-fill-panel bevel-edge-line-strong grid w-[288px] gap-1 p-1"
+              [attr.aria-label]="t('editor.keyboard.pickColour')"
+              (keydown)="onPickerKey($event)"
+              (focusout)="onPickerFocusOut($event)">
+              <span class="text-micro tracking-[0.1em] text-ink-2 uppercase">
+                {{ t('editor.keyboard.pickColour') }}
+              </span>
+              <nc-swatch-picker
+                fill
+                [colours]="palette()"
+                [slots]="paletteSlots()"
+                [value]="art.colour()"
+                (valueChange)="art.setColour($event ?? 0)"
+                [slotLabel]="t('editor.art.slot')" />
+              <div
+                class="flex flex-wrap items-center gap-x-2 gap-y-1 text-micro tracking-[0.1em] text-ink-2 uppercase">
+                <span class="flex items-center gap-[6px]">
+                  <nc-keycap size="sm">{{ t('editor.keyboard.keys.enter') }}</nc-keycap>
+                  {{ t('editor.keyboard.picker.use') }}
+                </span>
+                <span class="flex items-center gap-[6px]">
+                  <nc-keycap size="sm">{{ t('editor.keyboard.keys.esc') }}</nc-keycap>
+                  {{ t('editor.keyboard.picker.cancel') }}
+                </span>
+              </div>
+            </div>
+          }
+        </nc-canvas-keys>
       }
       @if (diff.on()) {
         <div class="absolute top-1.5 left-1.5 flex items-center gap-1 bg-page/85 p-[4px]">

@@ -1,12 +1,14 @@
 import { UpperCasePipe } from '@angular/common';
 import { ElementRef } from '@angular/core';
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
   effect,
   inject,
+  Injector,
   signal,
   untracked,
   viewChild,
@@ -24,6 +26,7 @@ import {
   DialogService,
   HelpDotComponent,
   IconComponent,
+  KeycapComponent,
   LooksOnlyDirective,
   MarkComponent,
   PanelColumnComponent,
@@ -86,6 +89,7 @@ const PRESETS: { name: string; colours: readonly string[] }[] = [
 @Component({
   selector: 'nc-art-tab-page',
   imports: [
+    KeycapComponent,
     ChangeChipComponent,
     DiffChangeComponent,
     DiffValueComponent,
@@ -326,6 +330,12 @@ export default class ArtTabPage {
   protected readonly canPaste = computed(() => this.clipboard.take('pixels') !== null);
   private readonly flagsVersion = signal(0);
   private readonly canvas = viewChild<SpriteCanvasComponent>('canvas');
+  private readonly injector = inject(Injector);
+  /** The palette T opens beside the keyboard cursor, so a colour is chosen without leaving the canvas. */
+  protected readonly picking = signal(false);
+  private readonly picker = viewChild<ElementRef<HTMLElement>>('picker');
+  /** The colour the palette opened on, which Escape puts back. */
+  private pickedFrom = 0;
   private readonly keyboardToggle = viewChild<unknown, ElementRef<HTMLElement>>('keyboardToggle', {
     read: ElementRef,
   });
@@ -419,6 +429,13 @@ export default class ArtTabPage {
   );
 
   constructor() {
+    // However the keyboard mode ends (the switch, a press of the pointer), the palette goes with it:
+    // it lives in the mode's overlay, which may be gone before its focus can say so.
+    effect(() => {
+      if (!this.keyboard()) {
+        this.picking.set(false);
+      }
+    });
     // One painter, pointed at whichever sheet the tabs chose: it is the source every view here
     // draws from, so switching it is what makes the canvas, the map and the preview follow.
     effect(() => {
@@ -514,6 +531,37 @@ export default class ArtTabPage {
         }),
       );
     }
+  }
+
+  /**
+   * The palette's keys stay its own: a letter there must not change the canvas's tool behind it. A
+   * shortcut with a modifier goes on up, as it does from the canvas: undo, the command palette.
+   */
+  protected onPickerKey(event: KeyboardEvent): void {
+    if (event.ctrlKey || event.metaKey || event.altKey) {
+      return;
+    }
+    event.stopPropagation();
+    if (event.key !== 'Enter' && event.key !== 'Escape') {
+      return;
+    }
+    // The arrows already chose: Enter only closes, Escape puts back the colour from before.
+    event.preventDefault();
+    if (event.key === 'Escape') {
+      this.art.setColour(this.pickedFrom);
+    }
+    this.picking.set(false);
+    this.canvas()?.enterKeyboard();
+  }
+
+  /** Gone any other way than Enter or Escape, the focus takes the palette and the mode with it. */
+  protected onPickerFocusOut(event: FocusEvent): void {
+    const to = event.relatedTarget instanceof Node ? event.relatedTarget : null;
+    if (!this.picking() || this.picker()?.nativeElement.contains(to)) {
+      return;
+    }
+    this.picking.set(false);
+    this.keyboard.set(false);
   }
 
   /** Escape left the canvas's keyboard mode: back to the control the mode is turned on with. */
@@ -622,6 +670,19 @@ export default class ArtTabPage {
     const mod = event.ctrlKey || event.metaKey;
     if (this.keyboard() && !mod && !event.altKey && event.key.toLowerCase() === 'k') {
       this.prefs.setKeyHelp(!this.prefs.keyHelp());
+      return;
+    }
+    if (this.keyboard() && !mod && !event.altKey && event.key.toLowerCase() === 't') {
+      event.preventDefault();
+      this.pickedFrom = this.art.colour();
+      // Open, and so holding the canvas's keyboard mode, before the focus leaves the canvas.
+      this.picking.set(true);
+      afterNextRender(
+        () => {
+          this.picker()?.nativeElement.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
+        },
+        { injector: this.injector },
+      );
       return;
     }
     if (event.key === 'Escape' && this.canvas()?.discardFloating() === true) {

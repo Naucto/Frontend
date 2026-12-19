@@ -156,6 +156,17 @@ test.describe('a staff member who does not collaborate on the game', () => {
     await page.keyboard.down(' ');
     await page.keyboard.press('ArrowRight');
     await page.keyboard.up(' ');
+    // The colour in hand only chooses what a tool would paint: the palette T opens still picks.
+    await page.keyboard.press('t');
+    const palette = page.getByRole('group', { name: 'Pick a colour' });
+    const held = palette.getByRole('button', { pressed: true });
+    await expect(held).toBeFocused();
+    const from = await held.getAttribute('aria-label');
+    await page.keyboard.press('ArrowRight');
+    await expect(held).toBeFocused();
+    await expect(held).not.toHaveAttribute('aria-label', from ?? '');
+    await page.keyboard.press('Enter');
+    await expect(palette).toBeHidden();
 
     // The moon's yellow, picked off the sheet by the tool that is left.
     await canvas.click({ position: { x: 100, y: 30 } });
