@@ -26,10 +26,10 @@ const source =
   execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
 rmSync(resolve(root, 'dist'), { recursive: true, force: true });
 // fengari ships inside the package, as patch-package left it in node_modules, so a consumer never
-// installs the unpatched copy. The patch hides fengari's Node modules from browser bundlers behind
-// `eval('require')`; here they become plain requires again so they bundle. `readline-sync`, the
-// terminal prompt of `debug.debug`, reaches for the host's internals as it loads: it is replaced
-// by one that answers nothing.
+// installs the unpatched copy. The patch reaches fengari's Node modules through `nodeRequire`, an
+// `eval('require')` browser bundlers cannot follow; here they are plain requires again so they
+// bundle. `readline-sync`, the terminal prompt of `debug.debug`, reaches for the host's internals
+// as it loads: it is replaced by one that answers nothing.
 const fengariForNode = {
   name: 'fengari-for-node',
   setup(builder) {
@@ -43,7 +43,7 @@ const fengariForNode = {
     }));
     builder.onLoad({ filter: /[\\/]fengari[\\/]src[\\/].*\.js$/ }, async ({ path }) => ({
       contents: (await readFile(path, 'utf8'))
-        .replaceAll(`eval('require')`, 'require')
+        .replace(/^const nodeRequire = .*$/m, '')
         .replaceAll('nodeRequire(', 'require('),
       loader: 'js',
     }));
@@ -185,11 +185,12 @@ for (const entry of ENTRIES) {
 // app's lifecycle scripts. The version is the source's; the publish workflow sets the one it
 // releases under.
 const manifest = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8'));
-const subpath = (name) => (name === 'index' ? '.' : `./${name}`);
 const published = {
   name: manifest.name,
   version: manifest.version,
-  description: 'The Naucto game engine: game documents, a headless Lua runtime, offline sound.',
+  description:
+    'The Naucto game engine: game documents, a headless Lua runtime, offline sound. ' +
+    'Its types need a consumer on TypeScript moduleResolution "bundler".',
   license: 'GPL-3.0',
   repository: {
     type: 'git',
@@ -203,7 +204,7 @@ const published = {
   exports: {
     ...Object.fromEntries(
       [...ENTRIES, 'docs'].map((name) => [
-        subpath(name),
+        name === 'index' ? '.' : `./${name}`,
         { types: `./types/${name}.d.ts`, import: `./${name}.js`, require: `./${name}.cjs` },
       ]),
     ),

@@ -164,7 +164,9 @@ in `.claude/skills/naucto-frontend-change/SKILL.md`.
     installs is built into `packages/engine/dist`, with a manifest of its own and fengari inside,
     patched, by `npm run build:package -w @naucto/engine` (after `docs:build`), and published to
     GitHub Packages by `.github/workflows/engine-package.yml`. Its entries are listed in
-    `scripts/build-package.mjs`.
+    `scripts/build-package.mjs`. Its types import each other without extensions, so a consumer
+    reads them with `moduleResolution: "bundler"`; `node16`/`nodenext` and `.cts` consumers are
+    not supported.
 - **Game document shape**: every sheet, every map and every action is an entry of its collection
   (`gfx.sheets`, `map.maps`, `input.actions`); a sheet and a map hold their own cells and size,
   and nothing is read from document roots or meta sizes. That shape moved inside schema v2 without
