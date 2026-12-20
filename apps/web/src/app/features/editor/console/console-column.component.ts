@@ -4,7 +4,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  DestroyRef,
   effect,
   inject,
   input,
@@ -25,6 +24,8 @@ import {
   ToggleComponent,
 } from '@naucto/ui';
 
+import { injectAutoRun } from '../../../shared/game-screen/auto-run';
+import { ConsoleLinesComponent } from '../../../shared/game-screen/console-lines.component';
 import { GameScreenComponent } from '../../../shared/game-screen/game-screen.component';
 import { ySignal } from '../../../shared/yjs/y-signal';
 import { EditorRuntimeService } from '../state/editor-runtime.service';
@@ -91,6 +92,7 @@ const PIP_GRIPS: readonly { grip: PipGrip; box: string; cursor: string }[] = [
     TabsComponent,
     ToggleComponent,
     GameScreenComponent,
+    ConsoleLinesComponent,
   ],
   templateUrl: './console-column.component.html',
   host: { class: 'block' },
@@ -162,10 +164,7 @@ export class ConsoleColumnComponent {
     }
     return screen.runtime;
   }
-  protected readonly lines = computed(() => this.screen()?.runtime.lines() ?? []);
-  private readonly errorCount = computed(
-    () => this.lines().filter((line) => line.level === 'error').length,
-  );
+  private readonly errorCount = computed(() => this.screen()?.runtime.errorCount() ?? 0);
 
   /**
    * Where the card sits while it floats. Clamped so a window that narrows or shortens cannot leave
@@ -208,50 +207,18 @@ export class ConsoleColumnComponent {
       }
     });
     let pausedByHiding = false;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const files = this.session.game.codeFiles;
-    const onChange = (): void => {
-      if (!this.ui.autoRun()) {
-        return;
-      }
-      if (timer) {
-        clearTimeout(timer);
-      }
-      timer = setTimeout(() => {
-        timer = null;
-        const runtime = this.screen()?.runtime;
-        if (!runtime) {
-          return;
-        }
-        runtime.reload();
+    injectAutoRun(
+      () => this.session.game.codeFiles,
+      () => this.screen()?.runtime,
+      this.ui.autoRun,
+      (runtime) => {
+        // A halted game reloaded behind the hidden screen runs again, unseen.
         if (this.screenHidden() && runtime.state() === 'running') {
           runtime.pause();
           pausedByHiding = true;
         }
-      }, 400);
-    };
-    files.observeDeep(onChange);
-    inject(DestroyRef).onDestroy(() => {
-      files.unobserveDeep(onChange);
-      if (timer) {
-        clearTimeout(timer);
-      }
-    });
-    // Reading the signal for the first time is the initial state, not somebody asking for
-    // anything: treating it as a request would boot the game on entry.
-    let autoRunSettled = false;
-    effect(() => {
-      const on = this.ui.autoRun();
-      untracked(() => {
-        if (!autoRunSettled) {
-          autoRunSettled = true;
-          return;
-        }
-        if (on) {
-          this.screen()?.runtime.play();
-        }
-      });
-    });
+      },
+    );
     // Paused while hidden and resumed only if the pause was ours; never stopped, because a stop
     // ends the netplay session.
     effect(() => {

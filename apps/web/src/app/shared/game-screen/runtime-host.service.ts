@@ -1,4 +1,4 @@
-import { DestroyRef, effect, inject, Injectable, signal } from '@angular/core';
+import { computed, DestroyRef, effect, inject, Injectable, signal } from '@angular/core';
 import type { Game } from '@naucto/engine';
 import {
   type ConsoleEntry,
@@ -44,6 +44,9 @@ export class RuntimeHostService {
   readonly state = signal<EngineState>('idle');
   readonly error = signal<EngineError | null>(null);
   readonly lines = signal<ConsoleEntry[]>([]);
+  readonly errorCount = computed(
+    () => this.lines().filter((line) => line.level === 'error').length,
+  );
   /** The browser gives no WebGL2 context, so nothing can run here until the person changes that. */
   readonly unsupported = signal(false);
   readonly fps = signal(0);

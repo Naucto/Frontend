@@ -257,8 +257,8 @@ export class TimelineEditorComponent {
       (i) => this.barWidth() >= 40 || i % 2 === 0,
     ),
   );
-  protected readonly playing = computed(() => this.deck.playing() === 'timeline');
-  protected readonly head = this.deck.heads.timeline;
+  protected readonly playing = computed(() => this.deck.player.playing() === 'timeline');
+  protected readonly head = this.deck.player.heads.timeline;
   protected readonly MIN_BAR_ZOOM = MIN_BAR_ZOOM;
   protected readonly MAX_BAR_ZOOM = MAX_BAR_ZOOM;
   protected readonly songItems = computed<PickerItem[]>(() => {
@@ -538,7 +538,7 @@ export class TimelineEditorComponent {
 
   protected setLoop(loop: boolean): void {
     this.edits.write((song) => ({ ...song, loop }));
-    this.deck.setLoop('timeline', loop);
+    this.deck.player.setLoop('timeline', loop);
   }
 
   protected play(): void {
@@ -594,7 +594,7 @@ export class TimelineEditorComponent {
   // ---- songs ----------------------------------------------------------------
 
   protected selectSong(slot: number): void {
-    this.deck.stop('timeline');
+    this.deck.player.stop('timeline');
     this.head.set(0);
     this.store.selectSong(slot);
   }
@@ -664,7 +664,7 @@ export class TimelineEditorComponent {
     });
     if (confirmed) {
       if (this.playing() && slot === this.store.songSlot()) {
-        this.deck.stop('timeline');
+        this.deck.player.stop('timeline');
       }
       const name = this.songName(slot, held);
       this.deck.removeWithUndo(

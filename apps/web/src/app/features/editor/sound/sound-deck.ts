@@ -1,22 +1,18 @@
-import { computed, DestroyRef, effect, inject, Injectable, signal, untracked } from '@angular/core';
+import { computed, DestroyRef, effect, inject, Injectable, untracked } from '@angular/core';
 import { TranslocoService } from '@jsverse/transloco';
 import {
-  BEATS_PER_BAR,
-  C4,
   defaultInstrument,
   EditableGame,
   type Note,
   type NoteSheet,
   type Pattern,
   type Song,
-  SoundEngine,
-  VOICES,
-  WebAudioBackend,
 } from '@naucto/engine';
 import { DialogService, type PresenceDot, ToastService } from '@naucto/ui';
 import { firstValueFrom } from 'rxjs';
 import * as Y from 'yjs';
 
+import { SoundPlayer } from '../../../shared/sound/sound-player';
 import { ySignal } from '../../../shared/yjs/y-signal';
 import { DiffStore } from '../diff/diff.store';
 import { EditorModeService } from '../state/editor-mode.service';
@@ -40,9 +36,6 @@ import { SoundStore, type SoundWindow } from './sound.store';
 import { blankPattern, pad2, patternLabel } from './sound-library';
 import { SoundLibrary } from './sound-library';
 
-export type SoundSource = Extract<SoundWindow, 'timeline' | 'patterns' | 'sfx'>;
-
-const HELD_CHANNEL = VOICES - 1;
 const UNDO_TOAST_MS = 6000;
 const UNDO_LIMIT = 200;
 const WINDOW_OF_SURFACE: Partial<Record<string, SoundWindow>> = {
@@ -52,13 +45,6 @@ const WINDOW_OF_SURFACE: Partial<Record<string, SoundWindow>> = {
   'sound:inspector': 'instruments',
   'sound:instruments': 'instruments',
 };
-
-const METRONOME = {
-  downbeat: { volume: 0.5, pitch: C4 + 36 },
-  beat: { volume: 0.26, pitch: C4 + 24 },
-  env: { attack: 0, decay: 0.02, sustain: 0, release: 0.01 },
-  seconds: 0.03,
-} as const;
 
 @Injectable()
 export class SoundDeck {
@@ -86,31 +72,16 @@ export class SoundDeck {
     () => this.session.game.palette,
     (cb) => this.session.game.onPaletteChange(cb),
   );
-  private readonly backend = new WebAudioBackend();
-  private readonly projectEngine = new SoundEngine(this.backend, this.session.game);
+  readonly player = new SoundPlayer(this.session.game, {
+    metronome: () => (this.store.metronome() ? this.store.metronomeSettings() : null),
+  });
   /** What diff mode plays: the project with the changes one chose to hear. */
   private readonly heard = new EditableGame(new Y.Doc());
-  private heardEngine: SoundEngine | null = null;
-  private get engine(): SoundEngine {
-    if (!this.diff.on()) {
-      return this.projectEngine;
-    }
-    this.heardEngine ??= new SoundEngine(this.backend, this.heard);
-    return this.heardEngine;
-  }
 
-  readonly playing = signal<SoundSource | null>(null);
-  readonly heads = {
-    timeline: signal<number>(0),
-    patterns: signal<number | null>(null),
-    sfx: signal<number | null>(null),
-  };
-  readonly voices = signal<boolean[]>(Array.from({ length: VOICES }, () => false));
   readonly marked = computed<string[]>(() => {
-    const source = this.playing();
+    const source = this.player.playing();
     return source ? [source] : [];
   });
-  readonly peaks = (): Float32Array => this.engine.peaks();
   readonly peers = computed(() => {
     const out = new Map<SoundWindow, Collaborator[]>();
     for (const collaborator of this.presence.collaborators()) {
@@ -154,25 +125,13 @@ export class SoundDeck {
     return (id ? this.library.instruments().get(id) : null) ?? this.instrumentList()[0] ?? null;
   });
 
-  private sheet: NoteSheet | null = null;
-  private raf = 0;
-  private lastBeat = -1;
-  private counting = 0;
-  private countingFor: SoundSource | null = null;
-  private songSent: string | null = null;
-  private hold = 0;
-
   constructor() {
-    // What is heard is worked out when it starts: choosing to hear something else stops it.
+    // Choosing other changes to hear stops what plays, as switching diff mode on or off does.
     effect(() => {
-      this.diff.on();
+      const game = this.diff.on() ? this.heard : this.session.game;
       this.diff.listen();
       untracked(() => {
-        if (this.playing()) {
-          this.projectEngine.stopMusic(0);
-          this.heardEngine?.stopMusic(0);
-          this.halt();
-        }
+        this.player.hear(game);
       });
     });
     const stale = (): void => {
@@ -187,32 +146,11 @@ export class SoundDeck {
       if (this.undoToast) {
         this.toasts.dismiss(this.undoToast.id);
       }
-      cancelAnimationFrame(this.raf);
-      this.projectEngine.destroy();
-      this.heardEngine?.destroy();
+      this.player.destroy();
       this.heard.destroy();
-      this.backend.destroy();
       this.library.destroy();
       this.presence.setCursor(null);
     });
-  }
-
-  private async ready(): Promise<void> {
-    await this.engine.unlock();
-    this.engine.monitor(true);
-  }
-
-  async playSheet(source: 'patterns' | 'sfx', sheet: NoteSheet, loop: boolean): Promise<void> {
-    await this.ready();
-    const head = this.heads[source]() ?? 0;
-    this.halt();
-    if (!(await this.countIn(source, sheet.bpm))) {
-      return;
-    }
-    this.sheet = this.heardSheet(source, sheet);
-    this.engine.previewPattern(this.sheet, loop, head < sheet.steps ? head : 0);
-    this.playing.set(source);
-    this.tick();
   }
 
   /** The sheet as diff mode was asked to play it, or the one on screen. */
@@ -227,6 +165,10 @@ export class SoundDeck {
       : (this.heard.getSfx().get(String(this.store.sfxSlot())) ?? { ...sheet, notes: [] });
   }
 
+  playSheet(source: 'patterns' | 'sfx', sheet: NoteSheet, loop: boolean): Promise<void> {
+    return this.player.playSheet(source, this.heardSheet(source, sheet), loop);
+  }
+
   async playSong(
     shown: Song,
     loop: boolean,
@@ -237,186 +179,36 @@ export class SoundDeck {
       this.diff.listenInto(this.heard);
     }
     const song = this.diff.on() ? this.heard.getSongs().get(String(this.store.songSlot())) : shown;
-    if (!song?.blocks.length) {
-      return;
+    if (song) {
+      await this.player.playSong(song, loop, end, silenced);
     }
-    await this.ready();
-    const head = this.heads.timeline();
-    this.halt();
-    if (!(await this.countIn('timeline', song.bpm))) {
-      return;
-    }
-    this.sheet = null;
-    this.songSent = JSON.stringify([song, silenced]);
-    this.engine.previewSong(song, loop, head < end ? head : 0, silenced);
-    this.playing.set('timeline');
-    this.tick();
   }
 
+  /** What plays in diff mode is the version chosen to be heard, which an edit on screen is not. */
   refreshSheet(source: 'patterns' | 'sfx', sheet: NoteSheet): void {
-    if (this.playing() !== source || this.diff.on()) {
-      return;
+    if (!this.diff.on()) {
+      this.player.refreshSheet(source, sheet);
     }
-    this.sheet = sheet;
-    this.engine.updatePreview(sheet);
   }
 
   refreshSong(song: Song, silenced: readonly number[]): void {
-    const sent = JSON.stringify([song, silenced]);
-    if (
-      this.diff.on() ||
-      this.playing() !== 'timeline' ||
-      !song.blocks.length ||
-      sent === this.songSent
-    ) {
-      return;
+    if (!this.diff.on()) {
+      this.player.refreshSong(song, silenced);
     }
-    this.songSent = sent;
-    this.engine.previewSong(song, song.loop, this.heads.timeline(), silenced);
-  }
-
-  setLoop(source: SoundSource, loop: boolean): void {
-    if (this.playing() === source) {
-      this.engine.setLoop(loop);
-    }
-  }
-
-  pause(): void {
-    this.halt();
-  }
-
-  stop(source: SoundSource): void {
-    if (this.playing() === source || this.countingFor === source) {
-      this.halt();
-    }
-    if (source === 'timeline') {
-      this.heads.timeline.set(0);
-    } else {
-      this.heads[source].set(null);
-    }
-  }
-
-  private async countIn(source: SoundSource, bpm: number): Promise<boolean> {
-    const settings = this.store.metronomeSettings();
-    if (!this.store.metronome() || !settings.countIn) {
-      return true;
-    }
-    const token = ++this.counting;
-    this.countingFor = source;
-    const ticks = BEATS_PER_BAR * settings.division;
-    const gap = (60 / bpm / settings.division) * 1000;
-    for (let i = 0; i < ticks; i++) {
-      if (token !== this.counting) {
-        return false;
-      }
-      this.click(i, settings.division);
-      await new Promise((resolve) => setTimeout(resolve, gap));
-    }
-    if (token !== this.counting) {
-      return false;
-    }
-    this.countingFor = null;
-    return true;
-  }
-
-  private halt(): void {
-    this.counting++;
-    this.countingFor = null;
-    this.engine.stopMusic(0);
-    this.playing.set(null);
-    cancelAnimationFrame(this.raf);
-  }
-
-  private tick(): void {
-    cancelAnimationFrame(this.raf);
-    this.lastBeat = -1;
-    let begun = false;
-    const loop = (): void => {
-      const beat = this.engine.musicBeat();
-      const source = this.playing();
-      const voices = this.voices();
-      if (voices.some((on, i) => on !== this.engine.isPlaying(i))) {
-        this.voices.set(voices.map((_, i) => this.engine.isPlaying(i)));
-      }
-      if (beat !== null && source) {
-        begun = true;
-        if (source === 'timeline') {
-          this.heads.timeline.set(beat / BEATS_PER_BAR);
-        } else if (this.sheet) {
-          this.heads[source].set(beat * this.sheet.stepsPerBeat);
-        }
-        this.clickOnBeat(beat);
-      } else if (begun && source) {
-        this.playing.set(null);
-        if (source !== 'timeline') {
-          this.heads[source].set(null);
-        }
-        return;
-      }
-      this.raf = requestAnimationFrame(loop);
-    };
-    this.raf = requestAnimationFrame(loop);
-  }
-
-  private clickOnBeat(beat: number): void {
-    const division = this.store.metronomeSettings().division;
-    const tick = Math.floor(beat * division + 1e-6);
-    if (!this.store.metronome() || tick === this.lastBeat) {
-      return;
-    }
-    this.lastBeat = tick;
-    this.click(tick, division);
-  }
-
-  private click(tick: number, division: number): void {
-    const settings = this.store.metronomeSettings();
-    const accent = settings.accent && tick % (BEATS_PER_BAR * division) === 0;
-    const click = accent ? METRONOME.downbeat : METRONOME.beat;
-    this.engine.preview(
-      {
-        ...defaultInstrument('__metronome__', 'metronome'),
-        osc: 'square',
-        volume: (click.volume * settings.volume) / 100,
-        env: METRONOME.env,
-      },
-      click.pitch,
-      METRONOME.seconds,
-    );
-  }
-
-  private previewInstrument(
-    instrument: Parameters<SoundEngine['preview']>[0],
-    pitch: number,
-    length = 0.6,
-  ): void {
-    void this.ready().then(() => {
-      this.engine.preview(instrument, pitch, length);
-    });
   }
 
   audition(event: { instrument: string; pitch: number }): void {
     const inst = this.library.instruments().get(event.instrument);
     if (inst) {
-      this.previewInstrument(inst, event.pitch, 0.3);
+      this.player.preview(inst, event.pitch, 0.3);
     }
   }
 
   holdKey(event: { instrument: string; pitch: number }): void {
     const inst = this.library.instruments().get(event.instrument);
-    if (!inst) {
-      return;
+    if (inst) {
+      this.player.holdKey(inst, event.pitch);
     }
-    const token = ++this.hold;
-    void this.ready().then(() => {
-      if (token === this.hold) {
-        this.engine.preview(inst, event.pitch, 0, HELD_CHANNEL);
-      }
-    });
-  }
-
-  releaseKey(): void {
-    this.hold++;
-    this.engine.stopNote(HELD_CHANNEL);
   }
 
   notify(message: string): void {
@@ -583,7 +375,7 @@ export class SoundDeck {
           ariaLabel: this.transloco.translate('editor.sound.newInstrument'),
           data: {
             play: (settings, note) => {
-              this.previewInstrument({ ...base, ...settings }, note, 0.6);
+              this.player.preview({ ...base, ...settings }, note);
             },
           },
         },
