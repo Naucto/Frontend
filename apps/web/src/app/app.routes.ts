@@ -36,6 +36,12 @@ export const routes: Routes = [
       },
     ],
   },
+  // A game alone, for another site's iframe: no shell around it, no description, so no index.
+  {
+    path: 'embed/:id',
+    canMatch: [gameAddressGuard],
+    loadComponent: () => import('./features/game/embed.page'),
+  },
   {
     path: 'edit/:id',
     canMatch: [gameAddressGuard],

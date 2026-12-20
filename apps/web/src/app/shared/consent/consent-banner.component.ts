@@ -10,7 +10,7 @@ import { FeaturesService } from '../../core/config/features.service';
 
 /**
  * Asks once whether usage may be measured, with both answers equally easy. Waits for the first
- * navigation, and never shows in an OAuth callback, which is a popup about to close.
+ * navigation, and never shows in an OAuth callback, which is a popup about to close, or in a game another site frames.
  */
 @Component({
   selector: 'nc-consent-banner',
@@ -36,7 +36,9 @@ export class ConsentBannerComponent {
       this.features.analytics() &&
       this.consent.status() === 'unknown' &&
       url !== null &&
-      !url.startsWith('/oauth')
+      !url.startsWith('/oauth') &&
+      // A game framed by another site is that site's page, not ours to ask on.
+      !url.startsWith('/embed')
     );
   });
 

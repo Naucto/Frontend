@@ -15,8 +15,11 @@ import { type ArmedPrompt, FeedbackStore } from './feedback.store';
 import { FeedbackLauncher } from './feedback-launcher.service';
 import type { FeedbackPromptDialog, PromptOutcome } from './feedback-prompt.dialog';
 
-/** Pages the prompt never interrupts: a game, the editor, a sign-in popup about to close. */
-const BUSY = /^\/(play|edit|oauth|sign-in)(\/|$|\?)/;
+/**
+ * Pages the prompt never interrupts: a game, framed by another site or not, the editor, a sign-in
+ * popup about to close.
+ */
+const BUSY = /^\/(play|embed|edit|oauth|sign-in)(\/|$|\?)/;
 
 /** Whether a page may show a prompt armed by a play or by an editing session. */
 export function promptFits(role: ReportRole, url: string): boolean {

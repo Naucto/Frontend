@@ -274,6 +274,9 @@
       "eraseFailed": "Could not erase it. Nothing changed."
     }
   },
+  "embed": {
+    "open": "Play on Naucto"
+  },
   "notFound": {
     "title": "Nothing here",
     "body": "That page does not exist — or it moved.",
