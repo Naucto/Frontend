@@ -3,7 +3,7 @@ import type { Locator, Page } from '@playwright/test';
 import { getOptionalEnv } from '../../tools/env';
 import { editorUrl, mockEditor } from '../editor-mocks';
 import { expect, test } from '../fixtures';
-import { boxOf, drag, lit, pansByHand } from './helpers';
+import { boxOf, drag, expectHeaderFits, lit, pansByHand } from './helpers';
 
 test.use({ viewport: { width: 1920, height: 1030 } });
 
@@ -35,6 +35,15 @@ const wellMiddle = async (page: Page): Promise<{ x: number; y: number }> =>
     const rect = el.getBoundingClientRect();
     return { x: rect.x + el.clientWidth / 2, y: rect.y + el.clientHeight / 2 };
   });
+
+test("MAP's header keeps the picked tool's name whole at the editor's narrowest", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await page.goto(editorUrl('map'));
+  await expect(page.locator('nc-tool-group')).toBeVisible();
+  await expectHeaderFits(page, 'Select');
+});
 
 test('a middle drag pans the map by the distance the pointer moved', async ({ page }) => {
   await page.goto(editorUrl('map'));

@@ -113,3 +113,25 @@ export async function lit(page: Page, x: number, y: number): Promise<boolean> {
   const [red = 0, green = 0, blue = 0] = await screenPixels(page, x, y, 1, 1);
   return red + green + blue > 120;
 }
+
+/**
+ * A canvas tab's header at the window's width: the tool picked carries its name in full, and the
+ * last action is still inside the header. Squeezed, the name was cut to a letter and the paste
+ * button ran out of the header.
+ */
+export async function expectHeaderFits(page: Page, tool: string): Promise<void> {
+  await page.getByRole('radio', { name: tool }).click();
+  const picked = page.getByRole('radio', { name: tool, checked: true });
+  const name = picked.getByText(tool, { exact: true });
+  await expect(name).toBeVisible();
+  // The name opens over a few frames; it is read once it has.
+  await expect
+    .poll(() => name.evaluate((el) => el.clientWidth > 0 && el.scrollWidth <= el.clientWidth))
+    .toBe(true);
+  const header = await boxOf(page.locator('section header').first());
+  const label = await boxOf(name);
+  const paste = await boxOf(page.getByRole('button', { name: 'Paste' }));
+  expect(label.x + label.width).toBeLessThanOrEqual(header.x + header.width);
+  expect(paste.x + paste.width).toBeLessThanOrEqual(header.x + header.width);
+  expect(paste.y + paste.height).toBeLessThanOrEqual(header.y + header.height);
+}

@@ -1,10 +1,12 @@
 <div *transloco="let t" class="grid h-full grid-cols-[minmax(0,1fr)_auto]">
-  <section class="flex min-h-0 flex-col">
-    <!-- Three tracks, so the tool group is centred on the header rather than on whatever is
-         left over between the title and the undo pair. -->
+  <section class="@container flex min-h-0 flex-col">
+    <!-- The two sides grow alike, so the tool group sits centred. Below the width the longest
+         open tool needs beside the actions, the actions take a row of their own rather than squeeze
+         the tool's name. A set width, not the wrap alone: picking a tool with a longer name would
+         otherwise push the canvas down. -->
     <header
-      class="@container grid h-(--nc-h-bar) grid-cols-[1fr_auto_1fr] items-center gap-2 border-b-3 border-line bg-panel px-2">
-      <div class="flex min-w-0 items-center gap-2 overflow-hidden">
+      class="flex min-h-(--nc-h-bar) flex-wrap items-center gap-x-2 border-b-3 border-line bg-panel px-2">
+      <div class="flex h-(--nc-h-bar) min-w-0 grow basis-0 items-center gap-2 overflow-hidden">
         <span class="min-w-[10ch] text-meta truncate text-ink" [attr.title]="sheetTitle()">
           {{ sheetTitle() }}
         </span>
@@ -21,10 +23,12 @@
       <nc-tool-group
         #toolGroup
         ncLooksOnly
+        class="shrink-0"
         [items]="tools()"
         [value]="tool()"
         (valueChange)="setTool($event)" />
-      <div class="flex items-center justify-end gap-0.5">
+      <div
+        class="flex h-(--nc-h-bar) grow basis-full items-center justify-end gap-0.5 @min-[840px]:basis-0">
         <!-- Only where there is something to keep a stroke off: with the sheet cropped away
              there is no sprite next door to reach, so the choice has no subject. -->
         @if (!art.crop()) {
