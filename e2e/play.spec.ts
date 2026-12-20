@@ -470,7 +470,7 @@ test('the game screen says what the game is, and the keyboard can always leave i
  * itself from the inside in the active ink when Tab brings the keyboard to it, over the Play button
  * that covers an idle game.
  */
-test('the game screen frames itself while the keyboard is on it', async ({ page }) => {
+test('the game screen frames itself when Shift+Tab reaches it from the Play button', async ({ page }) => {
   await serveGame(page, 'function _update() end');
   await page.goto(IDLE);
   const canvas = page.getByRole('application', { name: /Game screen/ });
