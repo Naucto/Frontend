@@ -160,6 +160,66 @@ test('a floppy opens flat when motion is reduced', async ({ page }) => {
   await expect(rest).not.toContainClass('lit');
 });
 
+test('the import disk is jade, opens under the keyboard and while a file is held over it', async ({
+  page,
+}) => {
+  await page.goto('/ui-kit');
+  const zone = page.getByTestId('floppy-drop');
+  const disk = zone.locator('nc-floppy');
+  const jade = await page.evaluate(() => {
+    const probe = document.body.appendChild(document.createElement('span'));
+    probe.style.color = 'var(--nc-jade-ink)';
+    const colour = getComputedStyle(probe).color;
+    probe.remove();
+    return colour;
+  });
+  await expect(disk.locator('.caption')).toHaveCSS('color', jade);
+  await expect(disk.locator('.ghost')).toHaveCSS('opacity', '1');
+
+  await zone.focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(disk.locator('.ghost')).toHaveCSS('opacity', '0');
+  await zone.blur();
+
+  const files = await page.evaluateHandle(() => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File(['x'], 'space-blaster.ncto'));
+    return transfer;
+  });
+  await zone.dispatchEvent('dragenter', { dataTransfer: files });
+  await expect(zone).toHaveAttribute('data-drop-over', '');
+  await expect(disk).toContainClass('open');
+  await zone.dispatchEvent('drop', { dataTransfer: files });
+  await expect(disk).not.toContainClass('open');
+  await expect(page.getByText('Dropped space-blaster.ncto')).toBeVisible();
+});
+
+test('a progress bar is announced as one, and sweeps only where motion is welcome', async ({
+  page,
+}) => {
+  await page.goto('/ui-kit');
+  const bar = page.getByRole('progressbar', { name: 'Import' });
+  await expect(bar).toHaveAttribute('aria-valuenow', '2');
+  await expect(bar).toHaveAttribute('aria-valuemax', '4');
+  await expect(bar).toHaveAttribute('aria-valuetext', 'Uploading');
+  await expect(page.getByRole('progressbar', { name: 'Waiting' })).not.toHaveAttribute(
+    'aria-valuenow',
+  );
+  const fill = bar.locator('.fill');
+  const width = await fill.evaluate((el) => el.getBoundingClientRect().width);
+  expect(width % 3).toBe(0);
+  expect(await fill.evaluate((el) => getComputedStyle(el, '::after').animationName)).toBe(
+    'nc-glide',
+  );
+
+  await page.getByRole('button', { name: 'Next step' }).click();
+  await expect(bar).toHaveAttribute('aria-valuenow', '3');
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  expect(await fill.evaluate((el) => getComputedStyle(el, '::after').content)).toBe('none');
+});
+
 test('taking a seat on a session disk stays on the page and lands a sticker', async ({ page }) => {
   await page.goto('/ui-kit');
   const session = page.getByTestId('floppy-session');

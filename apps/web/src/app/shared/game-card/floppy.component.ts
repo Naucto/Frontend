@@ -26,6 +26,11 @@ import { diskBody, diskFinish, type DiskStyle, luminance, PLAIN_DISK } from './d
 
 /** What the disk offers once it is reached. `new` is the disk that does not exist yet. */
 export type FloppyAction = 'none' | 'play' | 'edit' | 'new' | 'join';
+/**
+ * The colour of the `new` disk: the theme's accent for the one thing a shelf leads with, jade for
+ * a second way in beside it (an import), which stays apart from the accent in either theme.
+ */
+export type FloppyTone = 'primary' | 'secondary';
 /** `bandBottom` lays the author and the counts along the bottom of the label. */
 export type FloppyInfo = 'none' | 'bandBottom';
 
@@ -108,8 +113,8 @@ const SHINE_CELLS = [
  * toward it under a fixed lamp, the shutter slides onto the window, the preview plays over the
  * cover and the action shows. `open` is that same state for the keyboard, without the lean.
  *
- * It is a picture, not a control: the link around it is the caller's, and an `a` that holds one
- * opens it on `:focus-visible` with nothing to bind. Only `join` answers a press of its own,
+ * It is a picture, not a control: the link or the button around it is the caller's, and one that
+ * holds it opens it on `:focus-visible` with nothing to bind. Only `join` answers a press of its own,
  * through `acted`. What is projected is pinned to the corner of the cover.
  */
 @Component({
@@ -120,6 +125,7 @@ const SHINE_CELLS = [
   host: {
     '[class.band]': 'info() === "bandBottom"',
     '[class.new]': 'action() === "new"',
+    '[class.secondary]': 'tone() === "secondary"',
     '[class.open]': 'open()',
     '[class.interactive]': 'interactive()',
     '[class.lit]': 'lit()',
@@ -131,6 +137,9 @@ const SHINE_CELLS = [
 export class FloppyComponent {
   /** What the `new` disk says it makes. */
   readonly caption = input('');
+  /** The glyph beside the `new` disk's caption. */
+  readonly glyph = input<IconName>('plus');
+  readonly tone = input<FloppyTone>('primary');
   readonly disk = input<DiskStyle>(PLAIN_DISK);
   readonly cover = input<string | null>(null);
   /** A clip that plays over the cover while the disk is reached. */

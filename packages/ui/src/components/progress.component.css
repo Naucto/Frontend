@@ -1,0 +1,59 @@
+.fill,
+.run {
+  display: block;
+  height: 100%;
+  background: var(--color-jade);
+  box-shadow:
+    inset 0 3px var(--color-jade-edge),
+    inset 0 -3px var(--color-jade-skirt);
+}
+/*
+ * The band is cut by the fill's own box: the fill is no bevel. The fill is jade in either theme, so
+ * its light is white in either, where a light theme's glare is a grey made for pale buttons.
+ */
+.fill {
+  --nc-glare: color-mix(in srgb, white 78%, transparent);
+  --bv-border-t: 0px;
+  --bv-border-b: 0px;
+  --bv-nl: 0px;
+  --bv-nr: 0px;
+  --bv-clip: none;
+  --nc-glare-w: 144px;
+  --nc-glare-s: 0.5;
+  width: round(down, calc(var(--share) * 100%), 3px);
+  overflow: hidden;
+  transition: width 240ms steps(4);
+}
+.run {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: round(25%, 3px);
+  animation: nc-progress-run 1400ms steps(40) infinite;
+}
+@keyframes nc-progress-run {
+  from {
+    translate: -100% 0;
+  }
+  to {
+    translate: 400% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fill {
+    transition: none;
+  }
+  .run {
+    width: 100%;
+    animation: none;
+    mask: var(--nc-dither-50) 0 0 / 12px 12px;
+  }
+}
+:host-context([data-reduce-motion]) .fill {
+  transition: none;
+}
+:host-context([data-reduce-motion]) .run {
+  width: 100%;
+  animation: none;
+  mask: var(--nc-dither-50) 0 0 / 12px 12px;
+}

@@ -22,6 +22,7 @@ import {
   DockPaneDirective,
   type DockWindow,
   DockWorkspaceComponent,
+  DropZoneDirective,
   EdgeHandleComponent,
   EmptyStateComponent,
   ErrorStateComponent,
@@ -64,6 +65,7 @@ import {
   PresenceLayerComponent,
   type PresenceMark,
   PresenceTagComponent,
+  ProgressComponent,
   RailComponent,
   RatingComponent,
   ReadoutComponent,
@@ -145,6 +147,8 @@ import { HubPiecesSection } from './hub-pieces.section';
     LcdComponent,
     LogoComponent,
     MeterComponent,
+    ProgressComponent,
+    DropZoneDirective,
     PerfGraphComponent,
     OnlineDotComponent,
     PresenceFlagComponent,
@@ -206,6 +210,8 @@ export default class UiKitPage {
   protected readonly autoRun = signal(true);
   protected readonly tags = signal(['action', 'adventure']);
   protected readonly maxPlayers = signal(4);
+  protected readonly progressStep = signal(2);
+  protected readonly droppedFile = signal<string | null>(null);
   protected readonly tempo = signal(120);
   protected readonly keys = ['Arrows', 'Z', 'X', 'Esc'];
   protected readonly padDirections: PadDirection[] = ['left', 'right', 'up', 'down'];
@@ -616,6 +622,10 @@ export default class UiKitPage {
         break;
     }
     this.toasts.show(done ? 'Done' : 'Cancelled — nothing changed', done ? 'success' : 'info');
+  }
+
+  protected stepProgress(): void {
+    this.progressStep.update((step) => (step + 1) % 5);
   }
 
   protected toast(): void {

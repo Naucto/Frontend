@@ -123,8 +123,8 @@
       <span class="tabs"></span>
     </span>
     <span class="caption">
-      <nc-icon name="plus" class="small-glyph" />
-      <nc-icon name="plus" [size]="24" class="large-glyph" />
+      <nc-icon class="small-glyph" [name]="glyph()" />
+      <nc-icon class="large-glyph" [name]="glyph()" [size]="24" />
       {{ caption() }}
     </span>
   }

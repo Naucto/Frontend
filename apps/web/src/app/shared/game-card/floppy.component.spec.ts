@@ -208,4 +208,16 @@ describe('FloppyComponent', () => {
     expect(host.querySelector('.action')).toBeNull();
     expect(host.style.getPropertyValue('--f-body')).toBe('');
   });
+
+  it('draws the glyph it is given beside the caption, in the tone it is given', () => {
+    const glyphOf = (host: HTMLElement): string | null | undefined =>
+      host.querySelector('.caption nc-icon path')?.getAttribute('d');
+    const plain = render({ action: 'new', caption: 'New game' }).nativeElement as HTMLElement;
+    const other = render({ action: 'new', caption: 'Import', glyph: 'upload', tone: 'secondary' })
+      .nativeElement as HTMLElement;
+    expect(plain.classList).not.toContain('secondary');
+    expect(other.classList).toContain('secondary');
+    expect(glyphOf(other)).toBeTruthy();
+    expect(glyphOf(other)).not.toBe(glyphOf(plain));
+  });
 });
