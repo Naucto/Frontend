@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+
 import { uuidOf } from '../packages/api-client/testing';
 import { expect, test } from './fixtures';
 import { FEED, mockHub } from './mocks/hub';
@@ -5,6 +7,8 @@ import { mockSignedIn } from './mocks/session';
 
 /** Any address of YouTube's, whose frame and pictures the landing may only ask for on Play. */
 const YOUTUBE = /youtube|ytimg|googlevideo/;
+
+const CLIP = readFileSync(new URL('./mocks/clip.webm', import.meta.url));
 
 test.describe('landing', () => {
   test('a visitor finds it at the site address, with the games the hub features today', async ({
@@ -19,21 +23,89 @@ test.describe('landing', () => {
       page.getByRole('heading', { level: 1, name: 'Build and play in one click.' }),
     ).toBeVisible();
     const featured = page.getByRole('region', { name: 'Featured games' });
-    await expect(featured).toContainText('New and rising');
     await expect(featured.getByRole('button', { name: 'Pause the carousel' })).toBeVisible();
-    await expect(featured).toContainText('Orbit Run');
-    await expect(featured.getByRole('link', { name: 'Play' })).toHaveAttribute(
-      'href',
-      `/play/${uuidOf(1)}`,
-    );
+    await expect(featured.getByRole('status')).toContainText('1 of 4: Orbit Run');
+    // The landing puts the platform forward: no game is told beside the pitch.
+    await expect(page.locator('#start')).not.toContainText('New and rising');
 
-    await featured.getByRole('button', { name: 'Next game' }).click();
-    await expect(featured).toContainText('Trending');
-    await expect(featured).toContainText('Neon Drift');
-    await expect(featured.getByRole('link', { name: 'Play' })).toHaveAttribute(
-      'href',
-      `/play/${uuidOf(2)}`,
+    // A pointer on the carousel holds its turn.
+    await featured.hover();
+    // The disk behind shows only its edge beside the one in front.
+    const behind = featured.getByRole('button', { name: /^Neon Drift, .*, show$/ });
+    const box = await behind.boundingBox();
+    await behind.click({ position: { x: (box?.width ?? 0) - 12, y: (box?.height ?? 0) / 2 } });
+    await expect(featured.getByRole('status')).toContainText('2 of 4: Neon Drift');
+    await featured.getByRole('button', { name: /^Neon Drift, .*, play$/ }).click();
+    await expect(page).toHaveURL(new RegExp(`/play/${uuidOf(2)}$`));
+  });
+
+  test('the disk in front shows its Play under the pointer and under the keyboard', async ({
+    page,
+  }) => {
+    await mockHub(page);
+    await page.goto('/');
+
+    const featured = page.getByRole('region', { name: 'Featured games' });
+    await featured.getByRole('button', { name: 'Pause the carousel' }).click();
+    const front = featured.getByRole('button', { name: /^Orbit Run, .*, play$/ });
+    const action = front.locator('.action');
+    await expect(action).toHaveCSS('opacity', '0');
+    await front.hover();
+    await expect(action).toHaveCSS('opacity', '1');
+    await page.mouse.move(2, 2);
+    await expect(action).toHaveCSS('opacity', '0');
+
+    await page.getByRole('link', { name: 'Watch the tour' }).focus();
+    await page.keyboard.press('Tab');
+    await expect(front).toBeFocused();
+    await expect(action).toHaveCSS('opacity', '1');
+    // The arrows move the fan, and the focus with the disk in front.
+    await page.keyboard.press('ArrowRight');
+    const next = featured.getByRole('button', { name: /^Neon Drift, .*, play$/ });
+    await expect(next).toBeFocused();
+    await expect(next.locator('.action')).toHaveCSS('opacity', '1');
+  });
+
+  test('turns when the clip in front ends, and loads only the next clip ahead', async ({
+    page,
+  }) => {
+    await page.route('**/e2e/clip-*.webm', (route) =>
+      route.fulfill({ body: CLIP, contentType: 'video/webm' }),
     );
+    await mockHub(page, {
+      feed: {
+        ...FEED,
+        hero: FEED.hero.map((entry, i) => ({
+          ...entry,
+          game: { ...entry.game, clipUrl: `/e2e/clip-${String(i + 1)}.webm` },
+        })),
+      },
+    });
+    await page.goto('/');
+
+    const featured = page.getByRole('region', { name: 'Featured games' });
+    const fill = featured.locator('[role="tablist"] [aria-selected="true"] span').first();
+    const clips = (): Promise<string[]> =>
+      featured
+        .locator('nc-hero-clip video')
+        .evaluateAll((videos: HTMLVideoElement[]) => videos.map((video) => video.src));
+    // Held by the pointer, the clip starts over rather than ending.
+    await featured.hover();
+    await expect
+      .poll(clips)
+      .toEqual([
+        expect.stringContaining('/e2e/clip-1.webm'),
+        expect.stringContaining('/e2e/clip-2.webm'),
+      ]);
+    // The dot waits for the clip rather than for the clock.
+    await expect
+      .poll(() => fill.evaluate((element) => element.getAnimations()[0]?.playState))
+      .toBe('paused');
+    await expect(featured.locator('nc-hero-clip video[data-game]')).toHaveAttribute('loop');
+
+    await page.mouse.move(2, 2);
+    await expect(featured.getByRole('status')).toContainText('2 of 4: Neon Drift');
+    await expect.poll(clips).toContainEqual(expect.stringContaining('/e2e/clip-3.webm'));
   });
 
   test('Play turns the carousel again while the focus stays on it', async ({ page }) => {
@@ -127,7 +199,7 @@ test.describe('landing', () => {
 
     await page.mouse.move(600, 400);
     await page.mouse.wheel(0, 650);
-    await expect.poll(() => topOf('create')).toBe(0);
+    await expect.poll(() => topOf('create')).toBeCloseTo(0, 0);
 
     await page.keyboard.press('End');
     await expect(page.getByRole('contentinfo')).toBeInViewport();

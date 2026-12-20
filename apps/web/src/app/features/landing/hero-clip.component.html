@@ -1,0 +1,42 @@
+<nc-media-frame
+  *transloco="let t"
+  class="w-full"
+  emptyIcon="gamepad"
+  [empty]="!game().clipUrl && !game().coverUrl">
+  @for (shown of [game()]; track shown.id) {
+    <div class="absolute inset-0" animate.enter="dither-in" animate.leave="dither-out">
+      @if (shown.coverUrl; as cover) {
+        <img alt="" class="pixelated absolute inset-0 size-full object-cover" [src]="cover" />
+      }
+      @if (shown.clipUrl && (playing() || !still())) {
+        <video
+          #video
+          aria-hidden="true"
+          class="pixelated absolute inset-0 size-full object-cover"
+          playsinline
+          preload="auto"
+          [attr.data-game]="shown.id"
+          [src]="shown.clipUrl"
+          [loop]="loop()"
+          [muted]="true"
+          (ended)="finished.emit()"
+          (error)="failed.emit(shown.id)"></video>
+      }
+    </div>
+  }
+  @if (game().clipUrl) {
+    <button
+      ncButton
+      size="md"
+      iconOnly
+      type="button"
+      class="absolute right-[12px] bottom-[12px]"
+      [attr.aria-label]="t(playing() ? 'landing.create.pause' : 'landing.create.resume')"
+      (click)="toggled.emit(!playing())">
+      <nc-icon [name]="playing() ? 'pause' : 'play'" [size]="18" />
+    </button>
+  }
+</nc-media-frame>
+@if (next(); as clip) {
+  <video aria-hidden="true" class="hidden" preload="auto" [src]="clip" [muted]="true"></video>
+}
