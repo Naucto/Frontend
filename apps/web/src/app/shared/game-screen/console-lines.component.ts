@@ -27,8 +27,8 @@ export class ConsoleLinesComponent {
     const runtime = this.runtime();
     return runtime instanceof RuntimeHostService ? [runtime] : runtime;
   });
-  /** The player each line is marked with; none for a single runtime. */
-  protected readonly players = computed(() => this.runtimes().length > 1);
+  /** Each line is marked with its player: several runtimes are several players, one is none. */
+  protected readonly marked = computed(() => this.runtimes().length > 1);
   protected readonly lines = computed(() => {
     const limit = this.limit();
     const lines = this.runtimes()

@@ -42,8 +42,9 @@
                     accent="hot"
                     (valueChange)="loss.set($event)" />
                 </div>
-                <!-- The first player's values are the session's; the second's a copy, which shows
-                     in orange while it lags behind. -->
+                <!-- The first player's values are the session's, the second's a copy of them. A copy
+                     that differs is in orange: mostly one the line has not brought up to date yet,
+                     sometimes the second player's own write on its way to the host. -->
                 <!-- What does not fit scrolls here, so the line stays in sight under it. -->
                 <div class="min-h-0 flex-1 overflow-auto">
                   <table ncTable dense class="table-fixed">
@@ -60,7 +61,7 @@
                       </tr>
                     </thead>
                     <tbody>
-                      @for (row of held(); track row.path) {
+                      @for (row of stateRows(); track row.path) {
                         <tr>
                           <th scope="row" class="truncate font-mono">{{ row.path }}</th>
                           <td class="font-mono">{{ row.host }}</td>
@@ -87,9 +88,13 @@
                       <div
                         class="flex min-w-0 items-center gap-0.75"
                         [class.text-orange-ink]="message.resent">
-                        <span class="shrink-0">P{{ message.from }}</span>
+                        <span class="shrink-0">
+                          {{ t('input.playerShort', { n: message.from }) }}
+                        </span>
                         <nc-mark name="arrow-right" class="shrink-0 opacity-60" />
-                        <span class="shrink-0">P{{ message.to }}</span>
+                        <span class="shrink-0">
+                          {{ t('input.playerShort', { n: message.to }) }}
+                        </span>
                         <span class="min-w-0 truncate opacity-80">{{ message.what }}</span>
                       </div>
                     } @empty {
@@ -117,7 +122,7 @@
           [netUi]="netUi"
           [role]="roles()[$index] ?? null"
           [roundTrip]="latency() * 2"
-          (mounted)="onMounted(seat.runtime)" />
+          (mounted)="onScreen.mounted(seat.runtime)" />
       }
       <!-- One transport for both games: they are one example, started and stopped together. -->
       <div
@@ -143,8 +148,9 @@
               size="lg"
               iconOnly
               [attr.aria-label]="t('game.screen.play')"
+              [disabled]="unsupported()"
               (click)="togglePlay()">
-              <nc-icon name="play" class="text-hot-ink" />
+              <nc-icon name="play" [class.text-hot-ink]="!unsupported()" />
             </button>
           }
           <button
@@ -154,6 +160,7 @@
             size="lg"
             iconOnly
             [attr.aria-label]="t('game.screen.restart')"
+            [disabled]="unsupported()"
             (click)="restart()">
             <nc-icon name="reload" />
           </button>

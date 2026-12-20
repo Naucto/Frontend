@@ -223,7 +223,7 @@
         [game]="game()"
         [apis]="apis"
         [gameTitle]="t('miniEditor.screen')"
-        (mounted)="onMounted()">
+        (mounted)="onScreen.mounted(runtime)">
         <nc-toggle
           transport-extra
           class="h-(--nc-h-lg) items-center px-1"

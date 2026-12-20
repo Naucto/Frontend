@@ -14,10 +14,13 @@
     <nc-stat icon="clock" [value]="roundTrip() + 'ms'" compact />
   }
 </div>
+<!-- `debug`: no overlay of its own over a game that stopped, whose Restart would relaunch one
+     player alone. The error is in the code and the console, and the transport restarts both. -->
 <nc-game-screen
   *transloco="let t"
   fit="width"
   compact
+  debug
   [game]="game()"
   [netUi]="netUi()"
   [transport]="false"

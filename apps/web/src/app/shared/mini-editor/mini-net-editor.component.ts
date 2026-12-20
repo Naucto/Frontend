@@ -37,14 +37,13 @@ import {
 import { EditorModeService } from '../editing/editor-mode.service';
 import { injectAutoRun } from '../game-screen/auto-run';
 import { ConsoleLinesComponent } from '../game-screen/console-lines.component';
-import type { RuntimeHostService } from '../game-screen/runtime-host.service';
 import { MiniCodeComponent } from './mini-code.component';
 import type { MiniExample } from './mini-editor.component';
 import { MiniFrameComponent } from './mini-frame.component';
 import { MiniSeatComponent } from './mini-seat.component';
 import { injectOnScreen } from './on-screen';
 
-export type MiniNetTab = 'code' | 'net';
+type MiniNetTab = 'code' | 'net';
 
 /**
  * The keys a bot holds for a player nobody plays, from what that player's own copy of `net.state`
@@ -70,7 +69,8 @@ interface WireLine {
   resent: boolean;
 }
 
-interface Held {
+/** One path of `net.state` as each player holds it. */
+interface StateRow {
   path: string;
   host: string;
   copy: string;
@@ -97,13 +97,28 @@ const OUTPUT_LINES = 5;
 /** A line as a player's connection starts: a few tens of milliseconds, nothing lost. */
 const START_LATENCY = 30;
 
-/** A value as Lua code would write it, a number to `digits` decimals. */
-const shown = (value: unknown, digits: number): string =>
-  typeof value === 'number'
-    ? String(Math.round(value * 10 ** digits) / 10 ** digits)
-    : value === undefined
-      ? 'nil'
-      : JSON.stringify(value);
+/**
+ * A value as Lua code would write it, a number to `digits` decimals. A lock or a queue, which a
+ * session shows as `{ lock: owner }` or `{ queue: [...] }`, reads as `lock(owner)` or `queue(n)`;
+ * anything else no scalar is, as its JSON.
+ */
+function shown(value: unknown, digits: number): string {
+  if (typeof value === 'number') {
+    return String(Math.round(value * 10 ** digits) / 10 ** digits);
+  }
+  if (value === undefined) {
+    return 'nil';
+  }
+  if (typeof value === 'object' && value !== null) {
+    if ('lock' in value) {
+      return `lock(${shown(value.lock ?? undefined, 0)})`;
+    }
+    if ('queue' in value && Array.isArray(value.queue)) {
+      return `queue(${String(value.queue.length)})`;
+    }
+  }
+  return JSON.stringify(value);
+}
 
 /**
  * What a message carries, in the words of the session that sent it: its kind, then the paths it
@@ -189,7 +204,8 @@ export class MiniNetEditorComponent {
   /** One room per game: Reset opens another, Restart starts a session over in the same one. */
   private readonly room = computed(() => {
     this.game();
-    return untracked(() => new LocalRoom({ line: { latency: this.latency() } }));
+    // Its line is set by the effect that follows the sliders.
+    return untracked(() => new LocalRoom());
   });
   protected readonly netUis = computed(() => {
     const room = this.room();
@@ -202,6 +218,10 @@ export class MiniNetEditorComponent {
   protected readonly running = computed(() =>
     this.runtimes().some((runtime) => runtime.state() === 'running'),
   );
+  /** No WebGL2 here: neither game can run, so the transport does nothing. */
+  protected readonly unsupported = computed(() =>
+    this.runtimes().some((runtime) => runtime.unsupported()),
+  );
   protected readonly firstError = computed(
     () =>
       this.runtimes()
@@ -211,10 +231,10 @@ export class MiniNetEditorComponent {
 
   protected readonly roles = signal<readonly ('host' | 'joined' | null)[]>([null, null]);
   protected readonly counts = signal({ sent: 0, resent: 0 });
-  protected readonly held = signal<readonly Held[]>([]);
+  protected readonly stateRows = signal<readonly StateRow[]>([]);
   protected readonly log = signal<readonly WireLine[]>([]);
 
-  private readonly onScreen = injectOnScreen(
+  protected readonly onScreen = injectOnScreen(
     () => this.runtimes(),
     () => this.autoplay(),
   );
@@ -333,18 +353,18 @@ export class MiniNetEditorComponent {
     const [host = {}, copy = {}] = sessions.map((session) => session?.values() ?? {});
     // By path, as a tree reads: a table's leaves stay together, wherever the game first wrote them.
     const paths = [...new Set([...Object.keys(host), ...Object.keys(copy)])].sort();
-    this.held.set(
+    this.stateRows.set(
       paths.map((path) => ({ path, host: shown(host[path], 0), copy: shown(copy[path], 0) })),
     );
   }
 
-  /** What is held for each player whose screen does not have the keyboard. */
+  /**
+   * What is held for each player: the key that puts it in the session, whichever screen has the
+   * keyboard (a click on one, or its own Play, gives it), then the bot's for a screen without it.
+   */
   private pressKeys(): void {
     const bot = this.example().bot;
     this.seats().forEach((seat, index) => {
-      if (seat.focused()) {
-        return;
-      }
       const session = this.netUis()[index]?.session;
       const pressing = this.pressing[index];
       if (pressing && !session && Date.now() < pressing.until) {
@@ -352,6 +372,13 @@ export class MiniNetEditorComponent {
         return;
       }
       this.pressing[index] = null;
+      if (seat.focused()) {
+        // The key that put it in the session is let go; the reader's own keys are theirs.
+        if (pressing) {
+          seat.hold([]);
+        }
+        return;
+      }
       seat.hold(
         bot && session && seat.runtime.state() === 'running'
           ? bot({ host: session.isHost, values: session.values() })
@@ -384,29 +411,24 @@ export class MiniNetEditorComponent {
     press(1, JOIN_KEY, JOIN_AFTER_MS);
   }
 
-  /** A game mounted after the first sight, which is Reset's, starts as the first one did. */
-  protected onMounted(runtime: RuntimeHostService): void {
-    if (this.autoplay() && this.onScreen.visible()) {
-      runtime.play();
-    }
-  }
-
   protected reset(): void {
     this.clearScript();
-    this.held.set([]);
+    this.stateRows.set([]);
     this.game.set(exampleGame(this.example()));
   }
 
+  /** Playing one from idle plays the other (see the constructor), so each is asked as it is now. */
   protected togglePlay(): void {
     const running = this.running();
     for (const runtime of this.runtimes()) {
+      const state = runtime.state();
       if (running) {
         runtime.pause();
-      } else if (runtime.state() === 'paused') {
+      } else if (state === 'paused') {
         runtime.resume();
-      } else if (runtime.state() === 'idle') {
+      } else if (state === 'idle') {
         runtime.play();
-      } else {
+      } else if (state === 'halted') {
         runtime.restart();
       }
     }

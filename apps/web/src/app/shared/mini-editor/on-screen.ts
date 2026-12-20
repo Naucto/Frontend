@@ -10,11 +10,13 @@ import {
 
 import type { RuntimeHostService } from '../game-screen/runtime-host.service';
 
-export interface OnScreen {
+interface OnScreen {
   /** Some part of the widget is on screen. */
   readonly visible: Signal<boolean>;
   /** A game reloaded while the widget is away runs again unseen: this pauses it as if it hid. */
   keepHidden(runtime: RuntimeHostService): void;
+  /** A game mounted after the first sight, which is Reset's, starts as the first one did. */
+  mounted(runtime: RuntimeHostService): void;
 }
 
 /**
@@ -78,6 +80,11 @@ export function injectOnScreen(
       if (!untracked(visible) && runtime.state() === 'running') {
         runtime.pause();
         pausedByHiding.add(runtime);
+      }
+    },
+    mounted: (runtime) => {
+      if (autoplay() && untracked(visible)) {
+        runtime.play();
       }
     },
   };

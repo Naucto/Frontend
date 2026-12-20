@@ -321,8 +321,8 @@ Every editor can be read without being written, so there is no second screen tha
 someone who may not change it.
 
 - **The model.** `EditorMode` is `normal`, `diff` or `read-only`, held by `EditorModeService`
-  (`shared/editing`), provided by the editor shell with the session and by `nc-mini-editor`
-  (`shared/mini-editor`) for the example it holds. The code editor, the canvases and the roll ask
+  (`shared/editing`), provided by the editor shell with the session and by `nc-mini-editor` and
+  `nc-mini-net-editor` (`shared/mini-editor`) for the example each holds. The code editor, the canvases and the roll ask
   it, so a page that embeds them provides an `EditorModeService`. A mode comes from two
   places: the code **imposes** one (`impose`, for a game loaded to be looked at) and the person
   **chooses** one (`choose`). The imposed one wins and nothing takes it back. An editor asks one
