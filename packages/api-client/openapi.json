@@ -14432,6 +14432,31 @@
             "nullable": true,
             "description": "Null for a game since deleted"
           },
+          "creator": {
+            "nullable": true,
+            "description": "Who made it. Null for a game since deleted",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UserBasicInfoDto"
+              }
+            ]
+          },
+          "coverUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "Address of the cover, usable as is: it changes when the cover does. Null without a cover, or for a game since deleted"
+          },
+          "disk": {
+            "nullable": true,
+            "description": "The disk its author chose. Null when none was chosen, a client then deriving a colour from the id, or for a game since deleted",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DiskStyleDto"
+              }
+            ]
+          },
           "plays": {
             "type": "number"
           },
@@ -14439,7 +14464,7 @@
             "type": "number"
           }
         },
-        "required": ["releaseId", "name", "plays", "playtimeMs"]
+        "required": ["releaseId", "name", "creator", "coverUrl", "disk", "plays", "playtimeMs"]
       },
       "UserAnalyticsSummaryDto": {
         "type": "object",
