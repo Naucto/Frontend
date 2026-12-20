@@ -1,13 +1,34 @@
-<div class="doc-html">
-  @for (segment of segments(); track $index) {
-    @if (segment.kind === 'html') {
-      <div [innerHTML]="segment.html"></div>
-    } @else {
-      <nc-api-card
-        [entry]="segment.entry"
-        [insertable]="insertable()"
-        (insert)="insert.emit($event)"
-        (navigate)="navigate.emit($event)" />
+<!-- The examples sit outside the prose's wrapper: its type and ink are the page's, not a game's. -->
+@for (segment of segments(); track $index) {
+  @switch (segment.kind) {
+    @case ('html') {
+      <div class="doc-html" [innerHTML]="segment.html"></div>
+    }
+    @case ('api') {
+      <div class="doc-html">
+        <nc-api-card
+          [entry]="segment.entry"
+          [insertable]="insertable()"
+          (insert)="insert.emit($event)"
+          (navigate)="navigate.emit($event)" />
+      </div>
+    }
+    @case ('example') {
+      @if (runExamples()) {
+        <!-- The engine comes with the first example scrolled to, and not before. -->
+        @defer (on viewport) {
+          <nc-mini-editor
+            class="my-3"
+            [example]="segment.example"
+            [tabs]="segment.example.tabs"
+            [open]="segment.example.open ?? undefined"
+            [autoplay]="segment.example.autoplay" />
+        } @placeholder {
+          <div class="my-3 h-[434px] flat-lg bevel-fill-panel"></div>
+        }
+      } @else {
+        <div class="doc-html" [innerHTML]="segment.listing"></div>
+      }
     }
   }
-</div>
+}

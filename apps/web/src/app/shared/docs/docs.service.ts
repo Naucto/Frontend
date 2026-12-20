@@ -1,10 +1,23 @@
 import { computed, Injectable, signal } from '@angular/core';
 import type { TutorialAssets } from '@naucto/engine';
 
+import type { MiniEditorTab } from '../mini-editor/mini-editor.component';
+
 export interface DocHeading {
   level: number;
   id: string;
   text: string;
+}
+
+/** A game a page offers to change and run, written on the page as `{{try:<example> …}}`. */
+export interface DocExample {
+  lua: string;
+  assets: TutorialAssets | null;
+  tabs: MiniEditorTab[];
+  open: MiniEditorTab | null;
+  autoplay: boolean;
+  /** Its code, highlighted, for where no second game runs. */
+  listingHtml: string;
 }
 
 export interface DocPage {
@@ -19,6 +32,8 @@ export interface DocPage {
   assets: TutorialAssets | null;
   /** The functions the page shows cards for, in page order; empty on a page of prose. */
   apis: string[];
+  /** The examples the page runs, in page order. */
+  examples: DocExample[];
   headings: DocHeading[];
   sections: { id: string; title: string; text: string }[];
   html: string;

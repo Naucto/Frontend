@@ -34,6 +34,7 @@ const article: DocPage = {
   lua: null,
   assets: null,
   apis: [],
+  examples: [],
   headings: [],
   sections: [],
   html: `<p>Walk a table.</p>${card('pairs')}${card('utf8.len')}${card('gfx.clear')}`,
@@ -92,5 +93,45 @@ describe('DocArticleComponent', () => {
 
     expect(writeText).toHaveBeenCalledWith('local x = 1\nx = x + 1');
     expect(button.hasAttribute('data-copied')).toBe(true);
+  });
+
+  describe('with an example', () => {
+    const listing =
+      '<div class="doc-code"><pre class="lua"><code>' +
+      '<span class="doc-line">gfx.clear(1)</span></code></pre></div>';
+    const tried: DocPage = {
+      ...article,
+      html: '<p>Before.</p><div class="mini-editor" data-example="0"></div><p>After.</p>',
+      examples: [
+        {
+          lua: 'gfx.clear(1)',
+          assets: null,
+          tabs: ['code'],
+          open: null,
+          autoplay: true,
+          listingHtml: listing,
+        },
+      ],
+    };
+
+    it('holds its place for the mini editor until it is scrolled to', async () => {
+      const { container } = await render(DocArticleComponent, {
+        providers: testProviders(),
+        inputs: { page: tried },
+      });
+      expect(screen.getByText('Before.')).toBeTruthy();
+      expect(screen.getByText('After.')).toBeTruthy();
+      expect(screen.queryByText('gfx.clear(1)')).toBeNull();
+      expect(container.querySelector('.flat-lg')).not.toBeNull();
+    });
+
+    it('shows its code instead where no example may run', async () => {
+      const { container } = await render(DocArticleComponent, {
+        providers: testProviders(),
+        inputs: { page: tried, runExamples: false },
+      });
+      expect(screen.getByText('gfx.clear(1)')).toBeTruthy();
+      expect(container.querySelector('nc-mini-editor')).toBeNull();
+    });
   });
 });

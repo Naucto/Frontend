@@ -1,17 +1,32 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import {
+  booleanAttribute,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+} from '@angular/core';
 import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
 import { TranslocoService } from '@jsverse/transloco';
 
+import { MiniEditorComponent } from '../mini-editor/mini-editor.component';
 import { ApiCardComponent } from './api-card.component';
 import { copyCodeOnClick } from './copy-code';
-import { type ApiEntry, type DocPage, DocsService } from './docs.service';
+import { type ApiEntry, type DocExample, type DocPage, DocsService } from './docs.service';
 
-type Segment = { kind: 'html'; html: SafeHtml } | { kind: 'api'; entry: ApiEntry };
+type Segment =
+  | { kind: 'html'; html: SafeHtml }
+  | { kind: 'api'; entry: ApiEntry }
+  | { kind: 'example'; example: DocExample; listing: SafeHtml };
 
-/** Renders a built page: HTML chunks interleaved with live API cards where the page asked for them. */
+/**
+ * Renders a built page: HTML chunks interleaved with live API cards and the examples it runs, where
+ * the page asked for them.
+ */
 @Component({
   selector: 'nc-doc-article',
-  imports: [ApiCardComponent],
+  imports: [ApiCardComponent, MiniEditorComponent],
   templateUrl: './doc-article.component.html',
   host: { class: 'block', '(click)': 'onClick($event)' },
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -20,6 +35,11 @@ export class DocArticleComponent {
   readonly page = input.required<DocPage>();
   readonly insertable = input(false);
   readonly insert = output<ApiEntry>();
+  /**
+   * Run each example in a mini editor, or show its code where a second game must not run: the
+   * editor's DOC pane, beside the game being made.
+   */
+  readonly runExamples = input(true, { transform: booleanAttribute });
   /** A link to /learn/… or an api ref was clicked. */
   readonly navigate = output<string>();
   private readonly docs = inject(DocsService);
@@ -30,8 +50,9 @@ export class DocArticleComponent {
     const out: Segment[] = [];
     // Any name the build wrote; `lookup` drops one the index does not hold. Lua's base functions
     // carry no namespace and `utf8` has a digit, so the name is not narrowed to `ns.fn`.
-    const re = /<div class="api-card" data-api="([\w.]+)"><\/div>/g;
-    const html = this.page().html;
+    const re =
+      /<div class="api-card" data-api="([\w.]+)"><\/div>|<div class="mini-editor" data-example="(\d+)"><\/div>/g;
+    const { html, examples } = this.page();
     let last = 0;
     for (const match of html.matchAll(re)) {
       if (match.index > last) {
@@ -40,9 +61,17 @@ export class DocArticleComponent {
           html: this.sanitizer.bypassSecurityTrustHtml(html.slice(last, match.index)),
         });
       }
-      const entry = this.docs.lookup(match[1] ?? '');
+      const [, api, example] = match;
+      const entry = api === undefined ? null : this.docs.lookup(api);
+      const tried = example === undefined ? undefined : examples[Number(example)];
       if (entry) {
         out.push({ kind: 'api', entry });
+      } else if (tried) {
+        out.push({
+          kind: 'example',
+          example: tried,
+          listing: this.sanitizer.bypassSecurityTrustHtml(tried.listingHtml),
+        });
       }
       last = match.index + match[0].length;
     }

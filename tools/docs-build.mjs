@@ -474,6 +474,41 @@ function listing(code) {
   );
 }
 
+/**
+ * `{{try:<example> tabs=code,art open=art autoplay=false}}`: a game to change and run on the page.
+ * The example is a folder beside the page, its `main.lua` and an optional `assets.json`.
+ */
+const TRY_RE = /\{\{try:([\w-]+)((?:\s+[a-z]+=[\w,]+)*)\s*\}\}/g;
+const TRY_TABS = ['code', 'art', 'map', 'sound'];
+async function exampleOf(dir, name, options) {
+  const settings = Object.fromEntries(
+    [...options.matchAll(/([a-z]+)=([\w,]+)/g)].map(([, key, value]) => [key, value]),
+  );
+  const tabs = (settings.tabs ?? 'code').split(',');
+  const unknown = Object.keys(settings).filter(
+    (key) => !['tabs', 'open', 'autoplay'].includes(key),
+  );
+  if (
+    unknown.length ||
+    tabs.some((tab) => !TRY_TABS.includes(tab)) ||
+    (settings.open !== undefined && !tabs.includes(settings.open)) ||
+    !['true', 'false', undefined].includes(settings.autoplay)
+  ) {
+    throw new Error(`docs-build: {{try:${name}${options}}} in ${dir} is not something it can show`);
+  }
+  const lua = await readFile(join(dir, name, 'main.lua'), 'utf8');
+  const assetsFile = join(dir, name, 'assets.json');
+  return {
+    lua,
+    assets: (await exists(assetsFile)) ? JSON.parse(await readFile(assetsFile, 'utf8')) : null,
+    tabs,
+    open: settings.open ?? null,
+    autoplay: settings.autoplay !== 'false',
+    // What a reader of the editor's DOC pane is shown instead: the editor runs one game, its own.
+    listingHtml: codeBlock(highlightLua(lua), 'lua'),
+  };
+}
+
 function headingsOf(html) {
   return [...html.matchAll(/<h([123]) id="([^"]+)"[^>]*>(.*?)<\/h\1>/g)].map((m) => ({
     level: Number(m[1]),
@@ -534,8 +569,14 @@ for await (const file of walk(resolve(docs, 'content'))) {
     ? JSON.parse(await readFile(join(dirname(file), meta.assets), 'utf8'))
     : null;
   const apis = [];
+  const examples = [];
+  for (const [, name, options] of body.matchAll(TRY_RE)) {
+    examples.push(await exampleOf(dirname(file), name, options));
+  }
+  let tried = 0;
   const md0 = body
     .replace(/\{\{lua:[^}]+\}\}/g, () => `${LISTING_TIP}${LISTING_MARK}\n`)
+    .replace(TRY_RE, () => `<div class="mini-editor" data-example="${tried++}"></div>`)
     .replace(/\{\{api:([a-z_][a-z0-9_]*(?:\.[a-z_][a-z0-9_]*)?)\}\}/g, (_, n) => {
       apis.push(n);
       return `<div class="api-card" data-api="${n}"></div>`;
@@ -561,6 +602,7 @@ for await (const file of walk(resolve(docs, 'content'))) {
     lua: code,
     assets,
     apis,
+    examples,
     headings: headingsOf(html),
     sections: sectionsOf(html),
     html,
