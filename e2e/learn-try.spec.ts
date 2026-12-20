@@ -170,3 +170,57 @@ test('the editor’s reference shows an example as its code and runs no second g
   await expect(pane.locator('nc-mini-editor')).toHaveCount(0);
   await expect(page.locator('nc-game-screen')).toHaveCount(1);
 });
+
+test.describe('a multiplayer tutorial', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.route('**/auth/refresh', (route) =>
+      route.fulfill({ status: 401, json: { message: 'no' } }),
+    );
+  });
+
+  test('runs its game as two players in one session, and a click hands a screen the keyboard', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.goto('/learn/tutorials/pong');
+    await page
+      .getByText('watch the second player')
+      .first()
+      .evaluate((el) => {
+        el.scrollIntoView();
+      });
+    const widget = page.locator('nc-mini-net-editor');
+    await expect(widget).toBeVisible();
+    // The page presses H on the first screen and J on the second, as the tutorial asks.
+    await expect(widget.getByText('Host', { exact: true })).toBeVisible({ timeout: 10_000 });
+    await expect(widget.getByText('Joined', { exact: true })).toBeVisible({ timeout: 10_000 });
+    await expect(widget.locator('nc-console-lines')).toContainText('Player 2 joined');
+
+    const second = widget.locator('nc-mini-seat').nth(1);
+    await second.locator('canvas').click();
+    await expect(second.getByText('Has the keyboard')).toBeAttached();
+
+    await widget.getByRole('tab', { name: 'Net' }).click();
+    await expect(widget.getByRole('rowheader', { name: 'ball.x' })).toBeVisible();
+    await expect(widget.getByText('On the line')).toBeVisible();
+  });
+});
+
+test('the editor’s reference shows a multiplayer tutorial’s example as its code, with no screen', async ({
+  page,
+}) => {
+  await mockEditor(page);
+  await page.setViewportSize({ width: 1920, height: 1030 });
+  await page.goto(editorUrl('code'));
+  await expect(page.getByRole('tab', { name: 'main', exact: true })).toBeVisible();
+  await page.keyboard.press('F1');
+  const pane = page.locator('nc-doc-pane');
+  await pane.getByPlaceholder('Search', { exact: true }).fill('watch the second player');
+  await pane.getByRole('option').first().click();
+  await expect(pane.getByRole('link', { name: 'its page in Learn' })).toHaveAttribute(
+    'href',
+    '/learn/tutorials/pong',
+  );
+  await expect(pane.locator('nc-mini-net-editor')).toHaveCount(0);
+  await expect(page.locator('nc-game-screen')).toHaveCount(1);
+});

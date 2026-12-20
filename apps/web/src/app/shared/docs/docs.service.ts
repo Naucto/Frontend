@@ -16,6 +16,10 @@ export interface DocExample {
   tabs: MiniEditorTab[];
   open: MiniEditorTab | null;
   autoplay: boolean;
+  /** Runs twice, as two players in one session, in the two-screen mini editor; `tabs` is empty. */
+  net: boolean;
+  /** The bot that plays the screens the reader leaves alone, by name (`NET_BOTS`). */
+  bot: string | null;
   /** Its code, highlighted, and the page it runs on, for where no second game runs. */
   listingHtml: string;
 }

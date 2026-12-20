@@ -51,6 +51,8 @@ type MiniNetTab = 'code' | 'net';
  */
 export type MiniNetBot = (seat: {
   host: boolean;
+  /** The player's number, as the game reads it with `net.id()`. */
+  player: number;
   values: Readonly<Record<string, unknown>>;
 }) => readonly string[];
 
@@ -381,7 +383,7 @@ export class MiniNetEditorComponent {
       }
       seat.hold(
         bot && session && seat.runtime.state() === 'running'
-          ? bot({ host: session.isHost, values: session.values() })
+          ? bot({ host: session.isHost, player: session.selfPlayer, values: session.values() })
           : [],
       );
     });
