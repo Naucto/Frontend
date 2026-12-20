@@ -8,22 +8,6 @@
       [cover]="shown.game.coverUrl ?? null"
       [clip]="shown.game.clipUrl ?? null"
       [paused]="hold.stopped()" />
-    <!-- Quiet while the pile turns on its own; it speaks again once someone holds it. -->
-    <span
-      role="status"
-      class="sr-only"
-      [attr.aria-live]="hold.held() || hold.stopped() || !turnMs() ? 'polite' : 'off'">
-      {{
-        t('hub.pile.status', {
-          index: current() + 1,
-          count: entries().length,
-          name: shown.game.name,
-          author: shown.game.creator.username,
-          plays: formatCompact(shown.game.viewCount),
-          description: shown.game.shortDesc,
-        })
-      }}
-    </span>
     <div class="relative z-[1] grid max-w-[540px] min-w-0 content-center gap-[14px]">
       <span class="flex min-h-(--nc-h-xs) flex-wrap items-center gap-[10px]">
         <span class="text-label tracking-kicker text-gold-ink uppercase">{{ shown.reason }}</span>
@@ -58,64 +42,10 @@
         <nc-stat icon="heart" [value]="shown.game.likes" compact />
       </div>
     </div>
-    <div class="relative z-[1] grid min-w-0 justify-items-center gap-[18px]">
-      <div
-        class="relative h-[440px] w-[min(100%,680px)] min-w-0 touch-pan-y select-none"
-        [class]="hold.dragging() ? 'cursor-grabbing' : 'cursor-grab'"
-        (pointerdown)="down($event)"
-        (pointermove)="move($event)"
-        (pointerup)="up()"
-        (pointercancel)="up()"
-        (wheel)="onWheel($event)"
-        (dragstart)="$event.preventDefault()">
-        @for (card of cards(); track card.entry.game.id; let i = $index) {
-          <div
-            class="absolute top-[104px] left-[calc(50%-min(150px,22%))] w-[min(300px,44%)] origin-bottom [transition:transform_500ms_cubic-bezier(0.2,0.8,0.2,1),opacity_350ms,filter_350ms] motion-reduce:transition-none in-data-reduce-motion:transition-none"
-            [style.z-index]="card.z"
-            [style.transform]="card.transform"
-            [style.opacity]="card.opacity"
-            [style.filter]="card.filter">
-            <button
-              type="button"
-              class="block w-full cursor-pointer"
-              [attr.aria-label]="
-                diskLabel(t, card.entry.game) +
-                ', ' +
-                t(card.front ? 'hub.pile.play' : 'hub.pile.show')
-              "
-              [attr.tabindex]="card.front ? 0 : -1"
-              (click)="pick(i, card.entry.game)">
-              <nc-floppy
-                info="bandBottom"
-                [disk]="card.disk"
-                [cover]="card.entry.game.coverUrl ?? null"
-                [preview]="card.front && !hold.stopped() ? (card.entry.game.clipUrl ?? null) : null"
-                [by]="card.entry.game.creator.username"
-                [likes]="card.entry.game.likes"
-                [comments]="card.entry.game.commentCount ?? null"
-                [action]="card.front ? 'play' : 'none'"
-                [interactive]="card.front">
-                @if (card.entry.game.hiddenAt) {
-                  <nc-chip tone="hot">{{ t('games.hidden') }}</nc-chip>
-                }
-              </nc-floppy>
-            </button>
-          </div>
-        }
-      </div>
-      <nc-pager
-        [arrows]="false"
-        [count]="entries().length"
-        [value]="current()"
-        [labels]="names()"
-        [label]="t('hub.pile.label')"
-        [autoplay]="turnMs()"
-        [paused]="hold.held()"
-        [stopped]="hold.stopped()"
-        [pauseLabel]="t('hub.pile.pause')"
-        [playLabel]="t('hub.pile.resume')"
-        (stoppedChange)="hold.stop($event)"
-        (valueChange)="go($event)" />
-    </div>
+    <nc-disk-fan
+      class="relative z-[1] [--fan-disk:min(300px,44%)] [--fan-h:440px] [--fan-top:104px] [--fan-w:min(100%,680px)] [--fan-x:92px] [--fan-y:30px]"
+      [games]="games()"
+      [(index)]="index"
+      (picked)="picked.emit($event)" />
   }
 </section>

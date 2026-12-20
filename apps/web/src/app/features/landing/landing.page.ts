@@ -12,20 +12,18 @@ import {
   viewChild,
   viewChildren,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { TranslocoDirective } from '@jsverse/transloco';
 import {
   BrandMarkComponent,
   ButtonDirective,
   DitherBackdropComponent,
-  FitTextDirective,
   IconComponent,
   type IconName,
   IDENTITY_COLOURS,
   LogoComponent,
   MarkComponent,
   MediaFrameComponent,
-  PagerComponent,
   SkeletonComponent,
   TabPanelDirective,
   TabsComponent,
@@ -34,11 +32,12 @@ import {
 
 import { github } from '../../core/auth/oauth/providers/github';
 import { ThemeService } from '../../core/theme/theme.service';
-import { diskStyleFor } from '../../shared/game-card/disk-style';
-import { FloppyComponent } from '../../shared/game-card/floppy.component';
+import { diskBody, diskStyleFor } from '../../shared/game-card/disk-style';
 import { CarouselHoldDirective } from '../../shared/hub/carousel-hold.directive';
-import { injectHeroEntries, TURN_MS } from '../../shared/hub/hero';
+import { DiskFanComponent } from '../../shared/hub/disk-fan.component';
+import type { HubGame } from '../../shared/hub/hub-game';
 import { injectHubFeed } from '../../shared/queries/hub.queries';
+import { HeroClipComponent } from './hero-clip.component';
 import { RevealDirective } from './reveal.directive';
 import { SOCIAL_LINKS } from './social-links';
 import { TeamPortraitComponent } from './team-portrait.component';
@@ -86,14 +85,13 @@ const KIT_PIXEL = 3;
     BrandMarkComponent,
     ButtonDirective,
     CarouselHoldDirective,
+    DiskFanComponent,
     DitherBackdropComponent,
-    FitTextDirective,
-    FloppyComponent,
+    HeroClipComponent,
     IconComponent,
     LogoComponent,
     MarkComponent,
     MediaFrameComponent,
-    PagerComponent,
     RevealDirective,
     SkeletonComponent,
     TabPanelDirective,
@@ -114,6 +112,7 @@ export default class LandingPage {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly document = inject(DOCUMENT);
   private readonly theme = inject(ThemeService);
+  private readonly router = inject(Router);
 
   protected readonly stops = STOPS;
   protected readonly team = TEAM;
@@ -123,15 +122,34 @@ export default class LandingPage {
   protected readonly aurora = [IDENTITY_COLOURS[8], IDENTITY_COLOURS[10], IDENTITY_COLOURS[14]];
 
   protected readonly feed = injectHubFeed();
-  protected readonly hero = injectHeroEntries(() => this.feed.data());
-  protected readonly front = signal(0);
-  protected readonly entry = computed(
-    () => this.hero()[Math.min(this.front(), this.hero().length - 1)] ?? null,
+  protected readonly games = computed(() =>
+    (this.feed.data()?.hero ?? []).map(({ game }): HubGame => game),
   );
-  protected readonly diskStyleFor = diskStyleFor;
-  protected readonly names = computed(() => this.hero().map((entry) => entry.game.name));
-  /** The carousel turns on its own, unless motion is asked to stay still. */
-  protected readonly turnMs = computed(() => (this.theme.still() ? 0 : TURN_MS));
+  protected readonly front = signal(0);
+  /** The clips that could not be played: the carousel turns past them on its own time. */
+  protected readonly broken = signal<ReadonlySet<string>>(new Set());
+  /** The game in front, without the clip it could not play: its cover stands for it. */
+  protected readonly game = computed(() => {
+    const game = this.games()[Math.min(this.front(), this.games().length - 1)];
+    return game && this.broken().has(game.id) ? { ...game, clipUrl: null } : (game ?? null);
+  });
+  /** What the ground takes when the cover gives no colours, as on the hub. */
+  protected readonly tint = computed(() => {
+    const game = this.game();
+    return game ? diskBody(diskStyleFor(game)) : null;
+  });
+  protected readonly tints = computed(() => (this.game() ? [] : this.aurora));
+  protected readonly still = this.theme.still;
+  /** Where motion stays still, the clip in front plays once its Play is pressed, and not before. */
+  protected readonly clipOn = linkedSignal({ source: this.front, computation: () => false });
+  /** Loaded ahead while the clip in front plays, so the turn does not wait for it. */
+  protected readonly nextClip = computed(() => {
+    if (this.still() || this.games().length < 2) {
+      return null;
+    }
+    const next = this.games()[(this.front() + 1) % this.games().length];
+    return next && !this.broken().has(next.id) ? (next.clipUrl ?? null) : null;
+  });
 
   protected readonly clip = signal<LandingClip>('art');
   /** Whether the clips of the Create section play; they wait for a press where motion stays still. */
@@ -149,6 +167,14 @@ export default class LandingPage {
     RevealDirective,
     { read: ElementRef },
   );
+
+  protected play(game: HubGame): void {
+    void this.router.navigate(['/play', game.id]);
+  }
+
+  protected clipFailed(id: string): void {
+    this.broken.update((broken) => new Set(broken).add(id));
+  }
 
   /** Brings a section in, and the focus with it, so Tab goes on from there. */
   protected jump(event: Event, id: string): void {

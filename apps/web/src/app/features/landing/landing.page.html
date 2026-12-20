@@ -1,5 +1,12 @@
 <ng-container *transloco="let t">
-  <nc-dither-backdrop class="fixed inset-0 -z-[1]" seed="landing" [tints]="aurora" />
+  <!-- As on the hub, the ground takes the colours of the game in front, eased from one to the
+       next; the aurora stands in while the hub features nothing. -->
+  <nc-dither-backdrop
+    class="fixed inset-0 -z-[1]"
+    [image]="game()?.coverUrl ?? null"
+    [tint]="tint()"
+    [tints]="tints()"
+    [seed]="game()?.id ?? 'landing'" />
   <div #stars aria-hidden="true" class="stars pointer-events-none fixed inset-0 -z-[1]"></div>
 
   <nav
@@ -27,7 +34,7 @@
       id="start"
       ncReveal
       tabindex="-1"
-      class="grid min-h-[calc(100svh-80px)] snap-start scroll-mt-[50svh] content-center items-center gap-[48px] py-[48px] outline-none lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+      class="grid min-h-[calc(100svh-80px)] snap-start scroll-mt-[50svh] content-center items-center gap-x-[36px] gap-y-[36px] py-[48px] outline-none lg:grid-cols-[minmax(0,1fr)_minmax(0,646px)]">
       <div class="grid min-w-0 justify-items-start gap-[24px]">
         <h1 class="mb-[6px] font-display text-[clamp(30px,4.6vw,60px)] leading-[1.05] text-ink">
           <nc-typed-title
@@ -47,67 +54,36 @@
       </div>
 
       @if (feed.isPending()) {
-        <div aria-hidden="true" class="grid justify-items-center gap-[18px]">
-          <nc-skeleton class="aspect-[1/1.02]" width="min(100%, 330px)" height="auto" />
-          <nc-skeleton class="text-label" [words]="[3, 2]" />
-          <nc-skeleton class="text-[36px] leading-[1.1]" [words]="[4, 3]" />
-          <nc-skeleton width="120px" height="8px" />
+        <div aria-hidden="true" class="grid min-w-0 justify-items-center gap-[24px]">
+          <nc-skeleton class="aspect-video" width="100%" height="auto" />
+          <nc-skeleton class="aspect-[1/1.02]" width="clamp(112px, 26vw, 168px)" height="auto" />
         </div>
-      } @else if (entry(); as shown) {
+      } @else if (game(); as shown) {
+        <!-- The clip, the fan rising into its foot like a disk going into the drive, and the pager
+             under the fan. -->
         <div
           data-reveal
           role="region"
           aria-roledescription="carousel"
-          class="[--reveal-delay:150ms] grid min-w-0 justify-items-center gap-[18px]"
           ncCarouselHold
           #hold="ncCarouselHold"
+          class="[--reveal-delay:150ms] grid min-w-0 [--disk:clamp(112px,26vw,168px)]"
           [attr.aria-label]="t('hub.pile.label')">
-          <a
-            tabindex="-1"
-            aria-hidden="true"
-            class="block w-[min(100%,330px)]"
-            [routerLink]="['/play', shown.game.id]">
-            <nc-floppy
-              info="bandBottom"
-              action="play"
-              open
-              [disk]="diskStyleFor(shown.game)"
-              [cover]="shown.game.coverUrl ?? null"
-              [preview]="hold.stopped() || !turnMs() ? null : (shown.game.clipUrl ?? null)"
-              [by]="shown.game.creator.username"
-              [likes]="shown.game.likes"
-              [comments]="shown.game.commentCount ?? null" />
-          </a>
-          <div
-            class="grid w-full min-w-0 justify-items-center gap-[8px] text-center"
-            [attr.aria-live]="hold.stopped() || !turnMs() ? 'polite' : 'off'">
-            <span class="text-label tracking-kicker text-gold-ink uppercase">
-              {{ shown.reason }}
-            </span>
-            <span
-              ncFitText
-              class="w-full max-w-[420px] overflow-hidden font-display text-[36px] leading-[1.1] whitespace-nowrap text-ink">
-              <span class="inline-block origin-left truncate align-top">{{ shown.game.name }}</span>
-            </span>
-          </div>
-          <a ncButton size="lg" [routerLink]="['/play', shown.game.id]">
-            <nc-icon name="play" [size]="18" />
-            {{ t('landing.hero.play') }}
-          </a>
-          <nc-pager
-            [count]="hero().length"
-            [value]="front()"
-            [labels]="names()"
-            [label]="t('hub.pile.label')"
-            [previousLabel]="t('landing.hero.previous')"
-            [nextLabel]="t('landing.hero.next')"
-            [autoplay]="turnMs()"
-            [paused]="hold.held()"
-            [stopped]="hold.stopped()"
-            [pauseLabel]="t('hub.pile.pause')"
-            [playLabel]="t('hub.pile.resume')"
-            (stoppedChange)="hold.stop($event)"
-            (valueChange)="front.set($event)" />
+          <nc-hero-clip
+            [game]="shown"
+            [next]="nextClip()"
+            [playing]="(!still() || clipOn()) && !hold.stopped()"
+            [loop]="still() || games().length < 2 || hold.held()"
+            [still]="still()"
+            (toggled)="still() ? clipOn.set($event) : hold.stop(!$event)"
+            (finished)="front.set((front() + 1) % games().length)"
+            (failed)="clipFailed($event)" />
+          <nc-disk-fan
+            class="relative -mt-[calc(var(--disk)*0.25+12px)] [--fan-disk:var(--disk)] [--fan-h:calc(var(--disk)*1.02+12px)] [--fan-top:12px] [--fan-w:100%] [--fan-x:calc(var(--disk)*0.31)] [--fan-y:calc(var(--disk)*0.1)]"
+            [games]="games()"
+            [waiting]="!!shown.clipUrl"
+            [(index)]="front"
+            (picked)="play($event)" />
         </div>
       }
     </section>
@@ -151,6 +127,7 @@
                 [attr.aria-label]="
                   t(clipsPlaying() ? 'landing.create.pause' : 'landing.create.resume')
                 "
+                [ncTooltip]="t(clipsPlaying() ? 'landing.create.pause' : 'landing.create.resume')"
                 (click)="clipsPlaying.set(!clipsPlaying())">
                 <nc-icon [name]="clipsPlaying() ? 'pause' : 'play'" [size]="18" />
               </button>

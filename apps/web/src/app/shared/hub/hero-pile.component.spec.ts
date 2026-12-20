@@ -28,7 +28,7 @@ describe('HeroPileComponent', () => {
   const pile = (): HTMLElement => hero.querySelector<HTMLElement>('.touch-pan-y')!;
   const key = (name: string): void => {
     hero
-      .querySelector('section')!
+      .querySelector('[data-disk][tabindex="0"]')!
       .dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }));
     fixture.detectChanges();
   };
@@ -93,8 +93,12 @@ describe('HeroPileComponent', () => {
 
   it('fans the disks behind the one in front, smaller and dimmer the further they are', () => {
     const cards = [...hero.querySelectorAll<HTMLElement>('.touch-pan-y > div')];
-    expect(cards[0]!.style.transform).toBe('translate(0px, 0px) rotate(0deg) scale(1.000)');
-    expect(cards[2]!.style.transform).toBe('translate(184px, -60px) rotate(12deg) scale(0.720)');
+    expect(cards[0]!.style.transform).toBe(
+      'translate(calc(var(--fan-x) * 0), calc(var(--fan-y) * 0)) rotate(0deg) scale(1.000)',
+    );
+    expect(cards[2]!.style.transform).toBe(
+      'translate(calc(var(--fan-x) * 2), calc(var(--fan-y) * -2)) rotate(12deg) scale(0.720)',
+    );
     expect(cards[0]!.style.opacity).toBe('1');
     expect(Number(cards[3]!.style.opacity)).toBeCloseTo(0.46);
     expect(cards.map((card) => card.style.zIndex)).toEqual(['10', '9', '8', '7']);
@@ -121,6 +125,16 @@ describe('HeroPileComponent', () => {
     key('Home');
     key('ArrowLeft');
     expect(front()).toBe(0);
+  });
+
+  it('hands the focus on to the disk that comes to the front', async () => {
+    const front = (): HTMLButtonElement =>
+      hero.querySelector<HTMLButtonElement>('[data-disk][tabindex="0"]')!;
+    front().focus();
+    key('ArrowRight');
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(front());
+    expect(front().getAttribute('aria-label')).toContain('Game 2');
   });
 
   it('moves one disk for a turn of the wheel, however long the turn goes on', () => {

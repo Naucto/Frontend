@@ -16,6 +16,7 @@ import {
 
 import { ButtonDirective } from './button.directive';
 import { MarkComponent } from './mark.component';
+import { TooltipDirective } from './tooltip.directive';
 
 /** The current dot's fill starts as the square an idle dot is: 8 of its 34 pixels. */
 const SQUARE = 8 / 34;
@@ -38,7 +39,7 @@ const SQUARE = 8 / 34;
  */
 @Component({
   selector: 'nc-pager',
-  imports: [ButtonDirective, MarkComponent],
+  imports: [ButtonDirective, MarkComponent, TooltipDirective],
   templateUrl: './pager.component.html',
   host: {
     class: 'inline-flex items-center gap-[14px]',

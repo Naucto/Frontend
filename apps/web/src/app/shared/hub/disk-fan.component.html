@@ -1,0 +1,79 @@
+<ng-container *transloco="let t">
+  @if (game(); as shown) {
+    <!-- Quiet while the fan turns on its own; it speaks again once someone holds it. -->
+    <span
+      role="status"
+      class="sr-only"
+      [attr.aria-live]="hold.held() || hold.stopped() || !turnMs() ? 'polite' : 'off'">
+      {{
+        t('hub.pile.status', {
+          index: current() + 1,
+          count: games().length,
+          name: shown.name,
+          author: shown.creator.username,
+          plays: formatCompact(shown.viewCount),
+          description: shown.shortDesc,
+        })
+      }}
+    </span>
+  }
+  <div
+    class="relative h-(--fan-h) w-(--fan-w) min-w-0 touch-pan-y select-none"
+    [class]="hold.dragging() ? 'cursor-grabbing' : 'cursor-grab'"
+    (pointerdown)="down($event)"
+    (pointermove)="move($event)"
+    (pointerup)="up()"
+    (pointercancel)="up()"
+    (wheel)="onWheel($event)"
+    (dragstart)="$event.preventDefault()">
+    @for (card of cards(); track card.game.id; let i = $index) {
+      <div
+        class="absolute top-(--fan-top) left-[calc(50%-var(--fan-disk)/2)] w-(--fan-disk) origin-bottom [transition:transform_500ms_cubic-bezier(0.2,0.8,0.2,1),opacity_350ms,filter_350ms] motion-reduce:transition-none in-data-reduce-motion:transition-none"
+        [style.z-index]="card.z"
+        [style.transform]="card.transform"
+        [style.opacity]="card.opacity"
+        [style.filter]="card.filter">
+        <button
+          data-disk
+          type="button"
+          class="block w-full cursor-pointer"
+          [attr.aria-label]="
+            diskLabel(t, card.game) + ', ' + t(card.front ? 'hub.pile.play' : 'hub.pile.show')
+          "
+          [attr.tabindex]="card.front ? 0 : -1"
+          (focus)="onFocus($event, card.game)"
+          (blur)="keyed.set(null)"
+          (click)="pick(i, card.game)">
+          <nc-floppy
+            info="bandBottom"
+            [disk]="card.disk"
+            [cover]="card.game.coverUrl ?? null"
+            [preview]="card.front && !hold.stopped() ? (card.game.clipUrl ?? null) : null"
+            [by]="card.game.creator.username"
+            [likes]="card.game.likes"
+            [comments]="card.game.commentCount ?? null"
+            [action]="card.front ? 'play' : 'none'"
+            [interactive]="card.front"
+            [open]="card.front && keyed() === card.game.id">
+            @if (card.game.hiddenAt) {
+              <nc-chip tone="hot">{{ t('games.hidden') }}</nc-chip>
+            }
+          </nc-floppy>
+        </button>
+      </div>
+    }
+  </div>
+  <nc-pager
+    [arrows]="false"
+    [count]="games().length"
+    [value]="current()"
+    [labels]="names()"
+    [label]="t('hub.pile.label')"
+    [autoplay]="turnMs()"
+    [paused]="hold.held() || waiting()"
+    [stopped]="hold.stopped()"
+    [pauseLabel]="t('hub.pile.pause')"
+    [playLabel]="t('hub.pile.resume')"
+    (stoppedChange)="hold.stop($event)"
+    (valueChange)="go($event)" />
+</ng-container>
