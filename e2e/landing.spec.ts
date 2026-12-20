@@ -431,6 +431,60 @@ test.describe('landing', () => {
     expect(await section.locator('.cm-content').textContent()).toBe(code);
   });
 
+  /**
+   * The widget runs on past the window's bottom, so the room a tooltip has is the part of the
+   * editor in view: a completion on a line near the window's edge opens above it.
+   */
+  test('Try it out keeps a completion in the window when the editor runs past it', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('naucto.reduce-motion', 'true');
+    });
+    await mockHub(page);
+    await page.goto('/');
+    const section = page.locator('#try');
+    await section.scrollIntoViewIfNeeded();
+    const speed = section.locator('.cm-line', { hasText: 'local speed' });
+    await expect(speed).toBeVisible();
+    // The line a few pixels above the window's bottom, the editor's own bottom below it. The page
+    // snaps to its sections, which would put the window back on one; a reader who stops between
+    // two is what is reproduced here.
+    await speed.evaluate((line) => {
+      const root = line.ownerDocument.documentElement;
+      root.style.scrollSnapType = 'none';
+      window.scrollBy({
+        top: line.getBoundingClientRect().bottom - (window.innerHeight - 8),
+        behavior: 'instant',
+      });
+    });
+    const editor = await section.locator('nc-code-editor').boundingBox();
+    const height = page.viewportSize()?.height ?? 0;
+    expect((editor?.y ?? 0) + (editor?.height ?? 0)).toBeGreaterThan(height);
+
+    await speed.click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' gf');
+    const list = page.locator('.cm-tooltip-autocomplete');
+    await expect(list.getByRole('option')).toHaveCount(1);
+    // Parked at -10000px until CodeMirror's measure pass places it.
+    await expect.poll(async () => (await list.boundingBox())?.y ?? -1).toBeGreaterThanOrEqual(0);
+    const box = await list.boundingBox();
+    expect(box).not.toBeNull();
+    if (!box) {
+      return;
+    }
+    expect(box.y + box.height).toBeLessThanOrEqual(height);
+    const hit = await list.evaluate(
+      (el, centre) => {
+        const top = el.ownerDocument.elementFromPoint(centre.x, centre.y);
+        return top !== null && el.contains(top);
+      },
+      { x: box.x + box.width / 2, y: box.y + box.height / 2 },
+    );
+    expect(hit).toBe(true);
+  });
+
   test('Try it out neither plays nor types where the app is asked for less motion', async ({
     page,
   }) => {

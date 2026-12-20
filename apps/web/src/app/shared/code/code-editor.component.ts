@@ -350,17 +350,19 @@ export class CodeEditorComponent {
       lintGutter(),
       this.lintCompartment.of(this.lintSource(this.error(), this.warnings())),
       this.errorLineCompartment.of(errorLineHighlight(this.error()?.line ?? null)),
-      // Tooltips are placed between the scroller's edges, not the window's: on the last line in
+      // Up and down, a tooltip has the part of the scroller the window shows: on the last line in
       // view the window has room below that the editor does not, and a short completion list
-      // would open over the status bar under it rather than above the line.
+      // would open over the status bar rather than above the line. Sideways it has the window, so
+      // the completion's doc panel and the hover card can spread over the console.
       tooltips({
         tooltipSpace: (view) => {
+          const { clientWidth, clientHeight } = view.dom.ownerDocument.documentElement;
           const { top, bottom } = view.scrollDOM.getBoundingClientRect();
           return {
-            top,
-            bottom,
+            top: Math.max(top, 0),
+            bottom: Math.min(bottom, clientHeight),
             left: 0,
-            right: view.dom.ownerDocument.documentElement.clientWidth,
+            right: clientWidth,
           };
         },
       }),
