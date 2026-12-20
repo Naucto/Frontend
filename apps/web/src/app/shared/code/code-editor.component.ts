@@ -51,7 +51,7 @@ import type { EngineError, MigrationWarning } from '@naucto/engine';
 import type { PresenceColour } from '@naucto/ui';
 import { yCollab, ySyncAnnotation, yUndoManagerKeymap } from 'y-codemirror.next';
 import type { Awareness } from 'y-protocols/awareness';
-import type * as Y from 'yjs';
+import * as Y from 'yjs';
 
 import { DocsService } from '../docs/docs.service';
 import { EditorModeService } from '../editing/editor-mode.service';
@@ -130,6 +130,8 @@ export class CodeEditorComponent {
   protected readonly leaveHintId = `nc-code-editor-leave-${String(nextId++)}`;
 
   private view: EditorView | null = null;
+  /** What Mod-z walks back: yCollab's own, held so a write made for the reader can leave it. */
+  private undo: Y.UndoManager | null = null;
   /**
    * The last query handed to the library, kept because its commands answer an unset or
    * unparseable one by opening CodeMirror's own search panel — a second find bar under ours.
@@ -154,7 +156,8 @@ export class CodeEditorComponent {
   /**
    * Selects `from` to `to`, or writes `text` there with the caret after it, without taking the
    * focus or scrolling: for a page that types in the editor itself while the reader only looks.
-   * False where there is no editor or it may not write.
+   * The write is not the reader's to undo, so the undo history starts after it. False where there
+   * is no editor or it may not write.
    */
   typeAt(from: number, to: number, text?: string): boolean {
     const view = this.view;
@@ -166,6 +169,7 @@ export class CodeEditorComponent {
         ? { selection: { anchor: from, head: to } }
         : { changes: { from, to, insert: text }, selection: { anchor: from + text.length } },
     );
+    this.undo?.clear();
     return true;
   }
 
@@ -247,6 +251,8 @@ export class CodeEditorComponent {
       cleanup(() => {
         this.view?.destroy();
         this.view = null;
+        this.undo?.destroy();
+        this.undo = null;
       });
     });
     // Presence is a tint on a caret, not an edit: it is republished without touching the view, so
@@ -323,6 +329,8 @@ export class CodeEditorComponent {
 
   private mount(text: Y.Text, awareness: Awareness | null): void {
     this.view?.destroy();
+    this.undo?.destroy();
+    this.undo = new Y.UndoManager(text);
     const extensions = [
       lineNumbers(),
       highlightActiveLineGutter(),
@@ -397,7 +405,7 @@ export class CodeEditorComponent {
       }),
     ];
     extensions.push(
-      yCollab(text, awareness),
+      yCollab(text, awareness, { undoManager: this.undo }),
       this.writeCompartment.of(writability(untracked(this.mode.canWrite))),
       this.labelCompartment.of(contentLabel(untracked(this.label))),
     );

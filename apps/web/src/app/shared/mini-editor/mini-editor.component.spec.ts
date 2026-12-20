@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { testProviders } from '../../testing/providers';
+import type { CodeEditorComponent } from '../code/code-editor.component';
 import { RuntimeHostService } from '../game-screen/runtime-host.service';
 import { installLayoutStubs } from '../hub/testing';
 import { PianoRollComponent } from '../sound/piano-roll.component';
@@ -96,6 +97,7 @@ const codeOf = (widget: MiniEditorComponent): string =>
 describe('MiniEditorComponent', () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
     vi.useRealTimers();
   });
 
@@ -146,24 +148,94 @@ describe('MiniEditorComponent', () => {
     expect(codeOf(widget)).toBe(EXAMPLE.lua);
   });
 
-  it('types its changes by itself, and stops for good once the visitor presses in it', async () => {
-    const { host, widget, detect } = await start(['code']);
-    vi.useFakeTimers();
-    host.typing.set([
+  describe('typing', () => {
+    const TYPING: readonly MiniTyping[] = [
       { find: /gfx\.clear\((\d+)\)/, text: '24' },
       { find: /gfx\.clear\((\d+)\)/, text: '3' },
-    ]);
-    detect();
-    await vi.advanceTimersByTimeAsync(1200 + 600);
-    expect(codeOf(widget)).toContain('gfx.clear(2)');
-    await vi.advanceTimersByTimeAsync(230);
-    expect(codeOf(widget)).toContain('gfx.clear(24)');
+    ];
+    /** From the first sight to the last key of the first change. */
+    const FIRST_CHANGE = 1200 + 600 + 230;
 
-    screen
-      .getByRole('tab', { name: 'Code' })
-      .dispatchEvent(new Event('pointerdown', { bubbles: true }));
-    await vi.advanceTimersByTimeAsync(10_000);
-    expect(codeOf(widget)).toContain('gfx.clear(24)');
+    const typed = async (): Promise<Awaited<ReturnType<typeof start>>> => {
+      const started = await start(['code']);
+      vi.useFakeTimers();
+      started.host.typing.set(TYPING);
+      started.detect();
+      await vi.advanceTimersByTimeAsync(1200 + 600);
+      expect(codeOf(started.widget)).toContain('gfx.clear(2)');
+      await vi.advanceTimersByTimeAsync(230);
+      expect(codeOf(started.widget)).toContain('gfx.clear(24)');
+      return started;
+    };
+
+    it.each(['pointerdown', 'keydown', 'focusin'])(
+      'types its changes a key at a time, and stops for good on a %s in it',
+      async (type) => {
+        const { widget } = await typed();
+        screen.getByRole('tab', { name: 'Code' }).dispatchEvent(new Event(type, { bubbles: true }));
+        await vi.advanceTimersByTimeAsync(10_000);
+        expect(codeOf(widget)).toContain('gfx.clear(24)');
+      },
+    );
+
+    it('leaves nothing of its own for the visitor to undo', async () => {
+      const { widget } = await typed();
+      const editor = (
+        widget as unknown as { codeEditor: () => CodeEditorComponent | undefined }
+      ).codeEditor();
+      const content = document.querySelector('.cm-content');
+      const undo = (): void => {
+        content?.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true }),
+        );
+      };
+      expect(editor?.insert('5')).toBe(true);
+      expect(codeOf(widget)).toContain('gfx.clear(245)');
+      undo();
+      expect(codeOf(widget)).toContain('gfx.clear(24)');
+      undo();
+      expect(codeOf(widget)).toContain('gfx.clear(24)');
+    });
+
+    it('waits while scrolled away and goes on when back', async () => {
+      const watchers: ((entries: { isIntersecting: boolean }[]) => void)[] = [];
+      vi.stubGlobal(
+        'IntersectionObserver',
+        class {
+          constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {
+            watchers.push(callback);
+          }
+          observe(): void {
+            return undefined;
+          }
+          disconnect(): void {
+            return undefined;
+          }
+        },
+      );
+      const { host, widget, detect } = await start(['code']);
+      const show = (isIntersecting: boolean): void => {
+        for (const watch of watchers) {
+          watch([{ isIntersecting }]);
+        }
+        detect();
+      };
+      vi.useFakeTimers();
+      host.typing.set(TYPING);
+      detect();
+      await vi.advanceTimersByTimeAsync(FIRST_CHANGE);
+      expect(codeOf(widget)).toBe(EXAMPLE.lua);
+
+      show(true);
+      await vi.advanceTimersByTimeAsync(1000);
+      show(false);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(codeOf(widget)).toBe(EXAMPLE.lua);
+
+      show(true);
+      await vi.advanceTimersByTimeAsync(FIRST_CHANGE);
+      expect(codeOf(widget)).toContain('gfx.clear(24)');
+    });
   });
 
   it('plays the note the roll auditions through its player', async () => {
