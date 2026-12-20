@@ -49,3 +49,20 @@ describe('RuntimeHostService in a browser without WebGL2', () => {
     expect(handle).not.toHaveBeenCalled();
   });
 });
+
+describe('RuntimeHostService.errorCount', () => {
+  it('counts the error lines only', () => {
+    TestBed.configureTestingModule({ providers: [...testProviders(), RuntimeHostService] });
+    const host = TestBed.inject(RuntimeHostService);
+    host.lines.set(
+      (['error', 'warn', 'log', 'error'] as const).map((level, id) => ({
+        id,
+        level,
+        text: level,
+        frame: 0,
+        time: 0,
+      })),
+    );
+    expect(host.errorCount()).toBe(2);
+  });
+});
