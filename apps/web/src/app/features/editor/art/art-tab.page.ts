@@ -52,6 +52,7 @@ import { collectionsSignal } from '../../../shared/pixel/collections.signal';
 import { geometrySignal } from '../../../shared/pixel/geometry.signal';
 import { type Pt } from '../../../shared/pixel/pixel-tools';
 import { SheetPainter } from '../../../shared/pixel/sheet-painter';
+import { SheetViewComponent } from '../../../shared/pixel/sheet-view.component';
 import {
   ART_LOOKING_TOOLS,
   type ArtTool,
@@ -83,7 +84,6 @@ import { SessionPresenceService } from '../work-session/session-presence.service
 import { WorkSessionService } from '../work-session/work-session.service';
 import { ArtStore } from './art.store';
 import { PaletteEditorComponent } from './palette-editor.component';
-import { SheetViewComponent } from './sheet-view.component';
 
 const ZOOM_SCALE = logZoomScale(MIN_ZOOM, MAX_ZOOM);
 const PRESETS: { name: string; colours: readonly string[] }[] = [

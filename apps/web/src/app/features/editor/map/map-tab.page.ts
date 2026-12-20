@@ -52,8 +52,8 @@ import {
 import { type Pt } from '../../../shared/pixel/pixel-tools';
 import { SheetAtlas } from '../../../shared/pixel/sheet-atlas';
 import { SheetPainter } from '../../../shared/pixel/sheet-painter';
+import { SheetViewComponent } from '../../../shared/pixel/sheet-view.component';
 import { TransformBarComponent } from '../../../shared/pixel/transform-bar.component';
-import { SheetViewComponent } from '../art/sheet-view.component';
 import { injectCollectionActions } from '../collection-actions';
 import { DiffStore } from '../diff/diff.store';
 import { DiffChangeComponent } from '../diff/diff-change.component';

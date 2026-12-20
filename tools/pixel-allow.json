@@ -1,6 +1,6 @@
 {
   "owed": {
-    "apps/web/src/app/features/editor/art/sheet-view.component.html": {
+    "apps/web/src/app/shared/pixel/sheet-view.component.html": {
       "stroke-width": 1
     },
     "apps/web/src/styles.css": {

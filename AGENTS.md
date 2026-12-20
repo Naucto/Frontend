@@ -211,7 +211,7 @@ in `.claude/skills/naucto-frontend-change/SKILL.md`.
   floating VIEWER pip. `EditorRuntimeService` exposes the one runtime (host, net bridge,
   insert-at-cursor) to every tab. The pieces a tab is built from and that hold no tab state live
   in `shared`, so a page outside the editor can use them: the code editor (`shared/code`), the
-  sprite and map canvases (`shared/pixel`), the piano roll (`shared/sound`), and the mode, the
+  sprite and map canvases and the sheet view that picks a region or a tile (`shared/pixel`), the piano roll (`shared/sound`), and the mode, the
   canvas keys and the collaborators' shape (`shared/editing`). The state stays the tab's (the
   stores, the clipboard, the presence service) and reaches them through their inputs.
 - **Netplay**: every `nc-game-screen` owns a `NetUiBridgeService`; `net.host()` / `net.join()`
