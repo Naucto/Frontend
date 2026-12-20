@@ -859,13 +859,14 @@
         "limits": "{{seconds}} s max, no sound",
         "none": "No clip yet",
         "record": "Record",
-        "recordAgain": "Record again",
+        "import": "Import",
         "stop": "Stop",
         "left": "{{seconds}} s left",
         "rec": "Rec",
         "of": "of {{limit}}",
         "loop": "Loop",
         "saving": "Saving",
+        "framing": "Framing",
         "preview": "The clip, playing in a loop",
         "deleteTitle": "Delete the clip?",
         "deleteHint": "The game goes back to showing its cover alone wherever it is listed.",
@@ -876,7 +877,8 @@
           "unsupported": "This browser cannot record the game screen.",
           "empty": "Nothing was recorded. Let the game run a moment before stopping.",
           "too-large": "The clip is over 4 MB, which is the most a clip may weigh. Record a shorter one.",
-          "refused": "The server did not take the clip. Nothing was changed."
+          "refused": "The server did not take the clip. Nothing was changed.",
+          "unreadable": "This browser cannot read that video. Import a WebM or an MP4."
         }
       },
       "disk": {
@@ -988,7 +990,23 @@
       "monetizationAds": "Ads",
       "monetizationPaid": "Paid",
       "grabNeedsRun": "Run the game first to grab a frame",
+      "coverIssue": {
+        "not-picture": "That file is not a picture. A cover is a PNG, a JPEG, a GIF or a WebP.",
+        "too-heavy": "That cover weighs more than the server takes. Frame a lighter picture.",
+        "shape": "The server did not take the cover as it was framed. Frame it again.",
+        "refused": "The server did not take the cover. Nothing was changed."
+      },
+      "frame": {
+        "coverTitle": "Frame the cover",
+        "clipTitle": "Frame the clip",
+        "window": "The part a disk shows. Drag it, or move it with the arrow keys.",
+        "startsAt": "Starts at",
+        "centre": "Centre",
+        "saveCover": "Save cover",
+        "saveClip": "Frame and save"
+      },
       "coverUpdated": "Cover updated",
+      "coverFailed": "The cover could not be saved. Try again.",
       "price": "Price",
       "inSession": "In session",
       "you": "You",

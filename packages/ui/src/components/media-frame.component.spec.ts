@@ -59,4 +59,21 @@ describe('MediaFrameComponent', () => {
     drop([new File(['png'], 'shot.png', { type: 'image/png' })]);
     expect(fixture.componentInstance.dropped()).toBeNull();
   });
+
+  it('hands over whatever file is dropped first when it takes files', async () => {
+    @Component({
+      imports: [MediaFrameComponent],
+      template: `
+        <nc-media-frame dropFiles (fileDrop)="dropped.set($event)" />
+      `,
+    })
+    class FilesHost {
+      readonly dropped = signal<File | null>(null);
+    }
+    const { fixture } = await render(FilesHost);
+    const text = new File(['hi'], 'notes.txt', { type: 'text/plain' });
+
+    drop([text, new File(['png'], 'shot.png', { type: 'image/png' })]);
+    expect(fixture.componentInstance.dropped()).toBe(text);
+  });
 });

@@ -1780,7 +1780,7 @@
                   "file": {
                     "type": "string",
                     "format": "binary",
-                    "description": "Project image file (JPEG, PNG, GIF, WebP)"
+                    "description": "PNG, JPEG, GIF or WebP, the shape of 450×360 and no larger, 5 MiB"
                   }
                 }
               }
@@ -1805,10 +1805,17 @@
             "description": "Forbidden"
           },
           "413": {
-            "description": "File too large"
+            "description": "Larger than 5 MiB"
           },
           "422": {
-            "description": "Invalid file type or size"
+            "description": "Not a PNG, JPEG, GIF or WebP, a header with no size, or not the shape of 450×360 and no larger (`COVER_SHAPE`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoverShapeDto"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -11232,6 +11239,38 @@
             "example": "john.doe@example.com"
           }
         }
+      },
+      "CoverShapeDto": {
+        "type": "object",
+        "properties": {
+          "statusCode": {
+            "type": "number",
+            "example": 422
+          },
+          "error": {
+            "type": "string",
+            "example": "Unprocessable Entity"
+          },
+          "code": {
+            "type": "string",
+            "enum": ["COVER_SHAPE"]
+          },
+          "message": {
+            "type": "string",
+            "example": "A cover has the shape of 450×360 and is no larger, not 320×180"
+          },
+          "width": {
+            "type": "number",
+            "example": 320,
+            "description": "Width of the picture sent, in pixels; a cover is 450 at most"
+          },
+          "height": {
+            "type": "number",
+            "example": 180,
+            "description": "Height of the picture sent, in pixels; a cover is 360 at most"
+          }
+        },
+        "required": ["statusCode", "error", "code", "message", "width", "height"]
       },
       "ProjectClipDto": {
         "type": "object",

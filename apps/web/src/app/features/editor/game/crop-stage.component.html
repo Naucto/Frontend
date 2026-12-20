@@ -1,0 +1,44 @@
+<div
+  #fit
+  class="absolute"
+  [style.left.%]="box().left"
+  [style.top.%]="box().top"
+  [style.width.%]="box().width"
+  [style.height.%]="box().height">
+  <ng-content />
+  <span class="absolute inset-y-0 left-0 bg-page/75" [style.width.%]="kept().left"></span>
+  <span
+    class="absolute inset-y-0 right-0 bg-page/75"
+    [style.width.%]="100 - kept().left - kept().width"></span>
+  <span
+    class="absolute top-0 bg-page/75"
+    [style.left.%]="kept().left"
+    [style.width.%]="kept().width"
+    [style.height.%]="kept().top"></span>
+  <span
+    class="absolute bottom-0 bg-page/75"
+    [style.left.%]="kept().left"
+    [style.width.%]="kept().width"
+    [style.height.%]="100 - kept().top - kept().height"></span>
+  <span
+    role="application"
+    tabindex="0"
+    class="absolute cursor-move touch-none outline-3 outline-active-ink focus-visible:outline-6"
+    [attr.aria-label]="label()"
+    [style.left.%]="kept().left"
+    [style.top.%]="kept().top"
+    [style.width.%]="kept().width"
+    [style.height.%]="kept().height"
+    (pointerdown)="down($event)"
+    (pointermove)="move($event)"
+    (pointerup)="up()"
+    (pointercancel)="up()"
+    (keydown)="key($event)">
+    @if (band()) {
+      <span class="band absolute inset-x-0 bottom-0 h-[16%]"></span>
+    }
+    <nc-chip class="pointer-events-none absolute top-1/2 left-1/2 -translate-1/2">
+      <nc-icon name="move" />
+    </nc-chip>
+  </span>
+</div>

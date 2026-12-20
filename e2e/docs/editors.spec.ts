@@ -7,7 +7,7 @@ import { test } from '../fixtures';
 import { PLAY, release } from '../mocks/game';
 import { setGamepads } from '../mocks/gamepads';
 import { answer } from '../mocks/session';
-import { grabFrame, shoot } from './frame';
+import { shoot } from './frame';
 
 /**
  * The pictures the documentation shows of each editor, taken from one seeded game so that they
@@ -47,31 +47,50 @@ const CHARACTER = [
   '..#..#..',
 ];
 
-const COVER_FILE = 'node_modules/.cache/docs-shots/cover.png';
-
 /**
- * Starts the game in the GAME tab's sidebar and grabs its frame as the cover, the way an author
- * does: the mock keeps no picture, so the frame is read off the console and served back as the
- * cover the project then says it has.
+ * Starts the game in the GAME tab's sidebar, grabs its frame and saves the cover the framing
+ * dialog cuts from it, the way an author does: the mock keeps no picture, so what the page sends
+ * is served back as the cover the project then says it has. With a theme, the dialog is pictured.
  */
-async function playAndGrabCover(page: Page): Promise<void> {
+async function playAndGrabCover(page: Page, theme?: (typeof THEMES)[number]): Promise<void> {
   await page.locator('nc-game-publishing').getByRole('button', { name: 'Play' }).first().click();
   await page.waitForTimeout(1500);
-  await grabFrame(page, COVER_FILE);
+  let cover = Buffer.alloc(0);
   await page.route('**/e2e/cover.png', (route) =>
-    route.fulfill({ status: 200, body: readFileSync(COVER_FILE), contentType: 'image/png' }),
+    route.fulfill({ status: 200, body: cover, contentType: 'image/png' }),
   );
-  await page.route(projectRoute('image'), (route) =>
-    route.request().method() === 'GET'
-      ? route.fulfill({ json: { url: 'http://localhost:3001/e2e/cover.png' } })
-      : route.fulfill({ status: 204, body: '' }),
-  );
+  await page.route(projectRoute('image'), (route) => {
+    if (route.request().method() === 'GET') {
+      return route.fulfill({ json: { url: 'http://localhost:3001/e2e/cover.png' } });
+    }
+    // The file is the one part of the form, between its headers and the closing boundary.
+    const body = route.request().postDataBuffer() ?? Buffer.alloc(0);
+    const boundary = body.subarray(0, body.indexOf('\r\n'));
+    cover = body.subarray(body.indexOf('\r\n\r\n') + 4, body.lastIndexOf(boundary) - 2);
+    return route.fulfill({ status: 201, json: { message: 'ok' } });
+  });
   await page.getByRole('button', { name: 'Grab frame' }).click();
+  const framing = page.getByRole('dialog', { name: 'Frame the cover' });
+  await framing.locator('nc-floppy img').waitFor();
+  // The hero starts at the left edge, which the window in the middle leaves out.
+  await framing.getByRole('application').focus();
+  for (let step = 0; step < 5; step++) {
+    await page.keyboard.press('Shift+ArrowLeft');
+  }
+  if (theme) {
+    await page.mouse.move(0, 0);
+    await page.waitForTimeout(400);
+    await shoot(page, OUT, 'game-frame', theme, framing);
+  }
+  await framing.getByRole('button', { name: 'Save cover' }).click();
   const saved = page.getByText('Cover updated');
   await saved.waitFor();
   await saved.waitFor({ state: 'hidden' });
-  // Off the button, which would be pictured lit.
+  // Off the button, which would be pictured lit: the pointer, and the focus the dialog gave back
+  // to it, once its colour has faded back.
   await page.mouse.move(0, 0);
+  await page.getByRole('button', { name: 'Grab frame' }).blur();
+  await page.waitForTimeout(300);
 }
 
 const section = (page: Page, title: string): Locator =>
@@ -410,7 +429,7 @@ for (const theme of THEMES) {
       );
       await page.goto(editorUrl('game'));
       await page.getByRole('textbox', { name: 'Name' }).waitFor();
-      await playAndGrabCover(page);
+      await playAndGrabCover(page, theme);
       await shoot(page, OUT, 'game', theme);
       await page.locator('nc-versions-popover').getByRole('button', { name: 'Platformer' }).click();
       const panel = page.locator('nc-popover-panel');

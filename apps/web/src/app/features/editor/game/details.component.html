@@ -6,16 +6,17 @@
       <div class="mb-1 flex items-center justify-between gap-1">
         <nc-label>{{ t('editor.game.cover') }}</nc-label>
         <span class="flex items-center gap-[6px] text-label text-ink-4">
-          320
+          {{ FRAME_WIDTH }}
           <nc-mark name="close" />
-          180
+          {{ FRAME_HEIGHT }}
         </span>
       </div>
       <nc-media-frame
+        ratio="5 / 4"
         [src]="cover.data()"
         [emptyLabel]="t('editor.game.noCover')"
-        dropImages
-        (imageDrop)="dropCover($event)">
+        dropFiles
+        (fileDrop)="pickCover($event)">
         <button type="button" ncMediaAction actions [disabled]="closed()" (click)="grabFrame()">
           <nc-icon name="camera" />
           {{ t('editor.game.grabFrame') }}
@@ -32,6 +33,12 @@
             (change)="upload($event)" />
         </label>
       </nc-media-frame>
+      @if (coverIssue(); as issue) {
+        <p class="mt-0.75 flex items-start gap-0.75 text-meta text-hot-ink" role="alert">
+          <nc-icon name="alert" class="shrink-0" />
+          {{ t('editor.game.coverIssue.' + issue) }}
+        </p>
+      }
     </section>
 
     <section [attr.aria-label]="t('editor.game.clip.title')">
@@ -42,12 +49,26 @@
         </span>
       </div>
       <nc-media-frame
-        [empty]="recorder.phase() !== 'recording' && !clipUrl()"
+        [ratio]="recorder.phase() === 'recording' ? '16 / 9' : '5 / 4'"
+        [empty]="recorder.phase() !== 'recording' && recorder.phase() !== 'framing' && !clipUrl()"
         emptyIcon="video"
         [emptyLabel]="t('editor.game.clip.none')"
-        [tone]="recorder.phase() === 'recording' ? 'hot' : 'default'">
+        [tone]="recorder.phase() === 'recording' ? 'hot' : 'default'"
+        dropFiles
+        (fileDrop)="importClip($event)">
         @if (recorder.phase() === 'recording') {
-          <video #live class="pixelated h-full w-full object-cover" [muted]="true" autoplay></video>
+          <nc-crop-stage
+            class="absolute! inset-0"
+            [picture]="recorder.screen()"
+            [window]="recorder.window()"
+            (windowChange)="recorder.window.set($event)"
+            [label]="t('editor.game.frame.window')">
+            <video
+              #live
+              class="pixelated absolute inset-0 h-full w-full"
+              [muted]="true"
+              autoplay></video>
+          </nc-crop-stage>
           <nc-chip tone="hot" class="absolute top-1 left-1">
             <nc-mark name="record" />
             {{ t('editor.game.clip.rec') }}
@@ -63,6 +84,27 @@
               class="h-full bg-hot"
               [style.width.%]="(recorder.elapsed() / CLIP_SECONDS) * 100"></div>
           </div>
+        } @else if (recorder.phase() === 'framing') {
+          <video #live class="pixelated h-full w-full object-cover" [muted]="true" autoplay></video>
+          <nc-chip tone="jade" wash class="absolute top-1 left-1">
+            {{ t('editor.game.clip.framing') }}
+          </nc-chip>
+          @if (recorder.framed(); as framed) {
+            <nc-chip class="absolute top-1 right-1">
+              <span class="text-ink">{{ clock(framed.done) }}</span>
+              <span class="text-ink-4">
+                {{ t('editor.game.clip.of', { limit: clock(framed.of) }) }}
+              </span>
+            </nc-chip>
+            <div
+              class="absolute inset-x-0 bottom-(--nc-h-md) h-[6px] bg-page/85"
+              role="progressbar"
+              [attr.aria-label]="t('editor.game.clip.framing')"
+              [attr.aria-valuemax]="framed.of"
+              [attr.aria-valuenow]="framed.done">
+              <div class="h-full bg-jade" [style.width.%]="(framed.done / framed.of) * 100"></div>
+            </div>
+          }
         } @else if (clipUrl(); as url) {
           <video
             #clip
@@ -103,23 +145,37 @@
                 {{ t('editor.game.clip.left', { seconds: secondsLeft() }) }}
               </span>
             </button>
+          } @else if (recorder.phase() === 'framing') {
+            <button type="button" ncMediaAction tone="hot" (click)="recorder.cancelImport()">
+              <nc-mark name="stop" />
+              {{ t('editor.code.cancel') }}
+            </button>
+          } @else if (recorder.phase() !== 'ready') {
+            <button type="button" ncMediaAction [disabled]="true">
+              <nc-mark name="record" />
+              {{ t('editor.game.clip.saving') }}
+            </button>
           } @else {
             <button
               type="button"
               ncMediaAction
               tone="danger"
-              [disabled]="closed() || recorder.phase() === 'saving'"
+              [disabled]="closed()"
               (click)="recorder.start()">
               <nc-mark name="record" [class.text-hot]="!closed()" />
-              {{
-                recorder.phase() === 'saving'
-                  ? t('editor.game.clip.saving')
-                  : clipUrl()
-                    ? t('editor.game.clip.recordAgain')
-                    : t('editor.game.clip.record')
-              }}
+              {{ t('editor.game.clip.record') }}
             </button>
-            @if (clipUrl() && recorder.phase() !== 'saving') {
+            <label ncMediaAction [attr.inert]="closed() ? '' : null">
+              <nc-icon name="upload" />
+              {{ t('editor.game.clip.import') }}
+              <input
+                type="file"
+                [accept]="clipAccept"
+                class="sr-only"
+                [disabled]="closed()"
+                (change)="pickClip($event)" />
+            </label>
+            @if (clipUrl()) {
               <button
                 type="button"
                 ncMediaAction
