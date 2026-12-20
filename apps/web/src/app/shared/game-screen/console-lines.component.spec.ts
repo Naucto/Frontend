@@ -7,12 +7,12 @@ import { testProviders } from '../../testing/providers';
 import { ConsoleLinesComponent } from './console-lines.component';
 import { RuntimeHostService } from './runtime-host.service';
 
-const entry = (id: number, level: ConsoleEntry['level'], text: string): ConsoleEntry => ({
+const entry = (id: number, level: ConsoleEntry['level'], text: string, time = 0): ConsoleEntry => ({
   id,
   level,
   text,
   frame: 0,
-  time: 0,
+  time,
 });
 
 @Component({
@@ -35,6 +35,17 @@ const renderLines = async (lines: ConsoleEntry[], limit?: number): Promise<Runti
   fixture.detectChanges();
   return own;
 };
+
+@Component({
+  selector: 'nc-console-lines-players',
+  imports: [ConsoleLinesComponent],
+  template: '<nc-console-lines [runtime]="[first, second]" [limit]="3" />',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class PlayersHarness {
+  readonly first = new RuntimeHostService();
+  readonly second = new RuntimeHostService();
+}
 
 describe('ConsoleLinesComponent', () => {
   it('marks each line by its level', async () => {
@@ -74,5 +85,25 @@ describe('ConsoleLinesComponent', () => {
     await renderLines([entry(1, 'log', 'one')], 0);
     expect(screen.queryByText('> one')).toBeNull();
     expect(screen.queryByText('The machine says nothing yet. Run the game.')).toBeNull();
+  });
+
+  it('shows several players as one log in the order printed, each line marked', async () => {
+    const { fixture } = await render(PlayersHarness, {
+      providers: [...testProviders(), RuntimeHostService],
+    });
+    const { first, second } = fixture.componentInstance;
+    first.lines.set([entry(1, 'log', 'hosting', 10), entry(2, 'log', 'game on', 30)]);
+    second.lines.set([entry(1, 'log', 'waiting', 5), entry(2, 'log', 'joined', 20)]);
+    fixture.detectChanges();
+
+    const lines = screen.getAllByText(/^P\d/u).map((mark) => mark.parentElement?.textContent);
+    expect(lines.map((line) => line?.replace(/\s+/gu, ' ').trim())).toEqual([
+      'P1 > hosting',
+      'P2 > joined',
+      'P1 > game on',
+    ]);
+    second.state.set('halted');
+    fixture.detectChanges();
+    expect(screen.getByText('--- HALTED ---', { exact: false })).toHaveTextContent('P2');
   });
 });

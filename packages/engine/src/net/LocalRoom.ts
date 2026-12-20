@@ -155,6 +155,7 @@ export class LocalRoom implements Destroyable {
   private readonly hostWaiters = new Set<() => void>();
   private host: RoomTransport | null = null;
   private lastId = 0;
+  private destroyed = false;
   private wake: { at: number; cancel: () => void } | null = null;
   private readonly line: Line = {
     toHost: (from, data) => {
@@ -273,6 +274,10 @@ export class LocalRoom implements Destroyable {
     args: Parameters<SessionTransportEvents[E]>,
     from?: PlayerNumber,
   ): void {
+    // What a session sends as it closes after the room is gone reaches nobody, and wakes nothing.
+    if (this.destroyed) {
+      return;
+    }
     const copy = JSON.parse(JSON.stringify(args)) as typeof args;
     const deliver = (): void => {
       seat?.fire(event, ...copy);
@@ -342,6 +347,10 @@ export class LocalRoom implements Destroyable {
    * that a joiner has a seat (`full`).
    */
   enter(role: SessionRole, permissions: NetPermissions): SharedTableSession {
+    // An emptied room is a new session to whoever enters it next, numbered from 1 again.
+    if (this.seats.size === 0) {
+      this.lastId = 0;
+    }
     this.lastId += 1;
     const transport = new RoomTransport(role, this.lastId, this.line);
     // Listening before it is seated, so nothing sent to it is missed.
@@ -400,6 +409,7 @@ export class LocalRoom implements Destroyable {
   }
 
   destroy(): void {
+    this.destroyed = true;
     this.wake?.cancel();
     this.wake = null;
     this.mail.length = 0;

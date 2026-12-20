@@ -219,6 +219,32 @@ describe('a local room', () => {
     expect(ended).toBe(true);
     expect(left.session).toBeNull();
   });
+
+  it('numbers the players of a session opened in an emptied room from 1 again', async () => {
+    const room = new LocalRoom({ clock: new HandClock() });
+    const left = new LocalNetUi(room, ALLOW_ALL);
+    const right = new LocalNetUi(room, ALLOW_ALL);
+    await opened(left, 'host');
+    await opened(right, 'join');
+    left.leave();
+    right.leave();
+    room.deliver();
+
+    expect((await opened(left, 'host'))?.selfPlayer).toBe(1);
+    expect((await opened(right, 'join'))?.selfPlayer).toBe(2);
+  });
+
+  it('carries nothing a session sends as it closes after the room is destroyed', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const room = new LocalRoom({ line: { latency: 30 } });
+    const left = new LocalNetUi(room, ALLOW_ALL);
+    await opened(left, 'host');
+    await opened(new LocalNetUi(room, ALLOW_ALL), 'join');
+    room.destroy();
+    left.leave();
+    expect(vi.getTimerCount()).toBe(0);
+    expect(room.nextDue).toBeNull();
+  });
 });
 
 afterEach(() => {

@@ -1,0 +1,26 @@
+<div *transloco="let t" class="flex h-(--nc-h-md) items-center gap-1 bg-panel px-1">
+  <span class="label text-ink">{{ t('miniEditor.player', { n: player() }) }}</span>
+  @if (role() === 'host') {
+    <nc-chip tone="gold" wash>{{ t('miniEditor.host') }}</nc-chip>
+  } @else if (role() === 'joined') {
+    <nc-chip tone="jade" wash>{{ t('miniEditor.joined') }}</nc-chip>
+  }
+  @if (focused()) {
+    <nc-icon name="keyboard" class="text-gold-ink" [attr.title]="t('miniEditor.hasKeyboard')" />
+    <span class="sr-only">{{ t('miniEditor.hasKeyboard') }}</span>
+  }
+  <span class="flex-1"></span>
+  @if (role()) {
+    <nc-stat icon="clock" [value]="roundTrip() + 'ms'" compact />
+  }
+</div>
+<nc-game-screen
+  *transloco="let t"
+  fit="width"
+  compact
+  [game]="game()"
+  [netUi]="netUi()"
+  [transport]="false"
+  [showFps]="false"
+  [gameTitle]="t('miniEditor.screenOf', { n: player() })"
+  (mounted)="mounted.emit()" />

@@ -1,13 +1,25 @@
 <nc-lcd *transloco="let t" variant="flush" class="h-full leading-[1.85] tracking-copy">
-  @for (line of lines(); track line.id) {
-    <div [class.text-hot]="line.level === 'error'" [class.text-orange-ink]="line.level === 'warn'">
-      {{ line.level === 'error' ? '! ' : line.level === 'warn' ? '? ' : '> ' }}{{ line.text }}
+  @for (line of lines(); track line.player + ':' + line.entry.id) {
+    <div
+      [class.truncate]="players()"
+      [class.text-hot]="line.entry.level === 'error'"
+      [class.text-orange-ink]="line.entry.level === 'warn'">
+      @if (players()) {
+        <span class="opacity-60">P{{ line.player }}</span>
+      }
+      {{ line.entry.level === 'error' ? '! ' : line.entry.level === 'warn' ? '? ' : '> '
+      }}{{ line.entry.text }}
     </div>
   }
-  @if (!runtime().lines().length) {
+  @if (silent()) {
     <div class="opacity-60">{{ t('editor.consoleEmpty') }}</div>
   }
-  @if (runtime().state() === 'halted') {
-    <div class="mt-1 text-hot">--- HALTED ---</div>
+  @for (player of halted(); track player) {
+    <div class="mt-1 text-hot">
+      @if (players()) {
+        <span class="opacity-60">P{{ player }}</span>
+      }
+      --- HALTED ---
+    </div>
   }
 </nc-lcd>
