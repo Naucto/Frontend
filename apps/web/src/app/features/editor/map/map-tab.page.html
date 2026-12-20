@@ -4,7 +4,8 @@
          longest open tool needs beside them. -->
     <header
       class="flex min-h-(--nc-h-bar) flex-wrap items-center gap-x-2 border-b-3 border-line bg-panel px-2">
-      <div class="flex h-(--nc-h-bar) min-w-0 grow basis-0 items-center gap-2 overflow-hidden">
+      <div
+        class="flex h-[calc(var(--nc-h-bar)-var(--nc-px))] min-w-0 grow basis-0 items-center gap-2 overflow-hidden">
         <span class="min-w-0 text-meta truncate text-ink">{{ mapTitle() }}</span>
         <span class="label text-ink-4">
           {{ t('editor.map.tiles', { w: mapW(), h: mapH() }) }}
@@ -19,7 +20,7 @@
         [value]="tool()"
         (valueChange)="setTool($event)" />
       <div
-        class="flex h-(--nc-h-bar) grow basis-full items-center justify-end gap-0.5 @min-[588px]:basis-0">
+        class="flex h-[calc(var(--nc-h-bar)-var(--nc-px))] grow basis-full items-center justify-end gap-0.5 @min-[588px]:basis-0">
         <!-- The focus stays on the map: a press that took it would end the mode on the way down, and
              the click that follows would turn it back on. -->
         <nc-toggle-button

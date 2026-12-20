@@ -71,17 +71,16 @@ test('ART tab gives the canvas the console’s width, and paints with the pen', 
   await page.screenshot({ path: 'test-results/v-editor-art.png' });
 });
 
-for (const width of [1280, 1100]) {
-  test(`ART's header keeps the picked tool's name whole at ${String(width)} wide`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width, height: 800 });
+const HEADER_ROWS = { 1440: 1, 1360: 1, 1280: 2, 1100: 2 } as const;
+for (const [width, rows] of Object.entries(HEADER_ROWS)) {
+  test(`ART's header keeps the picked tool's name whole at ${width} wide`, async ({ page }) => {
+    await page.setViewportSize({ width: Number(width), height: 800 });
     await page.goto(editorUrl('art'));
     await expect(page.getByRole('img', { name: 'Sprite canvas' })).toBeVisible();
     // The shortest name and the longest: the header does not move with the tool picked.
-    await expectHeaderFits(page, 'Pen');
+    await expectHeaderFits(page, 'Pen', rows);
     const header = await boxOf(page.locator('section header').first());
-    await expectHeaderFits(page, 'Select');
+    await expectHeaderFits(page, 'Select', rows);
     expect(await boxOf(page.locator('section header').first())).toEqual(header);
   });
 }

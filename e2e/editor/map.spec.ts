@@ -42,7 +42,7 @@ test("MAP's header keeps the picked tool's name whole at the editor's narrowest"
   await page.setViewportSize({ width: 1024, height: 800 });
   await page.goto(editorUrl('map'));
   await expect(page.locator('nc-tool-group')).toBeVisible();
-  await expectHeaderFits(page, 'Select');
+  await expectHeaderFits(page, 'Select', 2);
 });
 
 test('a middle drag pans the map by the distance the pointer moved', async ({ page }) => {
