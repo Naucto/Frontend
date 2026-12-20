@@ -203,6 +203,20 @@ describe('SoundPlayer', () => {
     expect(backend.sent('play_song')).toHaveLength(1);
   });
 
+  it('drops a count-in when told to hear another game during it', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    const { player, backend } = rig({ division: 1, accent: true, countIn: true, volume: 70 });
+
+    const counted = player.playSheet('patterns', defaultPattern('p1', 3), true);
+    await vi.advanceTimersByTimeAsync(1000);
+    player.hear(new EditableGame(new Y.Doc()));
+    await vi.runAllTimersAsync();
+    await counted;
+
+    expect(backend.sent('play_song')).toHaveLength(0);
+    expect(player.playing()).toBeNull();
+  });
+
   it('holds a key on a voice of its own until it is let go, and drops one let go first', async () => {
     const { player, backend } = rig();
     const lead = defaultInstrument('i1', 'lead');
