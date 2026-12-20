@@ -157,6 +157,29 @@
     </section>
 
     <section
+      id="try"
+      ncReveal
+      tabindex="-1"
+      class="grid min-h-svh snap-start content-center gap-[28px] py-[48px] outline-none">
+      <h2 class="font-display text-[clamp(28px,3.4vw,42px)] leading-[1.1] text-ink">
+        <nc-typed-title [text]="t('landing.try.title')" />
+      </h2>
+      <!-- Fetched as the section comes near, and held to the widget's height until then so the
+           snap points do not move under the reader. -->
+      @defer (on viewport) {
+        <nc-mini-editor
+          data-reveal
+          class="[--reveal-delay:150ms] lg:[--mini-height:480px] lg:[--mini-screen:520px]"
+          [example]="tryExample"
+          [tabs]="['code', 'art']"
+          [autoplay]="!still()"
+          [typing]="tryTyping()" />
+      } @placeholder {
+        <div aria-hidden="true" class="h-[430px] flat-lg bevel-fill-panel lg:h-[530px]"></div>
+      }
+    </section>
+
+    <section
       id="watch"
       ncReveal
       tabindex="-1"
