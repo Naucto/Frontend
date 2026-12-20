@@ -1,5 +1,12 @@
 import { ChangeDetectionStrategy, Component, inject, viewChild } from '@angular/core';
-import { type ApiRegistry, defaultApis, EditableGame } from '@naucto/engine';
+import {
+  ALLOW_ALL,
+  type ApiRegistry,
+  defaultApis,
+  EditableGame,
+  LocalNetUi,
+  LocalRoom,
+} from '@naucto/engine';
 import { render, screen, within } from '@testing-library/angular';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -41,6 +48,19 @@ class PlainHostHarness {
 class OfflineHostHarness {
   readonly game = new EditableGame(new Y.Doc());
   readonly apis: ApiRegistry = { sys: defaultApis().sys };
+  readonly screen = viewChild.required(GameScreenComponent);
+}
+
+@Component({
+  selector: 'nc-local-host',
+  imports: [GameScreenComponent],
+  template: '<nc-game-screen [game]="game" [netUi]="netUi" />',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class LocalNetHarness {
+  readonly game = new EditableGame(new Y.Doc());
+  readonly netUi = new LocalNetUi(new LocalRoom(), ALLOW_ALL);
+  readonly screen = viewChild.required(GameScreenComponent);
 }
 
 describe('GameScreenComponent runtime ownership', () => {
@@ -60,6 +80,29 @@ describe('GameScreenComponent runtime ownership', () => {
       expect.any(HTMLCanvasElement),
       game,
       expect.objectContaining({ apis }),
+    );
+    mount.mockRestore();
+  });
+
+  it('plays the game through its own netplay dialogs when given no network', async () => {
+    const mount = vi.spyOn(RuntimeHostService.prototype, 'mount').mockReturnValue(null);
+    const { fixture } = await render(OfflineHostHarness, { providers: testProviders() });
+    expect(mount).toHaveBeenCalledWith(
+      expect.any(HTMLCanvasElement),
+      fixture.componentInstance.game,
+      expect.objectContaining({ netUi: fixture.componentInstance.screen().netBridge }),
+    );
+    mount.mockRestore();
+  });
+
+  it('plays the game on the network it is given instead of its netplay dialogs', async () => {
+    const mount = vi.spyOn(RuntimeHostService.prototype, 'mount').mockReturnValue(null);
+    const { fixture } = await render(LocalNetHarness, { providers: testProviders() });
+    const { game, netUi } = fixture.componentInstance;
+    expect(mount).toHaveBeenCalledWith(
+      expect.any(HTMLCanvasElement),
+      game,
+      expect.objectContaining({ netUi }),
     );
     mount.mockRestore();
   });
