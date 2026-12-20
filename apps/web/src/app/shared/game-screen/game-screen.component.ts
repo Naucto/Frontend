@@ -17,7 +17,13 @@ import {
   viewChild,
 } from '@angular/core';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
-import { type ApiRegistry, type Game, type TouchControl, touchControlsOf } from '@naucto/engine';
+import {
+  type ApiRegistry,
+  type Game,
+  type NetUi,
+  type TouchControl,
+  touchControlsOf,
+} from '@naucto/engine';
 import { netPermissionsOf } from '@naucto/engine';
 import {
   ButtonDirective,
@@ -129,6 +135,11 @@ export class GameScreenComponent {
    * when left out. A screen that leaves out `net` runs the game with no network.
    */
   readonly apis = input<ApiRegistry>();
+  /**
+   * What the game's `net.host()` and `net.join()` go through, read when a game is mounted: the
+   * screen's netplay dialogs when left out, which a screen given one never opens.
+   */
+  readonly netUi = input<NetUi>();
   /** Backend project id, needed to host or join netplay sessions. */
   readonly projectId = input<string | null>(null);
   /**
@@ -233,7 +244,7 @@ export class GameScreenComponent {
         this.bridge.permissions.set(netPermissionsOf(game));
         const engine = this.host.mount(canvas, game, {
           apis: this.apis(),
-          netUi: this.bridge,
+          netUi: this.netUi() ?? this.bridge,
           netPermissions: netPermissionsOf(game),
           // Nothing while in a session: what the game reads says whether its next `net.join()`
           // goes straight in.

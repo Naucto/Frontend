@@ -137,6 +137,10 @@ export class NetAPI extends EngineModule {
 
   override destroy(): void {
     this.destroyed = true;
+    // A host or a join still waited for would open a session for a run that is gone.
+    if (this.pending) {
+      this.ctx.netUi?.leave();
+    }
     this.activeSession?.destroy();
     this.clearLocal();
   }

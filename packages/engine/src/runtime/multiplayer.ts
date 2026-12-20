@@ -1,15 +1,11 @@
 import type { Game } from '../game/Game';
 import type { ConsoleEntry } from '../loop/ConsoleBuffer';
 import { STEP_MS } from '../loop/GameLoop';
+import { type LineCounts, LocalRoom } from '../net/LocalRoom';
 import type { NetHostOptions, NetUi } from '../net/NetUi';
 import { netPermissionsOf } from '../net/rules';
-import type {
-  PlayerNumber,
-  SessionRole,
-  SessionTransport,
-  SessionTransportEvents,
-} from '../net/SessionTransport';
-import { SharedTableSession } from '../net/SharedTableSession';
+import type { PlayerNumber, SessionRole } from '../net/SessionTransport';
+import type { SharedTableSession } from '../net/SharedTableSession';
 import type { EngineError } from './EngineError';
 import { type HeadlessEngine, type HeldAction, startHeadless } from './headless';
 
@@ -28,6 +24,7 @@ export interface PlayerScript {
 export interface NetworkConditions {
   latencyFrames?: number;
   jitterFrames?: number;
+  /** As a real session's channel, a lost message is not gone: it is sent again, and arrives late. */
   packetLoss?: number;
   seed?: number;
   outages?: readonly { from: number; to: number }[];
@@ -71,227 +68,7 @@ export interface MultiplayerRun {
   players: PlayerRun[];
   events: SessionEvent[];
   differences: StateDifference[];
-  network?: {
-    sent: number;
-    delivered: number;
-    dropped: number;
-    pending: number;
-  };
-}
-
-type AnyListener = (...args: unknown[]) => void;
-
-/**
- * The room the players meet in. What one sends reaches the others between two frames, in the order
- * it was sent, and as the copy a network would make of it.
- */
-class Room {
-  private readonly mail: (() => void)[] = [];
-  private readonly pending: {
-    due: number;
-    deliver: () => void;
-  }[] = [];
-  private readonly seats = new Map<PlayerNumber, RoomTransport>();
-  private readonly network: Required<NetworkConditions> | null;
-  private randomState: number;
-  private readonly delivery = new WeakMap<RoomTransport, number>();
-  private readonly counts = { sent: 0, delivered: 0, dropped: 0 };
-  private host: RoomTransport | null = null;
-  private lastId = 0;
-  private frame = 0;
-  maxPlayers = 0;
-
-  constructor(conditions?: NetworkConditions) {
-    if (conditions === undefined) {
-      this.network = null;
-      this.randomState = 0;
-    } else {
-      this.network = {
-        latencyFrames: Math.min(60, Math.max(1, Math.trunc(conditions.latencyFrames ?? 1))),
-        jitterFrames: Math.min(30, Math.max(0, Math.trunc(conditions.jitterFrames ?? 0))),
-        packetLoss: Math.min(1, Math.max(0, conditions.packetLoss ?? 0)),
-        seed: Math.trunc(conditions.seed ?? 1),
-        outages: conditions.outages ?? [],
-      };
-      this.randomState = this.network.seed >>> 0;
-    }
-  }
-
-  get open(): boolean {
-    return this.host !== null;
-  }
-
-  get full(): boolean {
-    return this.seats.size >= this.maxPlayers;
-  }
-
-  setFrame(frame: number): void {
-    this.frame = frame;
-  }
-
-  seat(role: SessionRole): RoomTransport {
-    this.lastId += 1;
-    return new RoomTransport(role, this.lastId, this);
-  }
-
-  /** Taken once the session listens, so nothing sent to it is missed. */
-  enter(transport: RoomTransport): void {
-    this.seats.set(transport.selfPlayer, transport);
-    if (transport.role === 'host') {
-      this.host = transport;
-    } else {
-      this.post(this.host, 'peerJoined', transport.selfPlayer);
-    }
-  }
-
-  quit(transport: RoomTransport): void {
-    if (!this.seats.delete(transport.selfPlayer)) {
-      return;
-    }
-    if (this.host !== transport) {
-      this.post(this.host, 'peerLeft', transport.selfPlayer);
-      return;
-    }
-    this.host = null;
-    for (const seat of this.seats.values()) {
-      this.post(seat, 'ended');
-    }
-    this.seats.clear();
-  }
-
-  toHost<E extends keyof SessionTransportEvents>(
-    event: E,
-    ...args: Parameters<SessionTransportEvents[E]>
-  ): void {
-    this.post(this.host, event, ...args);
-  }
-
-  to(player: PlayerNumber, data: unknown): void {
-    this.post(this.seats.get(player) ?? null, 'response', data);
-  }
-
-  toOthers(data: unknown): void {
-    for (const seat of this.seats.values()) {
-      if (seat !== this.host) {
-        this.post(seat, 'state', data);
-      }
-    }
-  }
-
-  private post<E extends keyof SessionTransportEvents>(
-    seat: RoomTransport | null,
-    event: E,
-    ...args: Parameters<SessionTransportEvents[E]>
-  ): void {
-    const copy = JSON.parse(JSON.stringify(args)) as typeof args;
-    const deliver = (): void => {
-      seat?.fire(event, ...copy);
-    };
-    if (this.network && (event === 'request' || event === 'response' || event === 'state')) {
-      this.counts.sent += 1;
-      const delay =
-        this.network.latencyFrames +
-        Math.floor(this.nextRandom() * (this.network.jitterFrames + 1));
-      // A packet delivered at the end of frame n is visible on frame n + 1.
-      // Keep writes to the same destination ordered even when jitter varies.
-      const due = Math.max(this.frame + delay - 1, seat ? (this.delivery.get(seat) ?? 0) : 0);
-      const outage = this.network.outages.some(
-        ({ from, to }) =>
-          (this.frame >= from && this.frame <= to) || (due + 1 >= from && due + 1 <= to),
-      );
-      if (this.nextRandom() < this.network.packetLoss || outage || this.pending.length >= 4096) {
-        this.counts.dropped += 1;
-        return;
-      }
-      if (seat) {
-        this.delivery.set(seat, due);
-      }
-      this.pending.push({ due, deliver });
-      return;
-    }
-    this.mail.push(deliver);
-  }
-
-  /** Delivers what was sent so far, and answers whether there was anything. */
-  deliver(frame = 0): boolean {
-    const mail = this.mail.splice(0);
-    for (const letter of mail) {
-      letter();
-    }
-    const sent = this.pending.splice(0);
-    for (const packet of sent) {
-      if (packet.due > frame) {
-        this.pending.push(packet);
-      } else {
-        packet.deliver();
-        this.counts.delivered++;
-      }
-    }
-    return mail.length > 0 || sent.length > 0;
-  }
-
-  /** Between runs of the Lua loop we can fast-forward to the next packet. */
-  flush(): boolean {
-    if (!this.mail.length && this.pending.length) {
-      this.frame = Math.min(...this.pending.map((packet) => packet.due));
-    }
-    return this.deliver(this.frame);
-  }
-
-  get stats(): MultiplayerRun['network'] {
-    return { ...this.counts, pending: this.pending.length };
-  }
-
-  private nextRandom(): number {
-    this.randomState = (1664525 * this.randomState + 1013904223) >>> 0;
-    return this.randomState / 0x100000000;
-  }
-}
-
-class RoomTransport implements SessionTransport {
-  private readonly listeners = new Map<keyof SessionTransportEvents, Set<AnyListener>>();
-
-  constructor(
-    readonly role: SessionRole,
-    readonly selfPlayer: PlayerNumber,
-    private readonly room: Room,
-  ) {}
-
-  broadcastState(data: unknown): void {
-    this.room.toOthers(data);
-  }
-
-  respondTo(player: PlayerNumber, data: unknown): void {
-    this.room.to(player, data);
-  }
-
-  sendRequest(data: unknown): void {
-    this.room.toHost('request', this.selfPlayer, data);
-  }
-
-  on<E extends keyof SessionTransportEvents>(event: E, listener: SessionTransportEvents[E]): void {
-    const held = this.listeners.get(event) ?? new Set<AnyListener>();
-    held.add(listener as AnyListener);
-    this.listeners.set(event, held);
-  }
-
-  off<E extends keyof SessionTransportEvents>(event: E, listener: SessionTransportEvents[E]): void {
-    this.listeners.get(event)?.delete(listener as AnyListener);
-  }
-
-  fire<E extends keyof SessionTransportEvents>(
-    event: E,
-    ...args: Parameters<SessionTransportEvents[E]>
-  ): void {
-    for (const listener of [...(this.listeners.get(event) ?? [])]) {
-      listener(...args);
-    }
-  }
-
-  destroy(): void {
-    this.room.quit(this);
-    this.listeners.clear();
-  }
+  network?: LineCounts;
 }
 
 /** A write leaves its session a few microtasks after it was made. */
@@ -304,7 +81,6 @@ const settle = async (): Promise<void> => {
 
 /** Rounds of mail delivered once the last frame ran, so what was on its way has arrived. */
 const LAST_ROUNDS = 20;
-const SEATS = { min: 2, max: 16 } as const;
 
 /** One player's console, for as long as it is on. */
 class Seat {
@@ -384,8 +160,9 @@ const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.str
  * call `net.host` opens it, and `net.join` enters it, or waits for it. The games are started and
  * left by their scripts and find each other by their own code, as players would make them.
  *
- * Data arrives on the next frame unless the caller specifies simulated conditions. Membership
- * events remain reliable. As `runHeadless`, this runs the game's code in the calling process.
+ * Data arrives on the next frame unless the caller specifies simulated conditions, under which a
+ * loss or an outage delays it and never loses it. Membership events arrive on the next frame. As
+ * `runHeadless`, this runs the game's code in the calling process.
  */
 export async function runMultiplayer(
   game: Game,
@@ -396,7 +173,22 @@ export async function runMultiplayer(
   }: { frames: number; players: readonly PlayerScript[]; network?: NetworkConditions },
 ): Promise<MultiplayerRun> {
   let frame = 0;
-  const room = new Room(network);
+  /** The room's clock, in frames: the frame being played, then the next arrival once none is. */
+  let time = 0;
+  const room = new LocalRoom({
+    clock: { now: () => time },
+    ...(network
+      ? {
+          line: {
+            latency: Math.min(60, Math.max(1, Math.trunc(network.latencyFrames ?? 1))),
+            jitter: Math.min(30, Math.max(0, Math.trunc(network.jitterFrames ?? 0))),
+            loss: network.packetLoss ?? 0,
+            seed: network.seed ?? 1,
+            outages: network.outages ?? [],
+          },
+        }
+      : {}),
+  });
   const events: SessionEvent[] = [];
   const seats = players.map((script, i) => new Seat(i + 1, script));
   const waiting: { seat: Seat; enter: () => void }[] = [];
@@ -405,19 +197,17 @@ export async function runMultiplayer(
   };
 
   const open = (seat: Seat, role: SessionRole): SharedTableSession => {
-    const transport = room.seat(role);
-    const session = new SharedTableSession(transport, netPermissionsOf(game));
+    const session = room.enter(role, netPermissionsOf(game));
     seat.hold(session);
     session.onClosed(() => {
       say(seat, 'leaves');
     });
-    room.enter(transport);
     say(seat, role === 'host' ? 'hosts' : 'joins');
     return session;
   };
   const netUiOf = (seat: Seat): NetUi => {
     const join = (onReady: (session: SharedTableSession | null) => void): void => {
-      if (!room.open) {
+      if (!room.hosted) {
         say(seat, 'waits for a host');
         waiting.push({
           seat,
@@ -443,14 +233,14 @@ export async function runMultiplayer(
     return {
       join,
       host: (options: NetHostOptions, onReady) => {
-        if (room.open) {
+        if (room.hosted) {
           say(seat, 'is refused: someone hosts already');
           queueMicrotask(() => {
             onReady(null);
           });
           return;
         }
-        room.maxPlayers = Math.min(SEATS.max, Math.max(SEATS.min, Math.trunc(options.maxPlayers)));
+        room.maxPlayers = options.maxPlayers;
         const session = open(seat, 'host');
         queueMicrotask(() => {
           onReady(session);
@@ -464,7 +254,7 @@ export async function runMultiplayer(
 
   try {
     for (frame = 1; frame <= frames; frame += 1) {
-      room.setFrame(frame);
+      time = frame;
       for (const seat of seats) {
         const { disconnects, join = 1, leave } = seat.script;
         if (frame === leave || disconnects?.some(({ from }) => frame === from)) {
@@ -482,7 +272,7 @@ export async function runMultiplayer(
           seat.tick();
         }
       }
-      if (room.open) {
+      if (room.hosted) {
         for (const { seat, enter } of waiting.splice(0)) {
           if (seat.playing) {
             enter();
@@ -490,7 +280,8 @@ export async function runMultiplayer(
         }
       }
       await settle();
-      room.deliver(frame);
+      // What arrives by the start of the next frame is read on it.
+      room.deliver(frame + 1);
       await settle();
       if (
         seats.every(
@@ -505,7 +296,14 @@ export async function runMultiplayer(
     }
     const ran = Math.min(frame, frames);
     frame = ran;
-    for (let round = 0; round < LAST_ROUNDS && room.flush(); round += 1) {
+    for (let round = 0; round < LAST_ROUNDS; round += 1) {
+      const next = room.nextDue;
+      if (next === null) {
+        break;
+      }
+      // No game steps any more, so the clock skips to the next arrival.
+      time = Math.max(time, next - 1);
+      room.deliver(time + 1);
       await settle();
     }
 

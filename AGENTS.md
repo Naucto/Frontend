@@ -215,10 +215,14 @@ in `.claude/skills/naucto-frontend-change/SKILL.md`.
   canvas keys and the collaborators' shape (`shared/editing`). The state stays the tab's (the
   stores, the clipboard, the presence service) and reaches them through their inputs.
 - **Netplay**: every `nc-game-screen` owns a `NetUiBridgeService`; `net.host()` / `net.join()`
-  open the dialogs in `shared/netplay`. A screen may be opened on a session (its `invite` input):
-  the game page takes one from `/play/:id?session=<uuid>[&code=<join code>]`, which is what the
-  hub's Join, a session of the search panel, a friend's slot and an invitation all link to, and the
-  editor's test rig takes its host's. The game reads it with `net.invite()`, and its `net.join()`
+  open the dialogs in `shared/netplay`. A screen given a `netUi` goes through it instead: a
+  `LocalNetUi` opens sessions with no dialog and no backend in a `LocalRoom`, the engine's
+  in-process room (`net/LocalRoom.ts`), which `runMultiplayer` plays in too. Its line is a
+  reliable ordered channel, as a real session's: a lost message is sent again, never gone.
+  A screen may be opened on a session (its `invite` input): the game page takes one from
+  `/play/:id?session=<uuid>[&code=<join code>]`, which is what the hub's Join, a session of
+  the search panel, a friend's slot and an invitation all link to, and the editor's test rig
+  takes its host's. The game reads it with `net.invite()`, and its `net.join()`
   enters it with no dialog until the session is left, ends or refuses the player. The page drops
   the params once the session is joined or turned down, so a reload never goes back in.
   Permissions come from the game's `net.permissions` map (`core/net/net-permissions.ts`, bits

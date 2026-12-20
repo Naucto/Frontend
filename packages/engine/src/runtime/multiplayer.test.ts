@@ -158,7 +158,7 @@ describe('a game run by several players', () => {
     expect(run.players[0]?.state).toEqual({ deck: 7, turn: 1 });
   });
 
-  it('can delay and drop data while membership stays reliable', async () => {
+  it('can delay and lose data while membership stays reliable', async () => {
     const options = {
       frames: 40,
       players: [{ held: [at('left', 5), at('up', 20)] }, { held: [at('right', 2), at('up', 22)] }],
@@ -184,6 +184,25 @@ describe('a game run by several players', () => {
       pending: 0,
     });
     expect(first.network?.dropped).toBeGreaterThan(0);
+  });
+
+  it('gets a joiner\u2019s writes through when the line loses them, as a reliable channel does', async () => {
+    const game = gameOf(
+      LOBBY.replace(
+        'net.state["score" .. net.id()] = sys.frame()',
+        'net.state.count = sys.frame()',
+      ),
+    );
+    const run = await runMultiplayer(game, {
+      frames: 80,
+      players: [{ held: [at('left', 1)] }, { held: [at('right', 3), at('up', 10, 30)] }],
+      network: { latencyFrames: 2, packetLoss: 0.5, seed: 3 },
+    });
+    expect(run.network?.dropped).toBeGreaterThan(0);
+    expect(run.network?.pending).toBe(0);
+    expect(run.players[0]?.state).toEqual({ count: 30 });
+    expect(run.players[1]?.state).toEqual({ count: 30 });
+    expect(run.differences).toEqual([]);
   });
 
   it('settles delayed data after the final frame without stepping the game again', async () => {

@@ -94,6 +94,14 @@ export {
   needsMigration,
   schemaVersionOf,
 } from './migrations';
+export { LocalNetUi } from './net/LocalNetUi';
+export {
+  type LineConditions,
+  type LineCounts,
+  LocalRoom,
+  type RoomClock,
+  type RoomMessage,
+} from './net/LocalRoom';
 export { ALLOW_ALL, type NetPermissions } from './net/NetPermissions';
 export type { NetHostOptions, NetInvite, NetUi } from './net/NetUi';
 export * from './net/rules';
