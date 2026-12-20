@@ -1758,6 +1758,12 @@
     "close": "Close the reference",
     "swapBack": "Swap back to the game"
   },
+  "miniEditor": {
+    "tabs": "Example",
+    "tab": { "code": "Code", "art": "Art", "map": "Map", "sound": "Sound" },
+    "reset": "Reset",
+    "screen": "Example game"
+  },
   "consent": {
     "title": "Usage analytics",
     "body": "May Naucto measure how the site is used, to make it better? It keeps a first-party cookie and shares nothing with anyone else. Refusing changes nothing else on the site.",

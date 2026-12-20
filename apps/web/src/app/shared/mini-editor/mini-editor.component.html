@@ -1,0 +1,241 @@
+<!-- Wide, the tabs on top and the screen in a column beside the tab they open (A); narrow, the
+     screen and its output first, over the tabs (B). One grid, laid out by the widget's own width,
+     so the same page reads either way in the article column and on a phone. -->
+<div
+  *transloco="let t"
+  class="flat-lg bevel-fill-panel grid grid-cols-1 overflow-hidden @min-[680px]:grid-cols-[minmax(0,1fr)_326px]">
+  <div class="pt-1 @min-[680px]:col-span-2">
+    <nc-tabs
+      variant="panel"
+      [tabs]="tabItems()"
+      [value]="tab()"
+      (valueChange)="setTab($event)"
+      [label]="t('miniEditor.tabs')">
+      <!-- Its word goes where the strip is too narrow for it beside the four tabs; its name stays. -->
+      <button
+        actions
+        type="button"
+        ncButton
+        variant="ghost"
+        size="sm"
+        class="me-1"
+        [attr.aria-label]="t('miniEditor.reset')"
+        (click)="reset()">
+        <nc-mark name="undo" />
+        <span class="hidden @min-[480px]:inline">{{ t('miniEditor.reset') }}</span>
+      </button>
+    </nc-tabs>
+  </div>
+
+  <ng-template #keyboardSwitch let-canvas>
+    <!-- The focus stays on the canvas: a press that took it would end the mode on the way down,
+         and the click that follows would turn it back on. -->
+    <nc-toggle-button
+      #keyboardToggle
+      size="strip"
+      class="shrink-0"
+      [label]="t('editor.keyboard.toggle')"
+      [checked]="keyboard()"
+      (mousedown)="$event.preventDefault()"
+      (checkedChange)="$event ? canvas.enterKeyboard() : keyboard.set(false)">
+      <nc-icon name="keyboard" />
+    </nc-toggle-button>
+  </ng-template>
+
+  <div class="h-[300px] min-w-0 @min-[680px]:h-[380px]">
+    @switch (tab()) {
+      @case ('code') {
+        @if (code(); as file) {
+          <nc-code-editor
+            class="h-full"
+            [text]="file.text"
+            [label]="t('editor.code.content') + ' ' + file.name"
+            [error]="runtime.error()" />
+        }
+      }
+      @case ('art') {
+        @if (drawn(); as sheet) {
+          <div class="flex h-full flex-col">
+            <header
+              class="flex h-(--nc-h-bar) items-center gap-1 border-b-3 border-line bg-panel px-1">
+              <nc-tool-group
+                #toolGroup
+                [items]="artTools()"
+                [value]="artTool()"
+                (valueChange)="artTool.set($event ?? 'pen')" />
+              <span class="flex-1"></span>
+              <ng-container
+                [ngTemplateOutlet]="keyboardSwitch"
+                [ngTemplateOutletContext]="{ $implicit: artCanvas }" />
+            </header>
+            <div class="relative min-h-0 flex-1 bg-inset">
+              <nc-sprite-canvas
+                #artCanvas
+                class="absolute inset-0"
+                crop
+                [game]="game()"
+                [painter]="sheet.painter"
+                [region]="region()"
+                [tool]="artTool()"
+                [colour]="colour()"
+                [label]="t('editor.art.canvas')"
+                [keysHint]="t('editor.keyboard.hint')"
+                [(keyboard)]="keyboard"
+                (keyboardLeft)="onKeyboardLeft()"
+                (hover)="onArtHover($event)"
+                (pick)="colour.set($event)"
+                (keydown)="onCanvasKey($event)" />
+              @if (keyboard()) {
+                <nc-canvas-keys
+                  [tools]="toolKeys()"
+                  [cursor]="artCanvas.cursorBox()"
+                  [spoken]="spoken()" />
+              }
+            </div>
+            <div class="border-t-3 border-line bg-panel p-1">
+              <nc-swatch-picker
+                fill
+                [columns]="16"
+                [colours]="palette()"
+                [slots]="paletteSlots()"
+                [value]="colour()"
+                (valueChange)="colour.set($event ?? 0)"
+                [slotLabel]="t('editor.art.slot')" />
+            </div>
+          </div>
+        }
+      }
+      @case ('map') {
+        @if (drawn(); as sheet) {
+          <div class="flex h-full flex-col">
+            <header
+              class="flex h-(--nc-h-bar) items-center gap-1 border-b-3 border-line bg-panel px-1">
+              <nc-tool-group
+                #toolGroup
+                [items]="mapTools()"
+                [value]="mapTool()"
+                (valueChange)="mapTool.set($event ?? 'stamp')" />
+              <span class="flex-1"></span>
+              <ng-container
+                [ngTemplateOutlet]="keyboardSwitch"
+                [ngTemplateOutletContext]="{ $implicit: mapCanvas }" />
+            </header>
+            <div class="flex min-h-0 flex-1">
+              <div class="relative min-w-0 flex-1">
+                <nc-map-canvas
+                  #mapCanvas
+                  class="h-full bg-page"
+                  [game]="game()"
+                  [painter]="sheet.painter"
+                  [atlas]="sheet.atlas"
+                  [tool]="mapTool()"
+                  [brush]="brush()"
+                  [zoom]="mapZoom()"
+                  [label]="t('editor.map.canvas')"
+                  [keysHint]="t('editor.keyboard.hint')"
+                  [(keyboard)]="keyboard"
+                  (keyboardLeft)="onKeyboardLeft()"
+                  (hover)="onMapHover($event)"
+                  (zoomBy)="zoomMap($event)"
+                  (keydown)="onCanvasKey($event)" />
+                @if (keyboard()) {
+                  <nc-canvas-keys
+                    [tools]="toolKeys()"
+                    [cursor]="mapCanvas.cursorBox()"
+                    [spoken]="spoken()"
+                    [jumpLabel]="t('editor.keyboard.jumpEight')" />
+                }
+              </div>
+              <div class="w-[138px] shrink-0 border-l-3 border-line bg-panel p-1">
+                <nc-sheet-view
+                  [painter]="sheet.painter"
+                  [region]="brush()"
+                  (regionChange)="brush.set($event)"
+                  [label]="t('editor.map.tilePicker')"
+                  [hint]="t('editor.sheetMap.hint')" />
+              </div>
+            </div>
+          </div>
+        }
+      }
+      @case ('sound') {
+        @if (player(); as sound) {
+          <div class="flex h-full flex-col">
+            <header
+              class="flex h-(--nc-h-bar) items-center gap-1 border-b-3 border-line bg-panel px-1">
+              <nc-transport
+                [playing]="sound.playing() === 'sfx'"
+                [rewind]="false"
+                [canStop]="sound.playing() === 'sfx' || sound.heads.sfx() !== null"
+                [playLabel]="t('editor.sound.play')"
+                [pauseLabel]="t('editor.sound.pause')"
+                [stopLabel]="t('editor.sound.stop')"
+                (started)="playSfx()"
+                (paused)="sound.pause()"
+                (stopped)="sound.stop('sfx')" />
+              <span class="flex-1"></span>
+              <ng-container
+                [ngTemplateOutlet]="keyboardSwitch"
+                [ngTemplateOutletContext]="{ $implicit: roll }" />
+            </header>
+            <div class="relative min-h-0 flex-1">
+              <nc-piano-roll
+                #roll
+                class="h-full"
+                [pattern]="sfxSheet()"
+                [instruments]="instruments()"
+                [palette]="palette()"
+                [instrumentId]="instrumentId()"
+                [zoom]="rollZoom()"
+                [playhead]="sound.heads.sfx()"
+                [label]="t('editor.sound.pianoRoll')"
+                [endLabel]="t('editor.sound.end')"
+                [keysHint]="t('editor.keyboard.notesHint')"
+                [(keyboard)]="keyboard"
+                (keyboardLeft)="onKeyboardLeft()"
+                (zoomStep)="zoomRoll($event)"
+                (cursorCell)="onSoundCursor($event)"
+                (notesChange)="setNotes($event)"
+                (stepsChange)="setSteps($event)"
+                (audition)="audition($event)"
+                (keyPressed)="holdKey($event)"
+                (keyReleased)="sound.releaseKey()"
+                (keydown)="onCanvasKey($event)" />
+              @if (keyboard()) {
+                <nc-canvas-keys
+                  kind="notes"
+                  [cursor]="roll.cursorBox()"
+                  [spoken]="spoken()"
+                  [foot]="0" />
+              }
+            </div>
+          </div>
+        }
+      }
+    }
+  </div>
+
+  <div
+    class="order-first flex min-w-0 flex-col border-b-3 border-line @min-[680px]:order-none @min-[680px]:border-b-0 @min-[680px]:border-l-3">
+    <nc-game-screen
+      class="mx-auto w-full max-w-[646px]"
+      fit="width"
+      compact
+      [game]="game()"
+      [apis]="apis"
+      [gameTitle]="t('miniEditor.screen')"
+      (mounted)="onMounted()">
+      <nc-toggle
+        transport-extra
+        class="h-(--nc-h-lg) items-center px-1"
+        [checked]="autoRun()"
+        (checkedChange)="autoRun.set($event)">
+        {{ t('editor.autoRun') }}
+      </nc-toggle>
+    </nc-game-screen>
+    <nc-console-lines
+      class="min-h-[124px] flex-1 overflow-hidden"
+      [runtime]="runtime"
+      [limit]="outputLines" />
+  </div>
+</div>
