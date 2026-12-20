@@ -18,6 +18,7 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import {
   type Instrument,
   MAX_SHEET_STEPS,
+  midiToNoteName,
   type Note,
   type Pattern,
   SUBSTEPS,
@@ -74,6 +75,29 @@ export interface NotePick {
   key: string;
   x: number;
   y: number;
+}
+
+/** The cell under the roll's keyboard cursor, and the note that covers it. */
+export interface RollCell {
+  step: number;
+  pitch: number;
+  note: Note | null;
+}
+
+/** What a screen reader is told after the roll's keyboard cursor moves onto `cell`. */
+export function soundCursorWords(
+  translate: (key: string, params: Record<string, unknown>) => string,
+  cell: RollCell | null,
+): string {
+  if (!cell) {
+    return '';
+  }
+  return translate(cell.note ? 'editor.keyboard.soundAtNote' : 'editor.keyboard.soundAt', {
+    pitch: midiToNoteName(cell.pitch),
+    // Counted from 1, as the ruler counts.
+    step: Math.round((cell.step + 1) * 100) / 100,
+    n: cell.note?.length ?? 0,
+  });
 }
 
 /**
@@ -180,7 +204,7 @@ export class PianoRollComponent {
   /** Plus or minus from the keyboard: a step of zoom, in or out. */
   readonly zoomStep = output<1 | -1>();
   /** The keyboard cursor's cell, for the words read out after a move. */
-  readonly cursorCell = output<{ step: number; pitch: number; note: Note | null } | null>();
+  readonly cursorCell = output<RollCell | null>();
   /** The keyboard cursor's box in the roll, in CSS pixels, for a panel over it to keep clear of. */
   readonly cursorBox = signal<PanelBox | null>(null);
 

@@ -1,5 +1,4 @@
 import {
-  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -7,7 +6,6 @@ import {
   effect,
   ElementRef,
   inject,
-  Injector,
   signal,
   untracked,
   viewChild,
@@ -22,7 +20,6 @@ import {
   type ChangeKind,
   DialogService,
   IconComponent,
-  KeycapComponent,
   LooksOnlyDirective,
   MarkComponent,
   PanelColumnComponent,
@@ -33,27 +30,28 @@ import {
   TabsComponent,
   ToggleButtonComponent,
   ToolGroupComponent,
-  type ToolItem,
   TooltipDirective,
 } from '@naucto/ui';
 
 import { EditorPrefsStore } from '../../../core/prefs/editor-prefs.store';
 import { CanvasKeysComponent } from '../../../shared/editing/canvas-keys.component';
 import { EditorModeService } from '../../../shared/editing/editor-mode.service';
+import { injectKeysPick } from '../../../shared/editing/keys-pick';
+import { KeysPickComponent } from '../../../shared/editing/keys-pick.component';
 import { collectionsSignal } from '../../../shared/pixel/collections.signal';
 import { geometrySignal } from '../../../shared/pixel/geometry.signal';
 import {
   MAP_LOOKING_TOOLS,
   MapCanvasComponent,
   type MapTool,
-  type TileRect,
+  mapToolItems,
   type TileViewport,
 } from '../../../shared/pixel/map-canvas.component';
 import { type Pt } from '../../../shared/pixel/pixel-tools';
 import { SheetAtlas } from '../../../shared/pixel/sheet-atlas';
 import { SheetPainter } from '../../../shared/pixel/sheet-painter';
+import { SheetViewComponent } from '../../../shared/pixel/sheet-view.component';
 import { TransformBarComponent } from '../../../shared/pixel/transform-bar.component';
-import { SheetViewComponent } from '../art/sheet-view.component';
 import { injectCollectionActions } from '../collection-actions';
 import { DiffStore } from '../diff/diff.store';
 import { DiffChangeComponent } from '../diff/diff-change.component';
@@ -78,12 +76,12 @@ const ZOOM_SCALE = logZoomScale(MAP_MIN_ZOOM, MAP_MAX_ZOOM);
 @Component({
   selector: 'nc-map-tab-page',
   imports: [
-    KeycapComponent,
     TranslocoDirective,
     ButtonDirective,
     IconComponent,
     LooksOnlyDirective,
     CanvasKeysComponent,
+    KeysPickComponent,
     MarkComponent,
     SliderComponent,
     PanelColumnComponent,
@@ -276,17 +274,24 @@ export default class MapTabPage {
     return Number.isInteger(zoom) ? String(zoom) : zoom.toFixed(1);
   });
   protected readonly canvas = viewChild<MapCanvasComponent>('canvas');
-  private readonly injector = inject(Injector);
-  /** The tile picker T opens beside the keyboard cursor, so a tile is chosen without leaving the map. */
-  protected readonly picking = signal(false);
-  private readonly picker = viewChild<ElementRef<HTMLElement>>('picker');
-  /** The brush the picker opened on, which Escape puts back. */
-  private pickedFrom: TileRect | null = null;
   private readonly keyboardToggle = viewChild<unknown, ElementRef<HTMLElement>>('keyboardToggle', {
     read: ElementRef,
   });
   /** The map is driven from the keyboard: its cursor, its panel of keys, its words read out. */
   protected readonly keyboard = signal(false);
+  /** The tile picker T opens beside the keyboard cursor, so a tile is chosen without leaving the map. */
+  protected readonly pick = injectKeysPick({
+    keyboard: this.keyboard,
+    value: () => this.map.brush(),
+    restore: (brush) => {
+      this.map.setBrush(brush);
+    },
+    focus: 'svg',
+    resume: () => this.canvas()?.enterKeyboard(),
+    leave: () => {
+      this.keyboard.set(false);
+    },
+  });
   private readonly toolGroup = viewChild<unknown, ElementRef<HTMLElement>>('toolGroup', {
     read: ElementRef,
   });
@@ -311,33 +316,7 @@ export default class MapTabPage {
       ? this.map.tool()
       : 'select',
   );
-  private readonly toolList = computed<ToolItem<MapTool>[]>(() => [
-    {
-      value: 'stamp',
-      icon: 'grid',
-      label: this.i18n.translate('editor.map.tools.stamp'),
-      key: 'S',
-    },
-    {
-      value: 'fill',
-      icon: 'paint-bucket',
-      label: this.i18n.translate('editor.map.tools.fill'),
-      key: 'F',
-    },
-    {
-      value: 'select',
-      icon: 'marquee',
-      label: this.i18n.translate('editor.map.tools.select'),
-      key: 'M',
-    },
-    {
-      value: 'erase',
-      icon: 'close',
-      label: this.i18n.translate('editor.map.tools.erase'),
-      key: 'E',
-    },
-    { value: 'move', icon: 'move', label: this.i18n.translate('editor.map.tools.move'), key: 'V' },
-  ]);
+  private readonly toolList = computed(() => mapToolItems((key) => this.i18n.translate(key)));
   protected readonly tools = computed(() =>
     this.toolList().map((item) => ({
       ...item,
@@ -346,13 +325,6 @@ export default class MapTabPage {
   );
 
   constructor() {
-    // However the keyboard mode ends (the switch, a press of the pointer), the picker goes with it:
-    // it lives in the mode's overlay, which may be gone before its focus can say so.
-    effect(() => {
-      if (!this.keyboard()) {
-        this.picking.set(false);
-      }
-    });
     // The brush is bounded by the sheet it is picked from, and the picker draws that sheet: both
     // follow the choice rather than the document's own shape, which is only ever the first sheet's.
     effect(() => {
@@ -447,36 +419,6 @@ export default class MapTabPage {
     }
   }
 
-  /**
-   * The picker's keys stay its own: a letter there must not change the map's tool behind it. A
-   * shortcut with a modifier goes on up, as it does from the map: undo, the command palette.
-   */
-  protected onPickerKey(event: KeyboardEvent): void {
-    if (event.ctrlKey || event.metaKey || event.altKey) {
-      return;
-    }
-    event.stopPropagation();
-    if (event.key !== 'Enter' && event.key !== 'Escape') {
-      return;
-    }
-    event.preventDefault();
-    if (event.key === 'Escape' && this.pickedFrom) {
-      this.map.setBrush(this.pickedFrom);
-    }
-    this.picking.set(false);
-    this.canvas()?.enterKeyboard();
-  }
-
-  /** Gone any other way than Enter or Escape, the focus takes the picker and the mode with it. */
-  protected onPickerFocusOut(event: FocusEvent): void {
-    const to = event.relatedTarget instanceof Node ? event.relatedTarget : null;
-    if (!this.picking() || this.picker()?.nativeElement.contains(to)) {
-      return;
-    }
-    this.picking.set(false);
-    this.keyboard.set(false);
-  }
-
   /** Escape left the map's keyboard mode: back to the control the mode is turned on with. */
   protected onKeyboardLeft(): void {
     this.keyboardToggle()?.nativeElement.querySelector('button')?.focus();
@@ -548,12 +490,7 @@ export default class MapTabPage {
     }
     if (this.keyboard() && !mod && !event.altKey && event.key.toLowerCase() === 't') {
       event.preventDefault();
-      this.pickedFrom = this.map.brush();
-      // Open, and so holding the map's keyboard mode, before the focus leaves the map.
-      this.picking.set(true);
-      afterNextRender(() => this.picker()?.nativeElement.querySelector('svg')?.focus(), {
-        injector: this.injector,
-      });
+      this.pick.open();
       return;
     }
     if (event.key === 'Delete' || event.key === 'Backspace') {

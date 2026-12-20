@@ -28,6 +28,7 @@ import {
   PresenceLayerComponent,
   type PresenceMark,
   type PresenceViewport,
+  type ToolItem,
 } from '@naucto/ui';
 import type * as Y from 'yjs';
 
@@ -56,6 +57,37 @@ export type MapTool = 'stamp' | 'fill' | 'select' | 'erase' | 'move';
 
 /** The tools that change nothing of a map, which is all a map that is only looked at offers. */
 export const MAP_LOOKING_TOOLS: readonly MapTool[] = ['select'];
+
+/** Every tool of the map as a tool group offers it, with its name and its key. */
+export function mapToolItems(translate: (key: string) => string): ToolItem<MapTool>[] {
+  return [
+    {
+      value: 'stamp',
+      icon: 'grid',
+      label: translate('editor.map.tools.stamp'),
+      key: 'S',
+    },
+    {
+      value: 'fill',
+      icon: 'paint-bucket',
+      label: translate('editor.map.tools.fill'),
+      key: 'F',
+    },
+    {
+      value: 'select',
+      icon: 'marquee',
+      label: translate('editor.map.tools.select'),
+      key: 'M',
+    },
+    {
+      value: 'erase',
+      icon: 'close',
+      label: translate('editor.map.tools.erase'),
+      key: 'E',
+    },
+    { value: 'move', icon: 'move', label: translate('editor.map.tools.move'), key: 'V' },
+  ];
+}
 
 export interface TileRect {
   x: number;

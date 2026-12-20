@@ -365,6 +365,17 @@ export function fittedSteps(stepsPerBeat: number, notes: readonly Note[]): numbe
   return Math.min(MAX_SHEET_STEPS, Math.max(bar, Math.ceil(end / bar) * bar));
 }
 
+/**
+ * The notes a sheet keeps when its end moves to `steps`: those that start before it, each cut at
+ * it. A note left running past the end would count as written there, and the next edit would move
+ * the end back out to it.
+ */
+export function notesCutAt(notes: readonly Note[], steps: number): Note[] {
+  return notes
+    .filter((note) => note.step < steps)
+    .map((note) => ({ ...note, length: Math.min(note.length, steps - note.step) }));
+}
+
 export function stepsAfterEdit(sheet: NoteSheet, notes: readonly Note[]): number {
   const fitted = fittedSteps(sheet.stepsPerBeat, notes);
   if (sheet.steps === fittedSteps(sheet.stepsPerBeat, sheet.notes)) {

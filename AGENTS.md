@@ -211,7 +211,7 @@ in `.claude/skills/naucto-frontend-change/SKILL.md`.
   floating VIEWER pip. `EditorRuntimeService` exposes the one runtime (host, net bridge,
   insert-at-cursor) to every tab. The pieces a tab is built from and that hold no tab state live
   in `shared`, so a page outside the editor can use them: the code editor (`shared/code`), the
-  sprite and map canvases (`shared/pixel`), the piano roll (`shared/sound`), and the mode, the
+  sprite and map canvases and the sheet view that picks a region or a tile (`shared/pixel`), the piano roll (`shared/sound`), and the mode, the
   canvas keys and the collaborators' shape (`shared/editing`). The state stays the tab's (the
   stores, the clipboard, the presence service) and reaches them through their inputs.
 - **Netplay**: every `nc-game-screen` owns a `NetUiBridgeService`; `net.host()` / `net.join()`
@@ -321,7 +321,9 @@ Every editor can be read without being written, so there is no second screen tha
 someone who may not change it.
 
 - **The model.** `EditorMode` is `normal`, `diff` or `read-only`, held by `EditorModeService`
-  (`shared/editing`), provided by the editor shell with the session. A mode comes from two
+  (`shared/editing`), provided by the editor shell with the session and by `nc-mini-editor`
+  (`shared/mini-editor`) for the example it holds. The code editor, the canvases and the roll ask
+  it, so a page that embeds them provides an `EditorModeService`. A mode comes from two
   places: the code **imposes** one (`impose`, for a game loaded to be looked at) and the person
   **chooses** one (`choose`). The imposed one wins and nothing takes it back. An editor asks one
   question, `mode.canWrite()`: `normal` writes, the two others do not. How a session was opened is
@@ -370,8 +372,9 @@ someone who may not change it.
   (`nc-key-panel`, folded or not with K, the editor's preference) and the words read out after a
   move over the canvas's well. A choice the canvas draws from a side panel opens beside the cursor
   instead of sending the focus there (T opens the tile picker in MAP, the palette in ART): it is
-  projected into `nc-canvas-keys` as `[keysPop]`, and the canvas holds its mode (`holdKeyboard`)
-  while the focus is in it. Space goes through the same gates as a press, so a canvas that may not
+  an `nc-keys-pick` projected into `nc-canvas-keys` as `[keysPop]`, opened and closed by
+  `injectKeysPick` (`shared/editing`), and the canvas holds its mode (`holdKeyboard`) while the
+  focus is in it. Space goes through the same gates as a press, so a canvas that may not
   be written takes no write from it. A new canvas owes the same mode, and its keys go on its panel.
 - **Checking it.** `e2e/editor/read-only.spec.ts` opens a game as a staff member who does not
   collaborate on it and compares the document byte for byte after trying to change it in every

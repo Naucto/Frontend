@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import type { ConsoleEntry } from '@naucto/engine';
 import { render, screen } from '@testing-library/angular';
 import { describe, expect, it } from 'vitest';
@@ -19,16 +19,18 @@ const entry = (id: number, level: ConsoleEntry['level'], text: string): ConsoleE
   selector: 'nc-console-lines-host',
   imports: [ConsoleLinesComponent],
   providers: [RuntimeHostService],
-  template: '<nc-console-lines [runtime]="own" />',
+  template: '<nc-console-lines [runtime]="own" [limit]="limit()" />',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 class ConsoleLinesHarness {
   readonly own = inject(RuntimeHostService);
+  readonly limit = signal<number | undefined>(undefined);
 }
 
-const renderLines = async (lines: ConsoleEntry[]): Promise<RuntimeHostService> => {
+const renderLines = async (lines: ConsoleEntry[], limit?: number): Promise<RuntimeHostService> => {
   const { fixture } = await render(ConsoleLinesHarness, { providers: testProviders() });
   const { own } = fixture.componentInstance;
+  fixture.componentInstance.limit.set(limit);
   own.lines.set(lines);
   fixture.detectChanges();
   return own;
@@ -56,5 +58,21 @@ describe('ConsoleLinesComponent', () => {
     expect(screen.queryByText('--- HALTED ---')).toBeNull();
     runtime.state.set('halted');
     expect(await screen.findByText('--- HALTED ---')).toBeInTheDocument();
+  });
+
+  it('keeps only the last lines it is limited to', async () => {
+    await renderLines(
+      [entry(1, 'log', 'one'), entry(2, 'log', 'two'), entry(3, 'log', 'three')],
+      2,
+    );
+    expect(screen.queryByText('> one')).toBeNull();
+    expect(screen.getByText('> two')).toBeInTheDocument();
+    expect(screen.getByText('> three')).toBeInTheDocument();
+  });
+
+  it('shows no line under a limit of 0, and does not call the game silent', async () => {
+    await renderLines([entry(1, 'log', 'one')], 0);
+    expect(screen.queryByText('> one')).toBeNull();
+    expect(screen.queryByText('The machine says nothing yet. Run the game.')).toBeNull();
   });
 });

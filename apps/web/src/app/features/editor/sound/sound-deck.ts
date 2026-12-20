@@ -4,6 +4,7 @@ import {
   defaultInstrument,
   EditableGame,
   type Note,
+  notesCutAt,
   type NoteSheet,
   type Pattern,
   type Song,
@@ -244,9 +245,7 @@ export class SoundDeck {
    * would go and the person keeps the sheet as it is.
    */
   async notesWithin(sheet: NoteSheet, steps: number, title: string): Promise<Note[] | null> {
-    const kept = sheet.notes
-      .filter((note) => note.step < steps)
-      .map((note) => ({ ...note, length: Math.min(note.length, steps - note.step) }));
+    const kept = notesCutAt(sheet.notes, steps);
     if (kept.length === sheet.notes.length) {
       return kept;
     }

@@ -1,14 +1,12 @@
 import { UpperCasePipe } from '@angular/common';
 import { ElementRef } from '@angular/core';
 import {
-  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
   effect,
   inject,
-  Injector,
   signal,
   untracked,
   viewChild,
@@ -26,7 +24,6 @@ import {
   DialogService,
   HelpDotComponent,
   IconComponent,
-  KeycapComponent,
   LooksOnlyDirective,
   MarkComponent,
   PanelColumnComponent,
@@ -42,19 +39,22 @@ import {
   TabsComponent,
   ToggleButtonComponent,
   ToolGroupComponent,
-  type ToolItem,
 } from '@naucto/ui';
 
 import { EditorPrefsStore } from '../../../core/prefs/editor-prefs.store';
 import { CanvasKeysComponent } from '../../../shared/editing/canvas-keys.component';
 import { EditorModeService } from '../../../shared/editing/editor-mode.service';
+import { injectKeysPick } from '../../../shared/editing/keys-pick';
+import { KeysPickComponent } from '../../../shared/editing/keys-pick.component';
 import { collectionsSignal } from '../../../shared/pixel/collections.signal';
 import { geometrySignal } from '../../../shared/pixel/geometry.signal';
 import { type Pt } from '../../../shared/pixel/pixel-tools';
 import { SheetPainter } from '../../../shared/pixel/sheet-painter';
+import { SheetViewComponent } from '../../../shared/pixel/sheet-view.component';
 import {
   ART_LOOKING_TOOLS,
   type ArtTool,
+  artToolItems,
   MAX_ZOOM,
   MIN_ZOOM,
   SpriteCanvasComponent,
@@ -83,7 +83,6 @@ import { SessionPresenceService } from '../work-session/session-presence.service
 import { WorkSessionService } from '../work-session/work-session.service';
 import { ArtStore } from './art.store';
 import { PaletteEditorComponent } from './palette-editor.component';
-import { SheetViewComponent } from './sheet-view.component';
 
 const ZOOM_SCALE = logZoomScale(MIN_ZOOM, MAX_ZOOM);
 const PRESETS: { name: string; colours: readonly string[] }[] = [
@@ -95,7 +94,6 @@ const PRESETS: { name: string; colours: readonly string[] }[] = [
 @Component({
   selector: 'nc-art-tab-page',
   imports: [
-    KeycapComponent,
     ChangeChipComponent,
     DiffChangeComponent,
     DiffValueComponent,
@@ -126,6 +124,7 @@ const PRESETS: { name: string; colours: readonly string[] }[] = [
     SpriteCanvasComponent,
     TransformBarComponent,
     CanvasKeysComponent,
+    KeysPickComponent,
     PresenceSurfaceComponent,
   ],
   templateUrl: './art-tab.page.html',
@@ -336,17 +335,24 @@ export default class ArtTabPage {
   protected readonly canPaste = computed(() => this.clipboard.take('pixels') !== null);
   private readonly flagsVersion = signal(0);
   private readonly canvas = viewChild<SpriteCanvasComponent>('canvas');
-  private readonly injector = inject(Injector);
-  /** The palette T opens beside the keyboard cursor, so a colour is chosen without leaving the canvas. */
-  protected readonly picking = signal(false);
-  private readonly picker = viewChild<ElementRef<HTMLElement>>('picker');
-  /** The colour the palette opened on, which Escape puts back. */
-  private pickedFrom = 0;
   private readonly keyboardToggle = viewChild<unknown, ElementRef<HTMLElement>>('keyboardToggle', {
     read: ElementRef,
   });
   /** The canvas is driven from the keyboard: its cursor, its panel of keys, its words read out. */
   protected readonly keyboard = signal(false);
+  /** The palette T opens beside the keyboard cursor, so a colour is chosen without leaving the canvas. */
+  protected readonly pick = injectKeysPick({
+    keyboard: this.keyboard,
+    value: () => this.art.colour(),
+    restore: (colour) => {
+      this.art.setColour(colour);
+    },
+    focus: '[aria-pressed="true"]',
+    resume: () => this.canvas()?.enterKeyboard(),
+    leave: () => {
+      this.keyboard.set(false);
+    },
+  });
   private readonly toolGroup = viewChild<unknown, ElementRef<HTMLElement>>('toolGroup', {
     read: ElementRef,
   });
@@ -397,36 +403,7 @@ export default class ArtTabPage {
       ? this.art.tool()
       : 'eyedropper',
   );
-  private readonly toolList = computed<ToolItem<ArtTool>[]>(() => [
-    { value: 'pen', icon: 'edit', label: this.i18n.translate('editor.art.tools.pen'), key: 'P' },
-    {
-      value: 'fill',
-      icon: 'paint-bucket',
-      label: this.i18n.translate('editor.art.tools.fill'),
-      key: 'F',
-    },
-    { value: 'line', icon: 'line', label: this.i18n.translate('editor.art.tools.line'), key: 'L' },
-    { value: 'rect', icon: 'frame', label: this.i18n.translate('editor.art.tools.rect'), key: 'R' },
-    {
-      value: 'circle',
-      icon: 'circle',
-      label: this.i18n.translate('editor.art.tools.circle'),
-      key: 'C',
-    },
-    {
-      value: 'select',
-      icon: 'marquee',
-      label: this.i18n.translate('editor.art.tools.select'),
-      key: 'S',
-    },
-    {
-      value: 'eyedropper',
-      icon: 'drop',
-      label: this.i18n.translate('editor.art.tools.eyedropper'),
-      key: 'I',
-    },
-    { value: 'move', icon: 'move', label: this.i18n.translate('editor.art.tools.move'), key: 'M' },
-  ]);
+  private readonly toolList = computed(() => artToolItems((key) => this.i18n.translate(key)));
   protected readonly tools = computed(() =>
     this.toolList().map((item) => ({
       ...item,
@@ -435,13 +412,6 @@ export default class ArtTabPage {
   );
 
   constructor() {
-    // However the keyboard mode ends (the switch, a press of the pointer), the palette goes with it:
-    // it lives in the mode's overlay, which may be gone before its focus can say so.
-    effect(() => {
-      if (!this.keyboard()) {
-        this.picking.set(false);
-      }
-    });
     // One painter, pointed at whichever sheet the tabs chose: it is the source every view here
     // draws from, so switching it is what makes the canvas, the map and the preview follow.
     effect(() => {
@@ -537,37 +507,6 @@ export default class ArtTabPage {
         }),
       );
     }
-  }
-
-  /**
-   * The palette's keys stay its own: a letter there must not change the canvas's tool behind it. A
-   * shortcut with a modifier goes on up, as it does from the canvas: undo, the command palette.
-   */
-  protected onPickerKey(event: KeyboardEvent): void {
-    if (event.ctrlKey || event.metaKey || event.altKey) {
-      return;
-    }
-    event.stopPropagation();
-    if (event.key !== 'Enter' && event.key !== 'Escape') {
-      return;
-    }
-    // The arrows already chose: Enter only closes, Escape puts back the colour from before.
-    event.preventDefault();
-    if (event.key === 'Escape') {
-      this.art.setColour(this.pickedFrom);
-    }
-    this.picking.set(false);
-    this.canvas()?.enterKeyboard();
-  }
-
-  /** Gone any other way than Enter or Escape, the focus takes the palette and the mode with it. */
-  protected onPickerFocusOut(event: FocusEvent): void {
-    const to = event.relatedTarget instanceof Node ? event.relatedTarget : null;
-    if (!this.picking() || this.picker()?.nativeElement.contains(to)) {
-      return;
-    }
-    this.picking.set(false);
-    this.keyboard.set(false);
   }
 
   /** Escape left the canvas's keyboard mode: back to the control the mode is turned on with. */
@@ -682,15 +621,7 @@ export default class ArtTabPage {
     }
     if (this.keyboard() && !mod && !event.altKey && event.key.toLowerCase() === 't') {
       event.preventDefault();
-      this.pickedFrom = this.art.colour();
-      // Open, and so holding the canvas's keyboard mode, before the focus leaves the canvas.
-      this.picking.set(true);
-      afterNextRender(
-        () => {
-          this.picker()?.nativeElement.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
-        },
-        { injector: this.injector },
-      );
+      this.pick.open();
       return;
     }
     if (event.key === 'Escape' && this.canvas()?.discardFloating() === true) {
