@@ -35,5 +35,24 @@
         <div class="doc-html" [innerHTML]="segment.listing"></div>
       }
     }
+    @case ('net') {
+      @if (runExamples()) {
+        @defer (on viewport) {
+          <nc-mini-net-editor
+            class="my-3"
+            [example]="segment.example"
+            [autoplay]="segment.autoplay" />
+        } @placeholder {
+          <!-- As wide as the widget, out of the measure, and as tall in each of its layouts:
+               narrow, the two 16:9 screens over a fixed rest; then the screens at 1x, then at 1.5x. -->
+          <div class="my-3 @container lg:w-[max(100%,min(1080px,calc(100vw-360px)))]">
+            <div
+              class="h-[calc(112.5cqw+782px)] flat-lg bevel-fill-panel @min-[680px]:h-[535px] @min-[960px]:h-[715px]"></div>
+          </div>
+        }
+      } @else {
+        <div class="doc-html" [innerHTML]="segment.listing"></div>
+      }
+    }
   }
 }

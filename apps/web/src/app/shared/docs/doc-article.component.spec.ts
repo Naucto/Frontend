@@ -109,6 +109,8 @@ describe('DocArticleComponent', () => {
           tabs: ['code'],
           open: null,
           autoplay: true,
+          net: false,
+          bot: null,
           listingHtml: listing,
         },
       ],
@@ -132,6 +134,43 @@ describe('DocArticleComponent', () => {
       });
       expect(screen.getByText('gfx.clear(1)')).toBeTruthy();
       expect(container.querySelector('nc-mini-editor')).toBeNull();
+    });
+  });
+
+  describe('with a two-player example', () => {
+    const played: DocPage = {
+      ...article,
+      html: '<p>Before.</p><div class="mini-editor" data-example="0"></div><p>After.</p>',
+      examples: [
+        {
+          lua: 'gfx.clear(1)',
+          assets: null,
+          tabs: [],
+          open: null,
+          autoplay: true,
+          net: true,
+          bot: 'pong',
+          listingHtml: '<p>On its page.</p>',
+        },
+      ],
+    };
+
+    it('holds the place of the two-screen widget until it is scrolled to', async () => {
+      const { container } = await render(DocArticleComponent, {
+        providers: testProviders(),
+        inputs: { page: played },
+      });
+      expect(container.querySelector('nc-mini-editor')).toBeNull();
+      expect(container.querySelector('.flat-lg')).not.toBeNull();
+    });
+
+    it('shows its code instead where no example may run', async () => {
+      const { container } = await render(DocArticleComponent, {
+        providers: testProviders(),
+        inputs: { page: played, runExamples: false },
+      });
+      expect(screen.getByText('On its page.')).toBeTruthy();
+      expect(container.querySelector('nc-mini-net-editor')).toBeNull();
     });
   });
 });

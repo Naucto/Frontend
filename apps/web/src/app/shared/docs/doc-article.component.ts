@@ -11,6 +11,11 @@ import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
 import { TranslocoService } from '@jsverse/transloco';
 
 import { MiniEditorComponent } from '../mini-editor/mini-editor.component';
+import {
+  MiniNetEditorComponent,
+  type MiniNetExample,
+} from '../mini-editor/mini-net-editor.component';
+import { NET_BOTS } from '../mini-editor/net-bots';
 import { ApiCardComponent } from './api-card.component';
 import { copyCodeOnClick } from './copy-code';
 import { type ApiEntry, type DocExample, type DocPage, DocsService } from './docs.service';
@@ -18,7 +23,8 @@ import { type ApiEntry, type DocExample, type DocPage, DocsService } from './doc
 type Segment =
   | { kind: 'html'; html: SafeHtml }
   | { kind: 'api'; entry: ApiEntry }
-  | { kind: 'example'; example: DocExample; listing: SafeHtml };
+  | { kind: 'example'; example: DocExample; listing: SafeHtml }
+  | { kind: 'net'; example: MiniNetExample; autoplay: boolean; listing: SafeHtml };
 
 /**
  * Renders a built page: HTML chunks interleaved with live API cards and the examples it runs, where
@@ -26,7 +32,7 @@ type Segment =
  */
 @Component({
   selector: 'nc-doc-article',
-  imports: [ApiCardComponent, MiniEditorComponent],
+  imports: [ApiCardComponent, MiniEditorComponent, MiniNetEditorComponent],
   templateUrl: './doc-article.component.html',
   host: { class: 'block', '(click)': 'onClick($event)' },
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -66,6 +72,17 @@ export class DocArticleComponent {
       const tried = example === undefined ? undefined : examples[Number(example)];
       if (entry) {
         out.push({ kind: 'api', entry });
+      } else if (tried?.net) {
+        out.push({
+          kind: 'net',
+          example: {
+            lua: tried.lua,
+            assets: tried.assets,
+            ...(tried.bot && NET_BOTS[tried.bot] ? { bot: NET_BOTS[tried.bot] } : {}),
+          },
+          autoplay: tried.autoplay,
+          listing: this.sanitizer.bypassSecurityTrustHtml(tried.listingHtml),
+        });
       } else if (tried) {
         out.push({
           kind: 'example',
