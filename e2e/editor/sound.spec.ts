@@ -496,3 +496,48 @@ test('a music splits into tracks, each given the voices its patterns ask for', a
   await expect(tracks).toHaveCount(2);
   await expect(blocks).toHaveCount(1);
 });
+
+test('a music on Loop keeps the switch on and plays its loop over and over', async ({ page }) => {
+  await page.goto(editorUrl('sound'));
+  await addInstrument(page);
+  const roll = await boxOf(page.getByRole('img', { name: 'Piano roll' }));
+  await page.mouse.click(roll.x + FIRST_NOTE_X, roll.y + roll.height / 2);
+  await tab(page, 'Timeline').click();
+  await page.getByRole('group', { name: 'Tracks' }).focus();
+  // Each Enter lays the pattern at the playhead and moves it past: a music of two bars.
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-block]')).toHaveCount(2);
+
+  // A music loops from the start, so the first press turns it off.
+  const loop = page.getByRole('switch', { name: 'Loop' });
+  await expect(loop).toBeChecked();
+  await loop.click();
+  await expect(loop).not.toBeChecked();
+  await loop.click();
+  await expect(loop).toBeChecked();
+
+  const end = page.getByRole('slider', { name: 'Loop end' });
+  await end.focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(end).toHaveAttribute('aria-valuenow', '1');
+
+  const left = (locator: Locator): Promise<number> =>
+    locator.evaluate((el: HTMLElement) => parseFloat(el.style.left));
+  const head = page.locator('nc-timeline-editor div.bg-hot.pointer-events-none');
+  const loopEnd = await left(end);
+  await page.getByRole('button', { name: 'Play the music' }).click();
+  await expect(page.getByRole('button', { name: 'Pause the music' })).toBeVisible();
+  // The head stood past the last block, which plays from the start.
+  await expect.poll(() => left(head)).toBeLessThan(loopEnd);
+  // One bar at 124 BPM lasts under two seconds: three seconds go past the loop's end.
+  const seen: number[] = [];
+  for (let i = 0; i < 30; i++) {
+    seen.push(await left(head));
+    await page.waitForTimeout(100);
+  }
+  expect(Math.max(...seen)).toBeLessThanOrEqual(loopEnd);
+  expect(seen.some((at, i) => i > 0 && at < (seen[i - 1] ?? 0))).toBe(true);
+  await expect(page.getByRole('button', { name: 'Pause the music' })).toBeVisible();
+  await expect(loop).toBeChecked();
+});
