@@ -230,4 +230,51 @@ describe('GameScreenComponent that plays on its own', () => {
     expect(screen.getByRole('application')).toHaveFocus();
     vi.restoreAllMocks();
   });
+
+  it('does not start again when the session turns up after the player chose to play alone', async () => {
+    const { play } = mounted();
+    const { fixture } = await render(InvitedAutoPlayHarness, { providers: testProviders() });
+    await fixture.whenStable();
+    const gameScreen = fixture.debugElement.query((node) => node.name === 'nc-game-screen')
+      .componentInstance as GameScreenComponent;
+    gameScreen.playAlone();
+    expect(play).toHaveBeenCalledOnce();
+
+    fixture.componentInstance.invite.set({
+      uuid: 'room-1',
+      code: null,
+      session: { title: 'Friday night', host: 'louis', players: 2, maxPlayers: 4 },
+    });
+    await fixture.whenStable();
+    expect(play).toHaveBeenCalledOnce();
+    vi.restoreAllMocks();
+  });
+
+  it('waits for a hidden tab to be shown', async () => {
+    const { play } = mounted();
+    let hidden = true;
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+    const { fixture } = await render(AutoPlayHarness, { providers: testProviders() });
+    await fixture.whenStable();
+    expect(play).not.toHaveBeenCalled();
+
+    hidden = false;
+    document.dispatchEvent(new Event('visibilitychange'));
+    await fixture.whenStable();
+    expect(play).toHaveBeenCalledOnce();
+    Reflect.deleteProperty(document, 'hidden');
+    vi.restoreAllMocks();
+  });
+
+  it('leaves the keyboard where a person already put it', async () => {
+    const { play } = mounted();
+    const elsewhere = document.createElement('button');
+    document.body.append(elsewhere);
+    elsewhere.focus();
+    await render(AutoPlayHarness, { providers: testProviders() });
+    expect(play).toHaveBeenCalledOnce();
+    expect(elsewhere).toHaveFocus();
+    elsewhere.remove();
+    vi.restoreAllMocks();
+  });
 });

@@ -148,7 +148,7 @@ test.describe('a play page that fails', () => {
 
 /**
  * The words come from the document, so the table is right before the game has run: nothing here
- * presses Play. The served game predates actions of its own, so what it shows is what opening it
+ * presses Play, and the screen waits for a session. The served game predates actions of its own, so what it shows is what opening it
  * gave it: the nine it always had, under the names its author gave some, with the keys they had.
  */
 test('how to play shows the actions an old game is given, under the names it gave them', async ({
@@ -158,7 +158,7 @@ test('how to play shows the actions an old game is given, under the names it gav
     actions: [{ action: 'a', label: 'Jump' }],
   });
 
-  await page.goto(PLAY);
+  await page.goto(IDLE);
   const howTo = page.locator('nc-how-to-play');
   await expect(howTo.getByRole('heading', { name: 'How to play' })).toBeVisible();
   await expect(howTo.getByRole('rowheader')).toHaveCount(9);

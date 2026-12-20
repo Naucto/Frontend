@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import type { ElementRef } from '@angular/core';
 import {
   booleanAttribute,
@@ -130,8 +131,9 @@ export class GameScreenComponent {
   /** CPU beside the FPS badge, and the frame-step button: editor affordances, not player ones. */
   readonly debug = input(false, { transform: booleanAttribute });
   /**
-   * Start the game once it is mounted, as Play would, and hand it the keyboard. A game opened on a
-   * session waits until the session is known.
+   * Start the game once it is mounted, as Play would, and hand it the keyboard if nothing else holds
+   * it. A game opened on a session waits until the session is known, and one in a hidden tab until
+   * the tab is shown.
    */
   readonly autoPlay = input(false);
   /**
@@ -200,8 +202,15 @@ export class GameScreenComponent {
    * same step.
    */
   private readonly open = linkedSignal(() => this.invite());
-  /** Play was pressed while the session this screen was opened on was still unknown. */
-  private readonly starting = signal(false);
+  /**
+   * The game is to start as soon as nothing holds it back: the session this screen was opened on
+   * still unknown, or the tab hidden. `pressed` by Play, which hands the game the keyboard;
+   * `arrived` by `autoPlay`, which takes it only from nobody.
+   */
+  private readonly starting = signal<'pressed' | 'arrived' | null>(null);
+  private readonly doc = inject(DOCUMENT);
+  /** A game started in a hidden tab would run, and count as played, with nobody watching. */
+  private readonly hidden = signal(this.doc.hidden);
   protected readonly showCpu = computed(() => this.debug());
   /**
    * Hidden while idle: there is nothing to count until the game runs, and the play overlay already
@@ -258,16 +267,10 @@ export class GameScreenComponent {
           return;
         }
         this.mounted.emit();
-        if (!this.autoPlay()) {
-          return;
-        }
-        // As Play starts it, except that nobody is asked to sign in on arrival: a game opened on
-        // a session not known yet waits for it, and the page offers the sign-in.
-        const invite = this.open();
-        if (invite && invite.session === undefined) {
-          this.starting.set(true);
-        } else {
-          this.start();
+        // Started as Play starts it, except that nobody is asked to sign in on arrival: a game
+        // opened on a session not known yet waits for it, and the page offers the sign-in.
+        if (this.autoPlay()) {
+          this.starting.set('arrived');
         }
       });
     });
@@ -333,12 +336,21 @@ export class GameScreenComponent {
         this.close();
       }
     });
+    const onVisibility = (): void => {
+      this.hidden.set(this.doc.hidden);
+    };
+    this.doc.addEventListener('visibilitychange', onVisibility);
+    inject(DestroyRef).onDestroy(() => {
+      this.doc.removeEventListener('visibilitychange', onVisibility);
+    });
     effect(() => {
+      const why = this.starting();
       const invite = this.open();
-      if (this.starting() && (!invite || invite.session !== undefined)) {
+      if (why && (!invite || invite.session !== undefined) && !this.hidden()) {
         untracked(() => {
-          this.starting.set(false);
-          this.start();
+          // A keyboard user already on the page (the skip link, the menu) stays where they are.
+          const active = this.doc.activeElement;
+          this.start(why === 'pressed' || !active || active === this.doc.body);
         });
       }
     });
@@ -426,12 +438,16 @@ export class GameScreenComponent {
   }
 
   /**
-   * Starting the game hands it the keyboard: the canvas is what listens, and the click left focus
-   * on the button.
+   * Starting the game hands it the keyboard unless told not to: the canvas is what listens, and
+   * the click left focus on the button. Whatever start was waiting is now done, so a session
+   * that turns up later starts nothing a second time.
    */
-  private start(): void {
+  private start(takeFocus = true): void {
+    this.starting.set(null);
     this.host.play();
-    this.focus();
+    if (takeFocus) {
+      this.focus();
+    }
   }
 
   /**
@@ -443,7 +459,7 @@ export class GameScreenComponent {
     if (invite && invite.session === undefined) {
       this.standing.run(
         () => {
-          this.starting.set(true);
+          this.starting.set('pressed');
         },
         () => {
           this.start();
