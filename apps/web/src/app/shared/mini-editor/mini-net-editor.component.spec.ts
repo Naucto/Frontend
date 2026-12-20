@@ -76,6 +76,15 @@ const opened = (netUi: LocalNetUi, as: 'host' | 'join'): Promise<SharedTableSess
     }
   });
 
+/** The shared transport's button: the last of its name, after each idle screen's own Play. */
+const transportButton = (name: string): HTMLElement => {
+  const button = screen.getAllByRole('button', { name }).at(-1);
+  if (!button) {
+    throw new Error(`no ${name} button`);
+  }
+  return button;
+};
+
 /** Faked before the widget starts, so its own intervals run on the test's clock. */
 const TIMERS = ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] as const;
 
@@ -143,6 +152,64 @@ describe('MiniNetEditorComponent', () => {
     expect(keys()).toEqual([[], []]);
   });
 
+  it('puts both players in the session when a screen’s own Play gave it the keyboard', async () => {
+    vi.useFakeTimers({ toFake: [...TIMERS] });
+    const { fixture, seats } = await start();
+    fixture.debugElement
+      .queryAll(By.css('nc-mini-seat'))[1]
+      ?.nativeElement.dispatchEvent(new FocusEvent('focusin'));
+    for (const seat of seats) {
+      seat.runtime.state.set('running');
+    }
+    enter(seats[1]?.runtime ?? new RuntimeHostService(), 'running');
+    const keys = (): string[][] =>
+      seats.map((seat) => [...(seat as unknown as { held: Set<string> }).held]);
+
+    vi.advanceTimersByTime(1230);
+    expect(seats[1]?.focused()).toBe(true);
+    expect(keys()).toEqual([['h'], ['j']]);
+  });
+
+  it('draws no Restart of its own over a game that stopped: the transport restarts both', async () => {
+    const { fixture, seats } = await start();
+    seats[0]?.runtime.state.set('halted');
+    fixture.detectChanges();
+    expect(screen.queryByText('The game stopped on an error')).toBeNull();
+    const restart = seats.map((seat) => vi.spyOn(seat.runtime, 'restart'));
+
+    await userEvent.click(transportButton('Play'));
+    expect(restart[0]).toHaveBeenCalledOnce();
+    await userEvent.click(transportButton('Restart'));
+    expect(restart.map((spy) => spy.mock.calls.length)).toEqual([2, 1]);
+  });
+
+  it('plays both from idle once each, the second started by the first', async () => {
+    const { seats } = await start();
+    const [host, guest] = seats.map((seat) => seat.runtime);
+    if (!host || !guest) {
+      throw new Error('two seats');
+    }
+    const plays = [host, guest].map((runtime) =>
+      vi.spyOn(runtime, 'play').mockImplementation(() => {
+        runtime.state.set('running');
+        enter(runtime, 'running');
+      }),
+    );
+    const restart = vi.spyOn(guest, 'restart');
+
+    await userEvent.click(transportButton('Play'));
+    expect(plays.map((spy) => spy.mock.calls.length)).toEqual([1, 1]);
+    expect(restart).not.toHaveBeenCalled();
+  });
+
+  it('turns off the transport where the browser gives no WebGL2', async () => {
+    const { fixture, seats } = await start();
+    seats[0]?.runtime.unsupported.set(true);
+    fixture.detectChanges();
+    expect(transportButton('Play')).toBeDisabled();
+    expect(transportButton('Restart')).toBeDisabled();
+  });
+
   it('lets a bot play the screen without the keyboard, and not the one a click gave it to', async () => {
     vi.useFakeTimers({ toFake: [...TIMERS] });
     const { fixture, widget, seats } = await start();
@@ -191,6 +258,30 @@ describe('MiniNetEditorComponent', () => {
     expect(copy).toHaveTextContent('nil');
     expect(copy?.querySelector('span')).toHaveClass('text-orange-ink');
     expect(screen.getByText(/patch ball\.x=152/u)).toBeInTheDocument();
+  });
+
+  it('reads a lock and a queue of net.state as what they are', async () => {
+    vi.useFakeTimers({ toFake: [...TIMERS] });
+    const { widget, fixture } = await start();
+    screen.getByRole('tab', { name: 'Net' }).click();
+    fixture.detectChanges();
+    const [hostUi] = netUisOf(widget);
+    if (!hostUi) {
+      throw new Error('two seats');
+    }
+    const session = await opened(hostUi, 'host');
+    session?.declareObject('door', 'lock');
+    session?.declareObject('jobs', 'queue');
+    await vi.advanceTimersByTimeAsync(150);
+    fixture.detectChanges();
+
+    const cells = (path: string): string[] =>
+      [
+        ...(screen.getByRole('rowheader', { name: path }).closest('tr')?.querySelectorAll('td') ??
+          []),
+      ].map((cell) => cell.textContent.trim());
+    expect(cells('door')).toEqual(['lock(nil)', 'nil']);
+    expect(cells('jobs')).toEqual(['queue(0)', 'nil']);
   });
 
   it('opens another room and builds the example again on Reset, and closes the first', async () => {

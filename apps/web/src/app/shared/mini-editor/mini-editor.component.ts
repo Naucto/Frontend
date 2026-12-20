@@ -288,7 +288,7 @@ export class MiniEditorComponent {
     return this.tabs().includes('sound') ? untracked(() => new SoundPlayer(game)) : null;
   });
 
-  private readonly onScreen = injectOnScreen(
+  protected readonly onScreen = injectOnScreen(
     () => [this.runtime],
     () => this.autoplay(),
   );
@@ -341,13 +341,6 @@ export class MiniEditorComponent {
         this.onScreen.keepHidden(reloaded);
       },
     );
-  }
-
-  /** A game mounted after the first sight, which is Reset's, starts as the first one did. */
-  protected onMounted(): void {
-    if (this.autoplay() && this.onScreen.visible()) {
-      this.runtime.play();
-    }
   }
 
   protected reset(): void {
