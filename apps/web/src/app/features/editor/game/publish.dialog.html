@@ -15,25 +15,22 @@
     <div class="mb-1 flex justify-between">
       <span class="label">{{ t('editor.publishDialog.size') }}</span>
       <span class="text-label text-ink">
-        @if (ceiling(); as ceiling) {
-          {{ t('count', { n: kb(size().encoded), max: kb(ceiling) }) }}
-        } @else {
-          {{ kb(size().encoded) }}
-        }
+        {{ t('count', { n: kb(size().total), max: kb(ceiling) }) }}
       </span>
     </div>
-    @if (ceiling(); as ceiling) {
-      <nc-meter
-        size="md"
-        [segments]="segments()"
-        [max]="ceiling"
-        [label]="t('editor.publishDialog.size')" />
-    }
+    <nc-meter
+      size="md"
+      [segments]="segments()"
+      [max]="ceiling"
+      [label]="t('editor.publishDialog.size')" />
   </div>
   @if (overBy(); as by) {
     <nc-notice tone="danger" class="mt-1">
       {{ t('editor.publishDialog.over', { by: kb(by) }) }}
     </nc-notice>
+  }
+  @if (storedOver()) {
+    <nc-notice tone="danger" class="mt-1">{{ t('editor.publishDialog.storedOver') }}</nc-notice>
   }
   @if (error()) {
     <nc-notice tone="danger" class="mt-1">{{ error() }}</nc-notice>
@@ -47,7 +44,7 @@
         ncButton
         variant="primary"
         (click)="publish(true)"
-        [disabled]="busy() || overBy() !== null">
+        [disabled]="busy() || overBy() !== null || storedOver()">
         {{ t('editor.publishDialog.update') }}
       </button>
     } @else {
@@ -58,7 +55,7 @@
         ncButton
         variant="primary"
         (click)="publish(false)"
-        [disabled]="busy() || overBy() !== null">
+        [disabled]="busy() || overBy() !== null || storedOver()">
         {{ t('editor.publishDialog.publish') }}
       </button>
     }

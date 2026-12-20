@@ -2,14 +2,22 @@ import * as Y from 'yjs';
 
 import type { EditableGame } from './EditableGame';
 
+/**
+ * What a game may hold to be published: the four categories of `computeSizeReport` together, not
+ * the document they are stored in. The server cannot check it, since it does not read games; it
+ * caps the stored document instead, a backstop far above this.
+ */
+export const GAME_SIZE_CEILING = 1024 * 1024;
+
 export interface SizeReport {
   code: number;
   /** Sprite pixels, sprite flags and the 16-slot palette — every graphics byte. */
   sprites: number;
   map: number;
   sound: number;
+  /** What the game holds, held to `GAME_SIZE_CEILING`. */
   total: number;
-  /** Size of the full encoded Yjs update (what is uploaded). */
+  /** Size of the full encoded Yjs update: what is uploaded, and what the server caps. */
   encoded: number;
 }
 
@@ -21,8 +29,7 @@ export function computeSizeReport(game: EditableGame): SizeReport {
   for (const file of game.files) {
     code += utf8(file.text.toString());
   }
-  // Every sheet and map counts. These logical counts label the meter's categories; publishing is
-  // decided on `encoded`, against the cap the server gives.
+  // Every sheet and map counts, since this measure gates publishing.
   let sprites = 0;
   for (const sheet of game.sheets) {
     for (const pixel of sheet.pixels) {

@@ -45,7 +45,7 @@ export * from './game/geometry';
 export * from './game/keys';
 export { openGame } from './game/open';
 export { Sheet, type SheetShape } from './game/Sheet';
-export { computeSizeReport, type SizeReport } from './game/size';
+export { computeSizeReport, GAME_SIZE_CEILING, type SizeReport } from './game/size';
 export { bytesToBase64, decodeState, encodeState, type OpenState, openState } from './game/state';
 export { applyTutorialAssets, type TutorialAssets } from './game/tutorial-assets';
 export { buildFontAtlas, FONT_HEIGHT, FONT_WIDTH } from './gfx/Font';

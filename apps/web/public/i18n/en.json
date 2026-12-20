@@ -1642,6 +1642,7 @@
       "remix": "They can remix it into a game of their own, with a line back to yours.",
       "size": "Game size",
       "over": "Over by {{by}}, so publishing is blocked. Everything else still saves, and the game still runs.",
+      "storedOver": "The file this game is saved in has grown too large for the server to publish, even though the game is under its size ceiling. Art painted over many times makes that file grow. Publishing is blocked; the game still saves and runs.",
       "failed": "Publishing failed",
       "unpublish": "Unpublish",
       "update": "Update release",
