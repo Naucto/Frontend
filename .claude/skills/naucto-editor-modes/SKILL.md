@@ -117,4 +117,3 @@ it behind one of the three doors is a bug, whatever mode it was tested in.
   or steps through the differences is one of those.
 - Leaving it returns to the mode that stood before, with the document untouched: byte for byte
   what it was when the mode was entered, apart from what collaborators wrote meanwhile.
-- A session loaded once may be compared too, and stays one that saves nothing.

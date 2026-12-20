@@ -5,7 +5,7 @@
     inputId="diff-compare-with"
     [options]="versions()"
     [value]="diff.to()"
-    (valueChange)="$event && diff.choose('to', $event)" />
+    (valueChange)="$event && diff.choose($event)" />
   <span class="flex-1"></span>
   <span class="label text-ink-2!" role="status">
     @if (diff.loading()) {

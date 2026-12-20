@@ -91,7 +91,6 @@ export class CodeDiffComponent {
     }
   }
 
-  protected readonly review = computed(() => this.diff.mode() === 'review');
   protected readonly items = computed(() =>
     this.diff.itemsOf('code').filter((item) => item.container === `code:${this.fileId()}`),
   );
@@ -252,7 +251,7 @@ export class CodeDiffComponent {
   }));
 
   protected decide(item: ChangeItem | null, decision: Decision): void {
-    if (item && this.review()) {
+    if (item) {
       this.diff.currentKey.set(item.key);
       this.diff.decide([item.key], decision);
     }
@@ -278,7 +277,7 @@ export class CodeDiffComponent {
       added: 'bg-jade-wash',
       removed: 'bg-hot-wash',
     };
-    const open = this.review() && line.item && line.decision === 'pending';
+    const open = line.item && line.decision === 'pending';
     return `${wash[line.kind]} ${open ? 'cursor-pointer hover:brightness-125' : ''}`;
   }
 

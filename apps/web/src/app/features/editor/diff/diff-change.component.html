@@ -4,7 +4,7 @@
       {{ t('editor.diff.conflictShort') }}
     </nc-chip>
   }
-  @if (diff.mode() === 'review' && items().length) {
+  @if (items().length) {
     <nc-hunk-actions
       [iconOnly]="!words()"
       [decision]="decision()"

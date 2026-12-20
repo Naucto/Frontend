@@ -44,16 +44,10 @@ import { WorkSessionService } from '../work-session/work-session.service';
 import { type AiProposal, type AiSave, isConflict, proposeOnto, signatureOf } from './ai-proposal';
 
 /**
- * One side of a comparison: `current`, the document open in the editor, or a saved version by its
- * key.
+ * A snapshot by its key: `current`, the document open in the editor, a saved version, or what the
+ * assistant made (`AI_REF`).
  */
 export type SnapshotRef = string;
-
-/**
- * `review` takes changes into the open document one at a time; `compare` only shows how two
- * versions differ and decides nothing.
- */
-export type DiffMode = 'review' | 'compare';
 
 /** The assistant's pending changes, written through the MCP: a side as a version is one. */
 export const AI_REF = 'ai';
@@ -104,7 +98,7 @@ export type DiffListen = 'current' | 'incoming' | 'picks';
 const RECOMPUTE_MS = 300;
 
 /**
- * Diff mode of one editing session: which two snapshots are set against each other, every change
+ * Diff mode of one editing session: which snapshot the open document is set against, every change
  * between them, and what the person decided about each.
  *
  * Every change comes from a plain diff of the two snapshots, grouped here in the client. Nothing
@@ -121,7 +115,6 @@ export class DiffStore {
   private readonly router = inject(Router);
 
   readonly on = signal(false);
-  readonly from = signal<SnapshotRef>('current');
   readonly to = signal<SnapshotRef>('current');
 
   private readonly versions = injectProjectVersions(() => this.session.id);
@@ -133,8 +126,6 @@ export class DiffStore {
 
   /** Saved versions loaded so far, by key. A version never changes once saved. */
   private readonly loaded = signal<ReadonlyMap<string, EditableGame>>(new Map());
-  /** The documents under `loaded`, which a display is merged from. */
-  private readonly docs = new Map<string, Y.Doc>();
   /**
    * What the editors draw while the mode is on: the changes not refused, as they would land.
    * A document of its own, written only here and never saved, so a canvas follows it as it
@@ -159,10 +150,6 @@ export class DiffStore {
   /** Moves when the open document changes, which no signal reports by itself. */
   private readonly tick = signal(0);
 
-  readonly mode = computed<DiffMode>(() =>
-    this.from() === 'current' && this.to() !== 'current' ? 'review' : 'compare',
-  );
-
   private readonly snapshot = (ref: SnapshotRef): EditableGame | null => {
     this.tick();
     return ref === 'current' ? this.session.game : (this.loaded().get(ref) ?? null);
@@ -173,14 +160,12 @@ export class DiffStore {
    * change by key.
    */
   private readonly moved = { equal: (): boolean => false };
-  readonly before = computed(() => (this.on() ? this.snapshot(this.from()) : null), this.moved);
+  readonly before = computed(() => (this.on() ? this.snapshot('current') : null), this.moved);
   /** What the assistant offers the open document, while that is what is reviewed. */
   private readonly proposal = computed<AiProposal | null>(() => {
     const save = this.aiSave();
     this.tick();
-    return this.on() && save && this.from() === 'current' && this.to() === AI_REF
-      ? proposeOnto(save, this.session.doc)
-      : null;
+    return this.on() && save && this.to() === AI_REF ? proposeOnto(save, this.session.doc) : null;
   });
   readonly after = computed(
     () => (this.on() ? (this.proposal()?.game ?? this.snapshot(this.to())) : null),
@@ -256,7 +241,7 @@ export class DiffStore {
   );
   readonly pending = computed(() => this.items().filter((item) => !this.decisions().has(item.key)));
 
-  /** What each rail tab shows: changes still to decide, or every change when only comparing. */
+  /** What each rail tab shows: the changes still to decide. */
   readonly counts = computed<Record<DiffEditor, number>>(() => {
     const counts: Record<DiffEditor, number> = {
       game: 0,
@@ -266,8 +251,7 @@ export class DiffStore {
       sound: 0,
       net: 0,
     };
-    const shown = this.mode() === 'review' ? this.pending() : this.items();
-    for (const [, item] of new Map(shown.map((each) => [unitOf(each), each]))) {
+    for (const [, item] of new Map(this.pending().map((each) => [unitOf(each), each]))) {
       counts[item.editor] += 1;
     }
     return counts;
@@ -287,7 +271,6 @@ export class DiffStore {
     });
     effect(() => {
       if (this.on()) {
-        void this.load(this.from());
         void this.load(this.to());
       }
     });
@@ -295,8 +278,7 @@ export class DiffStore {
       const after = this.after();
       const items = this.items();
       const decisions = this.decisions();
-      const from = this.from() === 'current' ? this.session.doc : this.docs.get(this.from());
-      if (!this.on() || !after || !from) {
+      if (!this.on() || !after) {
         this.viewReady.set(false);
         return;
       }
@@ -308,9 +290,9 @@ export class DiffStore {
       );
       this.viewGame.restoreFrom(
         lens === 'diff'
-          ? displayState(from, after, shown, decisions)
+          ? displayState(this.session.doc, after, shown, decisions)
           : mergeAccepted(
-              from,
+              this.session.doc,
               after,
               items,
               new Set(lens === 'after' ? items.map((item) => item.key) : []),
@@ -347,7 +329,7 @@ export class DiffStore {
   }
 
   /**
-   * Turns diff mode on, on what the assistant made unless two sides were already chosen.
+   * Turns diff mode on, on what the assistant made unless a version was already chosen.
    * Turning it off drops every decision not applied.
    */
   setOn(on: boolean): void {
@@ -358,8 +340,7 @@ export class DiffStore {
       // The assistant may have written since it was last looked at.
       this.dropAi();
     }
-    if (on && this.from() === this.to()) {
-      this.from.set('current');
+    if (on && this.to() === 'current') {
       this.to.set(AI_REF);
     }
     if (!on) {
@@ -368,11 +349,11 @@ export class DiffStore {
     this.on.set(on);
   }
 
-  choose(side: 'from' | 'to', ref: SnapshotRef): void {
+  choose(ref: SnapshotRef): void {
     if (this.applying()) {
       return;
     }
-    this[side].set(ref);
+    this.to.set(ref);
     this.forget();
   }
 
@@ -386,7 +367,6 @@ export class DiffStore {
 
   private dropAi(): void {
     this.aiSave.set(null);
-    this.docs.delete(AI_REF);
     if (!this.loaded().has(AI_REF)) {
       return;
     }
@@ -416,7 +396,6 @@ export class DiffStore {
       const doc = await loadVersionDoc(this.session.id, row);
       // Looked at only: nothing in a saved version is ever written from here.
       const game = new EditableGame(doc, () => false);
-      this.docs.set(ref, doc);
       this.loaded.update((held) => new Map(held).set(ref, game));
     } catch {
       this.loadFailed.set(true);
@@ -462,7 +441,6 @@ export class DiffStore {
     }
     // Looked at only: nothing in the assistant's draft is ever written from here.
     const { game } = openState(draft, () => false);
-    this.docs.set(AI_REF, game.doc);
     this.loaded.update((held) => new Map(held).set(AI_REF, game));
     this.aiSave.set({ draft, base });
   }
@@ -488,9 +466,9 @@ export class DiffStore {
     return decisionOf(this.decisions(), key);
   }
 
-  /** Decides `keys` and whatever they pull with them. Only a review decides anything. */
+  /** Decides `keys` and whatever they pull with them. */
   decide(keys: readonly string[], decision: Decision): void {
-    if (this.mode() !== 'review' || this.applying()) {
+    if (this.applying()) {
       return;
     }
     const taken = decide(this.items(), this.decisions(), keys, decision);
@@ -521,9 +499,9 @@ export class DiffStore {
     );
   }
 
-  /** Whether a change is still marked: not decided yet, or only compared. */
+  /** Whether a change is still marked: not decided yet. */
   isOpen(item: ChangeItem): boolean {
-    return this.mode() === 'compare' || !this.decisions().has(item.key);
+    return !this.decisions().has(item.key);
   }
 
   /** Where a person stands on several changes decided together. */
@@ -581,8 +559,7 @@ export class DiffStore {
   /** The game the play buttons play from while diff mode is on, put into `target`. */
   listenInto(target: EditableGame): void {
     const after = this.after();
-    const from = this.from() === 'current' ? this.session.doc : this.docs.get(this.from());
-    if (!after || !from) {
+    if (!after) {
       return;
     }
     const listen = this.listen();
@@ -594,14 +571,14 @@ export class DiffStore {
       );
     });
     target.restoreFrom(
-      mergeAccepted(from, after, this.items(), new Set(taken.map((item) => item.key))),
+      mergeAccepted(this.session.doc, after, this.items(), new Set(taken.map((item) => item.key))),
     );
   }
 
   /** The lines that would name the wrong sprite once the kept changes are written. */
   doubts(): SpriteDoubt[] {
     const after = this.after();
-    if (this.mode() !== 'review' || !after) {
+    if (!after) {
       return [];
     }
     const items = this.items();
@@ -647,7 +624,7 @@ export class DiffStore {
    * wrote meanwhile, nothing was written anywhere and what still stands of the choices is kept.
    */
   async apply(): Promise<ApplyOutcome> {
-    if (this.mode() !== 'review' || !this.after() || this.applying()) {
+    if (!this.after() || this.applying()) {
       return 'closed';
     }
     this.applying.set(true);
