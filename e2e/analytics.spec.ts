@@ -153,7 +153,7 @@ test.describe('consent and usage analytics', () => {
     }
   });
 
-  test('pressing Play reports the start at once, counts a view, and reports the end', async ({
+  test('a game started with its page reports the start at once, counts a view, and the end', async ({
     page,
     context,
   }) => {
@@ -163,7 +163,6 @@ test.describe('consent and usage analytics', () => {
     const sent = await collect(page);
     await page.goto(PLAY);
 
-    await page.getByRole('button', { name: 'Play' }).first().click();
     await expect.poll(() => paths(sent, '/analytics/play').length).toBe(1);
     const visitor = await cookie(context, 'naucto_vid');
     expect(paths(sent, '/analytics/play')[0]?.body).toMatchObject({

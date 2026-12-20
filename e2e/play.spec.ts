@@ -2,8 +2,14 @@ import { uuidOf } from '../packages/api-client/testing';
 import { expect, type Page, test } from './fixtures';
 import { PLAY, release, serveGame, servePreset } from './mocks/game';
 import { setGamepads } from './mocks/gamepads';
-import { connection, mockHostedRoom } from './mocks/netplay';
+import { connection, mockHostedRoom, ROOM } from './mocks/netplay';
 import { answer, mockSignedIn } from './mocks/session';
+
+/**
+ * The game starts with the page, so a screen stays idle only while it waits for something: here a
+ * session a signed-out visitor was invited to, which the strip over it offers to sign in for.
+ */
+const IDLE = `${PLAY}?session=${ROOM.sessionUuid}`;
 
 test.describe('play page', () => {
   test.beforeEach(async ({ page }) => {
@@ -65,7 +71,6 @@ test('a game that errors tells the player, and restarts from the banner', async 
   await serveGame(page, 'function _update()\n  local t = nil\n  t.x = 1\nend');
 
   await page.goto(PLAY);
-  await page.getByRole('button', { name: 'Play' }).first().click();
   const alert = page.getByRole('alert');
   await expect(alert).toContainText('The game stopped on an error');
   // Under the game's h1, which comes first though the panel beside shows the name.
@@ -367,8 +372,8 @@ test.describe('controls of the player', () => {
       ].join('\n'),
     );
     await page.goto(PLAY);
-    await page.getByRole('button', { name: 'Play' }).first().click();
     const alert = page.getByRole('alert');
+    await expect(page.locator('nc-game-screen canvas')).toBeFocused();
 
     await setGamepads(page, [{ ...TEST_PAD, held: [0] }]);
     await expect(alert).toContainText('player one pressed a');
@@ -411,8 +416,9 @@ test('a game saved before it had actions of its own answers to the keys it alway
   );
 
   await page.goto(PLAY);
-  await page.getByRole('button', { name: 'Play' }).first().click();
   const alert = page.getByRole('alert');
+  // The game starts with the page and holds the keyboard: nothing is pressed first.
+  await expect(page.locator('nc-game-screen canvas')).toBeFocused();
   // A key no action holds, and player one's own "right": neither is what the code reads.
   await page.keyboard.down('F8');
   await page.keyboard.down('ArrowRight');
@@ -445,7 +451,8 @@ test('the game screen says what the game is, and the keyboard can always leave i
   const canvas = page.getByRole('application', { name: /Game screen/ });
   await expect(canvas).toHaveAccessibleDescription(/^Cave Diver\. Dive\. Shift\+Tab leaves/);
 
-  await page.getByRole('button', { name: 'Play' }).first().click();
+  // The game starts with the page and holds the keyboard.
+  await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
   await expect(canvas).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(canvas).toBeFocused();
@@ -464,7 +471,7 @@ test('the game screen says what the game is, and the keyboard can always leave i
  */
 test('the game screen frames itself while the keyboard is on it', async ({ page }) => {
   await serveGame(page, 'function _update() end');
-  await page.goto(PLAY);
+  await page.goto(IDLE);
   const canvas = page.getByRole('application', { name: /Game screen/ });
   const frame = (): Promise<string> =>
     canvas.locator('..').evaluate((screen) => getComputedStyle(screen, '::after').boxShadow);
@@ -480,7 +487,11 @@ test('the game screen frames itself while the keyboard is on it', async ({ page 
   expect(await frame()).not.toContain(lit);
 
   // The Play button over the idle game follows the canvas: going back from it reaches the canvas.
-  await page.getByRole('button', { name: 'Play' }).first().focus();
+  await page
+    .locator('nc-game-screen')
+    .getByRole('button', { name: 'Play', exact: true })
+    .first()
+    .focus();
   await page.keyboard.press('Shift+Tab');
   await expect(canvas).toBeFocused();
   await expect.poll(frame).toContain(lit);
@@ -521,7 +532,6 @@ test('a game that asks for a listed room gets one, and the host dialog says so',
   await page.routeWebSocket(/e2e-game-socket/, () => undefined);
 
   await page.goto(PLAY);
-  await page.getByRole('button', { name: 'Play' }).first().click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Start hosting' }).click();
 
@@ -563,7 +573,6 @@ test('a game that hosts reads its player number as an integer it can compute on'
   await page.routeWebSocket(/e2e-game-socket/, () => undefined);
 
   await page.goto(PLAY);
-  await page.getByRole('button', { name: 'Play' }).first().click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Start hosting' }).click();
   await dialog.getByRole('button', { name: 'Done' }).click();
@@ -587,7 +596,6 @@ test('the host dialog names and draws whoever sits down from the roster of the s
   ]);
 
   await page.goto(PLAY);
-  await page.getByRole('button', { name: 'Play' }).first().click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Start hosting' }).click();
   const seats = dialog.locator('nc-avatar');
@@ -617,7 +625,7 @@ test.describe('the Play mark over an idle screen', () => {
 
   test('is the 24 drawing at twice its size on a screen wide enough for it', async ({ page }) => {
     await serveGame(page, 'function _update() end');
-    await page.goto(PLAY);
+    await page.goto(IDLE);
     expect(await side(page)).toEqual([48]);
   });
 
@@ -626,7 +634,7 @@ test.describe('the Play mark over an idle screen', () => {
 
     test('stays at 24', async ({ page }) => {
       await serveGame(page, 'function _update() end');
-      await page.goto(PLAY);
+      await page.goto(IDLE);
       expect(await side(page)).toEqual([24]);
     });
   });

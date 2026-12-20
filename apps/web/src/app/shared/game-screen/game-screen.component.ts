@@ -129,6 +129,10 @@ export class GameScreenComponent {
   readonly showFps = input(true);
   /** CPU beside the FPS badge, and the frame-step button: editor affordances, not player ones. */
   readonly debug = input(false, { transform: booleanAttribute });
+  /**
+   * Start the game once it is mounted, as Play would, and hand it the keyboard. A game opened on a
+   * session waits until the session is known.
+   */
   readonly autoPlay = input(false);
   /**
    * What the game's Lua is given, read when a game is mounted; every API a game is written against
@@ -254,8 +258,16 @@ export class GameScreenComponent {
           return;
         }
         this.mounted.emit();
-        if (this.autoPlay()) {
-          this.host.play();
+        if (!this.autoPlay()) {
+          return;
+        }
+        // As Play starts it, except that nobody is asked to sign in on arrival: a game opened on
+        // a session not known yet waits for it, and the page offers the sign-in.
+        const invite = this.open();
+        if (invite && invite.session === undefined) {
+          this.starting.set(true);
+        } else {
+          this.start();
         }
       });
     });

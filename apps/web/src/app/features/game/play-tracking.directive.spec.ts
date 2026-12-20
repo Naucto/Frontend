@@ -1,4 +1,4 @@
-import { Component, CUSTOM_ELEMENTS_SCHEMA, signal } from '@angular/core';
+import { Component, CUSTOM_ELEMENTS_SCHEMA, effect, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { uuidOf } from '@naucto/api-client/testing';
 import type { EngineState } from '@naucto/engine';
@@ -37,6 +37,28 @@ class GamePage {
   readonly shown = signal(true);
 }
 
+/** A screen that starts its game as it mounts, as the game page's does. */
+@Component({
+  selector: 'nc-game-screen',
+  template: '',
+  providers: [{ provide: RuntimeHostService, useValue: runtime }],
+})
+class PlayingScreen {
+  constructor() {
+    effect(() => {
+      emit('running');
+    });
+  }
+}
+
+@Component({
+  imports: [PlayTrackingDirective, PlayingScreen],
+  template: '<nc-game-screen [ncPlayTracking]="releaseId" />',
+})
+class PlayingPage {
+  readonly releaseId = uuidOf(5);
+}
+
 describe('PlayTrackingDirective', () => {
   const reporter = {
     begin: vi.fn(),
@@ -73,6 +95,15 @@ describe('PlayTrackingDirective', () => {
     expect(reporter.end).toHaveBeenCalledWith('stopped');
     expect(reporter.begin).toHaveBeenCalledTimes(2);
     expect(reporter.registerView).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a play the screen started as it mounted', () => {
+    const fixture = TestBed.createComponent(PlayingPage);
+    fixture.detectChanges();
+    TestBed.tick();
+
+    expect(reporter.begin).toHaveBeenCalledOnce();
+    expect(reporter.end).not.toHaveBeenCalled();
   });
 
   it('ends the play when the page shows another game', () => {

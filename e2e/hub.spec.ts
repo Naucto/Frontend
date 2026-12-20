@@ -226,8 +226,7 @@ test.describe('the hub', () => {
     await session.locator('.action.join .rind').click();
     await expect(page).toHaveURL(new RegExp(`/play/${uuidOf(2)}\\?session=room-1$`));
 
-    // The game page takes it from there: Play is in the session, with no dialog to pick it in.
-    await page.getByRole('button', { name: 'Play', exact: true }).first().click();
+    // The game page takes it from there: the game starts in the session, with no dialog to pick it in.
     await expect(page.getByRole('alert')).toContainText('in Friday night of louis, 2 of 4');
     expect(room.joins).toEqual([{ editorTest: false }]);
     await expect(page).toHaveURL(new RegExp(`/play/${uuidOf(2)}$`));

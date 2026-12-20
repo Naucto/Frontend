@@ -46,10 +46,16 @@ export class PlayTrackingDirective {
     const unlisten = inject(RuntimeHostService).onStateChange((state) => {
       tracker.onState(state);
     });
+    // Only a change ends the play: the screen starts its game as it mounts, which may be before
+    // this first runs.
+    let tracked: string | null = null;
     effect(() => {
-      this.releaseId();
+      const releaseId = this.releaseId();
       untracked(() => {
-        tracker.end('release-change');
+        if (tracked !== null && tracked !== releaseId) {
+          tracker.end('release-change');
+        }
+        tracked = releaseId;
       });
     });
     const onPageHide = (): void => {
