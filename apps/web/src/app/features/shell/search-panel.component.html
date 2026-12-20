@@ -1,9 +1,8 @@
-<!-- The cap is what the window leaves under the box: the bar is 56px tall, and below md the box
-     sits a row further down, inside the opened menu. From md the panel is never narrower than
-     three disks need, whatever the bar has left the box: it then overhangs it evenly. -->
+<!-- No cap but the window's: the panel takes the room it is given. From md it is never narrower
+     than three disks need, whatever the bar has left the box: it then overhangs it evenly. -->
 <nc-suggest-panel
   *transloco="let t"
-  class="animate-rise [--nc-suggest-max:calc(100dvh-144px)] md:inset-x-[min(0px,calc(50%-240px))] md:[--nc-suggest-max:calc(100dvh-84px)]"
+  class="animate-rise [--nc-suggest-max:none] md:min-w-[480px]"
   [label]="t('nav.suggestions')"
   [listId]="listId()">
   @let found = suggestions();
