@@ -2,9 +2,9 @@ import { TestBed } from '@angular/core/testing';
 import { defaultPattern, type Note } from '@naucto/engine';
 import { describe, expect, it } from 'vitest';
 
-import { installLayoutStubs, pointer } from '../../../shared/hub/testing';
-import { testProviders } from '../../../testing/providers';
-import { EditorModeService } from '../state/editor-mode.service';
+import { testProviders } from '../../testing/providers';
+import { EditorModeService } from '../editing/editor-mode.service';
+import { installLayoutStubs, pointer } from '../hub/testing';
 import {
   cellStep,
   grown,

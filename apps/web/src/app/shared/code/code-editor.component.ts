@@ -53,17 +53,24 @@ import { yCollab, ySyncAnnotation, yUndoManagerKeymap } from 'y-codemirror.next'
 import type { Awareness } from 'y-protocols/awareness';
 import type * as Y from 'yjs';
 
-import { DocsService } from '../../../shared/docs/docs.service';
-import { EditorModeService } from '../state/editor-mode.service';
+import { DocsService } from '../docs/docs.service';
+import { EditorModeService } from '../editing/editor-mode.service';
 import { luaHover } from './lua-docs';
 import { luaAutocomplete, luaLanguage } from './lua-language';
-import { type SearchTerms } from './search-bar.component';
 import { type LocalSignature, luaSignatureHelp } from './signature-help';
 import { naucto_highlight, nauctoTheme } from './theme';
 
 export interface CursorInfo {
   line: number;
   col: number;
+}
+
+export interface SearchTerms {
+  search: string;
+  replace: string;
+  caseSensitive: boolean;
+  regexp: boolean;
+  wholeWord: boolean;
 }
 
 /**

@@ -9,11 +9,11 @@ import * as Y from 'yjs';
 
 import { ProjectRouteReuseStrategy } from '../../app.config';
 import { PresenceStore } from '../../core/presence/presence.store';
+import { EditorModeService } from '../../shared/editing/editor-mode.service';
 import { installMemoryStorage } from '../../testing/memory-storage';
 import { testProviders } from '../../testing/providers';
 import { DiffStore } from './diff/diff.store';
 import EditorShellComponent from './editor-shell.component';
-import { EditorModeService } from './state/editor-mode.service';
 import { EditorRuntimeService } from './state/editor-runtime.service';
 import { EditorUiStore } from './state/editor-ui.store';
 import { SessionPresenceService } from './work-session/session-presence.service';

@@ -20,7 +20,7 @@ import {
   panelCorner,
 } from '@naucto/ui';
 
-import { EditorPrefsStore } from '../../../core/prefs/editor-prefs.store';
+import { EditorPrefsStore } from '../../core/prefs/editor-prefs.store';
 
 /** How far the keys of the tools reach into the well, which the top corners keep clear of. */
 const TOOL_KEYS_H = 36;

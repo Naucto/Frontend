@@ -10,8 +10,8 @@ import {
 } from '@angular/core';
 import { midiToNoteName } from '@naucto/engine';
 
-import { KeyPressDirective } from './key-press.directive';
-import { isBlack, PITCH_MAX, PITCH_MIN } from './piano-geometry';
+import { KeyPressDirective } from '../../../shared/sound/key-press.directive';
+import { isBlack, PITCH_MAX, PITCH_MIN } from '../../../shared/sound/piano-geometry';
 
 const MIN_WHITE_W = 16;
 const BLACK_SHARE = 0.62;

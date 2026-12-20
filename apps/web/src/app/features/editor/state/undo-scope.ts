@@ -2,7 +2,7 @@ import { DestroyRef, inject, type Signal, signal } from '@angular/core';
 import { LOCAL_ORIGIN } from '@naucto/engine';
 import * as Y from 'yjs';
 
-import { EditorModeService } from './editor-mode.service';
+import { EditorModeService } from '../../../shared/editing/editor-mode.service';
 
 /**
  * One undo manager over the given Yjs scope, with the `canUndo`/`canRedo` signals and the

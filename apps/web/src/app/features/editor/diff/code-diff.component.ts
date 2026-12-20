@@ -14,7 +14,7 @@ import {
 import { ChangeChipComponent, ChipComponent } from '@naucto/ui';
 import { StyleModule } from 'style-mod';
 
-import { naucto_highlight } from '../code/theme';
+import { naucto_highlight } from '../../../shared/code/theme';
 import { highlightLines, type Segment, segmentsOf } from './code-highlight';
 import { DiffStore } from './diff.store';
 import { HunkActionsComponent } from './hunk-actions.component';

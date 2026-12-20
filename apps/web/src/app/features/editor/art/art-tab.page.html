@@ -125,6 +125,8 @@
         [onion]="art.onion()"
         [selection]="art.selection()"
         (selectionChange)="art.setSelection($event)"
+        [chosenZoom]="art.zoom()"
+        (chosenZoomChange)="art.setZoom($event)"
         [collaborators]="presence.collaborators()"
         [label]="t('editor.art.canvas')"
         [keysHint]="t('editor.keyboard.hint')"

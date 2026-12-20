@@ -4,7 +4,7 @@ import { LOCAL_ORIGIN } from '@naucto/engine';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 
-import { EditorModeService } from './editor-mode.service';
+import { EditorModeService } from '../../../shared/editing/editor-mode.service';
 import { injectUndo } from './undo-scope';
 
 /** The gate a game would be, open. */

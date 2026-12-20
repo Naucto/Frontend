@@ -38,20 +38,18 @@ import {
 import { unwrap } from '../../../core/api/api-errors';
 import { AuthStore } from '../../../core/auth/auth.store';
 import type { NetUiBridgeService, SessionInvite } from '../../../core/net/net-bridge.service';
+import { EditorModeService } from '../../../shared/editing/editor-mode.service';
+import { type Collaborator } from '../../../shared/editing/presence';
 import { GameScreenComponent } from '../../../shared/game-screen/game-screen.component';
 import { RuntimeHostService } from '../../../shared/game-screen/runtime-host.service';
 import { UserAvatarComponent } from '../../../shared/user-avatar.component';
 import { yVersion } from '../../../shared/yjs/y-signal';
 import { DiffStore } from '../diff/diff.store';
 import { DiffChangeComponent } from '../diff/diff-change.component';
-import { EditorModeService } from '../state/editor-mode.service';
 import { EditorRuntimeService } from '../state/editor-runtime.service';
 import { PANEL_WIDTH } from '../state/editor-ui.store';
 import { PresenceSurfaceComponent } from '../work-session/presence-surface.component';
-import {
-  type Collaborator,
-  SessionPresenceService,
-} from '../work-session/session-presence.service';
+import { SessionPresenceService } from '../work-session/session-presence.service';
 import { WorkSessionService } from '../work-session/work-session.service';
 import { buildRows, type Row } from './net-tree';
 

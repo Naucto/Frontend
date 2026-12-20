@@ -34,7 +34,7 @@ import {
   type SearchHit,
 } from '../../../shared/docs/docs.service';
 import { seedNewGame } from '../../../shared/docs/seed-new-game';
-import { EditorModeService } from '../state/editor-mode.service';
+import { EditorModeService } from '../../../shared/editing/editor-mode.service';
 import { EditorRuntimeService } from '../state/editor-runtime.service';
 import { DocRequestService } from './doc-request.service';
 

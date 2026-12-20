@@ -18,13 +18,7 @@ import {
   MarkComponent,
 } from '@naucto/ui';
 
-export interface SearchTerms {
-  search: string;
-  replace: string;
-  caseSensitive: boolean;
-  regexp: boolean;
-  wholeWord: boolean;
-}
+import { type SearchTerms } from '../../../shared/code/code-editor.component';
 
 /** Find, and replace when it is asked for. */
 @Component({

@@ -31,16 +31,14 @@ import {
 } from '@naucto/ui';
 import type * as Y from 'yjs';
 
-import { ThemeService } from '../../../core/theme/theme.service';
-import {
-  FLAG_TINT_ALPHA,
-  MAP_GRID,
-  MARK_LINE_WIDTH,
-  outlineCells,
-} from '../../../shared/pixel/canvas-style';
-import { collectionsSignal } from '../../../shared/pixel/collections.signal';
-import { FloatingLayer, slideInside } from '../../../shared/pixel/floating-layer';
-import { geometrySignal } from '../../../shared/pixel/geometry.signal';
+import { ThemeService } from '../../core/theme/theme.service';
+import { EditorModeService } from '../editing/editor-mode.service';
+import { type Collaborator } from '../editing/presence';
+import { FLAG_TINT_ALPHA, MAP_GRID, MARK_LINE_WIDTH, outlineCells } from './canvas-style';
+import { type TileClip } from './clip';
+import { collectionsSignal } from './collections.signal';
+import { FloatingLayer, slideInside } from './floating-layer';
+import { geometrySignal } from './geometry.signal';
 import {
   cssVar,
   cursorKey,
@@ -50,13 +48,21 @@ import {
   spanning,
   stepCell,
   withinBounds,
-} from '../../../shared/pixel/pixel-tools';
-import { type SheetAtlas } from '../../../shared/pixel/sheet-atlas';
-import { type SheetPainter } from '../../../shared/pixel/sheet-painter';
-import { type TileClip } from '../state/clipboard.store';
-import { EditorModeService } from '../state/editor-mode.service';
-import { type Collaborator } from '../work-session/session-presence.service';
-import { MAP_LOOKING_TOOLS, type MapTool, type TileRect } from './map.store';
+} from './pixel-tools';
+import { type SheetAtlas } from './sheet-atlas';
+import { type SheetPainter } from './sheet-painter';
+
+export type MapTool = 'stamp' | 'fill' | 'select' | 'erase' | 'move';
+
+/** The tools that change nothing of a map, which is all a map that is only looked at offers. */
+export const MAP_LOOKING_TOOLS: readonly MapTool[] = ['select'];
+
+export interface TileRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
 
 export interface TileViewport {
   x: number;

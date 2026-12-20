@@ -18,7 +18,7 @@ import { SPRITE_SIZE } from '@naucto/engine';
 
 import { spanning, withinBounds } from '../../../shared/pixel/pixel-tools';
 import { type SheetPainter } from '../../../shared/pixel/sheet-painter';
-import { type SpriteRect } from './art.store';
+import { type SpriteRect } from '../../../shared/pixel/sprite-canvas.component';
 
 /**
  * How tall the navigator may get, in CSS pixels, so a sheet taller than it is wide does not push

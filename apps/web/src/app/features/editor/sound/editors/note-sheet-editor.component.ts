@@ -38,7 +38,12 @@ import {
 } from '@naucto/ui';
 
 import { EditorPrefsStore } from '../../../../core/prefs/editor-prefs.store';
-import { CanvasKeysComponent } from '../../canvas-keys/canvas-keys.component';
+import { CanvasKeysComponent } from '../../../../shared/editing/canvas-keys.component';
+import {
+  type NoteMark,
+  type NotePick,
+  PianoRollComponent,
+} from '../../../../shared/sound/piano-roll.component';
 import { DiffStore } from '../../diff/diff.store';
 import { DiffChangeComponent } from '../../diff/diff-change.component';
 import { DiffValueComponent } from '../../diff/diff-value.component';
@@ -50,7 +55,6 @@ import { SoundUndoComponent } from '../controls/sound-undo.component';
 import { SoundZoomComponent } from '../controls/sound-zoom.component';
 import { InstrumentListComponent } from '../instrument-list.component';
 import { OscilloscopeComponent } from '../oscilloscope.component';
-import { type NoteMark, type NotePick, PianoRollComponent } from '../piano-roll.component';
 import { MAX_ZOOM, MIN_ZOOM, SNAP_DIVISIONS, type SnapDivision } from '../sound.store';
 import { SoundDeck } from '../sound-deck';
 import { SoundPeersComponent } from '../sound-peers.component';

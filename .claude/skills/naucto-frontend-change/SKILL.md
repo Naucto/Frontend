@@ -14,7 +14,8 @@ order to do things in.
 Two kinds of change have a method of their own, followed with this one:
 
 - a screen or a kit component whose look is not settled: `.claude/skills/naucto-screen-design`;
-- anything inside the editor (`features/editor`, `EditableGame`, the work session):
+- anything inside the editor (`features/editor`, the editing pieces in `shared`, `EditableGame`,
+  the work session):
   `.claude/skills/naucto-editor-modes`.
 
 ## 1. Find what exists

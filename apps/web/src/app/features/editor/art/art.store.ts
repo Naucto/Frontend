@@ -2,27 +2,11 @@ import { computed } from '@angular/core';
 import { DEFAULT_GEOMETRY, FIRST_SHEET_ID } from '@naucto/engine';
 import { patchState, signalStore, withComputed, withMethods, withState } from '@ngrx/signals';
 
-export type ArtTool =
-  'pen' | 'fill' | 'line' | 'rect' | 'circle' | 'select' | 'eyedropper' | 'move';
-
-/** The tools that change nothing of a sheet, which is all a sheet that is only looked at offers. */
-export const ART_LOOKING_TOOLS: readonly ArtTool[] = ['select', 'eyedropper'];
-
-/** A rectangle of art pixels, inside the sheet. */
-export interface PixelRect {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-
-/** A rectangle of whole 8×8 cells, inside the sheet. The unit the sheet map and the flags speak. */
-export interface SpriteRect {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
+import {
+  type ArtTool,
+  type PixelRect,
+  type SpriteRect,
+} from '../../../shared/pixel/sprite-canvas.component';
 
 interface ArtState {
   tool: ArtTool;

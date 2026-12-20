@@ -29,10 +29,10 @@ import {
   type PresenceViewport,
 } from '@naucto/ui';
 
-import { ThemeService } from '../../../core/theme/theme.service';
-import { cssVar, cursorKey } from '../../../shared/pixel/pixel-tools';
-import { EditorModeService } from '../state/editor-mode.service';
-import { type Collaborator } from '../work-session/session-presence.service';
+import { ThemeService } from '../../core/theme/theme.service';
+import { EditorModeService } from '../editing/editor-mode.service';
+import { type Collaborator } from '../editing/presence';
+import { cssVar, cursorKey } from '../pixel/pixel-tools';
 import { isBlack, KEY_W, PITCH_MAX, PITCH_MIN, ROW_H, RULER_H } from './piano-geometry';
 import { PianoKeysComponent } from './piano-keys.component';
 

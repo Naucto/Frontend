@@ -1,19 +1,8 @@
 import { DEFAULT_GEOMETRY, FIRST_MAP_ID, FIRST_SHEET_ID } from '@naucto/engine';
 import { patchState, signalStore, withMethods, withState } from '@ngrx/signals';
 
-import { stepZoom } from '../art/sprite-canvas.component';
-
-export type MapTool = 'stamp' | 'fill' | 'select' | 'erase' | 'move';
-
-/** The tools that change nothing of a map, which is all a map that is only looked at offers. */
-export const MAP_LOOKING_TOOLS: readonly MapTool[] = ['select'];
-
-export interface TileRect {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
+import { type MapTool, type TileRect } from '../../../shared/pixel/map-canvas.component';
+import { stepZoom } from '../../../shared/pixel/sprite-canvas.component';
 
 /** The widest and tallest a brush may be, in sprites. */
 const MAX_BRUSH = 8;

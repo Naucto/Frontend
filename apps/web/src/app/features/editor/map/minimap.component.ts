@@ -17,9 +17,9 @@ import { FIRST_MAP_ID, type Game, type GameMap, SPRITE_SIZE } from '@naucto/engi
 import { ThemeService } from '../../../core/theme/theme.service';
 import { collectionsSignal } from '../../../shared/pixel/collections.signal';
 import { geometrySignal } from '../../../shared/pixel/geometry.signal';
+import { type TileViewport } from '../../../shared/pixel/map-canvas.component';
 import { cssVar, type Pt } from '../../../shared/pixel/pixel-tools';
 import { type SheetAtlas } from '../../../shared/pixel/sheet-atlas';
-import { type TileViewport } from './map-canvas.component';
 
 const SCALE = 3;
 

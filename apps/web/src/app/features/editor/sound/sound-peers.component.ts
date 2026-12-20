@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { TranslocoService } from '@jsverse/transloco';
 import { PRESENCE_FRAMES, PresenceTagComponent } from '@naucto/ui';
 
-import type { Collaborator } from '../work-session/session-presence.service';
+import type { Collaborator } from '../../../shared/editing/presence';
 import type { SoundWindow } from './sound.store';
 import { SoundDeck } from './sound-deck';
 

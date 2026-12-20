@@ -209,7 +209,11 @@ in `.claude/skills/naucto-frontend-change/SKILL.md`.
   own, and the region either unfolds the reference beside it or lends it that track when the window
   is too narrow for both. A panel there is never unmounted — it may hold a running game or the
   floating VIEWER pip. `EditorRuntimeService` exposes the one runtime (host, net bridge,
-  insert-at-cursor) to every tab.
+  insert-at-cursor) to every tab. The pieces a tab is built from and that hold no tab state live
+  in `shared`, so a page outside the editor can use them: the code editor (`shared/code`), the
+  sprite and map canvases (`shared/pixel`), the piano roll (`shared/sound`), and the mode, the
+  canvas keys and the collaborators' shape (`shared/editing`). The state stays the tab's (the
+  stores, the clipboard, the presence service) and reaches them through their inputs.
 - **Netplay**: every `nc-game-screen` owns a `NetUiBridgeService`; `net.host()` / `net.join()`
   open the dialogs in `shared/netplay`. A screen may be opened on a session (its `invite` input):
   the game page takes one from `/play/:id?session=<uuid>[&code=<join code>]`, which is what the
@@ -313,7 +317,7 @@ Every editor can be read without being written, so there is no second screen tha
 someone who may not change it.
 
 - **The model.** `EditorMode` is `normal`, `diff` or `read-only`, held by `EditorModeService`
-  (`features/editor/state`), provided by the editor shell with the session. A mode comes from two
+  (`shared/editing`), provided by the editor shell with the session. A mode comes from two
   places: the code **imposes** one (`impose`, for a game loaded to be looked at) and the person
   **chooses** one (`choose`). The imposed one wins and nothing takes it back. An editor asks one
   question, `mode.canWrite()`: `normal` writes, the two others do not. How a session was opened is
@@ -329,8 +333,8 @@ someone who may not change it.
      the net rules (`declareNetPath`, `setNetPermission` and their siblings) and `yTextField`. A load
      (`Y.applyUpdate`, the session's `remote-init` writes), a migration and a peer's update are
      not edits and do not pass it. CodeMirror takes its writability from the mode through a
-     compartment (`code-editor.component.ts`). A local update seen while the mode does not write
-     is reported through `CrashReporter` by the session.
+     compartment (`shared/code/code-editor.component.ts`). A local update seen while the mode does
+     not write is reported through `CrashReporter` by the session.
   2. **The controls.** `[ncDisabledScope]` on a container closes every kit control under it; the
      shell puts one round the routed tab, so a tab closes nothing by hand. It denies by default.
      `ncLooksOnly` is the one way through, for what changes the view and nothing else: on a

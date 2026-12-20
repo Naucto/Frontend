@@ -1,7 +1,7 @@
 import { hoverTooltip, type Tooltip } from '@codemirror/view';
 
-import { type ApiEntry } from '../../../shared/docs/docs.service';
-import { signatureHtml, typeHtml } from '../../../shared/docs/type-tone';
+import { type ApiEntry } from '../docs/docs.service';
+import { signatureHtml, typeHtml } from '../docs/type-tone';
 
 export type ApiLookup = (name: string) => ApiEntry | null;
 /** The other functions in a namespace, so the card can point at where the rest of them live. */
