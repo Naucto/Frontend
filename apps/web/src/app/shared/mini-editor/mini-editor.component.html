@@ -3,7 +3,7 @@
      so the same page reads either way in the article column and on a phone. -->
 <div
   *transloco="let t"
-  class="flat-lg bevel-fill-panel grid grid-cols-1 overflow-hidden @min-[680px]:grid-cols-[minmax(0,1fr)_326px]">
+  class="flat-lg bevel-fill-panel grid grid-cols-1 overflow-hidden @min-[680px]:grid-cols-[minmax(0,1fr)_var(--mini-screen,326px)]">
   <div class="pt-1 @min-[680px]:col-span-2">
     <nc-tabs
       variant="panel"
@@ -42,7 +42,7 @@
     </nc-toggle-button>
   </ng-template>
 
-  <div class="h-[300px] min-w-0 @min-[680px]:h-[380px]">
+  <div class="h-[300px] min-w-0 @min-[680px]:h-[var(--mini-height,380px)]">
     @switch (tab()) {
       @case ('code') {
         @if (code(); as file) {

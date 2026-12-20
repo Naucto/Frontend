@@ -10,7 +10,12 @@ import { RuntimeHostService } from '../game-screen/runtime-host.service';
 import { installLayoutStubs } from '../hub/testing';
 import { PianoRollComponent } from '../sound/piano-roll.component';
 import { SoundPlayer } from '../sound/sound-player';
-import { MiniEditorComponent, type MiniEditorTab, type MiniExample } from './mini-editor.component';
+import {
+  MiniEditorComponent,
+  type MiniEditorTab,
+  type MiniExample,
+  type MiniTyping,
+} from './mini-editor.component';
 
 const EXAMPLE: MiniExample = {
   lua: 'function _draw()\n  gfx.clear(1)\nend\n',
@@ -37,7 +42,12 @@ const EXAMPLE: MiniExample = {
   selector: 'nc-mini-editor-host',
   imports: [MiniEditorComponent],
   template: `
-    <nc-mini-editor [example]="example" [tabs]="tabs()" [open]="open()" [autoplay]="false" />
+    <nc-mini-editor
+      [example]="example"
+      [tabs]="tabs()"
+      [open]="open()"
+      [autoplay]="false"
+      [typing]="typing()" />
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -45,12 +55,18 @@ class MiniEditorHarness {
   readonly example = EXAMPLE;
   readonly tabs = signal<readonly MiniEditorTab[]>(['code', 'sound']);
   readonly open = signal<MiniEditorTab | undefined>(undefined);
+  readonly typing = signal<readonly MiniTyping[]>([]);
 }
 
 const start = async (
   tabs: readonly MiniEditorTab[] = ['code', 'sound'],
   open?: MiniEditorTab,
-): Promise<{ widget: MiniEditorComponent; detect: () => void; roll: () => PianoRollComponent }> => {
+): Promise<{
+  host: MiniEditorHarness;
+  widget: MiniEditorComponent;
+  detect: () => void;
+  roll: () => PianoRollComponent;
+}> => {
   installLayoutStubs();
   const { fixture } = await render(MiniEditorHarness, { providers: testProviders() });
   fixture.componentInstance.tabs.set(tabs);
@@ -60,6 +76,7 @@ const start = async (
   const widget = fixture.debugElement.query(By.directive(MiniEditorComponent))
     .componentInstance as MiniEditorComponent;
   return {
+    host: fixture.componentInstance,
     widget,
     detect: () => {
       fixture.detectChanges();
@@ -127,6 +144,26 @@ describe('MiniEditorComponent', () => {
     detect();
     expect(gameOf(widget)).not.toBe(before);
     expect(codeOf(widget)).toBe(EXAMPLE.lua);
+  });
+
+  it('types its changes by itself, and stops for good once the visitor presses in it', async () => {
+    const { host, widget, detect } = await start(['code']);
+    vi.useFakeTimers();
+    host.typing.set([
+      { find: /gfx\.clear\((\d+)\)/, text: '24' },
+      { find: /gfx\.clear\((\d+)\)/, text: '3' },
+    ]);
+    detect();
+    await vi.advanceTimersByTimeAsync(1200 + 600);
+    expect(codeOf(widget)).toContain('gfx.clear(2)');
+    await vi.advanceTimersByTimeAsync(230);
+    expect(codeOf(widget)).toContain('gfx.clear(24)');
+
+    screen
+      .getByRole('tab', { name: 'Code' })
+      .dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(codeOf(widget)).toContain('gfx.clear(24)');
   });
 
   it('plays the note the roll auditions through its player', async () => {

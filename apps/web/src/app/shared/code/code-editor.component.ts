@@ -152,6 +152,24 @@ export class CodeEditorComponent {
   }
 
   /**
+   * Selects `from` to `to`, or writes `text` there with the caret after it, without taking the
+   * focus or scrolling: for a page that types in the editor itself while the reader only looks.
+   * False where there is no editor or it may not write.
+   */
+  typeAt(from: number, to: number, text?: string): boolean {
+    const view = this.view;
+    if (!view || !this.mode.canWrite()) {
+      return false;
+    }
+    view.dispatch(
+      text === undefined
+        ? { selection: { anchor: from, head: to } }
+        : { changes: { from, to, insert: text }, selection: { anchor: from + text.length } },
+    );
+    return true;
+  }
+
+  /**
    * What to look for. The searching itself stays the library's — cursors over a document several
    * people are editing at once is not a thing to write twice.
    */
