@@ -319,6 +319,8 @@ export class Engine {
       return;
     }
     this.loop.stop();
+    // The player reaches the controls around the screen with the pointer.
+    this.input.captureMouse(false);
     // The music plays in an audio graph of its own, not in the loop, so stopping the loop leaves
     // it going. Held rather than stopped: a paused game goes on from the note it was on.
     this.opts.sound?.pause();
@@ -472,6 +474,7 @@ export class Engine {
     this.lastError = engineError;
     this.log('error', `${phase}: ${message}`);
     this.loop.stop();
+    this.input.captureMouse(false);
     // The VM is kept for the error to be read against, so no module teardown silences the audio: it
     // is stopped here.
     this.opts.sound?.stopAll();
