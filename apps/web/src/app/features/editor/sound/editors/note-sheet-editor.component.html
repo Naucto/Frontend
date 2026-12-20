@@ -96,9 +96,7 @@
               <nc-diff-change [items]="voice.items" />
             </span>
           }
-          @if (diff.mode() === 'review') {
-            <span class="text-micro text-ink-4">{{ t('editor.diff.noteHint') }}</span>
-          }
+          <span class="text-micro text-ink-4">{{ t('editor.diff.noteHint') }}</span>
         </div>
       }
     </header>

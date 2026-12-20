@@ -58,7 +58,7 @@
             <span class="label text-sky-ink">{{ t('editor.diff.after') }}</span>
           </span>
         </div>
-        @if (diff.mode() === 'review' && pinned() === cell.key) {
+        @if (pinned() === cell.key) {
           <nc-diff-change words [items]="[change]" />
         }
       }

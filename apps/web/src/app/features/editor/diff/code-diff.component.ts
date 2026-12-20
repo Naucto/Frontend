@@ -61,7 +61,7 @@ function likeness(parts: readonly WordPart[]): number {
  * is two blocks, the lines as they were in hot and under them the lines as they become in jade,
  * with the words that differ marked where a line is the other rewritten. A click on a change
  * waiting for a decision accepts it; the pair on its first line rejects it or takes the decision
- * back. Comparing two versions draws the same diff and decides nothing.
+ * back.
  *
  * A decided change is drawn as what it decided: the new lines once accepted, the old ones once
  * rejected, with only the bar beside them still saying which.
@@ -91,7 +91,6 @@ export class CodeDiffComponent {
     }
   }
 
-  protected readonly review = computed(() => this.diff.mode() === 'review');
   protected readonly items = computed(() =>
     this.diff.itemsOf('code').filter((item) => item.container === `code:${this.fileId()}`),
   );
@@ -252,7 +251,7 @@ export class CodeDiffComponent {
   }));
 
   protected decide(item: ChangeItem | null, decision: Decision): void {
-    if (item && this.review()) {
+    if (item) {
       this.diff.currentKey.set(item.key);
       this.diff.decide([item.key], decision);
     }
@@ -278,7 +277,7 @@ export class CodeDiffComponent {
       added: 'bg-jade-wash',
       removed: 'bg-hot-wash',
     };
-    const open = this.review() && line.item && line.decision === 'pending';
+    const open = line.item && line.decision === 'pending';
     return `${wash[line.kind]} ${open ? 'cursor-pointer hover:brightness-125' : ''}`;
   }
 

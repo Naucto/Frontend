@@ -17,19 +17,10 @@ export class ListenChoiceComponent {
 
   protected readonly options = computed<SegmentOption<DiffListen>[]>(() => {
     const say = (key: string): string => this.transloco.translate(`editor.diff.${key}`);
-    return this.diff.mode() === 'compare'
-      ? [
-          { value: 'current', label: say('before') },
-          { value: 'incoming', label: say('after') },
-        ]
-      : [
-          { value: 'current', label: say('listen.current') },
-          { value: 'incoming', label: say('listen.incoming') },
-          { value: 'picks', label: say('listen.picks') },
-        ];
-  });
-  protected readonly value = computed<DiffListen>(() => {
-    const listen = this.diff.listen();
-    return this.diff.mode() === 'compare' && listen === 'picks' ? 'incoming' : listen;
+    return [
+      { value: 'current', label: say('listen.current') },
+      { value: 'incoming', label: say('listen.incoming') },
+      { value: 'picks', label: say('listen.picks') },
+    ];
   });
 }
