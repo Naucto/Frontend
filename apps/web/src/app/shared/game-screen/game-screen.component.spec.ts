@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, inject, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal, viewChild } from '@angular/core';
 import {
   ALLOW_ALL,
   type ApiRegistry,
   defaultApis,
   EditableGame,
+  type Engine,
   LocalNetUi,
   LocalRoom,
 } from '@naucto/engine';
@@ -12,6 +13,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 
+import type { SessionInvite } from '../../core/net/net-bridge.service';
 import { testProviders } from '../../testing/providers';
 import { GameScreenComponent } from './game-screen.component';
 import { RuntimeHostService } from './runtime-host.service';
@@ -179,5 +181,111 @@ describe('GameScreenComponent in a browser without WebGL2', () => {
     fixture.componentInstance.own.unsupported.set(true);
     fixture.detectChanges();
     expect(screen.getByRole('alert').textContent).toContain('This browser cannot run games');
+  });
+});
+
+@Component({
+  selector: 'nc-auto-play-host',
+  imports: [GameScreenComponent],
+  template: '<nc-game-screen [game]="game" [invite]="invite()" [autoPlay]="true" />',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class AutoPlayHarness {
+  readonly game = new EditableGame(new Y.Doc());
+  readonly invite = signal<SessionInvite | null>(null);
+}
+
+/** Opened on a session the page has not heard about yet. */
+@Component({
+  selector: 'nc-auto-play-invited-host',
+  imports: [GameScreenComponent],
+  template: '<nc-game-screen [game]="game" [invite]="invite()" [autoPlay]="true" />',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class InvitedAutoPlayHarness {
+  readonly game = new EditableGame(new Y.Doc());
+  readonly invite = signal<SessionInvite | null>({
+    uuid: 'room-1',
+    code: null,
+    session: undefined,
+  });
+}
+
+describe('GameScreenComponent that plays on its own', () => {
+  const mounted = (): { play: ReturnType<typeof vi.spyOn> } => {
+    vi.spyOn(RuntimeHostService.prototype, 'mount').mockReturnValue({} as Engine);
+    return { play: vi.spyOn(RuntimeHostService.prototype, 'play').mockReturnValue(undefined) };
+  };
+
+  it('starts the game once mounted and hands it the keyboard', async () => {
+    const { play } = mounted();
+    await render(AutoPlayHarness, { providers: testProviders() });
+    expect(play).toHaveBeenCalledOnce();
+    expect(screen.getByRole('application')).toHaveFocus();
+    vi.restoreAllMocks();
+  });
+
+  it('waits for the session it was opened on to be known, then starts', async () => {
+    const { play } = mounted();
+    const { fixture } = await render(InvitedAutoPlayHarness, { providers: testProviders() });
+    await fixture.whenStable();
+    expect(play).not.toHaveBeenCalled();
+
+    fixture.componentInstance.invite.set({
+      uuid: 'room-1',
+      code: null,
+      session: { title: 'Friday night', host: 'louis', players: 2, maxPlayers: 4 },
+    });
+    await fixture.whenStable();
+    expect(play).toHaveBeenCalledOnce();
+    expect(screen.getByRole('application')).toHaveFocus();
+    vi.restoreAllMocks();
+  });
+
+  it('does not start again when the session turns up after the player chose to play alone', async () => {
+    const { play } = mounted();
+    const { fixture } = await render(InvitedAutoPlayHarness, { providers: testProviders() });
+    await fixture.whenStable();
+    const gameScreen = fixture.debugElement.query((node) => node.name === 'nc-game-screen')
+      .componentInstance as GameScreenComponent;
+    gameScreen.playAlone();
+    expect(play).toHaveBeenCalledOnce();
+
+    fixture.componentInstance.invite.set({
+      uuid: 'room-1',
+      code: null,
+      session: { title: 'Friday night', host: 'louis', players: 2, maxPlayers: 4 },
+    });
+    await fixture.whenStable();
+    expect(play).toHaveBeenCalledOnce();
+    vi.restoreAllMocks();
+  });
+
+  it('waits for a hidden tab to be shown', async () => {
+    const { play } = mounted();
+    let hidden = true;
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+    const { fixture } = await render(AutoPlayHarness, { providers: testProviders() });
+    await fixture.whenStable();
+    expect(play).not.toHaveBeenCalled();
+
+    hidden = false;
+    document.dispatchEvent(new Event('visibilitychange'));
+    await fixture.whenStable();
+    expect(play).toHaveBeenCalledOnce();
+    Reflect.deleteProperty(document, 'hidden');
+    vi.restoreAllMocks();
+  });
+
+  it('leaves the keyboard where a person already put it', async () => {
+    const { play } = mounted();
+    const elsewhere = document.createElement('button');
+    document.body.append(elsewhere);
+    elsewhere.focus();
+    await render(AutoPlayHarness, { providers: testProviders() });
+    expect(play).toHaveBeenCalledOnce();
+    expect(elsewhere).toHaveFocus();
+    elsewhere.remove();
+    vi.restoreAllMocks();
   });
 });

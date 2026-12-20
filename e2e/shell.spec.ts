@@ -227,7 +227,6 @@ test.describe('app shell', () => {
 
     await expect(page).toHaveURL(new RegExp(`/play/${room.projectId}\\?session=room-1$`));
 
-    await page.getByRole('button', { name: 'Play', exact: true }).first().click();
     await expect(page.getByRole('alert')).toContainText('in High Tide of louis, 2 of 4');
     expect(entered.joins).toEqual([{ editorTest: false }]);
     await expect(page).toHaveURL(new RegExp(`/play/${room.projectId}$`));
@@ -426,7 +425,6 @@ test.describe('app shell', () => {
     await expect(panel).toHaveCount(0);
 
     // The code of the invitation is what lets the invitee read the session, then into it.
-    await page.getByRole('button', { name: 'Play', exact: true }).first().click();
     await expect(page.getByRole('alert')).toContainText('in High Tide of louis, 2 of 4');
     expect(entered.lookups[0]).toBe('?code=WXYZ');
     expect(entered.joins).toEqual([{ joinCode: 'WXYZ', editorTest: false }]);
