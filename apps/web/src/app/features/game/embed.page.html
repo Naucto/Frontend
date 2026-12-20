@@ -1,0 +1,28 @@
+<main *transloco="let t" class="flex min-h-dvh flex-col gap-1 p-1">
+  <div class="flex min-w-0 items-center justify-between gap-2">
+    <h1 class="truncate font-display text-title text-ink">
+      {{ release.data()?.name ?? 'Naucto' }}
+    </h1>
+    <a ncArrowLink class="shrink-0" [href]="pageUrl()" target="_blank" rel="noopener">
+      {{ t('embed.open') }}
+    </a>
+  </div>
+  @if (failure(); as reason) {
+    <div class="flat-lg bevel-fill-panel">
+      <nc-error-state [level]="2" [title]="t(reason.title)" [hint]="t(reason.body)" />
+    </div>
+  } @else if (game()) {
+    <nc-game-screen
+      [game]="game()"
+      [projectId]="id()"
+      [ncPlayTracking]="id()"
+      [gameTitle]="release.data()?.name ?? ''"
+      [gameDescription]="release.data()?.shortDesc || release.data()?.longDesc || ''"
+      fit="window"
+      [headingLevel]="2"
+      [showFps]="false"
+      compact />
+  } @else {
+    <nc-skeleton height="100%" class="flex-1" />
+  }
+</main>

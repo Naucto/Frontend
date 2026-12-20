@@ -155,6 +155,15 @@
             </a>
           }
           <nc-add-to-collection class="col-span-2" [projectId]="release.id" />
+          <button
+            ncButton
+            variant="secondary"
+            class="col-span-2"
+            type="button"
+            (click)="copyEmbed(release.id, release.name)">
+            <nc-icon name="code" />
+            {{ t('game.embed') }}
+          </button>
         </div>
         @if (canReport()) {
           <div class="mt-2 flex justify-center">

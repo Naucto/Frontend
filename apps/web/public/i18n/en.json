@@ -274,6 +274,9 @@
       "eraseFailed": "Could not erase it. Nothing changed."
     }
   },
+  "embed": {
+    "open": "Play on Naucto"
+  },
   "notFound": {
     "title": "Nothing here",
     "body": "That page does not exist — or it moved.",
@@ -683,6 +686,8 @@
     "forkedFrom": "Forked from another game",
     "likes": "likes",
     "remix": "Remix",
+    "embed": "Copy embed code",
+    "embedCopied": "Embed code copied: paste it into your page",
     "remixed": "Remixed into your games",
     "edit": "Edit",
     "howToPlay": "How to play",
