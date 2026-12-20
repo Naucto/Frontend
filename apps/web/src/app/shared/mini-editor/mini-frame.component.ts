@@ -13,7 +13,8 @@ import { ButtonDirective, MarkComponent, type TabItem, TabsComponent } from '@na
  * The frame both mini editors are drawn in: the tabs and Reset on top, then the pane the tab opens
  * (`[pane]`) beside a column of what runs (`[side]`). Laid out by the widget's own width, which the
  * host gives as an `@container`: wide, the column stands right of the pane (A); narrow, it comes
- * first, over the tabs (B), so a page reads either way in the article column and on a phone.
+ * first, over the tabs (B), so a page reads either way in the article column and on a phone. Not
+ * `wide`, the column is `--mini-screen` across where a page with more room sets it.
  */
 @Component({
   selector: 'nc-mini-frame',

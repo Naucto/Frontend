@@ -15,7 +15,7 @@
   </ng-template>
 
   <nc-mini-frame [tabs]="tabItems()" [(tab)]="tab" (rebuild)="reset()">
-    <div pane class="h-[300px] min-w-0 @min-[680px]:h-[380px]">
+    <div pane class="h-[300px] min-w-0 @min-[680px]:h-[var(--mini-height,380px)]">
       @switch (tab()) {
         @case ('code') {
           <nc-mini-code class="h-full" [game]="game()" [error]="runtime.error()" />
