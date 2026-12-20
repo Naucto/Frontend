@@ -118,8 +118,8 @@ export class NoteSheetEditorComponent {
   protected readonly store = this.deck.store;
   protected readonly BPM = PATTERN_BOUNDS.bpm;
 
-  protected readonly playing = computed(() => this.deck.playing() === this.source());
-  protected readonly head = computed(() => this.deck.heads[this.source()]());
+  protected readonly playing = computed(() => this.deck.player.playing() === this.source());
+  protected readonly head = computed(() => this.deck.player.heads[this.source()]());
   protected readonly zoom = computed(() =>
     this.source() === 'sfx' ? this.store.sfxZoom() : this.store.zoom(),
   );
@@ -238,14 +238,14 @@ export class NoteSheetEditorComponent {
 
   protected setLoop(loop: boolean): void {
     this.loopChange.emit(loop);
-    this.deck.setLoop(this.source(), loop);
+    this.deck.player.setLoop(this.source(), loop);
   }
 
   protected onSeek(step: number): void {
     if (this.playing()) {
-      this.deck.pause();
+      this.deck.player.pause();
     }
-    this.deck.heads[this.source()].set(step);
+    this.deck.player.heads[this.source()].set(step);
   }
 
   protected snapLabel(off: string): string {
@@ -317,7 +317,7 @@ export class NoteSheetEditorComponent {
     }
     event.preventDefault();
     if (this.playing()) {
-      this.deck.pause();
+      this.deck.player.pause();
     } else {
       this.play();
     }

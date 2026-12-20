@@ -138,8 +138,8 @@
         [pauseLabel]="t('editor.sound.pauseMusic')"
         [stopLabel]="t('editor.sound.stopMusic')"
         (started)="play()"
-        (paused)="deck.pause()"
-        (stopped)="deck.stop('timeline')" />
+        (paused)="deck.player.pause()"
+        (stopped)="deck.player.stop('timeline')" />
       <nc-toggle-button
         size="strip"
         [label]="t('editor.sound.loop')"
@@ -199,7 +199,7 @@
       <span class="flex-1"></span>
       <nc-oscilloscope
         class="h-(--nc-h-sm) w-[88px] shrink-0 border-3 border-line"
-        [peaks]="deck.peaks"
+        [peaks]="deck.player.peaks"
         [label]="t('editor.sound.liveOut')" />
       <nc-sound-zoom
         [value]="store.barZoom()"
