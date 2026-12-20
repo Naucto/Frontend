@@ -30,7 +30,7 @@ export interface TimelineKeyHost {
 export class TimelineEdits {
   private readonly store: SoundDeck['store'];
   private readonly library: SoundDeck['library'];
-  private readonly head: SoundDeck['heads']['timeline'];
+  private readonly head: SoundDeck['player']['heads']['timeline'];
   private clipboard: CopiedBlock[] = [];
 
   readonly selected: Signal<Set<string>>;
@@ -41,7 +41,7 @@ export class TimelineEdits {
   ) {
     this.store = deck.store;
     this.library = deck.library;
-    this.head = deck.heads.timeline;
+    this.head = deck.player.heads.timeline;
     this.selected = computed(() => new Set(this.store.selectedBlocks()));
   }
 
@@ -163,7 +163,7 @@ export class TimelineEdits {
     if (key === ' ' && !target?.closest('button')) {
       event.preventDefault();
       if (host.playing()) {
-        this.deck.pause();
+        this.deck.player.pause();
       } else {
         host.play();
       }
