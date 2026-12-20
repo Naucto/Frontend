@@ -13,7 +13,6 @@ import {
   viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { Meta } from '@angular/platform-browser';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslocoDirective } from '@jsverse/transloco';
 import {
@@ -25,6 +24,7 @@ import {
   SearchComponent,
 } from '@naucto/ui';
 
+import { injectPageDescription } from '../../core/seo/page-description';
 import { injectPageTitle } from '../../core/seo/page-title';
 import { DocAnchorComponent } from '../../shared/docs/doc-anchor.component';
 import { DocArticleComponent } from '../../shared/docs/doc-article.component';
@@ -72,7 +72,6 @@ export default class LearnPage {
   private readonly standing = inject(GoodStandingAction);
   private readonly router = inject(Router);
   private readonly location = inject(Location);
-  private readonly meta = inject(Meta);
   /** The route's fragment, which the step bar moves ahead of the router. */
   protected readonly fragment = linkedSignal(
     toSignal(inject(ActivatedRoute).fragment, { initialValue: null }),
@@ -92,13 +91,7 @@ export default class LearnPage {
       const page = this.page();
       return page?.slug === 'index' ? null : page?.title;
     });
-    effect(() => {
-      const page = this.page();
-      if (page?.description) {
-        this.meta.updateTag({ name: 'description', content: page.description });
-        this.meta.updateTag({ property: 'og:description', content: page.description });
-      }
-    });
+    injectPageDescription(() => this.page()?.description);
     effect(() => {
       if (!this.page()) {
         return;
