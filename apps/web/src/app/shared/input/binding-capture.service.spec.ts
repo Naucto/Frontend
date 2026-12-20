@@ -36,6 +36,19 @@ describe('BindingCaptureService', () => {
     expect(await heard).toEqual({ kind: 'key', player: 0, key: 'w' });
   });
 
+  it('passes over a keydown with no key, which autofill sends, and takes the next key', async () => {
+    const failed = vi.fn();
+    window.addEventListener('error', failed);
+    const heard = capture.listen();
+
+    window.dispatchEvent(new Event('keydown'));
+    press('d');
+    window.removeEventListener('error', failed);
+
+    expect(failed).not.toHaveBeenCalled();
+    expect(await heard).toEqual({ kind: 'key', player: 0, key: 'd' });
+  });
+
   it('answers the gamepad control held, when that comes first', async () => {
     const heard = capture.listen();
     pads = [null, padHolding([5])];
