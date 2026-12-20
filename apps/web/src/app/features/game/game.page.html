@@ -21,6 +21,7 @@
     } @else {
       @if (strip(); as cameFor) {
         <nc-session-strip
+          [style.max-width.px]="screen.fitWidth()"
           [cameFor]="cameFor"
           (signIn)="signInToJoin()"
           (alone)="screen.playAlone()" />
@@ -35,7 +36,7 @@
         [gameDescription]="release.data()?.shortDesc || release.data()?.longDesc || ''"
         (inviteJoined)="dropSessionParams()"
         (inviteClosed)="closeInvite()"
-        fit="width"
+        fit="window"
         [headingLevel]="2"
         [autoPlay]="true" />
     }

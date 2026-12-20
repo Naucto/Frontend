@@ -1,19 +1,20 @@
-<div #frame [class]="frameClass()">
+<div #frame [class]="frameClass()" [style.max-width.px]="fitWidth()">
   <!-- The canvas draws no outline of its own: the frame of its keyboard focus is this box's last
        child, so it lies over the picture and over every layer above it, the Play button included. -->
   <div
-    class="relative mx-auto flex max-w-[1600px] items-center justify-center overflow-hidden bg-black after:pointer-events-none after:absolute after:inset-0 has-[canvas:focus-visible]:after:shadow-[inset_0_0_0_3px_var(--color-active-ink)]"
+    #box
+    class="relative mx-auto flex aspect-video max-w-[1600px] items-center justify-center overflow-hidden bg-black after:pointer-events-none after:absolute after:inset-0 has-[canvas:focus-visible]:after:shadow-[inset_0_0_0_3px_var(--color-active-ink)]"
     [class.border-3]="!overlay() && !compact()"
-    [class.border-line]="!overlay() && !compact()"
-    [class.aspect-video]="fit() === 'width'">
+    [class.border-line]="!overlay() && !compact()">
     <canvas
       #canvas
       tabindex="0"
       role="application"
       [attr.aria-label]="canvasLabel"
       [attr.aria-describedby]="gameTitle() ? aboutId + ' ' + keysId : keysId"
-      class="pixelated block touch-none outline-none"
-      [style.width]="isFullscreen() ? null : fit() === 'width' ? '100%' : null"
+      class="pixelated block size-full touch-none object-contain outline-none"
+      [style.width.px]="fullscreenSize()?.width"
+      [style.height.px]="fullscreenSize()?.height"
       [style.imageRendering]="'pixelated'"></canvas>
     @if (gameTitle()) {
       <span [id]="aboutId" class="sr-only">{{ gameTitle() }}. {{ gameDescription() }}</span>

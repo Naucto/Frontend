@@ -10,7 +10,7 @@ import {
 } from '@naucto/engine';
 import { render, screen, within } from '@testing-library/angular';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 
 import type { SessionInvite } from '../../core/net/net-bridge.service';
@@ -64,6 +64,17 @@ class LocalNetHarness {
   readonly netUi = new LocalNetUi(new LocalRoom(), ALLOW_ALL);
   readonly screen = viewChild.required(GameScreenComponent);
 }
+
+// jsdom has no ResizeObserver, and the screen measures the room it is given through one.
+beforeEach(() => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe(): void {}
+      disconnect(): void {}
+    },
+  );
+});
 
 describe('GameScreenComponent runtime ownership', () => {
   it('reuses the runtime its host provides', async () => {

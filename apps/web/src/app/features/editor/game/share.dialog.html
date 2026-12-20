@@ -1,35 +1,44 @@
 <nc-dialog-shell *transloco="let t" [title]="t('share.title')" [lead]="t('share.blurb')">
-  <ul class="mb-2 divide-y-3 divide-line">
-    @for (person of people(); track person.id) {
-      <li class="flex items-center gap-1 py-1">
-        <nc-user-avatar [userId]="person.id" [name]="person.username" [size]="24" />
-        <span class="font-mono text-ui text-ink">{{ person.username }}</span>
-        @if (person.isCreator) {
-          <span class="label text-gold-ink">{{ t('share.creator') }}</span>
-        }
-        @if (person.here) {
-          <nc-online-dot [online]="true" />
-        }
-        <span class="flex-1"></span>
-        @if (!person.isCreator && isCreator()) {
-          <button ncButton variant="ghost" size="sm" (click)="remove(person)">
-            {{ t('share.remove') }}
-          </button>
-        }
-      </li>
-    } @empty {
-      <li class="py-1 text-meta text-ink-3">{{ t('share.justYou') }}</li>
-    }
-  </ul>
   @if (isCreator()) {
     <nc-person-search
+      class="mb-2"
       [placeholder]="t('share.invite')"
       [exclude]="memberIds()"
       (picked)="invite($event)" />
-  } @else {
-    <p class="text-meta text-ink-3">{{ t('share.creatorOnly') }}</p>
+  }
+  <nc-settings-group [title]="t('share.collaborators')">
+    <div class="max-h-[336px] overflow-y-auto">
+      @for (person of people(); track person.id) {
+        <nc-setting-row lead [title]="person.username">
+          <nc-user-avatar lead [userId]="person.id" [name]="person.username" [size]="30" />
+          @if (person.here; as here) {
+            <nc-presence-tag [name]="t('editor.rail.' + here.tab)" [colour]="here.colour" />
+          }
+          @if (person.isCreator) {
+            <nc-chip tone="gold" wash>{{ t('share.creator') }}</nc-chip>
+          } @else if (isCreator()) {
+            <button
+              ncButton
+              variant="ghost"
+              size="sm"
+              type="button"
+              [attr.aria-label]="t('share.removeWho', { name: person.username })"
+              (click)="remove(person)">
+              {{ t('share.remove') }}
+            </button>
+          }
+        </nc-setting-row>
+      } @empty {
+        <p class="px-2.25 py-1.5 text-meta text-ink-3">{{ t('share.justYou') }}</p>
+      }
+    </div>
+  </nc-settings-group>
+  @if (!isCreator()) {
+    <p class="mt-2 px-2.25 text-meta text-ink-3">{{ t('share.creatorOnly') }}</p>
   }
   <ng-container footer>
-    <button ncButton variant="ghost" (click)="ref.close()">{{ t('share.done') }}</button>
+    <button ncButton variant="ghost" type="button" (click)="ref.close()">
+      {{ t('share.done') }}
+    </button>
   </ng-container>
 </nc-dialog-shell>

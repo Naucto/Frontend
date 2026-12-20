@@ -450,6 +450,100 @@ describe('Engine', () => {
     engine.destroy();
   });
 
+  it('answers the mouse with no screen to hold it: never captured, never moved', () => {
+    const game = new EditableGame(new Y.Doc());
+    game.seedDefaults();
+    const main = game.files[0];
+    main?.text.delete(0, main.text.length);
+    main?.text.insert(
+      0,
+      [
+        'function _init() input.capture_mouse() end',
+        'function _update()',
+        '  local dx, dy = input.get_mouse_delta()',
+        '  print(tostring(input.mouse_captured()), dx, dy, input.mouse_wheel(), input.get_mouse_pos())',
+        'end',
+      ].join('\n'),
+    );
+    const engine = new Engine({ game, gfx: new RecordingBackend(), driver });
+    engine.run();
+    engine.tick(STEP_MS);
+    expect(engine.console.lines.map((line) => line.text)).toEqual(['false\t0\t0\t0\tnil\tnil']);
+    expect(engine.input.mouseCaptureWanted).toBe(true);
+    engine.destroy();
+  });
+
+  it('never shows a held button without a position, whatever the mouse does within a step', () => {
+    const game = new EditableGame(new Y.Doc());
+    game.seedDefaults();
+    const main = game.files[0];
+    main?.text.delete(0, main.text.length);
+    main?.text.insert(
+      0,
+      [
+        'function _update()',
+        '  local mx, my = input.get_mouse_pos()',
+        '  if input.mouse_pressed() or input.mouse_down() then gfx.pixel(mx - 1, my - 1, 7) end',
+        'end',
+      ].join('\n'),
+    );
+    // Each step's events, as a pointer source writes them between two steps.
+    const steps: ((state: InputState) => void)[] = [
+      (state) => {
+        state.setMouse(5, 5, 1);
+      },
+      (state) => {
+        state.setMouse(6, 6, 1);
+        state.setMouse(null, null, 0);
+      },
+      (state) => {
+        state.setMouse(7, 7, 1);
+        state.setMouse(null, null, 0);
+      },
+      (state) => {
+        state.setMouse(null, null, 1);
+      },
+    ];
+    const source: InputSource = {
+      attach: () => undefined,
+      detach: () => undefined,
+      poll: (state) => steps.shift()?.(state),
+    };
+    const engine = new Engine({ game, gfx: new RecordingBackend(), inputs: [source], driver });
+    engine.run();
+    for (let i = 0; i < 6; i++) {
+      engine.tick(STEP_MS);
+    }
+    expect(engine.error).toBeNull();
+    expect(engine.stats.frame).toBe(6);
+    engine.destroy();
+  });
+
+  it('lets the pointer go when the game pauses or halts', () => {
+    const game = new EditableGame(new Y.Doc());
+    game.seedDefaults();
+    const main = game.files[0];
+    main?.text.delete(0, main.text.length);
+    main?.text.insert(
+      0,
+      'function _update()\n  input.capture_mouse()\n  if sys.frame() == 3 then error("boom") end\nend',
+    );
+    const engine = new Engine({ game, gfx: new RecordingBackend(), driver });
+    engine.run();
+    engine.tick(STEP_MS);
+    expect(engine.input.mouseCaptureWanted).toBe(true);
+    engine.pause();
+    expect(engine.input.mouseCaptureWanted).toBe(false);
+
+    engine.resume();
+    engine.tick(STEP_MS);
+    expect(engine.input.mouseCaptureWanted).toBe(true);
+    engine.tick(STEP_MS);
+    expect(engine.currentState).toBe('halted');
+    expect(engine.input.mouseCaptureWanted).toBe(false);
+    engine.destroy();
+  });
+
   it('hands the screen back to the document when a run ends', () => {
     const gfx = new RecordingBackend();
     const game = new EditableGame(new Y.Doc());

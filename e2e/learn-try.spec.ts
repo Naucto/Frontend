@@ -82,6 +82,55 @@ test.describe('an example on a page', () => {
     await expect(output(widget)).not.toContainText('drawing 3 rings');
   });
 
+  test('a click hands the game the pointer, and it is given back when the game leaves the screen', async ({
+    page,
+  }) => {
+    await page.goto('/learn/api/input');
+    const widget = await scrollTo(page, 'stays where the pointer was taken');
+    await typeCode(
+      page,
+      widget,
+      [
+        'local held = false',
+        'function _init() print("ready") end',
+        'function _update()',
+        '  if input.mouse_down() and not input.mouse_captured() then input.capture_mouse() end',
+        '  if input.mouse_captured() ~= held then',
+        '    held = input.mouse_captured()',
+        '    print(held and "captured" or "free")',
+        '  end',
+        '  local dx = input.get_mouse_delta()',
+        '  if held and dx > 0 then print("moved right") end',
+        'end',
+      ].join('\n'),
+    );
+    const screen = widget.locator('nc-game-screen canvas');
+    const locked = (): Promise<boolean> =>
+      page.evaluate(() => document.pointerLockElement?.tagName === 'CANVAS');
+
+    await expect(output(widget)).toContainText('ready');
+    await screen.click();
+    await expect(output(widget)).toContainText('captured');
+    expect(await locked()).toBe(true);
+    // Under the lock Chromium gives the moves Playwright makes no movement, so the browser's own
+    // event is sent: the movement a mouse would report.
+    await screen.dispatchEvent('pointermove', { movementX: 40, movementY: 0, bubbles: true });
+    await expect(output(widget)).toContainText('moved right');
+
+    // What Escape does: the browser ends the lock, and the game sees it.
+    await page.evaluate(() => {
+      document.exitPointerLock();
+    });
+    await expect(output(widget)).toContainText('free');
+
+    await screen.click();
+    await expect.poll(locked).toBe(true);
+    await page.evaluate(() => {
+      window.scrollTo(0, 0);
+    });
+    await expect.poll(locked).toBe(false);
+  });
+
   test('opens on the tab its page names', async ({ page }) => {
     await page.goto('/learn/editors/sound');
     const widget = await scrollTo(page, 'plays sound effect 0 when you click');

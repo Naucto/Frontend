@@ -74,9 +74,7 @@
           </div>
         </nc-section>
       }
-      <!-- Raised above the sections that follow, so the person-search panel that drops out of this
-         one paints over them. -->
-      <nc-section banded class="z-10" [title]="t('editor.game.inSession')">
+      <nc-section banded [title]="t('editor.game.inSession')">
         <nc-chip actions>{{ presence.collaborators().length }}</nc-chip>
         <ul class="grid gap-1" [attr.aria-label]="t('editor.game.inSession')">
           @for (collaborator of presence.collaborators(); track collaborator.clientId) {

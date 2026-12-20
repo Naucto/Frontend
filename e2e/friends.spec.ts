@@ -27,7 +27,7 @@ test.describe('friends', () => {
     await page.goto('/friends');
     await page.getByRole('button', { name: 'Add friend' }).first().click();
     const dialog = page.getByRole('dialog');
-    await dialog.getByRole('searchbox').fill('lou');
+    await dialog.getByRole('combobox').fill('lou');
     await dialog.getByRole('option', { name: /louis/ }).click();
 
     await expect(page.getByText('Request sent')).toBeVisible();
@@ -45,10 +45,10 @@ test.describe('friends', () => {
     await page.goto('/friends');
     await page.getByRole('button', { name: 'Add friend' }).first().click();
     const dialog = page.getByRole('dialog');
-    await dialog.getByRole('searchbox').fill('lou');
+    await dialog.getByRole('combobox').fill('lou');
     await dialog.getByRole('option', { name: /louis/ }).click();
 
     await expect(page.getByText('Friend request already sent')).toBeVisible();
-    await expect(dialog.getByRole('searchbox')).toBeVisible();
+    await expect(dialog.getByRole('combobox')).toBeVisible();
   });
 });
