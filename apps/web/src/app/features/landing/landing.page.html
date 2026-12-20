@@ -1,6 +1,6 @@
 <ng-container *transloco="let t">
   <nc-dither-backdrop class="fixed inset-0 -z-[1]" seed="landing" [tints]="aurora" />
-  <div aria-hidden="true" class="stars pointer-events-none fixed inset-0 -z-[1]"></div>
+  <div #stars aria-hidden="true" class="stars pointer-events-none fixed inset-0 -z-[1]"></div>
 
   <nav
     class="fixed top-1/2 right-[12px] grid -translate-y-1/2 gap-[6px] max-xl:hidden"
@@ -27,9 +27,9 @@
       id="start"
       ncReveal
       tabindex="-1"
-      class="grid min-h-[calc(100svh-80px)] content-center items-center gap-[48px] py-[48px] outline-none lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+      class="grid min-h-[calc(100svh-80px)] snap-start scroll-mt-[50svh] content-center items-center gap-[48px] py-[48px] outline-none lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
       <div class="grid min-w-0 justify-items-start gap-[24px]">
-        <h1 class="font-display text-[clamp(30px,4.6vw,60px)] leading-[1.05] text-ink">
+        <h1 class="mb-[6px] font-display text-[clamp(30px,4.6vw,60px)] leading-[1.05] text-ink">
           <nc-typed-title
             breakBefore
             [text]="t('landing.hero.title')"
@@ -159,7 +159,7 @@
         </div>
       </div>
       <div class="grid min-w-0 justify-items-start gap-[18px] lg:order-2">
-        <h2 class="font-display text-[clamp(28px,3.4vw,42px)] leading-[1.1] text-ink">
+        <h2 class="mb-[9px] font-display text-[clamp(28px,3.4vw,42px)] leading-[1.1] text-ink">
           <nc-typed-title
             [text]="t('landing.create.title')"
             [accent]="t('landing.create.titleAccent')" />
@@ -229,13 +229,9 @@
             <a
               target="_blank"
               rel="noopener"
-              class="grid cursor-pointer gap-[12px] raised-lg p-[12px] text-ink hover:bevel-lit hover:text-active-ink active:bevel-down"
+              class="group glare grid cursor-pointer gap-[12px] raised-lg p-[12px] text-ink hover:bevel-lit hover:text-active-ink focus-visible:bevel-lit focus-visible:text-active-ink active:bevel-down"
               [href]="person.href">
-              <img
-                alt=""
-                loading="lazy"
-                class="aspect-square w-full bg-inset object-cover"
-                [src]="'/landing/' + person.photo + '-480.jpg'" />
+              <nc-team-portrait [src]="'/landing/' + person.photo + '-480.jpg'" />
               <span class="flex items-center justify-between gap-[8px] px-[3px] text-ui">
                 {{ person.name }}
                 <nc-icon name="external-link" class="text-ink-3" [size]="18" />
@@ -252,7 +248,7 @@
       tabindex="-1"
       class="grid min-h-svh snap-start content-center items-center gap-[40px] py-[48px] outline-none lg:grid-cols-2">
       <div class="grid min-w-0 justify-items-start gap-[18px]">
-        <h2 class="font-display text-[clamp(28px,3.4vw,42px)] leading-[1.1] text-ink">
+        <h2 class="mb-[9px] font-display text-[clamp(28px,3.4vw,42px)] leading-[1.1] text-ink">
           <nc-typed-title [text]="t('landing.about.title')" />
         </h2>
         <p data-reveal class="max-w-[56ch] text-ui leading-[1.6] text-pretty text-ink-body">
@@ -347,5 +343,7 @@
         </div>
       </div>
     </section>
+    <!-- The last stop of the scroll: the end of the page, with the footer. -->
+    <div aria-hidden="true" class="snap-end scroll-mb-[100svh]"></div>
   </div>
 </ng-container>

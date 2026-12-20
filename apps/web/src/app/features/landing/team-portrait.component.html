@@ -1,0 +1,13 @@
+<img
+  #photo
+  alt=""
+  loading="lazy"
+  class="aspect-square w-full bg-inset object-cover"
+  [src]="src()"
+  (load)="draw(photo)" />
+@if (drawn(); as url) {
+  <img
+    alt=""
+    class="pixelated absolute inset-0 size-full transition-opacity duration-300 group-hover:opacity-0 group-focus-visible:opacity-0"
+    [src]="url" />
+}

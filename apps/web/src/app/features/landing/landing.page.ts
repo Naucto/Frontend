@@ -9,6 +9,7 @@ import {
   inject,
   linkedSignal,
   signal,
+  viewChild,
   viewChildren,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -40,6 +41,7 @@ import { injectHeroEntries, TURN_MS } from '../../shared/hub/hero';
 import { injectHubFeed } from '../../shared/queries/hub.queries';
 import { RevealDirective } from './reveal.directive';
 import { SOCIAL_LINKS } from './social-links';
+import { TeamPortraitComponent } from './team-portrait.component';
 import { TypedTitleComponent } from './typed-title.component';
 
 /** The sections the side column leads to, in the order the page shows them. */
@@ -62,6 +64,11 @@ const TEAM = [
 ] as const;
 
 type LandingClip = 'art' | 'code';
+
+/** What the sky's small stars move for a pixel scrolled; the crossed ones are nearer and faster. */
+const FAR_PACE = 0.12;
+const NEAR_PACE = 0.3;
+const KIT_PIXEL = 3;
 
 /**
  * What a visitor who is not signed in finds at the site's address: what Naucto is, the games the
@@ -91,6 +98,7 @@ type LandingClip = 'art' | 'code';
     SkeletonComponent,
     TabPanelDirective,
     TabsComponent,
+    TeamPortraitComponent,
     TooltipDirective,
     TypedTitleComponent,
   ],
@@ -130,6 +138,8 @@ export default class LandingPage {
   protected readonly clipsPlaying = linkedSignal(() => !this.theme.still());
   private readonly clipVideos = viewChildren<ElementRef<HTMLVideoElement>>('clipVideo');
 
+  private readonly stars = viewChild<ElementRef<HTMLElement>>('stars');
+
   /** The video is YouTube's frame only once its Play is pressed. */
   protected readonly videoOpen = signal(false);
 
@@ -165,11 +175,38 @@ export default class LandingPage {
       }
     });
 
-    // Scrolling that stops near a section settles on it. The first section is no stop: the page
-    // opens at its top, the bar above it in sight. The setting is the document's, so it leaves
-    // with the page.
+    // Scrolling always settles on a section. The page's top, with the bar above the first one,
+    // and its end, with the footer, are stops too, and a section taller than the window scrolls
+    // freely inside. The setting is the document's, so it leaves with the page.
     const root = this.document.documentElement;
-    root.style.scrollSnapType = 'y proximity';
+    root.style.scrollSnapType = 'y mandatory';
+
+    // The sky drifts up behind the page, slower than it, its two fields at their own pace and in
+    // whole kit pixels. Still where motion is asked to stay still.
+    effect((onCleanup) => {
+      const sky = this.stars()?.nativeElement;
+      const view = this.document.defaultView;
+      if (!sky || !view || this.theme.still()) {
+        return;
+      }
+      const offset = (pace: number): string =>
+        String(-Math.round((view.scrollY * pace) / KIT_PIXEL) * KIT_PIXEL);
+      let frame = 0;
+      const drift = (): void => {
+        frame = 0;
+        sky.style.maskPosition = `0 ${offset(FAR_PACE)}px, 0 ${offset(NEAR_PACE)}px`;
+      };
+      const schedule = (): void => {
+        frame ||= view.requestAnimationFrame(drift);
+      };
+      drift();
+      view.addEventListener('scroll', schedule, { passive: true });
+      onCleanup(() => {
+        view.removeEventListener('scroll', schedule);
+        view.cancelAnimationFrame(frame);
+        sky.style.maskPosition = '';
+      });
+    });
 
     effect((onCleanup) => {
       const sections = this.sections();

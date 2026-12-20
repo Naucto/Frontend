@@ -3,7 +3,7 @@ import { expect, type Page, test } from './fixtures';
 import { ALEXIS, collection, mockCollections } from './mocks/collections';
 import { PLAY, release, serveGame } from './mocks/game';
 import { setGamepads } from './mocks/gamepads';
-import { hubGame } from './mocks/hub';
+import { hubGame, mockHub } from './mocks/hub';
 import { JOINS_FROM_INIT, mockRoom } from './mocks/netplay';
 import { mockNotifications } from './mocks/notifications';
 import { answer, mockSignedIn } from './mocks/session';
@@ -72,6 +72,23 @@ test.describe('app shell', () => {
     await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
     await expect(page.getByRole('contentinfo')).toContainText('Draw, code and play together');
+  });
+
+  test('the Naucto mark leads a visitor to the landing, and a signed-in player to the hub', async ({
+    page,
+  }) => {
+    await mockHub(page);
+    await page.goto('/hub');
+    await page.getByRole('banner').getByRole('link', { name: 'Naucto' }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Build and play in one click.' }),
+    ).toBeVisible();
+
+    await mockSignedIn(page);
+    await page.goto('/learn');
+    await page.getByRole('banner').getByRole('link', { name: 'Naucto' }).click();
+    await expect(page).toHaveURL(/\/hub$/);
   });
 
   /** Every destination of the footer, under the heading of its column. */

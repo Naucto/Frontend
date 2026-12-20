@@ -73,6 +73,91 @@ test.describe('landing', () => {
     ).toBe(true);
   });
 
+  test('the sky drifts behind the page as it scrolls, and stays still where motion is to', async ({
+    page,
+  }) => {
+    const sky = page.locator('.stars');
+    const drift = (): Promise<string> =>
+      sky.evaluate((stars) => getComputedStyle(stars).maskPosition);
+    await mockHub(page);
+    await page.goto('/');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    const atTop = await drift();
+
+    await page.mouse.move(600, 400);
+    await page.mouse.wheel(0, 900);
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
+    await expect.poll(drift).not.toBe(atTop);
+    const [far, near] = (await drift())
+      .split(',')
+      .map((field) => Number.parseFloat(field.trim().split(' ')[1] ?? '0'));
+    expect(far).toBeLessThan(0);
+    expect(near).toBeLessThan(far ?? 0);
+    expect(Math.abs(far ?? 0) % 3).toBe(0);
+
+    const staysStill = async (): Promise<void> => {
+      await page.goto('/');
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      const still = await drift();
+      await page.mouse.wheel(0, 900);
+      await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
+      expect(await drift()).toBe(still);
+    };
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await staysStill();
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.addInitScript(() => {
+      localStorage.setItem('naucto.reduce-motion', 'true');
+    });
+    await staysStill();
+  });
+
+  test('scrolling settles on a section, and the end of the page on the footer', async ({
+    page,
+  }) => {
+    await mockHub(page);
+    await page.goto('/');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    const topOf = (id: string): Promise<number> =>
+      page.evaluate(
+        (section) =>
+          Math.round(document.getElementById(section)?.getBoundingClientRect().top ?? NaN),
+        id,
+      );
+
+    await page.mouse.move(600, 400);
+    await page.mouse.wheel(0, 650);
+    await expect.poll(() => topOf('create')).toBe(0);
+
+    await page.keyboard.press('End');
+    await expect(page.getByRole('contentinfo')).toBeInViewport();
+    await page.keyboard.press('Home');
+    await expect(page.getByRole('banner')).toBeInViewport();
+  });
+
+  test('a card of the team shows the photo under the pointer and under the keyboard', async ({
+    page,
+  }) => {
+    await mockHub(page);
+    await page.goto('/');
+    const card = page.locator('#team').getByRole('link', { name: /Alexis/ });
+    await card.scrollIntoViewIfNeeded();
+    const drawing = card.locator('nc-team-portrait img').nth(1);
+    await expect(drawing).toHaveAttribute('src', /^blob:/);
+    await expect(drawing).toHaveCSS('opacity', '1');
+
+    await card.hover();
+    await expect(drawing).toHaveCSS('opacity', '0');
+    await page.mouse.move(0, 0);
+    await expect(drawing).toHaveCSS('opacity', '1');
+
+    await card.focus();
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
+    await expect(card).toBeFocused();
+    await expect(drawing).toHaveCSS('opacity', '0');
+  });
+
   test('leaves the carousel out when the hub features nothing', async ({ page }) => {
     await mockHub(page, { feed: { ...FEED, hero: [] } });
     await page.goto('/');

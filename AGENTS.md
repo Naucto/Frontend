@@ -547,8 +547,9 @@ broken; an absence reads as not built.
 - A bevelled element takes its ground from `bevel-fill-*`, never from `bg-*`: the background colour
   lies under the painted strips and shows through the stepped corners. Its border is transparent by
   construction, so `border-*` colours do nothing on it either.
-- `glare` is asked for by name and only on a coloured call to action. It needs the element to be a
-  bevel (it is cut to the bevel's outline) and it owns the element's `::after`.
+- `glare` is asked for by name and only on a coloured call to action, and on the cards of the
+  landing's team, which the prototype draws with it. It needs the element to be a bevel (it is cut
+  to the bevel's outline) and it owns the element's `::after`.
 - A shape (`flat-sm`, `flat-lg`, `raised-sm`, `raised-lg`, `well`) paints as a bare class only: the
   strips are one rule over those five names, so the stylesheet holds them once. Through `@apply` or
   a variant a shape brings its geometry alone; a stylesheet rule applies `bevel` beside it, once for

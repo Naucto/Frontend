@@ -10,7 +10,10 @@
 <header
   *transloco="let t"
   class="relative z-30 flex min-h-[56px] flex-wrap items-center gap-x-[10px] border-b-3 border-line-strong bg-panel pr-[10px] pl-[6px] md:grid md:grid-cols-[auto_minmax(0,1fr)_auto] md:grid-rows-[56px_auto] md:gap-x-[12px] md:pr-[14px] md:pl-[20px] lg:h-[56px] lg:grid-cols-[auto_auto_minmax(0,1fr)_auto] lg:grid-rows-[56px] lg:gap-x-[18px]">
-  <a routerLink="/hub" class="order-2 flex shrink-0 items-center md:order-none" aria-label="Naucto">
+  <a
+    class="order-2 flex shrink-0 items-center md:order-none"
+    aria-label="Naucto"
+    [routerLink]="auth.isAuthenticated() ? '/hub' : '/'">
     <nc-logo variant="wordmark" link [size]="18" />
   </a>
 
