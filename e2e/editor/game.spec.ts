@@ -2,7 +2,6 @@ import type { Locator, Page, Request } from '@playwright/test';
 
 import { uuidOf } from '../../packages/api-client/testing';
 import { BUBBLEGUM_16 } from '../../packages/engine/src/game/defaults';
-import { SCREEN_WIDTH } from '../../packages/engine/src/game/keys';
 import { editorUrl, mockEditor, projectRoute, SEED_KEY } from '../editor-mocks';
 import { expect, test } from '../fixtures';
 import { boxOf } from './helpers';
@@ -11,9 +10,6 @@ test.use({ viewport: { width: 1920, height: 1030 } });
 
 /** The size the API refuses a clip past. */
 const CLIP_MAX_BYTES = 4 * 1024 * 1024;
-
-/** How many times the game screen a clip is recorded at, so pixel art survives the encoder. */
-const CLIP_SCALE = 2;
 
 /** A game that draws something moving, so a recording of it has frames that differ. */
 const MOVING_GAME = [
@@ -51,6 +47,33 @@ function postedFile(request: Request): { type: string; bytes: Buffer } {
     type: /content-type:\s*([^\r\n]+)/i.exec(body.subarray(0, head).toString())?.[1] ?? '',
     bytes: body.subarray(head + 4, body.lastIndexOf(boundary) - 2),
   };
+}
+
+/** What a cover and a clip are framed to: the disk's 5:4, at twice a cut of the game screen. */
+const COVER_SIZE = { width: 450, height: 360 };
+
+const MEDIA = new URL('./media/', import.meta.url).pathname;
+
+/** The size a PNG states in its IHDR. */
+const pngSize = (bytes: Buffer | undefined): { width: number; height: number } | null =>
+  bytes ? { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) } : null;
+
+/** Answers the cover's upload, keeping what was sent, or refusing it with what is given. */
+async function routeCovers(
+  page: Page,
+  refusal?: { status: number; json: object },
+): Promise<{ type: string; bytes: Buffer }[]> {
+  const covers: { type: string; bytes: Buffer }[] = [];
+  await page.route(projectRoute('image'), (route) => {
+    if (route.request().method() !== 'POST') {
+      return route.fulfill({ status: 204, body: '' });
+    }
+    covers.push(postedFile(route.request()));
+    return refusal
+      ? route.fulfill(refusal)
+      : route.fulfill({ status: 201, json: { message: 'ok', id: uuidOf(1) } });
+  });
+  return covers;
 }
 
 async function seedGame(page: Page): Promise<void> {
@@ -197,8 +220,11 @@ test('the sidebar shows the game the other tabs run, and the cover is grabbed fr
   await expect(sidebar(page).getByRole('button', { name: 'Pause' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Grab frame' }).click();
+  const framing = page.getByRole('dialog', { name: 'Frame the cover' });
+  await framing.getByRole('button', { name: 'Save cover' }).click();
   await expect(page.getByText('Cover updated')).toBeVisible();
   expect(covers.map((cover) => cover.type)).toEqual(['image/png']);
+  expect(pngSize(covers[0]?.bytes)).toEqual(COVER_SIZE);
 
   // Back in CODE the screen is the console column's again, and the game has not restarted.
   const leaving = await frameOf(page);
@@ -271,10 +297,10 @@ test('a clip is recorded from the running game, played back, and deleted', async
   await expect(preview).toHaveAttribute('src', '/clips/7.webm');
   await expect(preview).toHaveJSProperty('muted', true);
   await expect(preview).toHaveJSProperty('loop', true);
-  // Recorded at twice the screen, nearest neighbour, so the pixel art stays crisp.
+  // A 225-pixel window of the screen at twice its size, nearest neighbour, so pixel art stays crisp.
   await expect
     .poll(() => preview.evaluate((video: HTMLVideoElement) => video.videoWidth))
-    .toBe(SCREEN_WIDTH * CLIP_SCALE);
+    .toBe(COVER_SIZE.width);
   await expect(block.getByText(/^\d+(\.\d+)? KB$/)).toBeVisible();
   await expect(sidebar(page).getByRole('status')).toHaveCount(0);
 
@@ -305,6 +331,134 @@ test('a paused game cannot be recorded, and a refused clip is said in the block'
   await sidebar(page).getByRole('button', { name: 'Pause' }).click();
   await expect(block.getByRole('alert')).toContainText('over 4 MB');
   await expect(block.getByText('No clip yet')).toBeVisible();
+});
+
+test('a portrait is framed to the disk, its window moved down, and kept as the cover', async ({
+  page,
+}) => {
+  const covers = await routeCovers(page);
+  await page.goto(editorUrl('game'));
+  const block = page.getByRole('region', { name: 'Cover' });
+  await expect(block.getByText('No cover yet')).toBeVisible();
+
+  await block.locator('input[type=file]').setInputFiles(`${MEDIA}portrait.png`);
+  const framing = page.getByRole('dialog', { name: 'Frame the cover' });
+  const window = framing.getByRole('application', { name: /The part a disk shows/ });
+  const stage = framing.locator('nc-crop-stage');
+  // Where the window stands in the stage, which the dialog's entrance does not move.
+  const offset = async (): Promise<{ x: number; y: number }> => {
+    const [kept, whole] = await Promise.all([boxOf(window), boxOf(stage)]);
+    return { x: kept.x - whole.x, y: kept.y - whole.y };
+  };
+  const before = await offset();
+  await window.focus();
+  await page.keyboard.press('Shift+ArrowDown');
+  await page.keyboard.press('Shift+ArrowDown');
+  const after = await offset();
+  expect(after.y).toBeGreaterThan(before.y);
+  expect(after.x).toBeCloseTo(before.x);
+  // The disk beside it shows the cut as the window moves.
+  await expect(framing.locator('nc-floppy img')).toHaveAttribute('src', /^blob:/);
+
+  await framing.getByRole('button', { name: 'Save cover' }).click();
+  await expect(page.getByText('Cover updated')).toBeVisible();
+  expect(covers.map((cover) => cover.type)).toEqual(['image/png']);
+  expect(pngSize(covers[0]?.bytes)).toEqual(COVER_SIZE);
+  await expect(framing).toHaveCount(0);
+});
+
+test('a framing cancelled keeps nothing, and a refused cover is said in the block', async ({
+  page,
+}) => {
+  const covers = await routeCovers(page, {
+    status: 422,
+    json: { statusCode: 422, code: 'COVER_SHAPE', message: 'Not 5:4', width: 320, height: 180 },
+  });
+  await page.goto(editorUrl('game'));
+  const block = page.getByRole('region', { name: 'Cover' });
+  const input = block.locator('input[type=file]');
+
+  await input.setInputFiles({
+    name: 'notes.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('hi'),
+  });
+  await expect(block.getByRole('alert')).toContainText('That file is not a picture');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  await input.setInputFiles(`${MEDIA}portrait.png`);
+  await expect(block.getByRole('alert')).toHaveCount(0);
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+  expect(covers).toHaveLength(0);
+
+  await input.setInputFiles(`${MEDIA}portrait.png`);
+  await page.getByRole('dialog').getByRole('button', { name: 'Save cover' }).click();
+  await expect(block.getByRole('alert')).toContainText('did not take the cover as it was framed');
+  expect(covers).toHaveLength(1);
+});
+
+test('a video brought in is framed in real time and kept as the clip', async ({ page }) => {
+  const stored = await mockEditor(page);
+  const clips: { type: string; bytes: Buffer }[] = [];
+  await page.route(projectRoute('clip'), (route) => {
+    clips.push(postedFile(route.request()));
+    stored.clipUrl = '/clips/8.webm';
+    return route.fulfill({ status: 201, json: { clipUrl: stored.clipUrl } });
+  });
+  await page.route('**/clips/8.webm', (route) =>
+    route.fulfill({ body: clips.at(-1)?.bytes ?? Buffer.alloc(0), contentType: 'video/webm' }),
+  );
+  await page.goto(editorUrl('game'));
+  const block = page.getByRole('region', { name: 'Clip' });
+
+  await block.locator('input[type=file]').setInputFiles({
+    name: 'notes.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('hi'),
+  });
+  await expect(block.getByRole('alert')).toContainText('cannot read that video');
+
+  await block.locator('input[type=file]').setInputFiles(`${MEDIA}short.webm`);
+  const framing = page.getByRole('dialog', { name: 'Frame the clip' });
+  // Three seconds run shorter than a clip: there is no stretch to choose.
+  await expect(framing.getByText('Starts at')).toHaveCount(0);
+  await framing.getByRole('button', { name: 'Frame and save' }).click();
+
+  await expect(block.getByText('Framing')).toBeVisible();
+  await expect(block.getByRole('progressbar')).toBeVisible();
+  await expect(block.getByText('of 0:03')).toBeVisible();
+  await expect.poll(() => clips.at(-1)?.type, { timeout: 15_000 }).toBe('video/webm');
+  expect(clips[0]?.bytes.subarray(0, 4).toString('hex')).toBe('1a45dfa3');
+
+  const preview = block.getByLabel('The clip, playing in a loop');
+  await expect(preview).toHaveAttribute('src', '/clips/8.webm');
+  await expect
+    .poll(() =>
+      preview.evaluate((video: HTMLVideoElement) => [video.videoWidth, video.videoHeight]),
+    )
+    .toEqual([COVER_SIZE.width, COVER_SIZE.height]);
+});
+
+test('a video longer than a clip is given where its clip starts', async ({ page }) => {
+  let posted = 0;
+  await page.route(projectRoute('clip'), (route) => {
+    posted += 1;
+    return route.fulfill({ status: 201, json: { clipUrl: null } });
+  });
+  await page.goto(editorUrl('game'));
+  const block = page.getByRole('region', { name: 'Clip' });
+
+  await block.locator('input[type=file]').setInputFiles(`${MEDIA}long.webm`);
+  const framing = page.getByRole('dialog', { name: 'Frame the clip' });
+  const startsAt = framing.getByRole('slider', { name: 'Starts at' });
+  await expect(startsAt).toHaveAttribute('max', '5');
+  await expect(framing.getByText('of 0:30')).toBeVisible();
+  await startsAt.fill('5');
+  await expect(framing.getByText('0:05', { exact: true })).toBeVisible();
+
+  await framing.getByRole('button', { name: 'Cancel' }).click();
+  await expect(framing).toHaveCount(0);
+  expect(posted).toBe(0);
 });
 
 test('a disk style is picked live, kept by the server, and taken back to automatic', async ({

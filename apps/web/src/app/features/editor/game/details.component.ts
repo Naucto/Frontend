@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import type { ElementRef } from '@angular/core';
 import {
   ChangeDetectionStrategy,
@@ -33,8 +34,10 @@ import {
   ToastService,
 } from '@naucto/ui';
 import { QueryClient } from '@tanstack/angular-query-experimental';
+import { firstValueFrom } from 'rxjs';
 
-import { unwrap } from '../../../core/api/api-errors';
+import { ApiError, unwrap } from '../../../core/api/api-errors';
+import { diskStyleFor } from '../../../shared/game-card/disk-style';
 import { frameToPng } from '../../../shared/game-screen/frame-to-png';
 import { RuntimeHostService } from '../../../shared/game-screen/runtime-host.service';
 import { qk } from '../../../shared/queries/query-keys';
@@ -43,6 +46,9 @@ import { SessionSaveService } from '../work-session/session-save.service';
 import { WorkSessionService } from '../work-session/work-session.service';
 import { CLIP_SECONDS, ClipRecorder } from './clip-recorder.service';
 import { clock } from './clock';
+import { CropStageComponent } from './crop-stage.component';
+import { FrameDialog, type FrameDialogData, type FrameDialogResult } from './frame.dialog';
+import { FRAME_HEIGHT, FRAME_WIDTH, type PictureSize } from './frame-window';
 
 // The `maxLength`s of `UpdateProjectDto` in the API's schema, not a house style: the field has to
 // stop the typing rather than let a save fail on it. The generated client carries no constraints.
@@ -52,10 +58,17 @@ const DESCRIPTION_MAX = 300;
 const TAGS_MAX = 10;
 
 const COVER_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
+/** The two containers the API takes a clip in, which are the ones a video is imported from. */
+const CLIP_TYPES = ['video/webm', 'video/mp4'];
+
+/** Why the cover was not changed. */
+type CoverIssue = 'not-picture' | 'too-heavy' | 'shape' | 'refused';
 
 /**
- * The Details tab: the cover and the clip as two blocks of one shape, then the words the game is
- * listed under. The cover's frame and the clip are both taken from the game running in the sidebar.
+ * The Details tab: the cover and the clip as two blocks of the disk's shape, then the words the
+ * game is listed under. A cover is grabbed from the game running in the sidebar or brought in as a
+ * picture, a clip recorded from that game or brought in as a video; either is framed to the disk
+ * before it is kept.
  */
 @Component({
   selector: 'nc-game-details',
@@ -63,6 +76,7 @@ const COVER_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
     FormsModule,
     TranslocoDirective,
     ChipComponent,
+    CropStageComponent,
     FieldComponent,
     HelpDotComponent,
     IconComponent,
@@ -91,6 +105,9 @@ export class DetailsComponent {
   protected readonly clock = clock;
   protected readonly formatBytes = formatBytes;
   protected readonly coverAccept = COVER_TYPES.join(',');
+  protected readonly clipAccept = CLIP_TYPES.join(',');
+  protected readonly FRAME_WIDTH = FRAME_WIDTH;
+  protected readonly FRAME_HEIGHT = FRAME_HEIGHT;
 
   protected readonly session = inject(WorkSessionService);
   /**
@@ -105,8 +122,10 @@ export class DetailsComponent {
   private readonly qc = inject(QueryClient);
   private readonly dialogs = inject(DialogService);
   private readonly transloco = inject(TranslocoService);
+  private readonly doc = inject(DOCUMENT);
 
   protected readonly cover = injectProjectImage(() => this.session.id);
+  protected readonly coverIssue = signal<CoverIssue | null>(null);
   protected readonly clipUrl = computed(() => this.session.project()?.clipUrl ?? null);
   /** How long the stored clip runs, read off the clip itself. */
   protected readonly clipSeconds = signal<number | null>(null);
@@ -123,18 +142,51 @@ export class DetailsComponent {
   );
   private readonly live = viewChild<ElementRef<HTMLVideoElement>>('live');
 
-  private async uploadCover(blob: Blob): Promise<void> {
+  /** Opens the framing of a picture or a video, and answers what was kept, if anything. */
+  private frame(
+    kind: FrameDialogData['kind'],
+    url: string,
+    picture: PictureSize,
+    seconds = 0,
+  ): Promise<FrameDialogResult | undefined> {
+    const project = this.session.project();
+    const ref = this.dialogs.open<FrameDialog, FrameDialogData, FrameDialogResult>(FrameDialog, {
+      width: '980px',
+      ariaLabel: this.transloco.translate(
+        kind === 'cover' ? 'editor.game.frame.coverTitle' : 'editor.game.frame.clipTitle',
+      ),
+      data: {
+        kind,
+        url,
+        picture,
+        seconds,
+        disk: diskStyleFor({ id: this.session.id, disk: project?.disk ?? null }),
+        by: project?.creator.username ?? '',
+        likes: project?.likes ?? null,
+        comments: project?.commentCount ?? null,
+      },
+    });
+    return firstValueFrom(ref.closed);
+  }
+
+  private async uploadCover(png: Blob): Promise<void> {
     try {
       unwrap(
         await projectControllerUploadProjectImage({
           path: { id: this.session.id },
-          body: { file: blob },
+          body: { file: png },
         }),
       );
     } catch (error) {
-      this.toasts.show(
-        error instanceof Error ? error.message : 'Could not update the cover',
-        'error',
+      const refusal = error instanceof ApiError ? error : null;
+      this.coverIssue.set(
+        refusal?.status === 413
+          ? 'too-heavy'
+          : refusal?.code === 'COVER_SHAPE'
+            ? 'shape'
+            : refusal?.status === 422
+              ? 'not-picture'
+              : 'refused',
       );
       return;
     }
@@ -148,30 +200,128 @@ export class DetailsComponent {
     this.toasts.show(this.transloco.translate('editor.game.coverUpdated'), 'success');
   }
 
+  /** Frames a picture and keeps the cover cut from it; the picture itself is not kept. */
+  private async frameCover(picture: Blob, size: PictureSize): Promise<void> {
+    const url = URL.createObjectURL(picture);
+    try {
+      const framed = await this.frame('cover', url, size);
+      if (framed?.kind === 'cover') {
+        await this.uploadCover(framed.png);
+      }
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
   protected async grabFrame(): Promise<void> {
+    this.coverIssue.set(null);
     const rgba = this.runtime.screenshot();
     if (!rgba) {
       this.toasts.show(this.transloco.translate('editor.game.grabNeedsRun'), 'warning');
       return;
     }
-    const blob = await frameToPng(rgba);
-    if (blob) {
-      await this.uploadCover(blob);
+    const png = await frameToPng(rgba);
+    if (png) {
+      await this.frameCover(png, { width: 320, height: 180 });
     }
+  }
+
+  protected async pickCover(file: File): Promise<void> {
+    this.coverIssue.set(null);
+    if (this.closed()) {
+      return;
+    }
+    // Decoded once to learn its size: what a browser cannot decode is no picture for a cover.
+    const decoded = COVER_TYPES.includes(file.type)
+      ? await createImageBitmap(file).catch(() => null)
+      : null;
+    if (!decoded) {
+      this.coverIssue.set('not-picture');
+      return;
+    }
+    const size = { width: decoded.width, height: decoded.height };
+    decoded.close();
+    await this.frameCover(file, size);
   }
 
   protected async upload(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
-    if (file) {
-      await this.uploadCover(file);
-    }
     input.value = '';
+    if (file) {
+      await this.pickCover(file);
+    }
   }
 
-  protected async dropCover(file: File): Promise<void> {
-    if (COVER_TYPES.includes(file.type) && !this.closed()) {
-      await this.uploadCover(file);
+  /**
+   * The size and length of a video, read off a copy of it nobody sees. A video recorded in a
+   * browser states no length until it has been played to its end, and answers `Infinity` until
+   * then: seeking past the end makes the browser find it. Null when the browser cannot read it.
+   */
+  private measureVideo(url: string): Promise<(PictureSize & { seconds: number }) | null> {
+    const video = this.doc.createElement('video');
+    video.muted = true;
+    video.preload = 'metadata';
+    return new Promise((resolve) => {
+      const answer = (): void => {
+        resolve(
+          video.videoWidth > 0 && Number.isFinite(video.duration)
+            ? { width: video.videoWidth, height: video.videoHeight, seconds: video.duration }
+            : null,
+        );
+        video.removeAttribute('src');
+        video.load();
+      };
+      video.addEventListener(
+        'error',
+        () => {
+          resolve(null);
+        },
+        { once: true },
+      );
+      video.addEventListener(
+        'loadedmetadata',
+        () => {
+          if (Number.isFinite(video.duration)) {
+            answer();
+            return;
+          }
+          video.addEventListener('durationchange', answer, { once: true });
+          video.currentTime = Number.MAX_SAFE_INTEGER;
+        },
+        { once: true },
+      );
+      video.src = url;
+    });
+  }
+
+  protected async importClip(file: File): Promise<void> {
+    this.recorder.issue.set(null);
+    if (this.closed() || this.recorder.phase() !== 'ready') {
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    try {
+      const video = CLIP_TYPES.includes(file.type) ? await this.measureVideo(url) : null;
+      if (!video) {
+        this.recorder.issue.set('unreadable');
+        return;
+      }
+      const framed = await this.frame('clip', url, video, video.seconds);
+      if (framed?.kind === 'clip') {
+        await this.recorder.importVideo(url, framed.window, framed.start, video.seconds);
+      }
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  protected async pickClip(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (file) {
+      await this.importClip(file);
     }
   }
 
