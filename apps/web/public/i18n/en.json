@@ -2080,5 +2080,10 @@
       "bugLead": "Your report reached the team. We read every one.",
       "screenshotRefused": "The screenshot could not be attached: it may be over 2 MB or not an image. The report itself was sent."
     }
+  },
+  "update": {
+    "title": "A new version of Naucto is out",
+    "text": "Reload the page to use it.",
+    "reload": "Reload"
   }
 }

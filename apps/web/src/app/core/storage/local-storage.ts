@@ -12,6 +12,7 @@ export const STORAGE_KEYS = {
   howToPlayOpen: 'naucto.how-to-play-open',
   oauthState: 'naucto.oauth.state',
   pkceVerifier: 'naucto.oauth.verifier',
+  staleChunkReloadAt: 'naucto.stale-chunk-reload-at',
 } as const;
 
 export type StorageKey = (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS];

@@ -3,6 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import {
   type ApplicationConfig,
   ErrorHandler,
+  inject,
   Injectable,
   isDevMode,
   provideBrowserGlobalErrorListeners,
@@ -14,6 +15,7 @@ import {
   RouteReuseStrategy,
   withComponentInputBinding,
   withInMemoryScrolling,
+  withNavigationErrorHandler,
 } from '@angular/router';
 import { provideTransloco, provideTranslocoTranspiler } from '@jsverse/transloco';
 import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query-experimental';
@@ -21,6 +23,7 @@ import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query-exper
 import { routes } from './app.routes';
 import { provideApiClient } from './core/api/api-client.provider';
 import { GlobalErrorHandler } from './core/errors/global-error-handler';
+import { StaleChunkReload } from './core/errors/stale-chunk-reload';
 import { SinglePassTranspiler } from './core/i18n/single-pass-transpiler';
 import { TranslocoHttpLoader } from './core/i18n/transloco-loader';
 
@@ -50,6 +53,10 @@ export const appConfig: ApplicationConfig = {
       routes,
       withComponentInputBinding(),
       withInMemoryScrolling({ scrollPositionRestoration: 'enabled' }),
+      // The error handler hears the failure as well, but not where the navigation was going.
+      withNavigationErrorHandler((navigation) => {
+        inject(StaleChunkReload).recover(navigation.error, navigation.url);
+      }),
     ),
     { provide: RouteReuseStrategy, useClass: ProjectRouteReuseStrategy },
     provideTransloco({

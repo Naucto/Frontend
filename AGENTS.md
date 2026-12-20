@@ -271,7 +271,9 @@ in `.claude/skills/naucto-frontend-change/SKILL.md`.
     in a game is the game's own and is never reported, and neither is an app that fails to boot:
     that failure shows to everyone already. A crash is said on screen only through
     `ToastService.debug`, which a production build drops: a player has nothing to do about a crash
-    already reported.
+    already reported. A chunk gone after a deploy is not a crash (`StaleChunkReload`): a navigation
+    that needs one reloads once at its address, any other shows a toast that a new version is out,
+    with a Reload action, and a chunk still missing right after a reload is reported as before.
   - **Readable stacks.** The production build writes hidden source maps beside each bundle (no
     `sourceMappingURL`, so browsers never load them), and nginx serves them. The backend reads them
     to map a crash stack back to the sources.
