@@ -85,6 +85,21 @@ for (const { width, height, scale } of [
   });
 }
 
+test.describe('on a 16:10 screen of two device pixels a CSS pixel', () => {
+  test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+
+  test('fullscreen counts the scale in device pixels: nine a game pixel, 4.5 CSS pixels', async ({
+    page,
+  }) => {
+    await serveGame(page, 'function _update() end');
+    await page.goto(PLAY);
+    await goFullscreen(page);
+    const canvas = screenOf(page).locator('canvas');
+    await expect.poll(async () => (await rectOf(canvas)).width).toBe(1440);
+    expect((await rectOf(canvas)).height).toBe(810);
+  });
+});
+
 test.describe('on a window shorter than its column is wide', () => {
   test.use({ viewport: { width: 1000, height: 600 } });
 
