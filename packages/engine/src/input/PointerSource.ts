@@ -1,7 +1,7 @@
 import { SCREEN_HEIGHT, SCREEN_WIDTH } from '../game/keys';
 import type { InputSource } from './InputSource';
 import type { InputState } from './InputState';
-import { pictureRect } from './picture';
+import { type PageRect, pictureRect } from './picture';
 
 /** The size of one wheel notch in each `deltaMode`: pixels, lines, pages. */
 const NOTCH = [100, 3, 1] as const;
@@ -16,8 +16,10 @@ const NOTCH = [100, 3, 1] as const;
  * lock. A lock that ends without the game asking (Escape, another tab) drops the request, so the
  * game reads `mouse_captured()` false until it asks again.
  *
- * While the lock holds, the position stays where the pointer was when it was taken: the browser
- * hides the cursor and keeps it there, and only the movement goes on.
+ * While the lock holds, the position stays where the pointer was when it was taken, or at the
+ * centre of the screen if it was off it: the browser hides the cursor and keeps it there, and only
+ * the movement goes on. Only a running game takes the lock, and the movement it reads is the one
+ * made while it ran.
  */
 export class PointerSource implements InputSource {
   private detachFn: (() => void) | null = null;
@@ -32,6 +34,31 @@ export class PointerSource implements InputSource {
     this.running = opts.running;
   }
 
+  /**
+   * A distance on the page, in CSS pixels, as screen pixels, `rect` being the picture the canvas
+   * draws (`pictureRect`). The one place it stands for the screen, for the position and both
+   * movements alike.
+   */
+  private toScreen(rect: PageRect, dx: number, dy: number): [number, number] {
+    return [(dx / rect.width) * this.logicalWidth, (dy / rect.height) * this.logicalHeight];
+  }
+
+  /** A pointer over the bars of a box of other proportions than the picture is over no pixel. */
+  private updateMouse(rect: PageRect, state: InputState, event: PointerEvent): void {
+    if (rect.width === 0 || rect.height === 0) {
+      return;
+    }
+    const [screenX, screenY] = this.toScreen(
+      rect,
+      event.clientX - rect.left,
+      event.clientY - rect.top,
+    );
+    const x = Math.floor(screenX);
+    const y = Math.floor(screenY);
+    const inside = x >= 0 && x < this.logicalWidth && y >= 0 && y < this.logicalHeight;
+    state.setMouse(inside ? x : null, inside ? y : null, event.buttons);
+  }
+
   attach(target: HTMLElement | null, state: InputState): void {
     this.detach();
     // Without an element there is nothing to measure the mouse in, nor to lock it to.
@@ -40,10 +67,14 @@ export class PointerSource implements InputSource {
     }
     const doc = target.ownerDocument;
     const locked = (): boolean => doc.pointerLockElement === target;
-    // A failure lands in a rejected promise, or a throw where the browser has no pointer lock.
+    // Only a running game takes the pointer: a paused one, or one reloaded paused by the editor,
+    // waits for the first click once it runs.
+    const mayLock = (): boolean => state.mouseCaptureWanted && this.running() && !locked();
+    // Asked again once the call is made, since the request may have been dropped in between. A
+    // failure lands in a rejected promise, or a throw where the browser has no pointer lock.
     const lock = (): void => {
       Promise.resolve()
-        .then(() => target.requestPointerLock())
+        .then(() => (mayLock() ? target.requestPointerLock() : undefined))
         .catch(() => undefined);
     };
     let holding = false;
@@ -51,7 +82,7 @@ export class PointerSource implements InputSource {
     let lastY: number | null = null;
 
     const onCaptureRequest = (wanted: boolean): void => {
-      if (wanted && !locked()) {
+      if (wanted && mayLock()) {
         lock();
       } else if (!wanted && locked()) {
         doc.exitPointerLock();
@@ -62,47 +93,51 @@ export class PointerSource implements InputSource {
       if (now === holding) {
         return;
       }
+      // Granted late, after the game let go of it or stopped running (paused, halted, ended).
+      if (now && (!state.mouseCaptureWanted || !this.running())) {
+        doc.exitPointerLock();
+        return;
+      }
       holding = now;
       lastX = null;
       lastY = null;
+      if (now) {
+        state.setMouseIfAway(Math.floor(this.logicalWidth / 2), Math.floor(this.logicalHeight / 2));
+      }
       state.setMouseCaptured(now);
       if (!now) {
         state.captureMouse(false);
       }
     };
-    const onPointerDown = (event: PointerEvent): void => {
-      target.focus({ preventScroll: true });
-      if (state.mouseCaptureWanted && !locked()) {
-        lock();
-      }
-      onPointerMove(event);
-    };
+    // A movement made while the game does not run is not handed to it as one jump when it does.
     const onPointerMove = (event: PointerEvent): void => {
-      // Movement is scaled by the picture, not its box: a pixel of the game is as wide either way.
+      // The canvas shows the picture under `object-fit: contain`, so its box may hold bars.
       const rect = pictureRect(
         target.getBoundingClientRect(),
         this.logicalWidth,
         this.logicalHeight,
       );
+      const measurable = rect.width > 0 && rect.height > 0;
       if (locked()) {
         state.setMouseButtons(event.buttons);
-        if (rect.width > 0 && rect.height > 0) {
-          state.moveMouse(
-            (event.movementX / rect.width) * this.logicalWidth,
-            (event.movementY / rect.height) * this.logicalHeight,
-          );
+        if (measurable && this.running()) {
+          state.moveMouse(...this.toScreen(rect, event.movementX, event.movementY));
         }
         return;
       }
-      if (lastX !== null && lastY !== null && rect.width > 0 && rect.height > 0) {
-        state.moveMouse(
-          ((event.clientX - lastX) / rect.width) * this.logicalWidth,
-          ((event.clientY - lastY) / rect.height) * this.logicalHeight,
-        );
+      if (lastX !== null && lastY !== null && measurable && this.running()) {
+        state.moveMouse(...this.toScreen(rect, event.clientX - lastX, event.clientY - lastY));
       }
       lastX = event.clientX;
       lastY = event.clientY;
-      this.updateMouse(target, state, event);
+      this.updateMouse(rect, state, event);
+    };
+    const onPointerDown = (event: PointerEvent): void => {
+      target.focus({ preventScroll: true });
+      if (mayLock()) {
+        lock();
+      }
+      onPointerMove(event);
     };
     const onPointerLeave = (): void => {
       if (locked()) {
@@ -137,7 +172,7 @@ export class PointerSource implements InputSource {
     target.addEventListener('pointerleave', onPointerLeave);
     target.addEventListener('wheel', onWheel, { passive: false });
     target.addEventListener('contextmenu', preventDefault);
-    if (state.mouseCaptureWanted) {
+    if (mayLock()) {
       lock();
     }
 
@@ -160,21 +195,6 @@ export class PointerSource implements InputSource {
   detach(): void {
     this.detachFn?.();
     this.detachFn = null;
-  }
-
-  /**
-   * The target shows the picture under `object-fit: contain`, so a box that is not of the
-   * picture's proportions holds bars, and a pointer over them is over no pixel.
-   */
-  private updateMouse(target: HTMLElement, state: InputState, event: PointerEvent): void {
-    const rect = pictureRect(target.getBoundingClientRect(), this.logicalWidth, this.logicalHeight);
-    if (rect.width === 0 || rect.height === 0) {
-      return;
-    }
-    const x = Math.floor(((event.clientX - rect.left) / rect.width) * this.logicalWidth);
-    const y = Math.floor(((event.clientY - rect.top) / rect.height) * this.logicalHeight);
-    const inside = x >= 0 && x < this.logicalWidth && y >= 0 && y < this.logicalHeight;
-    state.setMouse(inside ? x : null, inside ? y : null, event.buttons);
   }
 }
 

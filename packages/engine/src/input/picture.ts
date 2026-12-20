@@ -1,5 +1,5 @@
 /** A rectangle on the page, in CSS pixels. */
-type PageRect = Pick<DOMRectReadOnly, 'left' | 'top' | 'width' | 'height'>;
+export type PageRect = Pick<DOMRectReadOnly, 'left' | 'top' | 'width' | 'height'>;
 
 /**
  * Where a picture of `width`×`height` lands in a box that shows it under `object-fit: contain`: as
