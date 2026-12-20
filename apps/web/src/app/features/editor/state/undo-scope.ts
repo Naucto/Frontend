@@ -63,7 +63,8 @@ export function injectUndo(
     canUndo: canUndo.asReadonly(),
     canRedo: canRedo.asReadonly(),
     onKey(event: KeyboardEvent): boolean {
-      if (!mode.canWrite()) {
+      // A keydown the browser makes up itself, as autofill does, carries no `key`.
+      if (event.key === undefined || !mode.canWrite()) {
         return false;
       }
       const mod = event.ctrlKey || event.metaKey;

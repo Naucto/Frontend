@@ -244,6 +244,10 @@ export default class EditorShellComponent implements OnInit {
    * palette answers it.
    */
   protected onShortcut(event: KeyboardEvent): void {
+    // A keydown the browser makes up itself, as autofill does, carries no `key`.
+    if (event.key === undefined) {
+      return;
+    }
     if (this.ui.activeTab() !== 'code') {
       return;
     }

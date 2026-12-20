@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { ActionDraft } from './actions';
 import { GamepadSource } from './GamepadSource';
@@ -81,6 +81,22 @@ describe('KeyboardSource', () => {
       false,
       false,
     ]);
+  });
+
+  it('passes over a keydown with no key, which autofill sends, and goes on reading the next', () => {
+    const state = stateOf();
+    source.attach(null, state);
+    const failed = vi.fn();
+    window.addEventListener('error', failed);
+
+    window.dispatchEvent(new Event('keydown'));
+    window.dispatchEvent(new Event('keyup'));
+    key('keydown', 'ArrowLeft');
+    window.removeEventListener('error', failed);
+    state.commit();
+
+    expect(failed).not.toHaveBeenCalled();
+    expect(state.btn('left')).toBe(true);
   });
 
   it('lets everything go when the window loses focus', () => {

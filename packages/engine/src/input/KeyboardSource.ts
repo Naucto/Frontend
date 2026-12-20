@@ -22,6 +22,10 @@ export class KeyboardSource implements InputSource {
   attach(target: HTMLElement | null, state: InputState): void {
     this.detach();
     const onKeyDown = (event: KeyboardEvent): void => {
+      // A keydown the browser makes up itself, as autofill does, carries no `key`.
+      if (event.key === undefined) {
+        return;
+      }
       // Left to the browser, which moves focus on: the game neither sees it nor keeps it.
       if (event.key === 'Tab' && (event.shiftKey || !this.running())) {
         return;
@@ -37,6 +41,9 @@ export class KeyboardSource implements InputSource {
       this.applyAction(state, event.key, true);
     };
     const onKeyUp = (event: KeyboardEvent): void => {
+      if (event.key === undefined) {
+        return;
+      }
       state.setKey(event.key, false);
       this.applyAction(state, event.key, false);
     };

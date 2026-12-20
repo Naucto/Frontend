@@ -101,6 +101,10 @@ export class SearchSuggestComponent {
   }
 
   protected onKey(event: KeyboardEvent): void {
+    // A keydown the browser makes up itself, as autofill does, carries no `key`.
+    if (event.key === undefined) {
+      return;
+    }
     if (event.key === 'Escape') {
       // A search field empties itself on Escape, and its `input` event would reopen the panel.
       event.preventDefault();

@@ -156,6 +156,10 @@ export class SelectComponent<T extends string = string> {
   }
 
   protected onKey(event: KeyboardEvent): void {
+    // A keydown the browser makes up itself, as autofill does, carries no `key`.
+    if (event.key === undefined) {
+      return;
+    }
     const last = this.options().length - 1;
     const printable = event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey;
     if (printable && !(event.key === ' ' && this.typed === '')) {

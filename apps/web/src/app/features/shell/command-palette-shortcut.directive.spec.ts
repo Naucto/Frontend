@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ErrorHandler } from '@angular/core';
 import { DialogService } from '@naucto/ui';
 import { render } from '@testing-library/angular';
 import { Subject } from 'rxjs';
@@ -12,14 +12,21 @@ import { CommandPaletteShortcutDirective } from './command-palette-shortcut.dire
 class Host {}
 
 describe('CommandPaletteShortcutDirective', () => {
+  const handleError = vi.fn();
+
   const setUp = async (): Promise<{ open: ReturnType<typeof vi.fn>; close: () => void }> => {
+    handleError.mockReset();
     const closed = new Subject<void>();
     const close = (): void => {
       closed.next();
     };
     const open = vi.fn(() => ({ closed, close }));
     await render(Host, {
-      providers: [...testProviders(), { provide: DialogService, useValue: { open } }],
+      providers: [
+        ...testProviders(),
+        { provide: DialogService, useValue: { open } },
+        { provide: ErrorHandler, useValue: { handleError } },
+      ],
     });
     return { open, close };
   };
@@ -57,5 +64,15 @@ describe('CommandPaletteShortcutDirective', () => {
     document.removeEventListener('keydown', keep);
 
     expect(open).not.toHaveBeenCalled();
+  });
+
+  it('passes over a keydown with no key, which autofill sends, and still opens on the next Ctrl-K', async () => {
+    const { open } = await setUp();
+
+    document.body.dispatchEvent(new Event('keydown', { bubbles: true }));
+    press({ key: 'k', ctrlKey: true });
+
+    expect(handleError).not.toHaveBeenCalled();
+    expect(open).toHaveBeenCalledOnce();
   });
 });
