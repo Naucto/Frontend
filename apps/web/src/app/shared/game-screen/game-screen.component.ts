@@ -17,7 +17,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
-import { type Game, type TouchControl, touchControlsOf } from '@naucto/engine';
+import { type ApiRegistry, type Game, type TouchControl, touchControlsOf } from '@naucto/engine';
 import { netPermissionsOf } from '@naucto/engine';
 import {
   ButtonDirective,
@@ -124,6 +124,11 @@ export class GameScreenComponent {
   /** CPU beside the FPS badge, and the frame-step button: editor affordances, not player ones. */
   readonly debug = input(false, { transform: booleanAttribute });
   readonly autoPlay = input(false);
+  /**
+   * What the game's Lua is given, read when a game is mounted; every API a game is written against
+   * when left out. A screen that leaves out `net` runs the game with no network.
+   */
+  readonly apis = input<ApiRegistry>();
   /** Backend project id, needed to host or join netplay sessions. */
   readonly projectId = input<string | null>(null);
   /**
@@ -227,6 +232,7 @@ export class GameScreenComponent {
       untracked(() => {
         this.bridge.permissions.set(netPermissionsOf(game));
         const engine = this.host.mount(canvas, game, {
+          apis: this.apis(),
           netUi: this.bridge,
           netPermissions: netPermissionsOf(game),
           // Nothing while in a session: what the game reads says whether its next `net.join()`

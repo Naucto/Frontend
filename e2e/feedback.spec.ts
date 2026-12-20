@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 
 import { uuidOf } from '../packages/api-client/testing';
 import { expect, test } from './fixtures';
+import { PLAY, serveGame } from './mocks/game';
 import { answer, mockSignedIn } from './mocks/session';
 
 const PNG = Buffer.from(
@@ -117,6 +118,27 @@ test.describe('bug reports', () => {
     await expect(thanks).toContainText('Your report reached the team.');
     await expect(thanks).toContainText('The screenshot could not be attached');
   });
+});
+
+/** A screen that was never played has no frame to give: a report attaches the game being played. */
+test('a bug report offers the frame of a game once it is played', async ({ page }) => {
+  await serveGame(page, 'function _draw() gfx.clear(3) end');
+  // After the game's routes, which answer for a signed-out reader.
+  await mockSignedIn(page);
+  await page.route('**/reports/prompt', answer(200, { eligible: false, declined: false }));
+
+  await page.goto(PLAY);
+  const dialog = page.getByRole('dialog', { name: 'Report a problem' });
+  await page.getByTestId('report-problem').click();
+  await expect(dialog.getByLabel('Summary')).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Game frame' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+
+  await page.getByRole('button', { name: 'Play' }).first().click();
+  await page.getByTestId('report-problem').click();
+  await dialog.getByRole('button', { name: 'Game frame' }).click();
+  await expect(dialog.getByRole('img', { name: 'The screenshot attached' })).toBeVisible();
 });
 
 test('an uncaught error is reported once, with no account attached', async ({ page }) => {

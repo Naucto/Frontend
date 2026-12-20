@@ -91,12 +91,13 @@ export class RuntimeHostService {
   /**
    * Creates the runtime on a canvas. Safe to call again with a new game (tears the previous one
    * down). Answers null, and sets `unsupported`, in a browser without WebGL2: that is the person's
-   * environment, not a crash, so it is shown rather than reported.
+   * environment, not a crash, so it is shown rather than reported. `apis` left out gives the game
+   * every API it is written against.
    */
   mount(
     canvas: HTMLCanvasElement,
     game: Game,
-    opts: Pick<EngineOptions, 'netUi' | 'netPermissions' | 'netInvite'> = {},
+    opts: Pick<EngineOptions, 'apis' | 'netUi' | 'netPermissions' | 'netInvite'> = {},
   ): Engine | null {
     this.destroy();
     this.canvas.set(canvas);
@@ -126,7 +127,6 @@ export class RuntimeHostService {
       ...opts,
     });
     this.engine = engine;
-    this.active.claim(this);
     const reportFault = (fault: EngineFault): void => {
       const audio = this.audio?.contextState;
       this.crashes.report('engine', faultError(fault), {
@@ -211,25 +211,37 @@ export class RuntimeHostService {
   }
 
   /**
+   * Playing, like resuming and restarting, makes this runtime the one a bug report reads, until
+   * another is played or this one is torn down (`ActiveRuntimeService`).
+   *
    * Unlocks audio first: the click that starts a game lands on a control outside the canvas, where
    * the canvas's own unlock listeners never see it.
    */
   play(): void {
+    if (!this.engine) {
+      return;
+    }
+    this.active.claim(this);
     void this.audio?.unlock();
-    this.engine?.run();
+    this.engine.run();
   }
   pause(): void {
     this.engine?.pause();
   }
   resume(): void {
+    if (!this.engine) {
+      return;
+    }
+    this.active.claim(this);
     void this.audio?.unlock();
-    this.engine?.resume();
+    this.engine.resume();
   }
   restart(): void {
     const engine = this.engine;
     if (!engine) {
       return;
     }
+    this.active.claim(this);
     void this.audio?.unlock();
     engine.stop();
     engine.run();
