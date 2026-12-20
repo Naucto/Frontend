@@ -6,11 +6,11 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { testProviders } from '../../testing/providers';
-import type { CodeEditorComponent } from '../code/code-editor.component';
 import { RuntimeHostService } from '../game-screen/runtime-host.service';
 import { installLayoutStubs } from '../hub/testing';
 import { PianoRollComponent } from '../sound/piano-roll.component';
 import { SoundPlayer } from '../sound/sound-player';
+import type { MiniCodeComponent } from './mini-code.component';
 import {
   MiniEditorComponent,
   type MiniEditorTab,
@@ -180,9 +180,9 @@ describe('MiniEditorComponent', () => {
 
     it('leaves nothing of its own for the visitor to undo', async () => {
       const { widget } = await typed();
-      const editor = (
-        widget as unknown as { codeEditor: () => CodeEditorComponent | undefined }
-      ).codeEditor();
+      const editor = (widget as unknown as { miniCode: () => MiniCodeComponent | undefined })
+        .miniCode()
+        ?.editor();
       const content = document.querySelector('.cm-content');
       const undo = (): void => {
         content?.dispatchEvent(

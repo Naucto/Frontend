@@ -16,7 +16,8 @@ it behind one of the three doors is a bug, whatever mode it was tested in.
 
 - `EditorModeService` (`apps/web/src/app/shared/editing/editor-mode.service.ts`) holds it,
   provided by `editor-shell.component.ts`, and by `nc-mini-editor`
-  (`shared/mini-editor/mini-editor.component.ts`) for the example game it holds. A page that
+  (`shared/mini-editor/mini-editor.component.ts`) and `nc-mini-net-editor`
+  (`shared/mini-editor/mini-net-editor.component.ts`) for the example game each holds. A page that
   embeds the code editor, a canvas or the roll provides one. Ask `mode.canWrite()` and nothing
   else.
 - It is **imposed** by `WorkSessionService.open`

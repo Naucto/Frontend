@@ -1764,9 +1764,23 @@
   },
   "miniEditor": {
     "tabs": "Example",
-    "tab": { "code": "Code", "art": "Art", "map": "Map", "sound": "Sound" },
+    "tab": { "code": "Code", "art": "Art", "map": "Map", "sound": "Sound", "net": "Net" },
     "reset": "Reset",
-    "screen": "Example game"
+    "screen": "Example game",
+    "screenOf": "Example game, player {{n}}",
+    "player": "Player {{n}}",
+    "host": "Host",
+    "joined": "Joined",
+    "hasKeyboard": "Has the keyboard",
+    "net": {
+      "line": "Line",
+      "sent": "Sent",
+      "resent": "Resent",
+      "state": "net.state",
+      "noState": "No session yet",
+      "onTheLine": "On the line",
+      "quiet": "Nothing on the line yet"
+    }
   },
   "consent": {
     "title": "Usage analytics",

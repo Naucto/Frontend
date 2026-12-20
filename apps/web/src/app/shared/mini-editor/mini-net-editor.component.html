@@ -1,0 +1,178 @@
+<ng-container *transloco="let t">
+  <nc-mini-frame wide [tabs]="tabItems()" [(tab)]="tab" (rebuild)="reset()">
+    <!-- Beside the screens, the pane takes the height they give it rather than its own. -->
+    <div pane class="relative h-[620px] min-w-0 @min-[680px]:h-auto">
+      <div class="absolute inset-0 flex flex-col">
+        <div class="min-h-0 flex-1">
+          @switch (tab()) {
+            @case ('code') {
+              <nc-mini-code class="h-full" [game]="game()" [error]="firstError()" />
+            }
+            @case ('net') {
+              <div class="flex h-full flex-col gap-2 bg-paper p-1.5">
+                <div class="grid shrink-0 gap-1">
+                  <div class="flex items-center gap-1.5">
+                    <span class="label text-ink-3">{{ t('miniEditor.net.line') }}</span>
+                    <span class="flex-1"></span>
+                    <nc-stat
+                      icon="upload"
+                      [value]="counts().sent"
+                      [label]="t('miniEditor.net.sent')"
+                      compact />
+                    <nc-stat
+                      icon="reload"
+                      [value]="counts().resent"
+                      [label]="t('miniEditor.net.resent')"
+                      [tone]="counts().resent ? 'hot' : 'neutral'"
+                      compact />
+                  </div>
+                  <nc-slider
+                    [label]="t('editor.net.latency')"
+                    [max]="300"
+                    [step]="10"
+                    [value]="latency()"
+                    [readout]="latency() + 'ms'"
+                    accent="sky"
+                    (valueChange)="latency.set($event)" />
+                  <nc-slider
+                    [label]="t('editor.net.loss')"
+                    [max]="30"
+                    [value]="loss()"
+                    [readout]="loss() + '%'"
+                    accent="hot"
+                    (valueChange)="loss.set($event)" />
+                </div>
+                <!-- The first player's values are the session's, the second's a copy of them. A copy
+                     that differs is in orange: mostly one the line has not brought up to date yet,
+                     sometimes the second player's own write on its way to the host. -->
+                <!-- What does not fit scrolls here, so the line stays in sight under it. -->
+                <div class="min-h-0 flex-1 overflow-auto">
+                  <table ncTable dense class="table-fixed">
+                    <colgroup>
+                      <col />
+                      <col class="w-[30%]" />
+                      <col class="w-[30%]" />
+                    </colgroup>
+                    <thead>
+                      <tr>
+                        <th scope="col">{{ t('miniEditor.net.state') }}</th>
+                        <th scope="col">{{ t('miniEditor.player', { n: 1 }) }}</th>
+                        <th scope="col">{{ t('miniEditor.player', { n: 2 }) }}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (row of stateRows(); track row.path) {
+                        <tr>
+                          <th scope="row" class="truncate font-mono">{{ row.path }}</th>
+                          <td class="font-mono">{{ row.host }}</td>
+                          <td class="font-mono">
+                            <span [class.text-orange-ink]="row.copy !== row.host">
+                              {{ row.copy }}
+                            </span>
+                          </td>
+                        </tr>
+                      } @empty {
+                        <tr>
+                          <td colspan="3" class="text-ink-4">{{ t('miniEditor.net.noState') }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+                <div class="min-w-0 shrink-0">
+                  <span class="label mb-0.5 block text-ink-3">
+                    {{ t('miniEditor.net.onTheLine') }}
+                  </span>
+                  <nc-lcd variant="flush" class="leading-[1.85] tracking-copy">
+                    @for (message of log(); track message.id) {
+                      <div
+                        class="flex min-w-0 items-center gap-0.75"
+                        [class.text-orange-ink]="message.resent">
+                        <span class="shrink-0">
+                          {{ t('input.playerShort', { n: message.from }) }}
+                        </span>
+                        <nc-mark name="arrow-right" class="shrink-0 opacity-60" />
+                        <span class="shrink-0">
+                          {{ t('input.playerShort', { n: message.to }) }}
+                        </span>
+                        <span class="min-w-0 truncate opacity-80">{{ message.what }}</span>
+                      </div>
+                    } @empty {
+                      <div class="opacity-60">{{ t('miniEditor.net.quiet') }}</div>
+                    }
+                  </nc-lcd>
+                </div>
+              </div>
+            }
+          }
+        </div>
+        <nc-console-lines
+          class="h-[164px] shrink-0 overflow-hidden border-t-3 border-line"
+          [runtime]="runtimes()"
+          [limit]="outputLines" />
+      </div>
+    </div>
+
+    <ng-container ngProjectAs="[side]">
+      @for (netUi of netUis(); track $index) {
+        <nc-mini-seat
+          #seat
+          [player]="$index + 1"
+          [game]="game()"
+          [netUi]="netUi"
+          [role]="roles()[$index] ?? null"
+          [roundTrip]="latency() * 2"
+          (mounted)="onScreen.mounted(seat.runtime)" />
+      }
+      <!-- One transport for both games: they are one example, started and stopped together. -->
+      <div
+        class="flex h-(--nc-h-lg) shrink-0 items-center gap-0.75 border-t-3 border-line bg-panel px-0.75">
+        <span ncJoined>
+          @if (running()) {
+            <button
+              type="button"
+              ncButton
+              variant="run"
+              size="lg"
+              iconOnly
+              pressed
+              [attr.aria-label]="t('game.screen.pause')"
+              (click)="togglePlay()">
+              <nc-icon name="pause" />
+            </button>
+          } @else {
+            <button
+              type="button"
+              ncButton
+              variant="ghost"
+              size="lg"
+              iconOnly
+              [attr.aria-label]="t('game.screen.play')"
+              [disabled]="unsupported()"
+              (click)="togglePlay()">
+              <nc-icon name="play" [class.text-hot-ink]="!unsupported()" />
+            </button>
+          }
+          <button
+            type="button"
+            ncButton
+            variant="ghost"
+            size="lg"
+            iconOnly
+            [attr.aria-label]="t('game.screen.restart')"
+            [disabled]="unsupported()"
+            (click)="restart()">
+            <nc-icon name="reload" />
+          </button>
+        </span>
+        <span class="flex-1"></span>
+        <nc-toggle
+          class="h-(--nc-h-lg) items-center px-1"
+          [checked]="autoRun()"
+          (checkedChange)="autoRun.set($event)">
+          {{ t('editor.autoRun') }}
+        </nc-toggle>
+      </div>
+    </ng-container>
+  </nc-mini-frame>
+</ng-container>

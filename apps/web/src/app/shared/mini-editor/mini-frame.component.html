@@ -1,0 +1,36 @@
+<!-- Written out whole: Tailwind reads the text of the sources, not what a binding computes. -->
+<div
+  class="flat-lg bevel-fill-panel grid grid-cols-1 overflow-hidden"
+  [class]="
+    wide()
+      ? '@min-[680px]:grid-cols-[minmax(0,1fr)_326px] @min-[960px]:grid-cols-[minmax(0,1fr)_486px]'
+      : '@min-[680px]:grid-cols-[minmax(0,1fr)_var(--mini-screen,326px)]'
+  ">
+  <div *transloco="let t" class="pt-1 @min-[680px]:col-span-2">
+    <nc-tabs
+      variant="panel"
+      [tabs]="tabs()"
+      [value]="tab()"
+      (valueChange)="$event && tab.set($event)"
+      [label]="t('miniEditor.tabs')">
+      <!-- Its word goes where the strip is too narrow for it beside the tabs; its name stays. -->
+      <button
+        actions
+        type="button"
+        ncButton
+        variant="ghost"
+        size="sm"
+        class="me-1"
+        [attr.aria-label]="t('miniEditor.reset')"
+        (click)="rebuild.emit()">
+        <nc-mark name="undo" />
+        <span class="hidden @min-[480px]:inline">{{ t('miniEditor.reset') }}</span>
+      </button>
+    </nc-tabs>
+  </div>
+  <ng-content select="[pane]" />
+  <div
+    class="order-first flex min-w-0 flex-col border-b-3 border-line @min-[680px]:order-none @min-[680px]:border-b-0 @min-[680px]:border-l-3">
+    <ng-content select="[side]" />
+  </div>
+</div>

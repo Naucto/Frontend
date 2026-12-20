@@ -29,12 +29,9 @@ import {
   type TutorialAssets,
 } from '@naucto/engine';
 import {
-  ButtonDirective,
   IconComponent,
-  MarkComponent,
   SwatchPickerComponent,
   type TabItem,
-  TabsComponent,
   ToggleButtonComponent,
   ToggleComponent,
   ToolGroupComponent,
@@ -42,7 +39,6 @@ import {
 } from '@naucto/ui';
 
 import { EditorPrefsStore } from '../../core/prefs/editor-prefs.store';
-import { CodeEditorComponent } from '../code/code-editor.component';
 import { CanvasKeysComponent } from '../editing/canvas-keys.component';
 import { EditorModeService } from '../editing/editor-mode.service';
 import { injectKeysPick } from '../editing/keys-pick';
@@ -70,6 +66,9 @@ import {
 } from '../pixel/sprite-canvas.component';
 import { PianoRollComponent, type RollCell, soundCursorWords } from '../sound/piano-roll.component';
 import { SoundPlayer } from '../sound/sound-player';
+import { MiniCodeComponent } from './mini-code.component';
+import { MiniFrameComponent } from './mini-frame.component';
+import { injectOnScreen } from './on-screen';
 
 export type MiniEditorTab = 'code' | 'art' | 'map' | 'sound';
 
@@ -149,24 +148,22 @@ function exampleRegion(game: EditableGame, example: MiniExample): SpriteRect {
   imports: [
     NgTemplateOutlet,
     TranslocoDirective,
-    ButtonDirective,
     IconComponent,
-    MarkComponent,
     SwatchPickerComponent,
-    TabsComponent,
     ToggleButtonComponent,
     ToggleComponent,
     ToolGroupComponent,
     TransportComponent,
     CanvasKeysComponent,
     KeysPickComponent,
-    CodeEditorComponent,
     ConsoleLinesComponent,
     GameScreenComponent,
     MapCanvasComponent,
     PianoRollComponent,
     SheetViewComponent,
     SpriteCanvasComponent,
+    MiniCodeComponent,
+    MiniFrameComponent,
   ],
   providers: [EditorModeService, RuntimeHostService],
   templateUrl: './mini-editor.component.html',
@@ -208,8 +205,6 @@ export class MiniEditorComponent {
     })),
   );
   protected readonly autoRun = signal(true);
-
-  protected readonly code = computed(() => this.game().entryFile ?? null);
   protected readonly palette = computed(() => this.game().palette);
   protected readonly paletteSlots = computed(() => this.palette().map((_, slot) => slot));
 
@@ -232,7 +227,7 @@ export class MiniEditorComponent {
   private readonly toolGroup = viewChild<unknown, ElementRef<HTMLElement>>('toolGroup', {
     read: ElementRef,
   });
-  private readonly codeEditor = viewChild(CodeEditorComponent);
+  private readonly miniCode = viewChild(MiniCodeComponent);
   private readonly artCanvas = viewChild(SpriteCanvasComponent);
   private readonly mapCanvas = viewChild(MapCanvasComponent);
 
@@ -316,9 +311,10 @@ export class MiniEditorComponent {
     return this.tabs().includes('sound') ? untracked(() => new SoundPlayer(game)) : null;
   });
 
-  /** On screen, by any part of it. */
-  private readonly visible = signal(false);
-  private pausedByHiding = false;
+  protected readonly onScreen = injectOnScreen(
+    () => [this.runtime],
+    () => this.autoplay(),
+  );
 
   /** The run of the typing under way; a run whose token is no longer this one stops. */
   private typingRun: object | null = null;
@@ -370,52 +366,9 @@ export class MiniEditorComponent {
       () => this.runtime,
       this.autoRun,
       (reloaded) => {
-        // A halted game reloaded while scrolled away runs again, unseen.
-        if (!this.visible() && reloaded.state() === 'running') {
-          reloaded.pause();
-          this.pausedByHiding = true;
-        }
+        this.onScreen.keepHidden(reloaded);
       },
     );
-
-    let seen = false;
-    const observer =
-      typeof IntersectionObserver === 'undefined'
-        ? null
-        : new IntersectionObserver(([entry]) => {
-            this.visible.set(entry?.isIntersecting ?? false);
-          });
-    if (observer) {
-      observer.observe(this.host.nativeElement);
-      inject(DestroyRef).onDestroy(() => {
-        observer.disconnect();
-      });
-    } else {
-      this.visible.set(true);
-    }
-    // Paused while away and resumed only if the pause was ours. Played the first time it is seen:
-    // a page of several examples runs the one being read, not every one it holds.
-    effect(() => {
-      const visible = this.visible();
-      untracked(() => {
-        if (!visible) {
-          if (this.runtime.state() === 'running') {
-            this.runtime.pause();
-            this.pausedByHiding = true;
-          }
-          return;
-        }
-        if (!seen) {
-          seen = true;
-          if (this.autoplay() && this.runtime.state() === 'idle') {
-            this.runtime.play();
-          }
-        } else if (this.pausedByHiding) {
-          this.pausedByHiding = false;
-          this.runtime.resume();
-        }
-      });
-    });
 
     // The typing writes through the editor and makes none of these events: they are the visitor's.
     const host = this.host.nativeElement;
@@ -432,7 +385,7 @@ export class MiniEditorComponent {
       }
     });
     effect(() => {
-      const typing = this.visible() && !this.touched() && this.typing().length > 0;
+      const typing = this.onScreen.visible() && !this.touched() && this.typing().length > 0;
       untracked(() => {
         if (!typing) {
           this.typingRun = null;
@@ -458,10 +411,10 @@ export class MiniEditorComponent {
     for (;;) {
       const steps = this.typing();
       const step = steps[this.typingStep % steps.length];
-      const editor = this.codeEditor();
+      const editor = this.miniCode()?.editor();
       const at = step
         ? new RegExp(step.find.source, `${step.find.flags.replace('d', '')}d`).exec(
-            this.code()?.text.toString() ?? '',
+            this.game().entryFile?.text.toString() ?? '',
           )?.indices?.[1]
         : undefined;
       if (step && editor && at) {
@@ -484,22 +437,9 @@ export class MiniEditorComponent {
     }
   }
 
-  /** A game mounted after the first sight, which is Reset's, starts as the first one did. */
-  protected onMounted(): void {
-    if (this.autoplay() && this.visible()) {
-      this.runtime.play();
-    }
-  }
-
   protected reset(): void {
     this.player()?.stop('sfx');
     this.game.set(exampleGame(this.example()));
-  }
-
-  protected setTab(tab: MiniEditorTab | undefined): void {
-    if (tab) {
-      this.tab.set(tab);
-    }
   }
 
   /** Escape left the canvas's keyboard mode: back to the control the mode is turned on with. */

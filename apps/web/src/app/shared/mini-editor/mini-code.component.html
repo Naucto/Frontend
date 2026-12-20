@@ -1,0 +1,8 @@
+@if (file(); as main) {
+  <nc-code-editor
+    *transloco="let t"
+    class="h-full"
+    [text]="main.text"
+    [label]="t('editor.code.content') + ' ' + main.name"
+    [error]="error()" />
+}
