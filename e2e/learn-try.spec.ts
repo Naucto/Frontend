@@ -93,6 +93,26 @@ test.describe('an example on a page', () => {
     await expect(widget.getByRole('tab', { name: 'Code' })).toBeVisible();
   });
 
+  test('T opens the palette beside the keyboard cursor, and Escape puts the colour back', async ({
+    page,
+  }) => {
+    await page.goto('/learn/editors/art');
+    const widget = await scrollTo(page, 'The ghost below is four cells');
+    const canvas = widget.getByRole('application', { name: 'Sprite canvas' });
+    const chosen = widget.locator('nc-swatch-picker').last().locator('[aria-pressed="true"]');
+    const before = await chosen.getAttribute('aria-label');
+    await canvas.focus();
+    await page.keyboard.press('t');
+    const palette = widget.getByRole('group', { name: 'Pick a colour' });
+    await expect(palette).toBeVisible();
+    await page.keyboard.press('ArrowRight');
+    await expect(chosen).not.toHaveAttribute('aria-label', before ?? '');
+    await page.keyboard.press('Escape');
+    await expect(palette).toHaveCount(0);
+    await expect(canvas).toBeFocused();
+    await expect(chosen).toHaveAttribute('aria-label', before ?? '');
+  });
+
   test('two on a page: each hears only its own keys and keeps its own code', async ({ page }) => {
     await twoExamples(page);
     await page.setViewportSize({ width: 1440, height: 2400 });
