@@ -362,6 +362,42 @@ test('the signature card stays on screen and shows the argument being typed', as
   expect(scroll.top).toBeGreaterThan(0);
 });
 
+/**
+ * On the last line in view the window still has room below, but the editor does not: the list goes
+ * above the line rather than over the status bar under the editor.
+ */
+test('the completion list on the last line in view stays above the status bar', async ({
+  page,
+}) => {
+  await page.goto(editorUrl('code'));
+  await expect(page.getByRole('tab', { name: 'main', exact: true })).toBeVisible();
+  await page.locator('.cm-content').click();
+  await page.keyboard.press('Control+End');
+  // Enough lines that the caret's line is the scroller's last.
+  await page.keyboard.insertText('\n'.repeat(60));
+  // One completion: a short list is the one the window had room for below.
+  await page.keyboard.type('gf');
+
+  const list = page.locator('.cm-tooltip-autocomplete');
+  await expect(list.getByRole('option')).toHaveCount(1);
+  // Parked at -10000px until CodeMirror's measure pass places it.
+  await expect.poll(async () => (await list.boundingBox())?.y ?? -1).toBeGreaterThanOrEqual(0);
+
+  const box = await boxOf(list);
+  const status = await boxOf(page.getByText('SPACES 2', { exact: true }).locator('..'));
+  const height = page.viewportSize()?.height ?? 0;
+  expect(box.y + box.height).toBeLessThanOrEqual(height);
+  expect(box.y + box.height).toBeLessThanOrEqual(status.y);
+  const hit = await list.evaluate(
+    (el, centre) => {
+      const top = el.ownerDocument.elementFromPoint(centre.x, centre.y);
+      return top !== null && el.contains(top);
+    },
+    { x: box.x + box.width / 2, y: box.y + box.height / 2 },
+  );
+  expect(hit).toBe(true);
+});
+
 /** The documentation cannot answer for a project's own function; its arguments have names. */
 test('the signature card answers for a function the project declares', async ({ page }) => {
   await page.goto(editorUrl('code'));

@@ -50,6 +50,10 @@ export const nauctoTheme = EditorView.theme({
     color: 'var(--nc-ink)',
     fontFamily: 'var(--font-ui)',
   },
+  // CodeMirror fits a hover tooltip to the room it has by setting the host's height, not the
+  // card's: the card shrinks to the host and scrolls there rather than spill over the code.
+  '.cm-tooltip.cm-tooltip-hover': { display: 'flex', flexDirection: 'column' },
+  '.cm-tooltip-hover > .cm-tooltip-section': { minHeight: '0' },
   '.cm-tooltip.cm-tooltip-autocomplete > ul > li': {
     padding: '2px 8px',
     fontFamily: 'var(--font-mono)',
