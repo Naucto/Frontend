@@ -3,6 +3,9 @@
     class="w-full"
     [placeholder]="placeholder()"
     [hint]="''"
+    [list]="listId"
+    [expanded]="open()"
+    [activeOption]="activeOption()"
     [(value)]="text"
     (focusin)="dismissed.set(false)"
     (keydown)="onKey($event)"
@@ -10,15 +13,19 @@
     (focusout)="dismissed.set(true)" />
 
   @if (open()) {
-    <nc-suggest-panel [label]="t('share.people')">
+    <nc-suggest-panel [label]="t('share.people')" [listId]="listId">
       @if (friendHits().length) {
         <p class="label px-[14px] pt-[10px] pb-[6px] text-ink-4">{{ t('nav.friends') }}</p>
         @for (person of friendHits(); track person.id) {
-          <nc-suggest-row [selected]="cursor() === $index" (click)="choose(person)">
-            <nc-avatar
-              class="shrink-0"
+          <nc-suggest-row
+            [id]="optionId($index)"
+            [selected]="cursor() === $index"
+            (click)="choose(person)">
+            <!-- A friend comes without a picture; the profile holds it. -->
+            <nc-user-avatar
+              avatarClass="shrink-0"
               [size]="24"
-              [id]="person.id"
+              [userId]="person.id"
               [name]="person.nickname ?? person.username" />
             <span class="min-w-0 flex-1 truncate font-mono text-body text-ink">
               <nc-highlight [text]="person.username" [match]="term()" />
@@ -30,6 +37,7 @@
         <p class="label px-[14px] pt-[10px] pb-[6px] text-ink-4">{{ t('search.people') }}</p>
         @for (person of otherHits(); track person.id) {
           <nc-suggest-row
+            [id]="optionId(friendHits().length + $index)"
             [selected]="cursor() === friendHits().length + $index"
             (click)="choose(person)">
             <nc-avatar

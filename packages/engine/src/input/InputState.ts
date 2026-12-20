@@ -31,6 +31,29 @@ export class InputState {
   private nextMouseX: number | null = null;
   private nextMouseY: number | null = null;
   private nextMouseButtons = 0;
+  /**
+   * The buttons that went down since the last commit, and where: a click let go within the same
+   * step (a tap on a touchpad, a test's click) still reads as held for that step, at the place it
+   * was pressed, and as released on the next.
+   */
+  private latchedMouseButtons = 0;
+  private pressX: number | null = null;
+  private pressY: number | null = null;
+
+  /** Whole screen pixels the mouse moved by during the last step; fractions carry to the next. */
+  mouseDX = 0;
+  mouseDY = 0;
+  /** Whole wheel steps of the last step, up positive; part of a step carries to the next. */
+  mouseWheel = 0;
+  private pendingDX = 0;
+  private pendingDY = 0;
+  private pendingWheel = 0;
+
+  /** Whether the screen held the pointer at the top of this step. */
+  mouseCaptured = false;
+  private nextMouseCaptured = false;
+  private captureWanted = false;
+  private readonly captureListeners = new Set<(wanted: boolean) => void>();
 
   connectedPlayers = 1;
 
@@ -49,8 +72,38 @@ export class InputState {
   }
 
   /**
-   * Forgets what is held so a new run sees fresh press edges; `connectedPlayers` counts plugged
-   * pads and is kept.
+   * Whether the pointer is asked to be held by the screen: set by the game, cleared by the game,
+   * by the engine when a run pauses or ends, and by the source when the lock ends on its own.
+   */
+  get mouseCaptureWanted(): boolean {
+    return this.captureWanted;
+  }
+
+  /**
+   * Asks for the pointer to be held by the screen, or let go, and tells the listeners when that
+   * changes. The source that owns the screen takes or ends the lock.
+   */
+  captureMouse(wanted: boolean): void {
+    if (wanted === this.captureWanted) {
+      return;
+    }
+    this.captureWanted = wanted;
+    for (const listener of this.captureListeners) {
+      listener(wanted);
+    }
+  }
+
+  /** Calls `listener` on every change of the request, until the function it returns is called. */
+  onCaptureRequest(listener: (wanted: boolean) => void): () => void {
+    this.captureListeners.add(listener);
+    return () => {
+      this.captureListeners.delete(listener);
+    };
+  }
+
+  /**
+   * Forgets what is held so a new run sees fresh press edges, and lets the pointer go;
+   * `connectedPlayers` counts plugged pads and is kept.
    */
   reset(): void {
     this.buttons.fill(0);
@@ -67,6 +120,15 @@ export class InputState {
     this.nextMouseX = null;
     this.nextMouseY = null;
     this.nextMouseButtons = 0;
+    this.latchedMouseButtons = 0;
+    this.mouseDX = 0;
+    this.mouseDY = 0;
+    this.mouseWheel = 0;
+    this.pendingDX = 0;
+    this.pendingDY = 0;
+    this.pendingWheel = 0;
+    this.mouseCaptured = false;
+    this.captureMouse(false);
   }
 
   // ---- written by sources ---------------------------------------------------
@@ -111,7 +173,41 @@ export class InputState {
   setMouse(x: number | null, y: number | null, buttons: number): void {
     this.nextMouseX = x;
     this.nextMouseY = y;
+    this.setMouseButtons(buttons);
+  }
+
+  /** The buttons alone, for a pointer held by the screen, whose position no longer moves. */
+  setMouseButtons(buttons: number): void {
+    const wentDown = buttons & ~this.nextMouseButtons;
+    if (wentDown) {
+      this.latchedMouseButtons |= wentDown;
+      this.pressX = this.nextMouseX;
+      this.pressY = this.nextMouseY;
+    }
     this.nextMouseButtons = buttons;
+  }
+
+  /** Puts the pointer at `x`, `y` unless it is already over the screen. */
+  setMouseIfAway(x: number, y: number): void {
+    if (this.nextMouseX === null) {
+      this.nextMouseX = x;
+      this.nextMouseY = y;
+    }
+  }
+
+  /** Adds a movement, in screen pixels that may be fractions. */
+  moveMouse(dx: number, dy: number): void {
+    this.pendingDX += dx;
+    this.pendingDY += dy;
+  }
+
+  /** Adds wheel steps, up positive, which may be fractions of a step. */
+  scrollMouse(steps: number): void {
+    this.pendingWheel += steps;
+  }
+
+  setMouseCaptured(captured: boolean): void {
+    this.nextMouseCaptured = captured;
   }
 
   // ---- engine ---------------------------------------------------------------
@@ -131,9 +227,26 @@ export class InputState {
       this.keys.add(key);
     }
     this.prevMouseButtons = this.mouseButtons;
-    this.mouseButtons = this.nextMouseButtons;
+    this.mouseButtons = this.nextMouseButtons | this.latchedMouseButtons;
     this.mouseX = this.nextMouseX;
     this.mouseY = this.nextMouseY;
+    if (this.latchedMouseButtons !== 0 && this.mouseX === null) {
+      this.mouseX = this.pressX;
+      this.mouseY = this.pressY;
+    }
+    this.latchedMouseButtons = 0;
+    // A button reads as held only where the game can place it: a game reads the position of a
+    // click, and a nil there would fail it.
+    if (this.mouseX === null) {
+      this.mouseButtons = 0;
+    }
+    this.mouseDX = Math.trunc(this.pendingDX);
+    this.mouseDY = Math.trunc(this.pendingDY);
+    this.mouseWheel = Math.trunc(this.pendingWheel);
+    this.pendingDX -= this.mouseDX;
+    this.pendingDY -= this.mouseDY;
+    this.pendingWheel -= this.mouseWheel;
+    this.mouseCaptured = this.nextMouseCaptured;
   }
 
   // ---- queries --------------------------------------------------------------
@@ -166,6 +279,11 @@ export class InputState {
   mouseDown(button = 0): boolean {
     return (
       (this.mouseButtons & (1 << button)) !== 0 && (this.prevMouseButtons & (1 << button)) === 0
+    );
+  }
+  mouseUp(button = 0): boolean {
+    return (
+      (this.mouseButtons & (1 << button)) === 0 && (this.prevMouseButtons & (1 << button)) !== 0
     );
   }
 }

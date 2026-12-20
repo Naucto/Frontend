@@ -860,6 +860,122 @@ test('a collaborator is shown with their picture, not their initial', async ({ p
   await expect(dialog.getByRole('img', { name: 'priax' }).locator('img')).toBeVisible();
 });
 
+/**
+ * The list drops over the dialog's DONE and past its edge. A press on the person drawn over DONE
+ * adds them and leaves the dialog open: the list is over the button, not under it.
+ */
+test('a person listed over the share dialog’s DONE is the one added', async ({ page }) => {
+  const friend = { id: uuidOf(20), username: 'mira', nickname: null, since: '' };
+  const people = Array.from({ length: 6 }, (_, i) => ({
+    id: uuidOf(30 + i),
+    username: `mike${String(i)}`,
+    nickname: null,
+    profileImageUrl: null,
+  }));
+  await page.route('**/friends', (route) => route.fulfill({ json: [friend] }));
+  await page.route(`**/users/public/${friend.id}/profile`, (route) =>
+    route.fulfill({ json: { data: { ...friend, profileImageUrl: '/img/logo.svg' } } }),
+  );
+  await page.route('**/users/public/search?*', (route) =>
+    route.fulfill({ json: { data: people, total: people.length } }),
+  );
+  const added: unknown[] = [];
+  await page.route(projectRoute('add-collaborator'), (route) => {
+    added.push(route.request().postDataJSON());
+    return route.fulfill({ json: {} });
+  });
+
+  await page.goto(editorUrl('game'));
+  await page.getByRole('button', { name: /share/i }).first().click();
+  const dialog = page.getByRole('dialog');
+  const field = dialog.getByRole('combobox');
+  await field.fill('mi');
+  const list = page.getByRole('listbox');
+  await expect(list.getByRole('option')).toHaveCount(7);
+  await expect(field).toHaveAttribute('aria-controls', (await list.getAttribute('id')) ?? '');
+
+  // A friend's row shows their picture, as a stranger's does.
+  await expect(list.getByRole('option', { name: 'mira' }).locator('img')).toBeVisible();
+
+  // The press lands on DONE's spot, somewhere a row covers it.
+  const done = await boxOf(dialog.getByRole('button', { name: 'Done' }));
+  let over: { name: string; y: number } | null = null;
+  for (const option of await list.getByRole('option').all()) {
+    const row = await boxOf(option);
+    const top = Math.max(row.y, done.y);
+    const bottom = Math.min(row.y + row.height, done.y + done.height);
+    if (bottom - top >= 2) {
+      over = { name: (await option.textContent())?.trim() ?? '', y: (top + bottom) / 2 };
+      break;
+    }
+  }
+  if (!over) {
+    throw new Error('no row of the list is drawn over DONE');
+  }
+  await page.mouse.click(done.x + done.width / 2, over.y);
+
+  await expect(page.getByText(`Invited ${over.name}`)).toBeVisible();
+  expect(added).toEqual([{ username: over.name }]);
+  await expect(dialog).toBeVisible();
+});
+
+/** Escape in the field closes the list first, and only then the dialog. */
+test('Escape in the share dialog’s search closes the list, not the dialog', async ({ page }) => {
+  await page.route('**/users/public/search?*', (route) =>
+    route.fulfill({ json: { data: [{ id: uuidOf(30), username: 'mike' }], total: 1 } }),
+  );
+  await page.goto(editorUrl('game'));
+  await page.getByRole('button', { name: /share/i }).first().click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('combobox').fill('mi');
+  await expect(page.getByRole('option', { name: 'mike' })).toBeVisible();
+
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('listbox')).toHaveCount(0);
+  await expect(dialog).toBeVisible();
+
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+});
+
+test.describe('in a short window', () => {
+  test.use({ viewport: { width: 1280, height: 560 } });
+
+  /**
+   * The list lies over the page, not inside the sidebar that scrolls its field: once the field is
+   * scrolled out of the sidebar, the list is not left floating over the game screen.
+   */
+  test('the sidebar’s invite list goes when its field is scrolled out of view', async ({
+    page,
+  }) => {
+    await page.route('**/users/public/search?*', (route) =>
+      route.fulfill({ json: { data: [{ id: uuidOf(30), username: 'mike' }], total: 1 } }),
+    );
+    await page.goto(editorUrl('game'));
+    const field = page.locator('nc-game-publishing').getByRole('combobox');
+    await field.fill('mi');
+    const option = page.getByRole('option', { name: 'mike' });
+    await expect(option).toBeVisible();
+
+    // A wheel moves the column and leaves the caret in the field, so nothing closes the list.
+    const scrolled = await field.evaluate((input) => {
+      let box = input.parentElement;
+      while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) {
+        box = box.parentElement;
+      }
+      if (!box || box.scrollHeight <= box.clientHeight) {
+        return false;
+      }
+      box.scrollTop = input.getBoundingClientRect().top > 300 ? 0 : box.scrollHeight;
+      return true;
+    });
+    expect(scrolled).toBe(true);
+    await expect(field).toBeFocused();
+    await expect(field).not.toBeInViewport();
+    await expect(option).toBeHidden();
+  });
+});
+
 test('an autosave is deleted from the versions panel', async ({ page }) => {
   // Two of them, because the newest row is the one the game currently is and offers nothing to do
   // to itself. The beforeEach's mock answers with an empty list, so this route goes on top of it.

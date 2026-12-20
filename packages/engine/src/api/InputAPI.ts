@@ -47,7 +47,7 @@ export const INPUT_API = defineLuaNamespace<InputAPI>('input', {
   ),
   get_mouse_pos: luaFn(
     {
-      summary: 'Mouse x, y in screen pixels (nil when outside).',
+      summary: 'Mouse x, y in screen pixels (nil when outside; kept still while captured).',
       params: [],
       returns: 'number|nil',
     },
@@ -68,6 +68,46 @@ export const INPUT_API = defineLuaNamespace<InputAPI>('input', {
       returns: 'boolean',
     },
     'mouseDown',
+  ),
+  mouse_up: luaFn(
+    {
+      summary: 'True on the step a mouse button was released.',
+      params: [param.number('button', { default: 0 })],
+      returns: 'boolean',
+    },
+    'mouseUp',
+  ),
+  get_mouse_delta: luaFn(
+    {
+      summary: 'How far the mouse moved during the last step, dx, dy in screen pixels.',
+      params: [],
+      returns: 'number',
+    },
+    'mouseDelta',
+  ),
+  mouse_wheel: luaFn(
+    {
+      summary: 'Wheel steps of the last step: up positive, down negative.',
+      params: [],
+      returns: 'number',
+    },
+    'mouseWheel',
+  ),
+  capture_mouse: luaFn(
+    {
+      summary: 'Hide the pointer and keep it in the screen, or let it go with false.',
+      params: [param.bool('on', { default: true })],
+      returns: null,
+    },
+    'captureMouse',
+  ),
+  mouse_captured: luaFn(
+    {
+      summary: 'True while the screen holds the pointer.',
+      params: [],
+      returns: 'boolean',
+    },
+    'mouseCaptured',
   ),
   players: luaFn(
     {
@@ -121,6 +161,26 @@ export class InputAPI extends EngineModule {
 
   mouseDown(button: number): boolean {
     return this.ctx.input.mouseDown(button);
+  }
+
+  mouseUp(button: number): boolean {
+    return this.ctx.input.mouseUp(button);
+  }
+
+  mouseDelta(): [number, number] {
+    return [this.ctx.input.mouseDX, this.ctx.input.mouseDY];
+  }
+
+  mouseWheel(): number {
+    return this.ctx.input.mouseWheel;
+  }
+
+  captureMouse(on: boolean): void {
+    this.ctx.input.captureMouse(on);
+  }
+
+  mouseCaptured(): boolean {
+    return this.ctx.input.mouseCaptured;
   }
 
   players(): number {

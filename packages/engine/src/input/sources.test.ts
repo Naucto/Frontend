@@ -5,6 +5,7 @@ import type { ActionDraft } from './actions';
 import { GamepadSource } from './GamepadSource';
 import { InputState } from './InputState';
 import { KeyboardSource } from './KeyboardSource';
+import { PointerSource } from './PointerSource';
 import { INPUT_PRESETS } from './presets';
 import { tableOf } from './test-table';
 import { TouchSource } from './TouchSource';
@@ -117,6 +118,243 @@ describe('KeyboardSource', () => {
     state.commit();
     expect(state.keyPressed('Tab')).toBe(false);
     keyboard.detach();
+  });
+});
+
+describe('PointerSource', () => {
+  const flush = (): Promise<void> =>
+    new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
+
+  /**
+   * A canvas of 640×360 at the corner of the page, so a screen pixel is two CSS pixels, and a
+   * pointer lock the browser grants or refuses as `grant` says, or grants when `later` is called.
+   */
+  function screen(running: () => boolean = () => true): {
+    target: HTMLCanvasElement;
+    state: InputState;
+    source: PointerSource;
+    lock: { grant: boolean | 'later'; requests: number; leave: () => void; later: () => void };
+  } {
+    const target = document.createElement('canvas');
+    target.tabIndex = 0;
+    document.body.append(target);
+    target.getBoundingClientRect = () => new DOMRect(0, 0, 640, 360);
+    let held: Element | null = null;
+    const changed = (): void => {
+      document.dispatchEvent(new Event('pointerlockchange'));
+    };
+    const take = (): void => {
+      held = target;
+      changed();
+    };
+    const lock = {
+      grant: true as boolean | 'later',
+      later: (): void => undefined,
+      requests: 0,
+      leave: (): void => {
+        held = null;
+        changed();
+      },
+    };
+    Object.defineProperty(document, 'pointerLockElement', {
+      configurable: true,
+      get: () => held,
+    });
+    document.exitPointerLock = lock.leave;
+    target.requestPointerLock = (): Promise<void> => {
+      lock.requests++;
+      if (!lock.grant) {
+        return Promise.reject(new Error('refused'));
+      }
+      if (lock.grant === 'later') {
+        lock.later = take;
+        return Promise.resolve();
+      }
+      take();
+      return Promise.resolve();
+    };
+    const state = stateOf();
+    const source = new PointerSource({ running });
+    source.attach(target, state);
+
+    return { target, state, source, lock };
+  }
+
+  const pointer = (
+    target: HTMLElement,
+    type: string,
+    init: { x?: number; y?: number; dx?: number; dy?: number; buttons?: number } = {},
+  ): void => {
+    target.dispatchEvent(
+      new PointerEvent(type, {
+        clientX: init.x ?? 0,
+        clientY: init.y ?? 0,
+        movementX: init.dx ?? 0,
+        movementY: init.dy ?? 0,
+        buttons: init.buttons ?? 0,
+      }),
+    );
+  };
+
+  afterEach(() => {
+    Reflect.deleteProperty(document, 'pointerLockElement');
+    document.body.replaceChildren();
+  });
+
+  it('reads the position, and the movement in screen pixels whether captured or not', async () => {
+    const { target, state, source, lock } = screen();
+    pointer(target, 'pointermove', { x: 20, y: 36 });
+    pointer(target, 'pointermove', { x: 30, y: 72 });
+    state.commit();
+    expect([state.mouseX, state.mouseY, state.mouseDX, state.mouseDY]).toEqual([15, 36, 5, 18]);
+
+    state.captureMouse(true);
+    await flush();
+    pointer(target, 'pointermove', { x: 30, y: 72, dx: 8, dy: -4, buttons: 1 });
+    state.commit();
+    expect(lock.requests).toBe(1);
+    expect(state.mouseCaptured).toBe(true);
+    expect([state.mouseX, state.mouseY, state.mouseDX, state.mouseDY]).toEqual([15, 36, 4, -2]);
+    expect(state.mouseDown(0)).toBe(true);
+    source.detach();
+  });
+
+  it('takes a refused lock on the next click, and drops the request when the player leaves it', async () => {
+    const { target, state, source, lock } = screen();
+    lock.grant = false;
+    state.captureMouse(true);
+    await flush();
+    state.commit();
+    expect([state.mouseCaptured, state.mouseCaptureWanted]).toEqual([false, true]);
+
+    lock.grant = true;
+    pointer(target, 'pointerdown', { x: 4, y: 4, buttons: 1 });
+    await flush();
+    state.commit();
+    expect([lock.requests, state.mouseCaptured]).toEqual([2, true]);
+
+    // Escape: the browser ends the lock on its own.
+    lock.leave();
+    state.commit();
+    expect([state.mouseCaptured, state.mouseCaptureWanted]).toEqual([false, false]);
+    pointer(target, 'pointerdown', { x: 4, y: 4, buttons: 1 });
+    await flush();
+    expect(lock.requests).toBe(2);
+    source.detach();
+  });
+
+  it('lets the pointer go when the game stops asking, and when detached', async () => {
+    const { state, source, lock } = screen();
+    state.captureMouse(true);
+    await flush();
+    state.captureMouse(false);
+    state.commit();
+    expect(state.mouseCaptured).toBe(false);
+
+    state.captureMouse(true);
+    await flush();
+    source.detach();
+    state.commit();
+    expect([lock.requests, state.mouseCaptured, document.pointerLockElement]).toEqual([
+      2,
+      false,
+      null,
+    ]);
+  });
+
+  it('hands a game no movement made while it did not run', () => {
+    let running = false;
+    const { target, state, source } = screen(() => running);
+    pointer(target, 'pointermove', { x: 20, y: 36 });
+    pointer(target, 'pointermove', { x: 80, y: 36 });
+    running = true;
+    state.commit();
+    expect([state.mouseX, state.mouseDX]).toEqual([40, 0]);
+
+    pointer(target, 'pointermove', { x: 90, y: 36 });
+    state.commit();
+    expect([state.mouseX, state.mouseDX]).toEqual([45, 5]);
+    source.detach();
+  });
+
+  it('takes the pointer for a running game only, on the first click once it runs', async () => {
+    let running = false;
+    const { target, state, source, lock } = screen(() => running);
+    state.captureMouse(true);
+    pointer(target, 'pointerdown', { x: 4, y: 4, buttons: 1 });
+    await flush();
+    expect(lock.requests).toBe(0);
+
+    running = true;
+    pointer(target, 'pointerdown', { x: 4, y: 4, buttons: 1 });
+    await flush();
+    state.commit();
+    expect([lock.requests, state.mouseCaptured]).toEqual([1, true]);
+    source.detach();
+  });
+
+  it('gives back a lock granted after the game let go of it', async () => {
+    const { state, source, lock } = screen();
+    state.captureMouse(true);
+    state.captureMouse(false);
+    await flush();
+    expect(lock.requests).toBe(0);
+
+    lock.grant = 'later';
+    state.captureMouse(true);
+    await flush();
+    // The game halts in the step it asked in; the browser answers after.
+    state.captureMouse(false);
+    lock.later();
+    state.commit();
+    expect([lock.requests, state.mouseCaptured, document.pointerLockElement]).toEqual([
+      1,
+      false,
+      null,
+    ]);
+    source.detach();
+  });
+
+  it('puts a pointer captured off the screen at its centre', async () => {
+    const { state, source } = screen();
+    state.captureMouse(true);
+    await flush();
+    state.commit();
+    expect([state.mouseCaptured, state.mouseX, state.mouseY]).toEqual([true, 160, 90]);
+    source.detach();
+  });
+
+  it('takes the wheel once the running game was clicked into, a notch a step', () => {
+    let running = true;
+    const { target, state, source } = screen(() => running);
+    const wheel = (deltaY: number): boolean => {
+      const event = new WheelEvent('wheel', { deltaY, deltaMode: 0, cancelable: true });
+      target.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+
+    expect(wheel(100)).toBe(false);
+    state.commit();
+    expect(state.mouseWheel).toBe(0);
+
+    target.focus();
+    expect([wheel(100), wheel(-53)]).toEqual([true, true]);
+    state.commit();
+    expect(state.mouseWheel).toBe(0);
+    wheel(120);
+    state.commit();
+    expect(state.mouseWheel).toBe(-1);
+    for (let i = 0; i < 5; i++) {
+      wheel(-20);
+    }
+    state.commit();
+    expect(state.mouseWheel).toBe(1);
+
+    running = false;
+    expect(wheel(100)).toBe(false);
+    source.detach();
   });
 });
 
