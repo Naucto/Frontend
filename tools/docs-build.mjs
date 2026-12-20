@@ -14,6 +14,8 @@ import {
   fullName,
   loadApi,
   readEngineApi,
+  TRY_RE,
+  tryOptions,
   withEngine,
 } from '../docs/scripts/api.mjs';
 
@@ -474,6 +476,31 @@ function listing(code) {
   );
 }
 
+/**
+ * A game the page runs in a mini editor (`{{try:}}`, whose rules are `tryOptions`'), read from its
+ * folder beside the page.
+ */
+async function exampleOf(dir, slug, name, options) {
+  const { problems, ...settings } = tryOptions(options);
+  if (problems.length) {
+    throw new Error(`docs-build: {{try:${name}${options}}} in ${dir} ${problems.join('; ')}`);
+  }
+  const lua = await readFile(join(dir, name, 'main.lua'), 'utf8');
+  const assetsFile = join(dir, name, 'assets.json');
+  return {
+    lua,
+    assets: (await exists(assetsFile)) ? JSON.parse(await readFile(assetsFile, 'utf8')) : null,
+    ...settings,
+    // What a reader of the editor's DOC pane is shown instead, since the editor runs one game, its
+    // own: the code, and where it runs. The link asks for a tab of its own, which the article
+    // lets through: the pane would open the same page again.
+    listingHtml:
+      `<p>This example runs, with its screen and Reset, on ` +
+      `<a href="/learn/${esc(slug)}" target="_blank" rel="noreferrer">its page in Learn</a>.</p>\n` +
+      codeBlock(highlightLua(lua), 'lua'),
+  };
+}
+
 function headingsOf(html) {
   return [...html.matchAll(/<h([123]) id="([^"]+)"[^>]*>(.*?)<\/h\1>/g)].map((m) => ({
     level: Number(m[1]),
@@ -533,9 +560,16 @@ for await (const file of walk(resolve(docs, 'content'))) {
   const assets = meta.assets
     ? JSON.parse(await readFile(join(dirname(file), meta.assets), 'utf8'))
     : null;
+  const slug = meta.slug ?? relative(resolve(docs, 'content'), file).replace(/\.md$/, '');
   const apis = [];
+  const examples = [];
+  for (const [, name, options] of body.matchAll(TRY_RE)) {
+    examples.push(await exampleOf(dirname(file), slug, name, options));
+  }
+  let tried = 0;
   const md0 = body
     .replace(/\{\{lua:[^}]+\}\}/g, () => `${LISTING_TIP}${LISTING_MARK}\n`)
+    .replace(TRY_RE, () => `<div class="mini-editor" data-example="${tried++}"></div>`)
     .replace(/\{\{api:([a-z_][a-z0-9_]*(?:\.[a-z_][a-z0-9_]*)?)\}\}/g, (_, n) => {
       apis.push(n);
       return `<div class="api-card" data-api="${n}"></div>`;
@@ -552,7 +586,7 @@ for await (const file of walk(resolve(docs, 'content'))) {
   const html = renderMarkdown(md).replace(LISTING_MARK, () => (code ? listing(code) : ''));
   currentPage = null;
   pages.push({
-    slug: meta.slug ?? relative(resolve(docs, 'content'), file).replace(/\.md$/, ''),
+    slug,
     title: meta.title ?? meta.slug,
     section: meta.section ?? 'reference',
     order: meta.order ?? 99,
@@ -561,6 +595,7 @@ for await (const file of walk(resolve(docs, 'content'))) {
     lua: code,
     assets,
     apis,
+    examples,
     headings: headingsOf(html),
     sections: sectionsOf(html),
     html,
