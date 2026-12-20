@@ -145,6 +145,11 @@
                 {{ t('editor.game.clip.left', { seconds: secondsLeft() }) }}
               </span>
             </button>
+          } @else if (recorder.phase() === 'framing') {
+            <button type="button" ncMediaAction tone="hot" (click)="recorder.cancelImport()">
+              <nc-mark name="stop" />
+              {{ t('editor.code.cancel') }}
+            </button>
           } @else if (recorder.phase() !== 'ready') {
             <button type="button" ncMediaAction [disabled]="true">
               <nc-mark name="record" />

@@ -17,6 +17,7 @@ import {
   projectControllerRemoveClip,
   projectControllerUploadProjectImage,
 } from '@naucto/api-client';
+import { SCREEN_HEIGHT, SCREEN_WIDTH } from '@naucto/engine';
 import {
   ChipComponent,
   closedBy,
@@ -61,8 +62,30 @@ const COVER_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
 /** The two containers the API takes a clip in, which are the ones a video is imported from. */
 const CLIP_TYPES = ['video/webm', 'video/mp4'];
 
-/** Why the cover was not changed. */
+/** Why the server did not take the cover. */
 type CoverIssue = 'not-picture' | 'too-heavy' | 'shape' | 'refused';
+
+/**
+ * How long a video runs. One recorded in a browser states no length until it has been played to
+ * its end, and answers `Infinity` until then: seeking past the end makes the browser find it, and
+ * the video is put back at its start.
+ */
+function videoLength(video: HTMLVideoElement): Promise<number> {
+  if (Number.isFinite(video.duration)) {
+    return Promise.resolve(video.duration);
+  }
+  return new Promise((resolve) => {
+    const found = (): void => {
+      if (Number.isFinite(video.duration)) {
+        video.removeEventListener('durationchange', found);
+        video.currentTime = 0;
+        resolve(video.duration);
+      }
+    };
+    video.addEventListener('durationchange', found);
+    video.currentTime = Number.MAX_SAFE_INTEGER;
+  });
+}
 
 /**
  * The Details tab: the cover and the clip as two blocks of the disk's shape, then the words the
@@ -178,13 +201,18 @@ export class DetailsComponent {
         }),
       );
     } catch (error) {
-      const refusal = error instanceof ApiError ? error : null;
+      // A 4xx is the server's answer about this cover; anything else (no network, a timeout, a
+      // 5xx) says nothing about it, and the same cover may be saved again.
+      if (!(error instanceof ApiError) || error.status < 400 || error.status >= 500) {
+        this.toasts.show(this.transloco.translate('editor.game.coverFailed'), 'error');
+        return;
+      }
       this.coverIssue.set(
-        refusal?.status === 413
+        error.status === 413
           ? 'too-heavy'
-          : refusal?.code === 'COVER_SHAPE'
+          : error.code === 'COVER_SHAPE'
             ? 'shape'
-            : refusal?.status === 422
+            : error.status === 422
               ? 'not-picture'
               : 'refused',
       );
@@ -222,7 +250,7 @@ export class DetailsComponent {
     }
     const png = await frameToPng(rgba);
     if (png) {
-      await this.frameCover(png, { width: 320, height: 180 });
+      await this.frameCover(png, { width: SCREEN_WIDTH, height: SCREEN_HEIGHT });
     }
   }
 
@@ -253,25 +281,12 @@ export class DetailsComponent {
     }
   }
 
-  /**
-   * The size and length of a video, read off a copy of it nobody sees. A video recorded in a
-   * browser states no length until it has been played to its end, and answers `Infinity` until
-   * then: seeking past the end makes the browser find it. Null when the browser cannot read it.
-   */
+  /** The size and length of a video, read off a copy of it nobody sees; null when unreadable. */
   private measureVideo(url: string): Promise<(PictureSize & { seconds: number }) | null> {
     const video = this.doc.createElement('video');
     video.muted = true;
     video.preload = 'metadata';
     return new Promise((resolve) => {
-      const answer = (): void => {
-        resolve(
-          video.videoWidth > 0 && Number.isFinite(video.duration)
-            ? { width: video.videoWidth, height: video.videoHeight, seconds: video.duration }
-            : null,
-        );
-        video.removeAttribute('src');
-        video.load();
-      };
       video.addEventListener(
         'error',
         () => {
@@ -282,12 +297,15 @@ export class DetailsComponent {
       video.addEventListener(
         'loadedmetadata',
         () => {
-          if (Number.isFinite(video.duration)) {
-            answer();
-            return;
-          }
-          video.addEventListener('durationchange', answer, { once: true });
-          video.currentTime = Number.MAX_SAFE_INTEGER;
+          void videoLength(video).then((seconds) => {
+            resolve(
+              video.videoWidth > 0
+                ? { width: video.videoWidth, height: video.videoHeight, seconds }
+                : null,
+            );
+            video.removeAttribute('src');
+            video.load();
+          });
         },
         { once: true },
       );
@@ -325,26 +343,10 @@ export class DetailsComponent {
     }
   }
 
-  /**
-   * A recorded clip states no length until it has been played to its end, and answers `Infinity`
-   * until then: seeking past the end makes the browser find it.
-   */
   protected readLength(video: HTMLVideoElement): void {
-    if (Number.isFinite(video.duration)) {
-      this.clipSeconds.set(video.duration);
-      return;
-    }
-    video.addEventListener(
-      'durationchange',
-      () => {
-        if (Number.isFinite(video.duration)) {
-          this.clipSeconds.set(video.duration);
-          video.currentTime = 0;
-        }
-      },
-      { once: true },
-    );
-    video.currentTime = Number.MAX_SAFE_INTEGER;
+    void videoLength(video).then((seconds) => {
+      this.clipSeconds.set(seconds);
+    });
   }
 
   protected follow(video: HTMLVideoElement): void {

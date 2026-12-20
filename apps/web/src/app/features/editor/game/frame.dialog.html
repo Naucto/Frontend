@@ -17,10 +17,10 @@
             [src]="data.url"
             [muted]="true"
             autoplay
+            loop
             playsinline
             (loadeddata)="refresh()"
-            (timeupdate)="loop(media)"
-            (ended)="loop(media)"></video>
+            (timeupdate)="loop(media)"></video>
         } @else {
           <img
             #media

@@ -20,14 +20,7 @@ import * as Y from 'yjs';
 import { BUBBLEGUM_16 } from '../packages/engine/src/game/defaults';
 import { EditableGame } from '../packages/engine/src/game/EditableGame';
 import { exampleGame } from '../packages/engine/src/game/example-game';
-import {
-  MAIN_FILE,
-  MAP_HEIGHT,
-  MAP_WIDTH,
-  SCREEN_HEIGHT,
-  SCREEN_WIDTH,
-  SPRITE_SIZE,
-} from '../packages/engine/src/game/keys';
+import { MAIN_FILE, MAP_HEIGHT, MAP_WIDTH, SPRITE_SIZE } from '../packages/engine/src/game/keys';
 import { type TutorialAssets } from '../packages/engine/src/game/tutorial-assets';
 import type { Instrument, Note } from '../packages/engine/src/sound/model';
 import { defaultInstrument, defaultPattern, defaultSfx } from '../packages/engine/src/sound/model';
@@ -377,10 +370,17 @@ function setMainSource(game: EditableGame, source: string): void {
   main.text.insert(0, source);
 }
 
-/** A screen-sized cover drawn from the game's own sprite, on its own palette. */
+/**
+ * The size the API takes a cover at: the 5:4 of a disk's label, twice a 225×180 cut of the game
+ * screen. It refuses any other shape.
+ */
+const COVER_WIDTH = 450;
+const COVER_HEIGHT = 360;
+
+/** A cover drawn from the game's own sprite, on its own palette, at twice the game's pixels. */
 function buildCover(seed: SeedGame): Uint8Array {
-  const width = SCREEN_WIDTH;
-  const height = SCREEN_HEIGHT;
+  const width = COVER_WIDTH;
+  const height = COVER_HEIGHT;
   const rgb = new Uint8Array(width * height * 3);
   const hex = (i: number): [number, number, number] => {
     const code = BUBBLEGUM_16[i % BUBBLEGUM_16.length] ?? '#000000';
@@ -403,7 +403,7 @@ function buildCover(seed: SeedGame): Uint8Array {
   // A horizon to stand on; the ground is the sky darkened because palette slot 0 is near-black.
   const sky = hex(seed.sprite.length % 4 === 0 ? 11 : 9);
   const ground = sky.map((channel) => Math.round(channel * 0.45)) as [number, number, number];
-  const horizon = height - 34;
+  const horizon = height - 68;
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       put(x, y, y >= horizon ? ground : sky);
@@ -411,9 +411,9 @@ function buildCover(seed: SeedGame): Uint8Array {
   }
 
   // The sprite scaled up, standing on the horizon.
-  const scale = 12;
+  const scale = 24;
   const originX = Math.round((width - SPRITE_SIZE * scale) / 2);
-  const originY = horizon - SPRITE_SIZE * scale + 6;
+  const originY = horizon - SPRITE_SIZE * scale + 12;
   seed.sprite.forEach((row, y) => {
     Array.from(row).forEach((ch, x) => {
       if (ch === '.') {

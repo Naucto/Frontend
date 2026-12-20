@@ -79,6 +79,8 @@ export class ClipRecorder {
   private clock: ReturnType<typeof setInterval> | undefined;
   /** Ends what an import has under way, the video and the drawing. */
   private endImport: (() => void) | null = null;
+  /** Ends an import under way and keeps nothing of it. */
+  private dropImport: (() => void) | null = null;
   /** Set when the page is left mid-recording: what was captured is dropped, not sent. */
   private dropped = false;
 
@@ -147,6 +149,7 @@ export class ClipRecorder {
     this.clock = undefined;
     this.endImport?.();
     this.endImport = null;
+    this.dropImport = null;
     if (this.recorder?.state === 'recording') {
       this.recorder.stop();
     }
@@ -309,27 +312,51 @@ export class ClipRecorder {
       return !failed;
     });
     this.stream.set(stream);
+    const playing = new AbortController();
     this.endImport = () => {
+      // Taking the video's source away below may itself raise an error, which is not the video's.
+      playing.abort();
       video.cancelVideoFrameCallback(callback);
       video.pause();
       video.removeAttribute('src');
       video.load();
+    };
+    const drop = (issue: ClipIssue | null): void => {
+      failed = true;
+      this.stop();
+      if (issue) {
+        this.issue.set(issue);
+      }
+    };
+    this.dropImport = () => {
+      drop(null);
     };
     video.addEventListener(
       'ended',
       () => {
         this.stop();
       },
-      { once: true },
+      { signal: playing.signal },
+    );
+    // A video whose frames stop decoding partway would otherwise leave the import running forever.
+    video.addEventListener(
+      'error',
+      () => {
+        drop('unreadable');
+      },
+      { signal: playing.signal },
     );
     try {
       await video.play();
     } catch {
-      failed = true;
-      this.stop();
-      this.issue.set('unreadable');
+      drop('unreadable');
     }
     await done;
+  }
+
+  /** Gives up framing a video brought in: nothing of it is sent. */
+  cancelImport(): void {
+    this.dropImport?.();
   }
 
   constructor() {

@@ -1,6 +1,7 @@
 /**
  * What a cover and a clip are stored at: the 5:4 of a disk's label at twice a 225×180 cut of the
- * game screen, so each game pixel stays a whole 2×2 block.
+ * game screen. Video encoders store colour once per 2×2 block of pixels: at twice its size each
+ * game pixel fills whole blocks, where it would otherwise bleed its colour into its neighbours.
  */
 export const FRAME_WIDTH = 450;
 export const FRAME_HEIGHT = 360;

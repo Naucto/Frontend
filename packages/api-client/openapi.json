@@ -1780,7 +1780,7 @@
                   "file": {
                     "type": "string",
                     "format": "binary",
-                    "description": "PNG, JPEG, GIF or WebP, 5:4 and 450×360 at most, 5 MiB"
+                    "description": "PNG, JPEG, GIF or WebP, the shape of 450×360 and no larger, 5 MiB"
                   }
                 }
               }
@@ -1808,7 +1808,7 @@
             "description": "Larger than 5 MiB"
           },
           "422": {
-            "description": "Not a PNG, JPEG, GIF or WebP, a header with no size, or not 5:4 and 450×360 at most (`COVER_SHAPE`)",
+            "description": "Not a PNG, JPEG, GIF or WebP, a header with no size, or not the shape of 450×360 and no larger (`COVER_SHAPE`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -11257,7 +11257,7 @@
           },
           "message": {
             "type": "string",
-            "example": "A cover is 5:4 and 450×360 at most, not 320×180"
+            "example": "A cover has the shape of 450×360 and is no larger, not 320×180"
           },
           "width": {
             "type": "number",

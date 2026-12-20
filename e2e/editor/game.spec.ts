@@ -397,6 +397,18 @@ test('a framing cancelled keeps nothing, and a refused cover is said in the bloc
   expect(covers).toHaveLength(1);
 });
 
+test('a cover the server could not answer about can be saved again', async ({ page }) => {
+  const covers = await routeCovers(page, { status: 503, json: { message: 'Unavailable' } });
+  await page.goto(editorUrl('game'));
+  const block = page.getByRole('region', { name: 'Cover' });
+
+  await block.locator('input[type=file]').setInputFiles(`${MEDIA}portrait.png`);
+  await page.getByRole('dialog').getByRole('button', { name: 'Save cover' }).click();
+  await expect(page.getByText('The cover could not be saved. Try again.')).toBeVisible();
+  await expect(block.getByRole('alert')).toHaveCount(0);
+  expect(covers).toHaveLength(1);
+});
+
 test('a video brought in is framed in real time and kept as the clip', async ({ page }) => {
   const stored = await mockEditor(page);
   const clips: { type: string; bytes: Buffer }[] = [];
@@ -420,8 +432,9 @@ test('a video brought in is framed in real time and kept as the clip', async ({ 
 
   await block.locator('input[type=file]').setInputFiles(`${MEDIA}short.webm`);
   const framing = page.getByRole('dialog', { name: 'Frame the clip' });
-  // Three seconds run shorter than a clip: there is no stretch to choose.
+  // Three seconds run shorter than a clip: there is no stretch to choose, and all of it loops.
   await expect(framing.getByText('Starts at')).toHaveCount(0);
+  await expect(framing.locator('video')).toHaveJSProperty('loop', true);
   await framing.getByRole('button', { name: 'Frame and save' }).click();
 
   await expect(block.getByText('Framing')).toBeVisible();
@@ -458,6 +471,45 @@ test('a video longer than a clip is given where its clip starts', async ({ page 
 
   await framing.getByRole('button', { name: 'Cancel' }).click();
   await expect(framing).toHaveCount(0);
+  expect(posted).toBe(0);
+
+  // Framed for real, it runs 25 seconds: cancelled partway, nothing of it is sent.
+  await block.locator('input[type=file]').setInputFiles(`${MEDIA}long.webm`);
+  await framing.getByRole('button', { name: 'Frame and save' }).click();
+  await expect(block.getByRole('progressbar')).toBeVisible();
+  await block.getByRole('button', { name: 'Cancel' }).click();
+  await expect(block.getByText('No clip yet')).toBeVisible();
+  await expect(block.getByRole('button', { name: 'Record' })).toBeEnabled();
+  expect(posted).toBe(0);
+});
+
+test('a video that stops decoding partway ends its framing and says so', async ({ page }) => {
+  // The unseen copy the import plays fails a moment in, as a file corrupt past its header does.
+  await page.addInitScript(() => {
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+      const started = play.call(this);
+      if (!this.isConnected) {
+        setTimeout(() => this.dispatchEvent(new Event('error')), 500);
+      }
+      return started;
+    };
+  });
+  let posted = 0;
+  await page.route(projectRoute('clip'), (route) => {
+    posted += 1;
+    return route.fulfill({ status: 201, json: { clipUrl: null } });
+  });
+  await page.goto(editorUrl('game'));
+  const block = page.getByRole('region', { name: 'Clip' });
+
+  await block.locator('input[type=file]').setInputFiles(`${MEDIA}long.webm`);
+  await page
+    .getByRole('dialog', { name: 'Frame the clip' })
+    .getByRole('button', { name: 'Frame and save' })
+    .click();
+  await expect(block.getByRole('alert')).toContainText('cannot read that video');
+  await expect(block.getByText('No clip yet')).toBeVisible();
   expect(posted).toBe(0);
 });
 

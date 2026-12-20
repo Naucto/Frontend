@@ -1004,6 +1004,7 @@
         "saveClip": "Frame and save"
       },
       "coverUpdated": "Cover updated",
+      "coverFailed": "The cover could not be saved. Try again.",
       "price": "Price",
       "inSession": "In session",
       "you": "You",

@@ -131,7 +131,10 @@ export class FrameDialog {
     this.preview.set(url);
   }
 
-  /** The video loops over the stretch it keeps, so what plays is what the clip will hold. */
+  /**
+   * The video loops over the stretch it keeps, so what plays is what the clip will hold: a video
+   * no longer than a clip loops whole on its own, a longer one is sent back to where it starts.
+   */
   protected loop(video: HTMLVideoElement): void {
     if (video.currentTime < this.start() || video.currentTime >= this.start() + CLIP_SECONDS) {
       video.currentTime = this.start();
