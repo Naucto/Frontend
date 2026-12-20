@@ -7,8 +7,11 @@ import {
 } from '@naucto/api-client';
 import {
   ButtonDirective,
+  ChipComponent,
   DialogShellComponent,
-  OnlineDotComponent,
+  PresenceTagComponent,
+  SettingRowComponent,
+  SettingsGroupComponent,
   ToastService,
 } from '@naucto/ui';
 
@@ -32,9 +35,12 @@ export async function addCollaborator(projectId: string, handle: string): Promis
     TranslocoDirective,
     UserAvatarComponent,
     ButtonDirective,
+    ChipComponent,
     DialogShellComponent,
-    OnlineDotComponent,
     PersonSearchComponent,
+    PresenceTagComponent,
+    SettingRowComponent,
+    SettingsGroupComponent,
   ],
   templateUrl: './share.dialog.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -49,21 +55,25 @@ export class ShareDialogComponent {
   private readonly toasts = inject(ToastService);
   private readonly transloco = inject(TranslocoService);
 
-  /** The project's collaborators, whether or not they are connected to the session right now. */
+  /**
+   * The project's collaborators, whether or not they are connected to the session right now, and
+   * for those who are, the first of their editors in the room that says which tab it shows.
+   */
   protected readonly people = computed(() => {
     const project = this.data.session.project();
     if (!project) {
       return [];
     }
-    const here = new Set(
-      this.data.presence.collaborators().map((collaborator) => collaborator.userId),
-    );
-    return project.collaborators.map((collaborator) => ({
-      id: collaborator.id,
-      username: collaborator.username,
-      isCreator: collaborator.id === project.creator.id,
-      here: here.has(collaborator.id),
-    }));
+    const room = this.data.presence.collaborators();
+    return project.collaborators.map((collaborator) => {
+      const editor = room.find((present) => present.userId === collaborator.id && present.view);
+      return {
+        id: collaborator.id,
+        username: collaborator.username,
+        isCreator: collaborator.id === project.creator.id,
+        here: editor?.view && { tab: editor.view.tab, colour: editor.colour },
+      };
+    });
   });
 
   protected readonly memberIds = computed(() => this.people().map((person) => person.id));

@@ -567,6 +567,17 @@
           <button ncButton variant="danger" size="sm">Delete</button>
         </nc-setting-row>
       </nc-settings-group>
+      <nc-settings-group title="Collaborators">
+        <nc-setting-row lead title="alexis">
+          <nc-avatar lead name="alexis" [size]="30" />
+          <nc-presence-tag name="Code" colour="sky" />
+          <nc-chip tone="gold" wash>Creator</nc-chip>
+        </nc-setting-row>
+        <nc-setting-row lead title="the_extremely_long_username_of_a_collaborator">
+          <nc-avatar lead name="the_extremely_long_username_of_a_collaborator" [size]="30" />
+          <button ncButton variant="ghost" size="sm">Remove</button>
+        </nc-setting-row>
+      </nc-settings-group>
     </div>
   </section>
 

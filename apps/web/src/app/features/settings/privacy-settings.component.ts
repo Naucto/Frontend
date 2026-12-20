@@ -2,15 +2,19 @@ import { DatePipe, DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
-import { userAnalyticsControllerErase, userAnalyticsControllerExport } from '@naucto/api-client';
 import {
-  ArrowLinkDirective,
+  userAnalyticsControllerErase,
+  userAnalyticsControllerExport,
+  type UserAnalyticsGameDto,
+} from '@naucto/api-client';
+import {
   ButtonDirective,
   ChipComponent,
   ConfirmDialogComponent,
   DialogService,
   SettingRowComponent,
   SettingsGroupComponent,
+  StatComponent,
   ToastService,
   ToggleComponent,
 } from '@naucto/ui';
@@ -20,12 +24,16 @@ import { BrowserAccountService } from '../../core/analytics/browser-account.serv
 import { unwrap } from '../../core/api/api-errors';
 import { FeaturesService } from '../../core/config/features.service';
 import { ConsentChoiceComponent } from '../../shared/consent/consent-choice.component';
+import { DiskNameComponent } from '../../shared/game-card/disk-name.component';
+import { type DiskStyle, diskStyleFor } from '../../shared/game-card/disk-style';
+import { FloppyComponent } from '../../shared/game-card/floppy.component';
 import { injectMyAnalytics } from '../../shared/queries/analytics.queries';
 import { qk } from '../../shared/queries/query-keys';
 import {
   injectFeedbackPrompt,
   injectUpdateFeedbackPrompt,
 } from '../../shared/queries/reports.queries';
+import { UserAvatarComponent } from '../../shared/user-avatar.component';
 import { playTime } from './play-time';
 
 /**
@@ -36,7 +44,6 @@ import { playTime } from './play-time';
 @Component({
   selector: 'nc-privacy-settings',
   imports: [
-    ArrowLinkDirective,
     TranslocoDirective,
     DatePipe,
     DecimalPipe,
@@ -46,7 +53,11 @@ import { playTime } from './play-time';
     SettingRowComponent,
     SettingsGroupComponent,
     ConsentChoiceComponent,
+    DiskNameComponent,
+    FloppyComponent,
+    StatComponent,
     ToggleComponent,
+    UserAvatarComponent,
   ],
   templateUrl: './privacy-settings.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -64,6 +75,10 @@ export class PrivacySettingsComponent {
   private readonly dialogs = inject(DialogService);
   private readonly toasts = inject(ToastService);
   private readonly transloco = inject(TranslocoService);
+
+  protected diskOf(game: UserAnalyticsGameDto): DiskStyle {
+    return diskStyleFor({ id: game.releaseId, disk: game.disk });
+  }
 
   protected duration(ms: number): string {
     const { hours, minutes } = playTime(ms);

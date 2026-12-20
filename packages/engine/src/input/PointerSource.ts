@@ -1,6 +1,7 @@
 import { SCREEN_HEIGHT, SCREEN_WIDTH } from '../game/keys';
 import type { InputSource } from './InputSource';
 import type { InputState } from './InputState';
+import { type PageRect, pictureRect } from './picture';
 
 /** The size of one wheel notch in each `deltaMode`: pixels, lines, pages. */
 const NOTCH = [100, 3, 1] as const;
@@ -34,15 +35,16 @@ export class PointerSource implements InputSource {
   }
 
   /**
-   * A distance on the page, in CSS pixels, as screen pixels. The one place the canvas's box stands
-   * for the screen, for the position and both movements alike.
+   * A distance on the page, in CSS pixels, as screen pixels, `rect` being the picture the canvas
+   * draws (`pictureRect`). The one place it stands for the screen, for the position and both
+   * movements alike.
    */
-  private toScreen(rect: DOMRect, dx: number, dy: number): [number, number] {
+  private toScreen(rect: PageRect, dx: number, dy: number): [number, number] {
     return [(dx / rect.width) * this.logicalWidth, (dy / rect.height) * this.logicalHeight];
   }
 
-  private updateMouse(target: HTMLElement, state: InputState, event: PointerEvent): void {
-    const rect = target.getBoundingClientRect();
+  /** A pointer over the bars of a box of other proportions than the picture is over no pixel. */
+  private updateMouse(rect: PageRect, state: InputState, event: PointerEvent): void {
     if (rect.width === 0 || rect.height === 0) {
       return;
     }
@@ -109,7 +111,12 @@ export class PointerSource implements InputSource {
     };
     // A movement made while the game does not run is not handed to it as one jump when it does.
     const onPointerMove = (event: PointerEvent): void => {
-      const rect = target.getBoundingClientRect();
+      // The canvas shows the picture under `object-fit: contain`, so its box may hold bars.
+      const rect = pictureRect(
+        target.getBoundingClientRect(),
+        this.logicalWidth,
+        this.logicalHeight,
+      );
       const measurable = rect.width > 0 && rect.height > 0;
       if (locked()) {
         state.setMouseButtons(event.buttons);
@@ -123,7 +130,7 @@ export class PointerSource implements InputSource {
       }
       lastX = event.clientX;
       lastY = event.clientY;
-      this.updateMouse(target, state, event);
+      this.updateMouse(rect, state, event);
     };
     const onPointerDown = (event: PointerEvent): void => {
       target.focus({ preventScroll: true });
