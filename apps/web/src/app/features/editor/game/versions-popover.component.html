@@ -20,7 +20,7 @@
       [class.text-hot-ink]="tone === 'over'"
       [class.text-orange-ink]="tone === 'near'">
       <nc-icon name="alert" />
-      {{ kb(size().encoded) }}
+      {{ kb(size().total) }}
     </span>
   }
   <ng-template #panel>
@@ -110,25 +110,17 @@
       <div class="border-t-3 border-line p-2">
         <div class="mb-1 flex justify-between text-label">
           <span>{{ t('editor.publishDialog.size') }}</span>
-          <span class="text-ink">
-            @if (ceiling(); as ceiling) {
-              {{ t('count', { n: kb(size().encoded), max: kb(ceiling) }) }}
-            } @else {
-              {{ kb(size().encoded) }}
-            }
-          </span>
+          <span class="text-ink">{{ t('count', { n: kb(size().total), max: kb(ceiling) }) }}</span>
         </div>
-        @if (ceiling(); as ceiling) {
-          <nc-meter
-            size="md"
-            [segments]="segments()"
-            [max]="ceiling"
-            [label]="t('editor.publishDialog.size')" />
-          @if (size().encoded > ceiling) {
-            <p class="mt-1 text-meta text-hot-ink">
-              {{ t('editor.game.overCeiling', { by: kb(size().encoded - ceiling) }) }}
-            </p>
-          }
+        <nc-meter
+          size="md"
+          [segments]="segments()"
+          [max]="ceiling"
+          [label]="t('editor.publishDialog.size')" />
+        @if (size().total > ceiling) {
+          <p class="mt-1 text-meta text-hot-ink">
+            {{ t('editor.game.overCeiling', { by: kb(size().total - ceiling) }) }}
+          </p>
         }
       </div>
     </nc-popover-panel>

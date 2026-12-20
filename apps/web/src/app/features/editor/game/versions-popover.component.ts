@@ -11,7 +11,7 @@ import {
   projectContentControllerDeleteCheckpoint,
   projectContentControllerDeleteVersion,
 } from '@naucto/api-client';
-import { computeSizeReport } from '@naucto/engine';
+import { computeSizeReport, GAME_SIZE_CEILING } from '@naucto/engine';
 import {
   ButtonDirective,
   DialogService,
@@ -31,7 +31,6 @@ import * as Y from 'yjs';
 import { EditorModeService } from '../../../shared/editing/editor-mode.service';
 import {
   injectProjectCheckpoints,
-  injectProjectLimits,
   injectProjectVersions,
   invalidateProjectHistory,
   type VersionRow,
@@ -88,9 +87,7 @@ export class VersionsPopoverComponent {
   private readonly transloco = inject(TranslocoService);
   private readonly dialogs = inject(DialogService);
   protected readonly open = signal(false);
-  private readonly limits = injectProjectLimits();
-  /** The stored size the server publishes a game up to, once it has said. */
-  protected readonly ceiling = computed(() => this.limits.data()?.maxContentBytes);
+  protected readonly ceiling = GAME_SIZE_CEILING;
   private readonly tick = signal(0);
 
   // Not gated on `open`: the chip names the newest version before the panel is ever opened.
@@ -109,14 +106,10 @@ export class VersionsPopoverComponent {
     return computeSizeReport(this.session.game);
   });
   protected readonly sizeTone = computed<'over' | 'near' | null>(() => {
-    const ceiling = this.ceiling();
-    if (ceiling === undefined) {
-      return null;
-    }
-    if (this.size().encoded > ceiling) {
+    if (this.size().total > this.ceiling) {
       return 'over';
     }
-    return this.size().encoded >= ceiling * 0.9 ? 'near' : null;
+    return this.size().total >= this.ceiling * 0.9 ? 'near' : null;
   });
 
   protected readonly segments = computed(() => sizeSegments(this.size()));

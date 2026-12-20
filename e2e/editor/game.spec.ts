@@ -1,7 +1,9 @@
 import type { Locator, Page, Request } from '@playwright/test';
+import * as Y from 'yjs';
 
 import { uuidOf } from '../../packages/api-client/testing';
 import { BUBBLEGUM_16 } from '../../packages/engine/src/game/defaults';
+import { EditableGame } from '../../packages/engine/src/game/EditableGame';
 import { editorUrl, mockEditor, projectRoute, SEED_KEY } from '../editor-mocks';
 import { expect, test } from '../fixtures';
 import { boxOf } from './helpers';
@@ -600,24 +602,45 @@ test('a refused disk style goes back to the one before, and a colour the palette
   );
 });
 
+/** A saved game called Platformer whose code holds `codeBytes` beside the starter. */
+function gameHolding(codeBytes: number): Buffer {
+  const game = new EditableGame(new Y.Doc());
+  game.seedDefaults();
+  game.addFile('padding', `-- ${'x'.repeat(codeBytes)}`);
+  game.doc.getText('projectName').insert(0, 'Platformer');
+  game.doc.getText('shortDescription').insert(0, 'A tiny run-and-jump.');
+  return Buffer.from(Y.encodeStateAsUpdate(game.doc));
+}
+
+/** What the game holds is held to 1 MB, whatever the server caps the stored document at. */
+test('publishing is held to 1 MB of what the game holds', async ({ page }) => {
+  await mockEditor(page, { content: gameHolding(1100 * 1024) });
+
+  await page.goto(editorUrl('game'));
+  await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Platformer');
+  const headerPublish = page.locator('header').getByRole('button', { name: 'Publish' });
+  await expect(headerPublish).toBeDisabled();
+  await expect(headerPublish).toHaveAttribute(
+    'title',
+    'Blocked — the game is over the size ceiling',
+  );
+  // The chip beside the name says the size once the game nears its ceiling.
+  await expect(page.locator('header').getByText(/^\s*1\.\d\d MB\s*$/)).toBeVisible();
+  await versionsChip(page).click();
+  const panel = page.locator('nc-popover-panel');
+  await expect(panel.getByText(/1\.\d\d MB of 1\.00 MB/)).toBeVisible();
+  await expect(panel.getByText(/Over by \d+ KB/)).toBeVisible();
+});
+
 /**
- * The ceiling is the server's, and what it caps is the document as stored. Until it has said it,
- * nothing is blocked on a guess: the publish the server answers decides.
+ * The server caps the stored document, which a game within its 1 MB can outgrow when its art is
+ * painted over many times: the dialog says so in its own words, whether the limits or a refused
+ * publish tell it.
  */
-test('publishing is held to the ceiling the server gives, once it has given it', async ({
+test('a stored document past the server cap blocks publishing with its own notice', async ({
   page,
 }) => {
-  await mockEditor(page);
-  let answerLimits: () => void = () => undefined;
-  const limitsAnswered = new Promise<void>((resolve) => {
-    answerLimits = resolve;
-  });
-  await page.route('**/projects/limits', async (route) => {
-    await limitsAnswered;
-    await route.fulfill({
-      json: { maxContentBytes: 1024, maxBlobBytes: 16 * 1024 * 1024, maxVersions: 24 },
-    });
-  });
+  await mockEditor(page, { content: gameHolding(1024), maxContentBytes: 1024 });
 
   await page.goto(editorUrl('game'));
   await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Platformer');
@@ -625,25 +648,38 @@ test('publishing is held to the ceiling the server gives, once it has given it',
   await expect(headerPublish).toBeEnabled();
   await headerPublish.click();
   const dialog = page.getByRole('dialog', { name: 'Publish' });
-  const publish = dialog.getByRole('button', { name: 'Publish', exact: true });
-  await expect(publish).toBeEnabled();
+  await expect(dialog.getByText(/\d+ KB of 1\.00 MB/)).toBeVisible();
   await expect(dialog.getByText('Over by')).toHaveCount(0);
+  await expect(dialog.getByText(/grown too large for the server to publish/)).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Publish', exact: true })).toBeDisabled();
+});
 
-  answerLimits();
-  await expect(dialog.getByText(/\d+ KB of 1 KB/)).toBeVisible();
-  await expect(dialog.getByText(/Over by \d+ KB/)).toBeVisible();
-  await expect(publish).toBeDisabled();
-
-  await dialog.getByRole('button', { name: 'Not yet' }).click();
-  await expect(headerPublish).toBeDisabled();
-  await expect(headerPublish).toHaveAttribute(
-    'title',
-    'Blocked — the game is over the size ceiling',
+test('a publish the server refuses as too large says the same', async ({ page }) => {
+  await mockEditor(page, { content: gameHolding(1024) });
+  await page.route(projectRoute('publish'), (route) =>
+    route.fulfill({
+      status: 413,
+      json: {
+        statusCode: 413,
+        error: 'Payload Too Large',
+        code: 'PROJECT_TOO_LARGE',
+        message: 'Project content is 4200000 bytes, above the 4194304 bytes limit',
+        contentBytes: 4_200_000,
+        maxContentBytes: 4 * 1024 * 1024,
+      },
+    }),
   );
-  await versionsChip(page).click();
-  const panel = page.locator('nc-popover-panel');
-  await expect(panel.getByText(/\d+ KB of 1 KB/)).toBeVisible();
-  await expect(panel.getByText(/Over by \d+ KB/)).toBeVisible();
+
+  await page.goto(editorUrl('game'));
+  await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Platformer');
+  await page.locator('header').getByRole('button', { name: 'Publish' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Publish' });
+  const publish = dialog.getByRole('button', { name: 'Publish', exact: true });
+  await expect(dialog.getByText(/grown too large/)).toHaveCount(0);
+  await publish.click();
+  await expect(dialog.getByText(/grown too large for the server to publish/)).toBeVisible();
+  await expect(dialog.getByText(/Project content is/)).toHaveCount(0);
+  await expect(publish).toBeDisabled();
 });
 
 test('an action is added, edited and removed through one dialog', async ({ page }) => {

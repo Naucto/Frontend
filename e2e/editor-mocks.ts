@@ -61,7 +61,7 @@ interface HistoryEntry {
  * Mocks enough of the API for the editor to open project 7 — as its host unless `hostId` names
  * someone else, in which case user 1 is a collaborator in a room somebody else hosts. The server's
  * cap on versions, autosaves and named ones together, is `maxVersions`, and the stored size it
- * publishes a game up to is `maxContentBytes`, both generous unless a test is about the cap. The game
+ * publishes a game up to is `maxContentBytes`, the server's 4 MiB unless a test is about it. The game
  * opens empty unless `content` is a saved document, which is what a capture for the docs wants,
  * and is called `name` in the header, which a capture of a tutorial's game sets to the page's title.
  * `versions`/`checkpoints` seed the two histories the versions popover reads, and `onSave` runs on
@@ -77,7 +77,7 @@ export async function mockEditor(
   {
     hostId = HOST_ID,
     maxVersions = 24,
-    maxContentBytes = 1_258_291,
+    maxContentBytes = 4 * 1024 * 1024,
     theme = 'dark',
     content = Buffer.alloc(0),
     name = project.name,

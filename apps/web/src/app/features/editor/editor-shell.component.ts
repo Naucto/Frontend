@@ -15,7 +15,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { translateSignal, TranslocoDirective, TranslocoService } from '@jsverse/transloco';
-import { computeSizeReport, KEYS } from '@naucto/engine';
+import { computeSizeReport, GAME_SIZE_CEILING, KEYS } from '@naucto/engine';
 import {
   ButtonDirective,
   DialogService,
@@ -42,7 +42,6 @@ import { FeedbackStore } from '../../shared/feedback/feedback.store';
 import { ReportProblemButtonComponent } from '../../shared/feedback/report-problem-button.component';
 import { RuntimeHostService } from '../../shared/game-screen/runtime-host.service';
 import { SuspensionBandComponent } from '../../shared/moderation/suspension-band.component';
-import { injectProjectLimits } from '../../shared/queries/projects.queries';
 import { UserAvatarComponent } from '../../shared/user-avatar.component';
 import { yTextField } from '../../shared/yjs/y-signal';
 import { AccountMenuComponent } from '../shell/account-menu.component';
@@ -368,7 +367,6 @@ export default class EditorShellComponent implements OnInit {
 
   /** Whether moderation withholds the game: it still opens and saves, and cannot be published. */
   protected readonly hidden = computed(() => !!this.session.project()?.hiddenAt);
-  private readonly limits = injectProjectLimits();
 
   /**
    * The name and the summary as the GAME tab edits them: they live in the document long before they
@@ -379,9 +377,8 @@ export default class EditorShellComponent implements OnInit {
     if (this.hidden()) {
       return 'editor.publishBlockedHidden';
     }
-    // Until the server has said its ceiling, the publish it answers is what decides.
-    const ceiling = this.limits.data()?.maxContentBytes;
-    if (ceiling !== undefined && computeSizeReport(this.session.game).encoded > ceiling) {
+    // The server's cap on the stored document is left to the dialog, which can say what it means.
+    if (computeSizeReport(this.session.game).total > GAME_SIZE_CEILING) {
       return 'editor.publishBlockedSize';
     }
     const summary = this.draftSummary() || (this.session.project()?.shortDesc ?? '');
