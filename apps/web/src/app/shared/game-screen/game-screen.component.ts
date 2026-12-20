@@ -84,7 +84,11 @@ let nextId = 0;
     NetUiBridgeService,
   ],
   templateUrl: './game-screen.component.html',
-  host: { class: 'block' },
+  host: {
+    class: 'block',
+    '(keydown)': 'tabbedIn.set(false)',
+    '(pointerdown)': 'tabbedIn.set(false)',
+  },
   styles: `
     /* The frame carries the controls, so it is what goes fullscreen: the box of the picture takes
        the room the transport leaves under it, and the canvas is sized in it (fullscreenSize), so
@@ -219,6 +223,15 @@ export class GameScreenComponent {
   private readonly doc = inject(DOCUMENT);
   /** A game started in a hidden tab would run, and count as played, with nobody watching. */
   private readonly hidden = signal(this.doc.hidden);
+  /** Whether the last key pressed on the page was Tab, read when the canvas takes focus. */
+  protected lastKeyWasTab = false;
+  /**
+   * Lights the frame of the canvas's keyboard focus: only when Tab brought focus here, and only
+   * until the first key or press inside the screen, so the frame never sits over a game being
+   * played. `:focus-visible` cannot say it: it stays true through every key, and Chrome sets it
+   * on a canvas the page focuses after a key (autostart, Play pressed with Enter).
+   */
+  protected readonly tabbedIn = signal(false);
   protected readonly showCpu = computed(() => this.debug());
   /**
    * Hidden while idle: there is nothing to count until the game runs, and the play overlay already
@@ -404,6 +417,19 @@ export class GameScreenComponent {
     this.doc.addEventListener('visibilitychange', onVisibility);
     inject(DestroyRef).onDestroy(() => {
       this.doc.removeEventListener('visibilitychange', onVisibility);
+    });
+    // Captured, so a handler that stops the event on its way cannot hide it.
+    const onKey = (event: KeyboardEvent): void => {
+      this.lastKeyWasTab = event.key === 'Tab';
+    };
+    const onPointer = (): void => {
+      this.lastKeyWasTab = false;
+    };
+    this.doc.addEventListener('keydown', onKey, true);
+    this.doc.addEventListener('pointerdown', onPointer, true);
+    inject(DestroyRef).onDestroy(() => {
+      this.doc.removeEventListener('keydown', onKey, true);
+      this.doc.removeEventListener('pointerdown', onPointer, true);
     });
     effect(() => {
       const why = this.starting();
