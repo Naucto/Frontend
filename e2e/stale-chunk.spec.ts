@@ -51,7 +51,7 @@ test('a chunk gone outside a navigation leaves the game running and offers a rel
 
   await gear.click();
 
-  await expect(page.getByText('A new version of Naucto is out')).toBeVisible();
+  await expect(page.getByText('New version out')).toBeVisible();
   expect(await page.evaluate(() => window.beforeDeploy)).toBe(true);
   await page.getByRole('button', { name: 'Reload' }).click();
   await expect(gear).toBeVisible();
