@@ -5,7 +5,8 @@ import type { EditableGame } from './EditableGame';
 /**
  * What a game may hold to be published: the four categories of `computeSizeReport` together, not
  * the document they are stored in. The server cannot check it, since it does not read games; it
- * caps the stored document instead, a backstop far above this.
+ * caps the stored document instead. Each sprite pixel is an entry of its own there, about twenty
+ * bytes for the one it counts here, so an art-heavy game can reach that cap well before this one.
  */
 export const GAME_SIZE_CEILING = 1024 * 1024;
 

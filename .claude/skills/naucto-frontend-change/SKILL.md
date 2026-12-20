@@ -50,7 +50,9 @@ second dialog beside the first is the thing to avoid.
 - What the backend decides stays the backend's: who may, a limit, a count, whether a file fits.
   The page shows the limit the server gave and reads the refusal from the answer. If the page
   needs a value it would have to work out from a list, the route answers it: say so and change
-  the backend first.
+  the backend first. One exception, on purpose: the ceiling on what a game holds
+  (`GAME_SIZE_CEILING`, in the engine) is the client's, since the server does not read games;
+  `maxContentBytes` only backstops the stored document.
 - If the request does not fit a folder without `core` or `shared` reaching into a feature, or
   one feature into another's internals, stop and ask: that is a decision about structure.
 
@@ -175,7 +177,8 @@ behind. Never stage `docs` by accident: its pointer moves in a commit that says 
 
 - [ ] Nothing the request did not need: no helper with one caller, no second variant, no flag,
       option or `export` nothing reads. The diff touches what it is about.
-- [ ] The page checks nothing the server decides, and computes nothing the server could answer.
+- [ ] The page checks nothing the server decides, and computes nothing the server could answer
+      (`GAME_SIZE_CEILING` excepted, see §2).
 - [ ] Every failure is narrowed on a declared `code` or an unambiguous status, and everything
       else can be tried again. A refused write leaves the screen as the server has it.
 - [ ] A write that asks for an account goes through `GoodStandingAction`.

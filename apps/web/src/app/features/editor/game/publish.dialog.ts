@@ -78,9 +78,9 @@ export class PublishDialogComponent {
   /** The server refused the stored document as too large, on the last publish. */
   private readonly refusedStored = signal(false);
   /**
-   * The stored document past the server's cap while the game is within its ceiling: art painted
-   * over many times weighs on the document and not on the game. Until the server has said its cap,
-   * the publish it answers decides.
+   * The stored document past the server's cap while the game is within its ceiling: art takes far
+   * more room in the document than in the game, and painting over it adds more. Until the server
+   * has said its cap, the publish it answers decides.
    */
   protected readonly storedOver = computed(() => {
     if (this.overBy() !== null) {

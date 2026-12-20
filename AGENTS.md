@@ -82,10 +82,12 @@ in `.claude/skills/naucto-frontend-change/SKILL.md`.
   `@naucto/engine`, `@naucto/api-client`; `core`/`shared` never import `features`;
   `packages/engine` imports no framework.
 - **Who decides**: the server validates and decides, the page asks and shows. A limit the page
-  shows is one the server gave (`injectProjectLimits`, the password policy of the sign-in form),
-  a refusal is read from the answer, and what takes more than the page holds (a count, a
-  ranking, who may) is asked for, not rebuilt from a list. A rule copied into the client is a
-  second rule, wrong the day the first one moves.
+  shows is one the server gave (`injectProjectLimits`, the password policy of the sign-in form).
+  One exception, on purpose: the ceiling on what a game holds (`GAME_SIZE_CEILING`, in the
+  engine) is the client's, since the server does not read games; `maxContentBytes` only
+  backstops the stored document. A refusal is read from the answer, and what takes more than
+  the page holds (a count, a ranking, who may) is asked for, not rebuilt from a list. A rule
+  copied into the client is a second rule, wrong the day the first one moves.
 - **Each layer once**: inside the app too, a thing is decided in one place. `unwrap`
   (`core/api/api-errors.ts`) turns an answer into its payload or an `ApiError`, a query helper
   holds a request and its key, a store holds UI state, and `GlobalErrorHandler` takes what nobody
