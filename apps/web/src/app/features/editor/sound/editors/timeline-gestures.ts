@@ -73,8 +73,8 @@ export class TimelineGestures {
     return this.deck.store;
   }
 
-  private get head(): SoundDeck['heads']['timeline'] {
-    return this.deck.heads.timeline;
+  private get head(): SoundDeck['player']['heads']['timeline'] {
+    return this.deck.player.heads.timeline;
   }
 
   /** The track under a point of the screen, held to the tracks there are. */
@@ -159,7 +159,7 @@ export class TimelineGestures {
       return;
     }
     if (this.host.playing()) {
-      this.deck.pause();
+      this.deck.player.pause();
     }
     this.head.set(this.edits.snap(this.barAt(event.clientX, this.host.ruler())));
     this.start({ kind: 'seek' });

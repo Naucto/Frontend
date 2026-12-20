@@ -118,21 +118,7 @@
     <div class="min-h-0 flex-1 overflow-hidden">
       @switch (ui.consoleTab()) {
         @case ('console') {
-          <nc-lcd variant="flush" class="h-full leading-[1.85] tracking-copy">
-            @for (line of lines(); track line.id) {
-              <div
-                [class.text-hot]="line.level === 'error'"
-                [class.text-orange-ink]="line.level === 'warn'">
-                {{ line.level === 'error' ? '! ' : line.level === 'warn' ? '? ' : '> '
-                }}{{ line.text }}
-              </div>
-            } @empty {
-              <div class="opacity-60">{{ t('editor.consoleEmpty') }}</div>
-            }
-            @if (runtime.state() === 'halted') {
-              <div class="mt-1 text-hot">--- HALTED ---</div>
-            }
-          </nc-lcd>
+          <nc-console-lines class="h-full" [runtime]="runtime" />
         }
         @case ('perf') {
           <nc-lcd variant="flush" class="h-full">

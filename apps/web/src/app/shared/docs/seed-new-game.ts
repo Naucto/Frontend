@@ -14,7 +14,7 @@ export interface GameSeed {
   assets: TutorialAssets | null;
 }
 
-/** Leaves a tutorial's code, sheet, map and name for the next game created. */
+/** Leaves a tutorial's code, sheet, map, sound and name for the next game created. */
 export function seedNewGame(page: DocPage): void {
   if (!page.lua) {
     return;
