@@ -130,6 +130,10 @@ export class PersonSearchComponent {
   protected onKey(event: KeyboardEvent): void {
     const count = this.rows().length;
     if (event.key === 'Escape') {
+      // An open list is what this Escape closes; the dialog around the field must not take it too.
+      if (this.open()) {
+        event.stopPropagation();
+      }
       this.dismissed.set(true);
     } else if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && this.open() && count) {
       event.preventDefault();

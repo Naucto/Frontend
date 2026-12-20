@@ -765,6 +765,63 @@ test('a person listed over the share dialog’s DONE is the one added', async ({
   await expect(dialog).toBeVisible();
 });
 
+/** Escape in the field closes the list first, and only then the dialog. */
+test('Escape in the share dialog’s search closes the list, not the dialog', async ({ page }) => {
+  await page.route('**/users/public/search?*', (route) =>
+    route.fulfill({ json: { data: [{ id: uuidOf(30), username: 'mike' }], total: 1 } }),
+  );
+  await page.goto(editorUrl('game'));
+  await page.getByRole('button', { name: /share/i }).first().click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('combobox').fill('mi');
+  await expect(page.getByRole('option', { name: 'mike' })).toBeVisible();
+
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('listbox')).toHaveCount(0);
+  await expect(dialog).toBeVisible();
+
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+});
+
+test.describe('in a short window', () => {
+  test.use({ viewport: { width: 1280, height: 560 } });
+
+  /**
+   * The list lies over the page, not inside the sidebar that scrolls its field: once the field is
+   * scrolled out of the sidebar, the list is not left floating over the game screen.
+   */
+  test('the sidebar’s invite list goes when its field is scrolled out of view', async ({
+    page,
+  }) => {
+    await page.route('**/users/public/search?*', (route) =>
+      route.fulfill({ json: { data: [{ id: uuidOf(30), username: 'mike' }], total: 1 } }),
+    );
+    await page.goto(editorUrl('game'));
+    const field = page.locator('nc-game-publishing').getByRole('combobox');
+    await field.fill('mi');
+    const option = page.getByRole('option', { name: 'mike' });
+    await expect(option).toBeVisible();
+
+    // A wheel moves the column and leaves the caret in the field, so nothing closes the list.
+    const scrolled = await field.evaluate((input) => {
+      let box = input.parentElement;
+      while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) {
+        box = box.parentElement;
+      }
+      if (!box || box.scrollHeight <= box.clientHeight) {
+        return false;
+      }
+      box.scrollTop = input.getBoundingClientRect().top > 300 ? 0 : box.scrollHeight;
+      return true;
+    });
+    expect(scrolled).toBe(true);
+    await expect(field).toBeFocused();
+    await expect(field).not.toBeInViewport();
+    await expect(option).toBeHidden();
+  });
+});
+
 test('an autosave is deleted from the versions panel', async ({ page }) => {
   // Two of them, because the newest row is the one the game currently is and offers nothing to do
   // to itself. The beforeEach's mock answers with an empty list, so this route goes on top of it.
