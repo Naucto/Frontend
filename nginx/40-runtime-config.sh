@@ -18,7 +18,19 @@ cat > "$OUT" <<JSON
 JSON
 echo "runtime config: apiUrl=${APP_API_URL:-<empty>}"
 
-# robots.txt and sitemap.xml name the public address, which only the deployment knows. Without
+# nginx reaches the API for the pages crawlers of link previews get, and for the games' sitemap.
+# A name in a variable is resolved when a request needs it, by the resolver the container uses.
+API="${APP_API_URL%/}"
+RESOLVER=$(awk '/^nameserver/ { print $2; exit }' /etc/resolv.conf)
+case "$RESOLVER" in
+  *:*) RESOLVER="[$RESOLVER]" ;;
+esac
+{
+  printf 'resolver %s valid=300s ipv6=off;\n' "${RESOLVER:-127.0.0.11}"
+  printf 'set $naucto_api "%s";\n' "$API"
+} > /etc/nginx/snippets/runtime.conf
+
+# robots.txt and the sitemaps name the public address, which only the deployment knows. Without
 # APP_SITE_URL the site is crawled as it is found and no sitemap is served.
 HTML=/usr/share/nginx/html
 SITE="${APP_SITE_URL%/}"
@@ -28,7 +40,7 @@ SITE="${APP_SITE_URL%/}"
     printf '\nSitemap: %s/sitemap.xml\n' "$SITE"
   fi
 } > "$HTML/robots.txt"
-rm -f "$HTML/sitemap.xml"
+rm -f "$HTML/sitemap.xml" "$HTML/sitemap-pages.xml"
 if [ -n "$SITE" ]; then
   {
     printf '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
@@ -41,6 +53,20 @@ if [ -n "$SITE" ]; then
         printf '  <url><loc>%s/learn/%s</loc></url>\n' "$SITE" "$slug"
       done
     printf '</urlset>\n'
+  } > "$HTML/sitemap-pages.xml"
+  # sitemap.xml is the index search engines were given: the pages above, and the games the API
+  # lists as they are published.
+  {
+    printf '<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+    printf '  <sitemap><loc>%s/sitemap-pages.xml</loc></sitemap>\n' "$SITE"
+    if [ -n "$API" ]; then
+      printf '  <sitemap><loc>%s/sitemap-games.xml</loc></sitemap>\n' "$SITE"
+    fi
+    printf '</sitemapindex>\n'
   } > "$HTML/sitemap.xml"
+  # A card needs the address of its picture whole; the page names it from its own root until the
+  # site's address is known. nginx would serve the compressed twin of the page as built.
+  sed -i "s#property=\"og:image\" content=\"/#property=\"og:image\" content=\"$SITE/#" "$HTML/index.html"
+  rm -f "$HTML/index.html.gz"
 fi
-echo "robots.txt written; sitemap: ${SITE:-<none, APP_SITE_URL is empty>}"
+echo "robots.txt and sitemaps written; site: ${SITE:-<none, APP_SITE_URL is empty>}; api: ${API:-<none>}"
