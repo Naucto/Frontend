@@ -18,8 +18,24 @@ const SUMMARY: UserAnalyticsSummaryDto = {
   thisMonth: { plays: 3, playtimeMs: 45 * 60_000 },
   gamesPlayed: 4,
   topGames: [
-    { releaseId: uuidOf(7), name: 'Ferry Click', plays: 9, playtimeMs: 2 * 3_600_000 },
-    { releaseId: uuidOf(8), name: null, plays: 1, playtimeMs: 60_000 },
+    {
+      releaseId: uuidOf(7),
+      name: 'Ferry Click',
+      creator: { id: uuidOf(3), username: 'maker' },
+      coverUrl: 'https://cdn.test/cover.png?v=1',
+      disk: { color: '#ff8426', finish: 'solid' },
+      plays: 9,
+      playtimeMs: 2 * 3_600_000,
+    },
+    {
+      releaseId: uuidOf(8),
+      name: null,
+      creator: null,
+      coverUrl: null,
+      disk: null,
+      plays: 1,
+      playtimeMs: 60_000,
+    },
   ],
   lastActiveAt: '2026-10-01T10:00:00.000Z',
   lastActiveIsExact: true,
@@ -55,11 +71,21 @@ const mount = async (analytics: boolean): Promise<{ afterErase: ReturnType<typeo
 describe('PrivacySettingsComponent', () => {
   beforeEach(() => {
     requests = [];
+    // jsdom has no ResizeObserver, and a disk fits its name under it through one.
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe(): void {}
+        unobserve(): void {}
+        disconnect(): void {}
+      },
+    );
     client.setConfig({ baseUrl: 'https://api.test', throwOnError: false });
   });
 
   afterEach(() => {
     globalThis.fetch = realFetch;
+    vi.unstubAllGlobals();
   });
 
   it('shows what was counted for the account', async () => {
@@ -76,6 +102,35 @@ describe('PrivacySettingsComponent', () => {
     );
     expect(screen.getByText('A deleted game')).toBeInTheDocument();
     expect(screen.getByText('2 h')).toBeInTheDocument();
+  });
+
+  it('lays each game played longest out as a disk with its creator, time and plays', async () => {
+    serve(SUMMARY);
+    const { container } = await render(PrivacySettingsComponent, {
+      providers: [
+        ...testProviders(),
+        { provide: FeaturesService, useValue: { analytics: signal(true) } },
+        { provide: BrowserAccountService, useValue: { afterErase: vi.fn() } },
+      ],
+    });
+
+    const games = await screen.findAllByRole('listitem');
+    const [played, deleted] = games as [HTMLElement, HTMLElement];
+    expect(played).toHaveTextContent('maker');
+    expect(played).toHaveTextContent('9');
+    expect(played.querySelector('img')).toHaveAttribute('src', 'https://cdn.test/cover.png?v=1');
+    expect(deleted).toHaveTextContent('1 min');
+    expect(deleted.querySelector('a')).toBeNull();
+    expect(deleted).not.toHaveTextContent('maker');
+    expect(container.querySelectorAll('nc-floppy')).toHaveLength(2);
+  });
+
+  it('says when no game was played yet', async () => {
+    serve({ ...SUMMARY, topGames: [] });
+    await mount(true);
+
+    expect(await screen.findByText('No game played yet.')).toBeInTheDocument();
+    expect(screen.queryByRole('listitem')).not.toBeInTheDocument();
   });
 
   it('says when nothing was counted', async () => {
