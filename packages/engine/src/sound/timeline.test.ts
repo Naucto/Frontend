@@ -5,6 +5,7 @@ import {
   duplicateBlocks,
   fittedSteps,
   moveBlocks,
+  notesCutAt,
   patternBars,
   placeBlocks,
   setBlockRepeat,
@@ -120,5 +121,20 @@ describe('timeline', () => {
     const at = (step: number): Note => ({ step, pitch: 60, length: 1, instrument: 'i', volume: 1 });
     const sheet = { bpm: 120, stepsPerBeat: 4 as const, steps: 36, notes: [at(0)] };
     expect(stepsAfterEdit(sheet, [at(0), at(33)])).toBe(36);
+  });
+
+  it('cuts the notes at a new end, so the next edit keeps it', () => {
+    const note = (step: number, length: number): Note => ({
+      step,
+      pitch: 60,
+      length,
+      instrument: 'i',
+      volume: 1,
+    });
+    const notes = [note(0, 2), note(3, 4), note(8, 1)];
+    const cut = notesCutAt(notes, 4);
+    expect(cut).toEqual([note(0, 2), note(3, 1)]);
+    const sheet = { bpm: 120, stepsPerBeat: 4 as const, steps: 4, notes: cut };
+    expect(stepsAfterEdit(sheet, [...cut, note(1, 1)])).toBe(4);
   });
 });
