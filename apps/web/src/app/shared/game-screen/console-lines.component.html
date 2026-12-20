@@ -1,5 +1,5 @@
 <nc-lcd *transloco="let t" variant="flush" class="h-full leading-[1.85] tracking-copy">
-  @for (line of lines(); track line.id) {
+  @for (line of runtime().lines(); track line.id) {
     <div [class.text-hot]="line.level === 'error'" [class.text-orange-ink]="line.level === 'warn'">
       {{ line.level === 'error' ? '! ' : line.level === 'warn' ? '? ' : '> ' }}{{ line.text }}
     </div>

@@ -208,7 +208,7 @@ export class ConsoleColumnComponent {
     });
     let pausedByHiding = false;
     injectAutoRun(
-      this.session.game.codeFiles,
+      () => this.session.game.codeFiles,
       () => this.screen()?.runtime,
       this.ui.autoRun,
       (runtime) => {

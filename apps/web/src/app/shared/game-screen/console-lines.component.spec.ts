@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import type { ConsoleEntry } from '@naucto/engine';
 import { render, screen } from '@testing-library/angular';
 import { describe, expect, it } from 'vitest';
@@ -19,19 +19,17 @@ const entry = (id: number, level: ConsoleEntry['level'], text: string): ConsoleE
   selector: 'nc-console-lines-host',
   imports: [ConsoleLinesComponent],
   providers: [RuntimeHostService],
-  template: '<nc-console-lines [runtime]="own" [limit]="limit()" />',
+  template: '<nc-console-lines [runtime]="own" />',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 class ConsoleLinesHarness {
   readonly own = inject(RuntimeHostService);
-  readonly limit = signal<number | undefined>(undefined);
 }
 
-const renderLines = async (lines: ConsoleEntry[], limit?: number): Promise<RuntimeHostService> => {
+const renderLines = async (lines: ConsoleEntry[]): Promise<RuntimeHostService> => {
   const { fixture } = await render(ConsoleLinesHarness, { providers: testProviders() });
   const { own } = fixture.componentInstance;
   own.lines.set(lines);
-  fixture.componentInstance.limit.set(limit);
   fixture.detectChanges();
   return own;
 };
@@ -51,16 +49,6 @@ describe('ConsoleLinesComponent', () => {
   it('says the machine is silent until the game prints', async () => {
     await renderLines([]);
     expect(screen.getByText('The machine says nothing yet. Run the game.')).toBeInTheDocument();
-  });
-
-  it('keeps only the last lines when given a limit', async () => {
-    await renderLines(
-      [entry(1, 'log', 'one'), entry(2, 'log', 'two'), entry(3, 'log', 'three')],
-      2,
-    );
-    expect(screen.queryByText('> one')).toBeNull();
-    expect(screen.getByText('> two')).toBeInTheDocument();
-    expect(screen.getByText('> three')).toBeInTheDocument();
   });
 
   it('says when the game halted', async () => {

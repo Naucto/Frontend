@@ -6,7 +6,9 @@ import * as Y from 'yjs';
 import { injectAutoRun } from './auto-run';
 import type { RuntimeHostService } from './runtime-host.service';
 
-const files = new Y.Doc().getMap<Y.Map<unknown>>('files');
+const doc = new Y.Doc();
+const files = doc.getMap<Y.Map<unknown>>('files');
+const otherFiles = doc.getMap<Y.Map<unknown>>('other');
 
 @Component({
   selector: 'nc-auto-run-host',
@@ -15,13 +17,14 @@ const files = new Y.Doc().getMap<Y.Map<unknown>>('files');
 })
 class AutoRunHost {
   readonly enabled = signal(false);
+  readonly files = signal(files);
   readonly fake = { reload: vi.fn(), play: vi.fn() };
   mounted = true;
   readonly afterReload = vi.fn();
 
   constructor() {
     injectAutoRun(
-      files,
+      this.files,
       () => (this.mounted ? (this.fake as unknown as RuntimeHostService) : undefined),
       this.enabled,
       this.afterReload,
@@ -32,6 +35,7 @@ class AutoRunHost {
 describe('injectAutoRun', () => {
   beforeEach(() => {
     files.clear();
+    otherFiles.clear();
     vi.useFakeTimers();
   });
 
@@ -74,6 +78,20 @@ describe('injectAutoRun', () => {
     files.set('main', new Y.Map());
     vi.advanceTimersByTime(400);
     expect(host.afterReload).not.toHaveBeenCalled();
+  });
+
+  it('follows the files it is given when they change', () => {
+    const host = start(true);
+    host.files.set(otherFiles);
+    TestBed.tick();
+
+    files.set('main', new Y.Map());
+    vi.advanceTimersByTime(400);
+    expect(host.fake.reload).not.toHaveBeenCalled();
+
+    otherFiles.set('main', new Y.Map());
+    vi.advanceTimersByTime(400);
+    expect(host.fake.reload).toHaveBeenCalledOnce();
   });
 
   it('plays when switched on, but not on entry', () => {

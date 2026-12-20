@@ -1,4 +1,4 @@
-import { DestroyRef, effect, inject, type Signal, untracked } from '@angular/core';
+import { effect, type Signal, untracked } from '@angular/core';
 import type * as Y from 'yjs';
 
 import type { RuntimeHostService } from './runtime-host.service';
@@ -12,7 +12,7 @@ const RELOAD_DELAY_MS = 400;
  * runtime it just reloaded, which is where a screen that may be hidden pauses it again.
  */
 export function injectAutoRun(
-  files: Y.Map<Y.Map<unknown>>,
+  files: () => Y.Map<Y.Map<unknown>>,
   runtime: () => RuntimeHostService | undefined,
   enabled: Signal<boolean>,
   afterReload?: (reloaded: RuntimeHostService) => void,
@@ -35,14 +35,18 @@ export function injectAutoRun(
       afterReload?.(host);
     }, RELOAD_DELAY_MS);
   };
-  files.observeDeep(onChange);
   // The debounce holds the runtime and through it the document: a keystroke just before the
-  // caller goes must not keep them alive for the length of the delay.
-  inject(DestroyRef).onDestroy(() => {
-    files.unobserveDeep(onChange);
-    if (timer) {
-      clearTimeout(timer);
-    }
+  // caller goes, or before it changes games, must not keep them alive for the length of the delay.
+  effect((onCleanup) => {
+    const map = files();
+    map.observeDeep(onChange);
+    onCleanup(() => {
+      map.unobserveDeep(onChange);
+      if (timer) {
+        clearTimeout(timer);
+      }
+      timer = null;
+    });
   });
   // Reading the signal for the first time is the initial state, not somebody asking for
   // anything: treating it as a request would boot the game on entry.
