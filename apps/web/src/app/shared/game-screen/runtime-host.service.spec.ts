@@ -57,21 +57,6 @@ describe('RuntimeHostService running a game', () => {
     vi.restoreAllMocks();
   });
 
-  /**
-   * jsdom has no WebGL: a context whose constants are all 0 and whose every call answers an object
-   * lets the renderer build, and the game run, with nothing drawn.
-   */
-  const fakeWebgl = (): void => {
-    const gl = new Proxy(
-      {},
-      {
-        get: (_target, key) =>
-          typeof key === 'string' && key === key.toUpperCase() ? 0 : () => ({}),
-      },
-    );
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(gl as RenderingContext);
-  };
-
   const setUp = (
     code: string,
   ): { host: RuntimeHostService; game: Game; active: ActiveRuntimeService } => {
@@ -82,7 +67,16 @@ describe('RuntimeHostService running a game', () => {
         { provide: CrashReporter, useValue: { report: vi.fn() } },
       ],
     });
-    fakeWebgl();
+    // jsdom has no WebGL: a context whose constants are all 0 and whose every call answers an
+    // object lets the renderer build, and the game run, with nothing drawn.
+    const gl = new Proxy(
+      {},
+      {
+        get: (_target, key) =>
+          typeof key === 'string' && key === key.toUpperCase() ? 0 : () => ({}),
+      },
+    );
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(gl as RenderingContext);
     // Nor any audio: a play unlocks it.
     vi.spyOn(WebAudioBackend.prototype, 'unlock').mockResolvedValue();
     const game = new EditableGame(new Y.Doc());
@@ -122,6 +116,29 @@ describe('RuntimeHostService running a game', () => {
     host.play();
     expect(active.current()).toBe(host);
     host.destroy();
+    expect(active.current()).toBeNull();
+  });
+
+  it('hands the current runtime back to one that is resumed or restarted', () => {
+    const { host: first, game, active } = setUp('function _draw() end');
+    const second = TestBed.runInInjectionContext(() => new RuntimeHostService());
+    first.mount(document.createElement('canvas'), game);
+    second.mount(document.createElement('canvas'), game);
+
+    first.play();
+    first.pause();
+    second.play();
+    expect(active.current()).toBe(second);
+    first.resume();
+    expect(active.current()).toBe(first);
+
+    second.play();
+    expect(active.current()).toBe(second);
+    first.restart();
+    expect(active.current()).toBe(first);
+
+    first.destroy();
+    second.destroy();
     expect(active.current()).toBeNull();
   });
 });
