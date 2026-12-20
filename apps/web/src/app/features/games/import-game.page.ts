@@ -40,7 +40,8 @@ import { PendingImport } from './pending-import';
 /** What the page is doing, in the order it does it; the bar fills one step at a time. */
 const STEPS = ['reading', 'uploading', 'opening'] as const;
 type Step = (typeof STEPS)[number];
-type Failure = 'not-game' | 'too-large' | 'newer' | 'suspended' | 'failed';
+/** `refused` is too large by the server's word, after the file passed the limit read here. */
+type Failure = 'not-game' | 'too-large' | 'refused' | 'newer' | 'suspended' | 'failed';
 
 /**
  * /games/import — brings a game exported from Naucto back as a new draft, then opens it.
@@ -85,19 +86,22 @@ export default class ImportGamePage implements OnInit {
   /** The ceiling the file went over, as the server gave it. */
   protected readonly ceiling = signal(0);
   protected readonly formatBytes = formatBytes;
-  /** What goes to the server once the file is read, kept so that a failed upload is sent again. */
+  /**
+   * What goes to the server once the file is read, kept so that a failed upload is sent again, and
+   * dropped once the server has it, so that nothing sends the same game twice.
+   */
   private draft: ImportProjectDto | null = null;
 
   ngOnInit(): void {
     const file = this.pending.take();
     if (file) {
-      void this.read(file);
+      void this.importFile(file);
     } else {
       void this.router.navigate(['/games'], { replaceUrl: true });
     }
   }
 
-  protected async read(file: File): Promise<void> {
+  protected async importFile(file: File): Promise<void> {
     this.file.set(file);
     this.failure.set(null);
     this.step.set('reading');
@@ -114,11 +118,19 @@ export default class ImportGamePage implements OnInit {
       this.failure.set('too-large');
       return;
     }
-    const doc = new Y.Doc();
-    // Bytes that are no Yjs update throw as they load, and a document shaped otherwise throws as it
-    // is read: both are a file that is not a game.
+    let bytes: Uint8Array;
     try {
-      Y.applyUpdate(doc, new Uint8Array(await file.arrayBuffer()));
+      bytes = new Uint8Array(await file.arrayBuffer());
+    } catch {
+      // The file went or changed on the disk after it was picked: nothing says it is not a game.
+      this.failure.set('failed');
+      return;
+    }
+    const doc = new Y.Doc();
+    // Bytes that are no Yjs update throw as they load. A Yjs document of another shape loads, and
+    // reads as holding no game, which `isGameDocument` refuses.
+    try {
+      Y.applyUpdate(doc, bytes);
       if (!isGameDocument(doc)) {
         this.failure.set('not-game');
         return;
@@ -159,21 +171,26 @@ export default class ImportGamePage implements OnInit {
     }
     this.failure.set(null);
     this.step.set('uploading');
+    let project: { id: string };
     try {
-      const project = unwrap(await projectContentControllerImport({ body: draft }));
-      this.step.set('opening');
-      await this.qc.invalidateQueries({ queryKey: qk.projectsAll() });
-      await this.router.navigate(['/edit', project.id], { replaceUrl: true });
+      project = unwrap(await projectContentControllerImport({ body: draft }));
     } catch (error) {
       // A session that lapsed meanwhile is the shell's to say; trying again then asks to sign in.
       this.failure.set(
         error instanceof ApiError && error.status === 413
-          ? 'too-large'
+          ? 'refused'
           : error instanceof ApiError && error.code === 'ACCOUNT_SUSPENDED'
             ? 'suspended'
             : 'failed',
       );
+      return;
     }
+    // The draft exists now. Whatever fails from here (the editor's code not arriving) is no failed
+    // import, and goes to the error handler rather than offer to send the game again.
+    this.draft = null;
+    this.step.set('opening');
+    await this.qc.invalidateQueries({ queryKey: qk.projectsAll() });
+    await this.router.navigate(['/edit', project.id], { replaceUrl: true });
   }
 
   protected retry(): void {
@@ -183,15 +200,18 @@ export default class ImportGamePage implements OnInit {
         return;
       case 'failed': {
         const file = this.file();
-        this.standing.run(() => void (this.draft ? this.upload() : file && this.read(file)));
+        this.standing.run(() => void (this.draft ? this.upload() : file && this.importFile(file)));
         return;
       }
       default: {
-        const picker = this.picker()?.nativeElement;
-        if (picker) {
-          picker.value = '';
-          picker.click();
-        }
+        // Run on the press itself, or the browser opens no picker.
+        this.standing.run(() => {
+          const picker = this.picker()?.nativeElement;
+          if (picker) {
+            picker.value = '';
+            picker.click();
+          }
+        });
       }
     }
   }
@@ -199,7 +219,7 @@ export default class ImportGamePage implements OnInit {
   protected picked(input: HTMLInputElement): void {
     const file = input.files?.[0];
     if (file) {
-      void this.read(file);
+      void this.importFile(file);
     }
   }
 }

@@ -214,12 +214,16 @@ test('a file over the limit the server gives is refused by its size', async ({ p
   expect(sent).toHaveLength(0);
 });
 
-test('a game the server finds too large reads as too large', async ({ page }) => {
+test('a game the server finds too large reads as too large, without sizes it does not know', async ({
+  page,
+}) => {
   await mockMyGames(page, { status: 413, body: { message: 'File too large' } });
   await page.goto('/games');
   await choose(page, exported('blaster.ncto'));
 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Too large to import');
+  await expect(page.getByText('blaster.ncto is larger than a game may hold.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Choose another file' })).toBeVisible();
 });
 
 test('a failed upload can be sent again', async ({ page }) => {

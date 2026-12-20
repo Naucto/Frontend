@@ -13,7 +13,7 @@
       [title]="
         failed === 'not-game'
           ? t('games.import.notGame.title')
-          : failed === 'too-large'
+          : failed === 'too-large' || failed === 'refused'
             ? t('games.import.tooLarge.title')
             : failed === 'newer'
               ? t('games.import.newer.title')
@@ -28,11 +28,13 @@
                 size: formatBytes(file()?.size ?? 0),
                 max: formatBytes(ceiling()),
               })
-            : failed === 'newer'
-              ? t('games.import.newer.hint')
-              : failed === 'suspended'
-                ? t('moderation.suspended.blocked')
-                : t('games.import.failed.hint')
+            : failed === 'refused'
+              ? t('games.import.tooLarge.refused', { file: file()?.name })
+              : failed === 'newer'
+                ? t('games.import.newer.hint')
+                : failed === 'suspended'
+                  ? t('moderation.suspended.blocked')
+                  : t('games.import.failed.hint')
       "
       [retryLabel]="
         failed === 'newer'

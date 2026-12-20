@@ -562,7 +562,7 @@
     },
     "/projects/import": {
       "post": {
-        "description": "Creates a project and stores the uploaded game document as its first save, both or neither: `GET /projects/:id/content` then answers the same bytes. The document is not read here, the client checks it is a game it can open. Its texts come from the file, so they are fitted rather than refused: the name trimmed and cut to 25 characters, the short description to 50, the long one to 300, the tags trimmed, without empties or repeats in another case, and kept to the first 12.",
+        "description": "Creates a project and stores the uploaded game document as its first save, both or neither: `GET /projects/:id/content` then answers the same bytes. The document is not read here, the client checks it is a game it can open. Its texts come from the file, so they are fitted rather than refused: the name trimmed and cut to 25 characters, the short description to 50, the long one to 300, the tags trimmed and cut to 32, without empties or repeats in another case, and kept to the first 12. A text field over 16384 bytes is refused.",
         "operationId": "ProjectContentController_import",
         "parameters": [],
         "requestBody": {
@@ -587,7 +587,7 @@
             }
           },
           "400": {
-            "description": "A name empty once trimmed, or a text field sent twice or not as text"
+            "description": "A name empty once trimmed, a text field sent twice or not as text, or one over 16384 bytes"
           },
           "401": {
             "description": "Authentication required"

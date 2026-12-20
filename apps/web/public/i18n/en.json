@@ -530,7 +530,8 @@
       },
       "tooLarge": {
         "title": "Too large to import",
-        "hint": "{{file}} is {{size}}. A game may hold {{max}}."
+        "hint": "{{file}} is {{size}}. A game may hold {{max}}.",
+        "refused": "{{file}} is larger than a game may hold."
       },
       "newer": {
         "title": "Made with a newer Naucto",
