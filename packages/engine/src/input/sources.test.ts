@@ -5,6 +5,7 @@ import type { ActionDraft } from './actions';
 import { GamepadSource } from './GamepadSource';
 import { InputState } from './InputState';
 import { KeyboardSource } from './KeyboardSource';
+import { pictureRect } from './picture';
 import { INPUT_PRESETS } from './presets';
 import { tableOf } from './test-table';
 import { TouchSource } from './TouchSource';
@@ -227,5 +228,64 @@ describe('TouchSource', () => {
     touch('pointerdown', 1, 'a');
     state.commit();
     expect(state.btn('jump')).toBe(false);
+  });
+});
+
+describe('the mouse over the game canvas', () => {
+  /** A canvas laid out at `width`×`height` from the page's corner. */
+  const canvasOf = (width: number, height: number): HTMLCanvasElement => {
+    const canvas = document.createElement('canvas');
+    canvas.getBoundingClientRect = () => new DOMRect(0, 0, width, height);
+    return canvas;
+  };
+  const pointAt = (target: HTMLElement, clientX: number, clientY: number): void => {
+    target.dispatchEvent(new MouseEvent('pointermove', { clientX, clientY }));
+  };
+  const keyboard = new KeyboardSource({ running: () => true });
+  afterEach(() => {
+    keyboard.detach();
+  });
+
+  it('finds the picture centred in a box of other proportions', () => {
+    // A 16:10 box shows the 16:9 picture with a bar above and below.
+    expect(pictureRect({ left: 0, top: 0, width: 1440, height: 900 }, 320, 180)).toEqual({
+      left: 0,
+      top: 45,
+      width: 1440,
+      height: 810,
+    });
+    expect(pictureRect({ left: 10, top: 0, width: 800, height: 180 }, 320, 180)).toEqual({
+      left: 250,
+      top: 0,
+      width: 320,
+      height: 180,
+    });
+  });
+
+  it('reads the pixel under the pointer through the picture, not the whole box', () => {
+    const canvas = canvasOf(1440, 900);
+    const state = stateOf();
+    keyboard.attach(canvas, state);
+
+    // 4.5 page pixels a game pixel: the picture starts 45 pixels down.
+    pointAt(canvas, 720, 45 + 90 * 4.5);
+    state.commit();
+    expect([state.mouseX, state.mouseY]).toEqual([160, 90]);
+
+    pointAt(canvas, 0, 45);
+    state.commit();
+    expect([state.mouseX, state.mouseY]).toEqual([0, 0]);
+  });
+
+  it('reads nothing over the bars', () => {
+    const canvas = canvasOf(1440, 900);
+    const state = stateOf();
+    keyboard.attach(canvas, state);
+
+    for (const y of [0, 44, 855, 899]) {
+      pointAt(canvas, 720, y);
+      state.commit();
+      expect([state.mouseX, state.mouseY]).toEqual([null, null]);
+    }
   });
 });

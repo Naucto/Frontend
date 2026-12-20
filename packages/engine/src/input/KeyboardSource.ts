@@ -2,6 +2,7 @@ import { SCREEN_HEIGHT, SCREEN_WIDTH } from '../game/keys';
 import { canonicalKey } from './actions';
 import type { InputSource } from './InputSource';
 import type { InputState } from './InputState';
+import { pictureRect } from './picture';
 
 /**
  * Keyboard + mouse on the game canvas. The canvas takes focus on pointerdown;
@@ -111,8 +112,12 @@ export class KeyboardSource implements InputSource {
     });
   }
 
+  /**
+   * The target shows the picture under `object-fit: contain`, so a box that is not of the
+   * picture's proportions holds bars, and a pointer over them is over no pixel.
+   */
   private updateMouse(target: HTMLElement, state: InputState, event: PointerEvent): void {
-    const rect = target.getBoundingClientRect();
+    const rect = pictureRect(target.getBoundingClientRect(), this.logicalWidth, this.logicalHeight);
     if (rect.width === 0 || rect.height === 0) {
       return;
     }
