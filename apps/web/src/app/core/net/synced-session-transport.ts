@@ -1,10 +1,11 @@
 import type { GameTableServerMessage } from '@naucto/api-client';
-import type {
-  PlayerNumber,
-  RelayUsage,
-  SessionRole,
-  SessionTransport,
-  SessionTransportEvents,
+import {
+  crossLine,
+  type PlayerNumber,
+  type RelayUsage,
+  type SessionRole,
+  type SessionTransport,
+  type SessionTransportEvents,
 } from '@naucto/engine';
 // The min build's default export is the constructor only; pull the type members
 // from the @types/simple-peer namespace.
@@ -163,6 +164,11 @@ export class SyncedSessionTransport implements SessionTransport {
       clearInterval(this.pingTimer);
       this.pingTimer = null;
     }
+    if (this.outgoingTimer !== null) {
+      clearTimeout(this.outgoingTimer);
+      this.outgoingTimer = null;
+    }
+    this.outgoing.length = 0;
 
     for (const peer of this.peers.values()) {
       this.teardownPeer(peer);
@@ -172,8 +178,14 @@ export class SyncedSessionTransport implements SessionTransport {
     this.signaling.destroy();
   }
 
-  /** Test-rig impairment: added latency (ms) and drop probability (0..1) on outgoing game frames. */
+  /** Test-rig impairment: added latency (ms) and loss (0..1) on outgoing game frames. */
   private impairment = { latencyMs: 0, loss: 0 };
+  /**
+   * Game frames held back by the impairment, in the order they were sent. One queue for every
+   * peer: only the test rig is impaired, and it is a slave, which sends to the host alone.
+   */
+  private readonly outgoing: { due: number; send: () => void }[] = [];
+  private outgoingTimer: ReturnType<typeof setTimeout> | null = null;
 
   setImpairment(impairment: { latencyMs: number; loss: number }): void {
     this.impairment = {
@@ -182,15 +194,37 @@ export class SyncedSessionTransport implements SessionTransport {
     };
   }
 
+  private readonly drainOutgoing = (): void => {
+    this.outgoingTimer = null;
+    const now = Date.now();
+    while ((this.outgoing[0]?.due ?? Infinity) <= now) {
+      this.outgoing.shift()?.send();
+    }
+    const next = this.outgoing[0];
+    if (next) {
+      this.outgoingTimer = setTimeout(this.drainOutgoing, next.due - now);
+    }
+  };
+
+  /**
+   * A real session's data channel is reliable and ordered, so a lost frame is late, never gone:
+   * it is sent again a round trip later, and what was sent after it waits behind it.
+   */
   private impaired(send: () => void): void {
-    const { latencyMs, loss } = this.impairment;
-    if (loss > 0 && Math.random() < loss) {
+    const now = Date.now();
+    const { arrives } = crossLine(
+      { latency: this.impairment.latencyMs, jitter: 0, loss: this.impairment.loss, outages: [] },
+      now,
+      Math.random,
+    );
+    const due = Math.max(arrives, this.outgoing.at(-1)?.due ?? 0);
+    if (due <= now && this.outgoing.length === 0) {
+      send();
       return;
     }
-    if (latencyMs > 0) {
-      setTimeout(send, latencyMs);
-    } else {
-      send();
+    this.outgoing.push({ due, send });
+    if (this.outgoingTimer === null) {
+      this.drainOutgoing();
     }
   }
 

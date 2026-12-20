@@ -98,6 +98,7 @@ export {
 } from './migrations';
 export { LocalNetUi } from './net/LocalNetUi';
 export {
+  crossLine,
   type LineConditions,
   type LineCounts,
   LocalRoom,

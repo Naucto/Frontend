@@ -221,6 +221,8 @@ in `.claude/skills/naucto-frontend-change/SKILL.md`.
   `LocalNetUi` opens sessions with no dialog and no backend in a `LocalRoom`, the engine's
   in-process room (`net/LocalRoom.ts`), which `runMultiplayer` plays in too. Its line is a
   reliable ordered channel, as a real session's: a lost message is sent again, never gone.
+  The NET tab's Latency and Loss hold the test rig's own transport to the same line
+  (`crossLine`), so a bench session loses no message either.
   A screen may be opened on a session (its `invite` input): the game page takes one from
   `/play/:id?session=<uuid>[&code=<join code>]`, which is what the hub's Join, a session of
   the search panel, a friend's slot and an invitation all link to, and the editor's test rig

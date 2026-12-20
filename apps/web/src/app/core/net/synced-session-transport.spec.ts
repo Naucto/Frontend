@@ -232,6 +232,38 @@ describe('SyncedSessionTransport', () => {
     expect(signaling().send).not.toHaveBeenCalled();
     transport.destroy();
   });
+
+  it('delivers every frame under loss, in the order sent, a lost one again a round trip later', () => {
+    vi.useFakeTimers();
+    // Draws go in pairs per frame, the jitter then the loss: every third frame is lost once.
+    let draws = 0;
+    const random = vi.spyOn(Math, 'random').mockImplementation(() => {
+      const frame = Math.floor(draws / 2);
+      draws += 1;
+      return draws % 2 === 0 && frame % 3 === 1 ? 0 : 0.99;
+    });
+    const transport = new SyncedSessionTransport(options('slave', 2));
+    signaling().opts.onOpen();
+    peer(0).fire('connect');
+    transport.setImpairment({ latencyMs: 20, loss: 0.5 });
+    const moves = (): number[] =>
+      peer(0).send.mock.calls.map(
+        ([wire]) => (JSON.parse(wire as string) as { data: { move: number } }).data.move,
+      );
+
+    for (let move = 0; move < 30; move++) {
+      transport.sendRequest({ move });
+    }
+    vi.advanceTimersByTime(20);
+    // The second frame was lost: it and all that follow wait for it.
+    expect(moves()).toEqual([0]);
+    vi.advanceTimersByTime(40);
+    expect(moves()).toEqual(Array.from({ length: 30 }, (_, move) => move));
+
+    random.mockRestore();
+    transport.destroy();
+    vi.useRealTimers();
+  });
 });
 
 describe('readRelayUsage', () => {
