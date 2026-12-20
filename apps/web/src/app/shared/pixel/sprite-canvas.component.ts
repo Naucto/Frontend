@@ -22,6 +22,7 @@ import {
   PresenceLayerComponent,
   type PresenceMark,
   type PresenceViewport,
+  type ToolItem,
 } from '@naucto/ui';
 import type * as Y from 'yjs';
 
@@ -52,6 +53,40 @@ export type ArtTool =
 
 /** The tools that change nothing of a sheet, which is all a sheet that is only looked at offers. */
 export const ART_LOOKING_TOOLS: readonly ArtTool[] = ['select', 'eyedropper'];
+
+/** Every tool of the canvas as a tool group offers it, with its name and its key. */
+export function artToolItems(translate: (key: string) => string): ToolItem<ArtTool>[] {
+  return [
+    { value: 'pen', icon: 'edit', label: translate('editor.art.tools.pen'), key: 'P' },
+    {
+      value: 'fill',
+      icon: 'paint-bucket',
+      label: translate('editor.art.tools.fill'),
+      key: 'F',
+    },
+    { value: 'line', icon: 'line', label: translate('editor.art.tools.line'), key: 'L' },
+    { value: 'rect', icon: 'frame', label: translate('editor.art.tools.rect'), key: 'R' },
+    {
+      value: 'circle',
+      icon: 'circle',
+      label: translate('editor.art.tools.circle'),
+      key: 'C',
+    },
+    {
+      value: 'select',
+      icon: 'marquee',
+      label: translate('editor.art.tools.select'),
+      key: 'S',
+    },
+    {
+      value: 'eyedropper',
+      icon: 'drop',
+      label: translate('editor.art.tools.eyedropper'),
+      key: 'I',
+    },
+    { value: 'move', icon: 'move', label: translate('editor.art.tools.move'), key: 'M' },
+  ];
+}
 
 /** A rectangle of art pixels, inside the sheet. */
 export interface PixelRect {

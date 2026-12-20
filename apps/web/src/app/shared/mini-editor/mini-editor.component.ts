@@ -21,8 +21,8 @@ import {
   defaultSfx,
   type EditableGame,
   exampleGame,
-  midiToNoteName,
   type Note,
+  notesCutAt,
   type Pattern,
   SPRITE_SIZE,
   stepsAfterEdit,
@@ -38,7 +38,6 @@ import {
   ToggleButtonComponent,
   ToggleComponent,
   ToolGroupComponent,
-  type ToolItem,
   TransportComponent,
 } from '@naucto/ui';
 
@@ -46,22 +45,30 @@ import { EditorPrefsStore } from '../../core/prefs/editor-prefs.store';
 import { CodeEditorComponent } from '../code/code-editor.component';
 import { CanvasKeysComponent } from '../editing/canvas-keys.component';
 import { EditorModeService } from '../editing/editor-mode.service';
+import { injectKeysPick } from '../editing/keys-pick';
+import { KeysPickComponent } from '../editing/keys-pick.component';
 import { injectAutoRun } from '../game-screen/auto-run';
 import { ConsoleLinesComponent } from '../game-screen/console-lines.component';
 import { GameScreenComponent } from '../game-screen/game-screen.component';
 import { RuntimeHostService } from '../game-screen/runtime-host.service';
-import { MapCanvasComponent, type MapTool, type TileRect } from '../pixel/map-canvas.component';
+import {
+  MapCanvasComponent,
+  type MapTool,
+  mapToolItems,
+  type TileRect,
+} from '../pixel/map-canvas.component';
 import type { Pt } from '../pixel/pixel-tools';
 import { SheetAtlas } from '../pixel/sheet-atlas';
 import { SheetPainter } from '../pixel/sheet-painter';
 import { SheetViewComponent } from '../pixel/sheet-view.component';
 import {
   type ArtTool,
+  artToolItems,
   SpriteCanvasComponent,
   type SpriteRect,
   stepZoom,
 } from '../pixel/sprite-canvas.component';
-import { PianoRollComponent } from '../sound/piano-roll.component';
+import { PianoRollComponent, type RollCell, soundCursorWords } from '../sound/piano-roll.component';
 import { SoundPlayer } from '../sound/sound-player';
 
 export type MiniEditorTab = 'code' | 'art' | 'map' | 'sound';
@@ -75,6 +82,9 @@ export interface MiniExample {
 /** The lines of output that fit under the screen without scrolling. */
 const OUTPUT_LINES = 4;
 /** Starts where a map of the usual 32 rows shows whole in the tab of either layout. */
+/** The tools that draw and the pick: what a few lines of example need, in a narrow tab. */
+const ART_TOOLS: readonly ArtTool[] = ['pen', 'fill', 'eyedropper'];
+const MAP_TOOLS: readonly MapTool[] = ['stamp', 'fill', 'erase'];
 const MAP_ZOOM = { min: 1, max: 4, start: 1 } as const;
 /** Starts where a sound effect's sixteen steps and its END fit the narrow tab of either layout. */
 const ROLL_ZOOM = { min: 0.5, max: 4, start: 0.75 } as const;
@@ -134,6 +144,7 @@ function exampleRegion(game: EditableGame, example: MiniExample): SpriteRect {
     ToolGroupComponent,
     TransportComponent,
     CanvasKeysComponent,
+    KeysPickComponent,
     CodeEditorComponent,
     ConsoleLinesComponent,
     GameScreenComponent,
@@ -201,49 +212,52 @@ export class MiniEditorComponent {
   private readonly toolGroup = viewChild<unknown, ElementRef<HTMLElement>>('toolGroup', {
     read: ElementRef,
   });
+  private readonly artCanvas = viewChild(SpriteCanvasComponent);
+  private readonly mapCanvas = viewChild(MapCanvasComponent);
 
   protected readonly region = computed(() => exampleRegion(this.game(), this.example()));
   protected readonly colour = signal(7);
+  /** The palette T opens beside the keyboard cursor, so a colour is chosen without leaving the canvas. */
+  protected readonly colourPick = injectKeysPick({
+    keyboard: this.keyboard,
+    value: () => this.colour(),
+    restore: (colour) => {
+      this.colour.set(colour);
+    },
+    focus: '[aria-pressed="true"]',
+    resume: () => this.artCanvas()?.enterKeyboard(),
+    leave: () => {
+      this.keyboard.set(false);
+    },
+  });
   protected readonly artTool = signal<ArtTool>('pen');
-  protected readonly artTools = computed<ToolItem<ArtTool>[]>(() => [
-    { value: 'pen', icon: 'edit', label: this.i18n.translate('editor.art.tools.pen'), key: 'P' },
-    {
-      value: 'fill',
-      icon: 'paint-bucket',
-      label: this.i18n.translate('editor.art.tools.fill'),
-      key: 'F',
-    },
-    {
-      value: 'eyedropper',
-      icon: 'drop',
-      label: this.i18n.translate('editor.art.tools.eyedropper'),
-      key: 'I',
-    },
-  ]);
+  protected readonly artTools = computed(() =>
+    artToolItems((key) => this.i18n.translate(key)).filter((tool) =>
+      ART_TOOLS.includes(tool.value),
+    ),
+  );
 
   protected readonly brush = linkedSignal<TileRect>(() => ({ ...this.region(), w: 1, h: 1 }));
+  /** The tile picker T opens beside the keyboard cursor, so a tile is chosen without leaving the map. */
+  protected readonly tilePick = injectKeysPick({
+    keyboard: this.keyboard,
+    value: () => this.brush(),
+    restore: (brush) => {
+      this.brush.set(brush);
+    },
+    focus: 'svg',
+    resume: () => this.mapCanvas()?.enterKeyboard(),
+    leave: () => {
+      this.keyboard.set(false);
+    },
+  });
   protected readonly mapTool = signal<MapTool>('stamp');
   protected readonly mapZoom = signal<number>(MAP_ZOOM.start);
-  protected readonly mapTools = computed<ToolItem<MapTool>[]>(() => [
-    {
-      value: 'stamp',
-      icon: 'grid',
-      label: this.i18n.translate('editor.map.tools.stamp'),
-      key: 'S',
-    },
-    {
-      value: 'fill',
-      icon: 'paint-bucket',
-      label: this.i18n.translate('editor.map.tools.fill'),
-      key: 'F',
-    },
-    {
-      value: 'erase',
-      icon: 'close',
-      label: this.i18n.translate('editor.map.tools.erase'),
-      key: 'E',
-    },
-  ]);
+  protected readonly mapTools = computed(() =>
+    mapToolItems((key) => this.i18n.translate(key)).filter((tool) =>
+      MAP_TOOLS.includes(tool.value),
+    ),
+  );
   protected readonly toolKeys = computed(() => {
     const group = this.toolGroup()?.nativeElement;
     const tools = this.tab() === 'art' ? this.artTools() : this.mapTools();
@@ -411,6 +425,13 @@ export class MiniEditorComponent {
       this.prefs.setKeyHelp(!this.prefs.keyHelp());
       return;
     }
+    const pick =
+      this.tab() === 'art' ? this.colourPick : this.tab() === 'map' ? this.tilePick : null;
+    if (this.keyboard() && key === 'T' && pick) {
+      event.preventDefault();
+      pick.open();
+      return;
+    }
     if (this.tab() === 'art') {
       const tool = this.artTools().find((item) => item.key === key);
       if (tool) {
@@ -461,20 +482,8 @@ export class MiniEditorComponent {
     );
   }
 
-  protected onSoundCursor(cell: { step: number; pitch: number; note: Note | null } | null): void {
-    this.spoken.set(
-      cell
-        ? this.i18n.translate(
-            cell.note ? 'editor.keyboard.soundAtNote' : 'editor.keyboard.soundAt',
-            {
-              pitch: midiToNoteName(cell.pitch),
-              // Counted from 1, as the ruler counts.
-              step: Math.round((cell.step + 1) * 100) / 100,
-              n: cell.note?.length ?? 0,
-            },
-          )
-        : '',
-    );
+  protected onSoundCursor(cell: RollCell | null): void {
+    this.spoken.set(soundCursorWords((key, params) => this.i18n.translate(key, params), cell));
   }
 
   protected setNotes(notes: Note[]): void {
@@ -482,13 +491,13 @@ export class MiniEditorComponent {
     this.game().setSfx(this.sfxSlot(), { ...sfx, notes, steps: stepsAfterEdit(sfx, notes) });
   }
 
-  /** The end moved: what now starts past it is gone with it. */
+  /** The end moved: what starts past it goes, and what runs past it is cut there. */
   protected setSteps(steps: number): void {
     const sfx = this.sfx();
     this.game().setSfx(this.sfxSlot(), {
       ...sfx,
       steps,
-      notes: sfx.notes.filter((note) => note.step < steps),
+      notes: notesCutAt(sfx.notes, steps),
     });
   }
 

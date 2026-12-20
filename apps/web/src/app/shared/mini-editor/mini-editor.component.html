@@ -81,6 +81,7 @@
                 [label]="t('editor.art.canvas')"
                 [keysHint]="t('editor.keyboard.hint')"
                 [(keyboard)]="keyboard"
+                [holdKeyboard]="keyboard() && colourPick.picking()"
                 (keyboardLeft)="onKeyboardLeft()"
                 (hover)="onArtHover($event)"
                 (pick)="colour.set($event)"
@@ -89,7 +90,23 @@
                 <nc-canvas-keys
                   [tools]="toolKeys()"
                   [cursor]="artCanvas.cursorBox()"
-                  [spoken]="spoken()" />
+                  [spoken]="spoken()"
+                  [pick]="{ key: 'T', label: t('editor.keyboard.pickColour') }">
+                  @if (colourPick.picking()) {
+                    <nc-keys-pick
+                      keysPop
+                      [pick]="colourPick"
+                      [label]="t('editor.keyboard.pickColour')">
+                      <nc-swatch-picker
+                        fill
+                        [colours]="palette()"
+                        [slots]="paletteSlots()"
+                        [value]="colour()"
+                        (valueChange)="colour.set($event ?? 0)"
+                        [slotLabel]="t('editor.art.slot')" />
+                    </nc-keys-pick>
+                  }
+                </nc-canvas-keys>
               }
             </div>
             <div class="border-t-3 border-line bg-panel p-1">
@@ -134,6 +151,7 @@
                   [label]="t('editor.map.canvas')"
                   [keysHint]="t('editor.keyboard.hint')"
                   [(keyboard)]="keyboard"
+                  [holdKeyboard]="keyboard() && tilePick.picking()"
                   (keyboardLeft)="onKeyboardLeft()"
                   (hover)="onMapHover($event)"
                   (zoomBy)="zoomMap($event)"
@@ -143,7 +161,22 @@
                     [tools]="toolKeys()"
                     [cursor]="mapCanvas.cursorBox()"
                     [spoken]="spoken()"
-                    [jumpLabel]="t('editor.keyboard.jumpEight')" />
+                    [jumpLabel]="t('editor.keyboard.jumpEight')"
+                    [pick]="{ key: 'T', label: t('editor.keyboard.pickTile') }">
+                    @if (tilePick.picking()) {
+                      <nc-keys-pick
+                        keysPop
+                        [pick]="tilePick"
+                        [label]="t('editor.keyboard.pickTile')">
+                        <nc-sheet-view
+                          [painter]="sheet.painter"
+                          [region]="brush()"
+                          (regionChange)="brush.set($event)"
+                          [label]="t('editor.map.tilePicker')"
+                          [hint]="t('editor.sheetMap.hint')" />
+                      </nc-keys-pick>
+                    }
+                  </nc-canvas-keys>
                 }
               </div>
               <div class="w-[138px] shrink-0 border-l-3 border-line bg-panel p-1">
