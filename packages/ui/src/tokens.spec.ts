@@ -175,7 +175,8 @@ describe('tokens.css', () => {
     expect(utility('glare')).toContain(
       '@media (hover: hover) and (prefers-reduced-motion: no-preference)',
     );
-    expect(css).toContain('[data-reduce-motion] .glare::after');
+    expect(utility('glare-sweep')).toContain('@media (prefers-reduced-motion: no-preference)');
+    expect(css).toContain('[data-reduce-motion] :is(.glare, .glare-sweep)::after');
   });
 
   it('ships every face it declares', () => {
