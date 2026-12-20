@@ -1,6 +1,6 @@
 import type { Instrument, Pattern, Sfx, Song, SongBlock } from '../sound/model';
 import { noteNameToMidi } from '../sound/model';
-import { INSTRUMENT_PRESETS } from '../sound/presets';
+import { INSTRUMENT_PRESETS, type InstrumentPreset } from '../sound/presets';
 import { decodeInstrument, decodePattern, decodeSfx, decodeSong } from '../sound/storage';
 import type { EditableGame } from './EditableGame';
 import { SPRITE_SIZE } from './keys';
@@ -52,8 +52,6 @@ export interface TutorialAssets {
   sound?: TutorialSound;
 }
 
-// A name nobody can read is a typo in a file the site ships, and a note or an instrument quietly
-// left out would make the game sound wrong rather than fail where the page is checked.
 function withPitches<T extends { notes?: readonly TutorialNote[] }>(sheet: T): T {
   return {
     ...sheet,
@@ -70,44 +68,13 @@ function withPitches<T extends { notes?: readonly TutorialNote[] }>(sheet: T): T
   };
 }
 
-function applyTutorialSound(game: EditableGame, sound: TutorialSound): void {
-  for (const { preset, ...entry } of sound.instruments ?? []) {
-    let settings = {};
-    if (preset !== undefined) {
-      const found = INSTRUMENT_PRESETS.find((candidate) => candidate.name === preset);
-      if (!found) {
-        throw new Error(`no instrument preset named ${preset}`);
-      }
-      settings = found.settings;
-    }
-    const instrument = decodeInstrument({ ...settings, ...entry });
-    if (instrument) {
-      game.setInstrument(instrument);
-    }
-  }
-  for (const entry of sound.patterns ?? []) {
-    const pattern = decodePattern(withPitches(entry));
-    if (pattern) {
-      game.setPattern(pattern);
-    }
-  }
-  for (const [slot, entry] of Object.entries(sound.sfx ?? {})) {
-    const sfx = decodeSfx(withPitches(entry));
-    if (sfx) {
-      game.setSfx(Number(slot), sfx);
-    }
-  }
-  for (const [slot, entry] of Object.entries(sound.songs ?? {})) {
-    const song = decodeSong(entry);
-    if (song) {
-      game.setSong(Number(slot), song);
-    }
-  }
-}
-
 /**
  * Writes the assets into the game's first sheet and first map, and the sound into its library,
  * over whatever was there.
+ *
+ * Throws on a preset or a note name it cannot read: that is a typo in a file the site ships, and
+ * an instrument or a note quietly left out would make the game sound wrong rather than fail where
+ * the page is checked.
  */
 export function applyTutorialAssets(game: EditableGame, assets: TutorialAssets): void {
   const sheet = game.sheets[0];
@@ -130,7 +97,45 @@ export function applyTutorialAssets(game: EditableGame, assets: TutorialAssets):
       map?.setTile(x, span.row, span.tile);
     }
   }
-  if (assets.sound) {
-    applyTutorialSound(game, assets.sound);
+  const sound = assets.sound ?? {};
+  for (const { preset, ...entry } of sound.instruments ?? []) {
+    let settings: Partial<InstrumentPreset> = {};
+    if (preset !== undefined) {
+      const found = INSTRUMENT_PRESETS.find((candidate) => candidate.name === preset);
+      if (!found) {
+        throw new Error(`no instrument preset named ${preset}`);
+      }
+      settings = found.settings;
+    }
+    // A group the entry sets in part keeps the preset's other fields.
+    const instrument = decodeInstrument({
+      ...settings,
+      ...entry,
+      env: { ...settings.env, ...entry.env },
+      vibrato: { ...settings.vibrato, ...entry.vibrato },
+      arp: { ...settings.arp, ...entry.arp },
+      filter: { ...settings.filter, ...entry.filter },
+    });
+    if (instrument) {
+      game.setInstrument(instrument);
+    }
+  }
+  for (const entry of sound.patterns ?? []) {
+    const pattern = decodePattern(withPitches(entry));
+    if (pattern) {
+      game.setPattern(pattern);
+    }
+  }
+  for (const [slot, entry] of Object.entries(sound.sfx ?? {})) {
+    const sfx = decodeSfx(withPitches(entry));
+    if (sfx) {
+      game.setSfx(Number(slot), sfx);
+    }
+  }
+  for (const [slot, entry] of Object.entries(sound.songs ?? {})) {
+    const song = decodeSong(entry);
+    if (song) {
+      game.setSong(Number(slot), song);
+    }
   }
 }

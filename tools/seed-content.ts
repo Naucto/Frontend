@@ -648,7 +648,7 @@ function writeDemos(luaDir: string, outDir: string): void {
  * One game per step of a tutorial, for the frame the page shows under each step.
  *
  * `steps/<n>.lua` is the game as the page has built it by the end of Step n; each is written over
- * the tutorial's own sprites, flags and map, so a frame taken from it is what a reader who
+ * the tutorial's own sprites, flags, map and sound, so a frame taken from it is what a reader who
  * followed the page to that point sees.
  */
 function writeSteps(tutorial: string, outDir: string): void {

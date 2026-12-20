@@ -19,8 +19,9 @@ export function exampleGame({
   // Replaced in place rather than added, so the entry keeps the id every starter game shares.
   const main = game.entryFile;
   game.transact(() => {
-    main?.text.delete(0, main.text.length);
-    main?.text.insert(0, lua);
+    if (main) {
+      game.setFileText(main.id, lua);
+    }
     if (assets) {
       applyTutorialAssets(game, assets);
     }

@@ -93,4 +93,17 @@ describe('applyTutorialAssets', () => {
       });
     }).toThrow('H9');
   });
+
+  it('keeps the preset’s other fields in a group an instrument sets in part', () => {
+    const game = new EditableGame(new Y.Doc());
+    game.seedDefaults();
+    applyTutorialAssets(game, {
+      sound: { instruments: [{ id: 'Laser', preset: 'Laser', env: { release: 0.5 } }] },
+    });
+    const preset = INSTRUMENT_PRESETS.find((entry) => entry.name === 'Laser');
+    expect(game.getInstruments().get('Laser')?.env).toEqual({
+      ...preset?.settings.env,
+      release: 0.5,
+    });
+  });
 });
