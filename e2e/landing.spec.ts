@@ -367,6 +367,91 @@ test.describe('landing', () => {
     );
   });
 
+  test('Try it out plays its example once in view, follows an edit, and Reset gives it back', async ({
+    page,
+  }) => {
+    await mockHub(page);
+    await page.goto('/');
+    const section = page.locator('#try');
+    await expect(section.locator('nc-mini-editor')).toHaveCount(0);
+
+    await page.locator('nc-landing-page nav').getByRole('link', { name: 'Try it' }).click();
+    await expect(section).toBeFocused();
+    const output = section.locator('nc-console-lines');
+    await expect(output).toContainText('sparks: 12');
+    await expect(section.getByRole('button', { name: 'Pause' })).toBeVisible();
+
+    const sparks = section.locator('.cm-line', { hasText: 'local sparks' });
+    await sparks.click();
+    await page.keyboard.press('End');
+    await page.keyboard.press('Backspace');
+    await page.keyboard.press('Backspace');
+    await page.keyboard.type('3');
+    await expect(output).toContainText('sparks: 3');
+
+    await section.getByRole('button', { name: 'Reset' }).click();
+    await expect(sparks).toHaveText('local sparks = 12');
+    await expect(output).toContainText('sparks: 12');
+    await expect(output).not.toContainText('sparks: 3');
+  });
+
+  for (const width of [390, 1440]) {
+    test(`Try it out holds the widget's height before it loads, at ${String(width)} px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await mockHub(page);
+      await page.goto('/');
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      const section = page.locator('#try');
+      const held = await section.locator('> div[aria-hidden] > div').boundingBox();
+
+      await section.scrollIntoViewIfNeeded();
+      const widget = section.locator('nc-mini-editor');
+      await expect(widget).toBeVisible();
+      expect((await widget.boundingBox())?.height).toBeCloseTo(held?.height ?? 0, 0);
+    });
+  }
+
+  test('Try it out types in its code by itself, and stops for good when the visitor touches it', async ({
+    page,
+  }) => {
+    await mockHub(page);
+    await page.goto('/');
+    const section = page.locator('#try');
+    await section.scrollIntoViewIfNeeded();
+
+    const sparks = section.locator('.cm-line', { hasText: 'local sparks' });
+    await expect(sparks).toHaveText('local sparks = 24', { timeout: 10_000 });
+    await expect(section.locator('nc-console-lines')).toContainText('sparks: 24');
+
+    await section.locator('.cm-content').click();
+    const code = await section.locator('.cm-content').textContent();
+    await page.waitForTimeout(4000);
+    expect(await section.locator('.cm-content').textContent()).toBe(code);
+  });
+
+  test('Try it out neither plays nor types where the app is asked for less motion', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('naucto.reduce-motion', 'true');
+    });
+    await mockHub(page);
+    await page.goto('/');
+    const section = page.locator('#try');
+    await section.scrollIntoViewIfNeeded();
+
+    const play = section.locator('nc-game-screen').getByRole('button', { name: 'Play' }).first();
+    await expect(play).toBeVisible();
+    await page.waitForTimeout(4000);
+    await expect(section.locator('.cm-line', { hasText: 'local sparks' })).toHaveText(
+      'local sparks = 12',
+    );
+    await play.click();
+    await expect(section.locator('nc-console-lines')).toContainText('sparks: 12');
+  });
+
   test('a signed-in reader goes on to the hub', async ({ page }) => {
     await mockSignedIn(page);
     await mockHub(page);

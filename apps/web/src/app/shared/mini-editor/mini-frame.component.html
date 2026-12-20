@@ -4,7 +4,7 @@
   [class]="
     wide()
       ? '@min-[680px]:grid-cols-[minmax(0,1fr)_326px] @min-[960px]:grid-cols-[minmax(0,1fr)_486px]'
-      : '@min-[680px]:grid-cols-[minmax(0,1fr)_326px]'
+      : '@min-[680px]:grid-cols-[minmax(0,1fr)_var(--mini-screen,326px)]'
   ">
   <div *transloco="let t" class="pt-1 @min-[680px]:col-span-2">
     <nc-tabs

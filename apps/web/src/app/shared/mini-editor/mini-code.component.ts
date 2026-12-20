@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, viewChild } from '@angular/core';
 import { TranslocoDirective } from '@jsverse/transloco';
 import type { EditableGame, EngineError } from '@naucto/engine';
 
@@ -16,4 +16,6 @@ export class MiniCodeComponent {
   readonly game = input.required<EditableGame>();
   readonly error = input<EngineError | null>(null);
   protected readonly file = computed(() => this.game().entryFile ?? null);
+  /** What a widget types through for the reader (`typeAt`), once the file is shown. */
+  readonly editor = viewChild(CodeEditorComponent);
 }

@@ -540,6 +540,13 @@ broken; an absence reads as not built.
   a link in running text by colour alone. RGAA 3.1 and 10.6 refuse that: the current page is the
   menu's pressed, filled entry, and every link is underlined with a pixel arrow (`ncArrowLink`).
 
+- **The two collaborators of the landing's Try it out.** The prototype sends two named pointers
+  into the example's code to change its three values. Nobody is editing it, so nobody is named:
+  the widget types the same changes itself through the code editor (`typing` of
+  `nc-mini-editor`), the editor's own selection showing where, and stops for good once the
+  visitor presses, types or focuses inside it. Where motion stays still it neither types nor
+  plays.
+
 - **Drag-to-reposition in the touch pad panel.** SIZE and OPACITY are real and drive the pad; moving
   individual buttons is not built, and the panel's copy does not claim it.
 
