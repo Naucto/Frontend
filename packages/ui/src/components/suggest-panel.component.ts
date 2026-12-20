@@ -17,14 +17,14 @@ const SHADOW = 6;
 /** What the panel keeps clear of the window's edges. */
 const EDGE = 6;
 
-export interface FieldBox {
+interface FieldBox {
   top: number;
   bottom: number;
   left: number;
   width: number;
 }
 
-export interface SuggestPlacement {
+interface SuggestPlacement {
   side: 'below' | 'above';
   left: number;
   width: number;
@@ -35,8 +35,9 @@ export interface SuggestPlacement {
 
 /**
  * Where the panel goes for a field at `field` in a window `view` wide and high: as wide as the
- * field, or `minWidth` centred on it, and inside the window. It drops under the field unless what
- * it lists (`height`, frame included) fits only above it, or the room is larger there.
+ * field, or `minWidth` centred on it, and inside the window. It drops under the field, and goes
+ * over it only when what it lists (`height`, frame included) does not fit below and there is more
+ * room above.
  */
 export function placeSuggestPanel(
   field: FieldBox,
@@ -59,6 +60,22 @@ export function placeSuggestPanel(
         offset: view.height - (field.top - GAP - SHADOW),
         maxHeight: Math.max(0, above),
       };
+}
+
+type Edges = Pick<DOMRectReadOnly, 'top' | 'bottom' | 'left' | 'right'>;
+
+/**
+ * Whether a field has scrolled wholly out of the box that scrolls it. The panel lies over the page
+ * rather than inside that box, so nothing clips it there: it is hidden instead, or it would float
+ * over whatever the box scrolled the field under, and take its clicks.
+ */
+export function scrolledOut(field: Edges, scroller: Edges): boolean {
+  return (
+    field.bottom <= scroller.top ||
+    field.top >= scroller.bottom ||
+    field.right <= scroller.left ||
+    field.left >= scroller.right
+  );
 }
 
 /**
@@ -102,8 +119,10 @@ export class SuggestPanelComponent {
     let frame = 0;
     let measured = '';
 
-    const follow = (field: HTMLElement): void => {
+    const follow = (field: HTMLElement, scroller: HTMLElement | null): void => {
       const box = field.getBoundingClientRect();
+      const out = scroller !== null && scrolledOut(box, scroller.getBoundingClientRect());
+      panel.style.visibility = out ? 'hidden' : '';
       const list = this.list().nativeElement;
       // The window without its scrollbars, which the panel must not sit under.
       const room = {
@@ -134,7 +153,7 @@ export class SuggestPanelComponent {
       }
       frame =
         view?.requestAnimationFrame(() => {
-          follow(field);
+          follow(field, scroller);
         }) ?? 0;
     };
 
@@ -151,9 +170,19 @@ export class SuggestPanelComponent {
       }
       panel.popover = 'manual';
       panel.showPopover();
-      if (field) {
-        follow(field);
+      if (!field) {
+        return;
       }
+      // The nearest box that scrolls the field is what may carry it out of view.
+      let scroller = field.parentElement;
+      while (scroller) {
+        const { overflowX, overflowY } = getComputedStyle(scroller);
+        if (/auto|scroll/.test(`${overflowX} ${overflowY}`)) {
+          break;
+        }
+        scroller = scroller.parentElement;
+      }
+      follow(field, scroller);
     });
     inject(DestroyRef).onDestroy(() => {
       view?.cancelAnimationFrame(frame);

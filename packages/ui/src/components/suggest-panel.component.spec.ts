@@ -1,4 +1,4 @@
-import { placeSuggestPanel } from './suggest-panel.component';
+import { placeSuggestPanel, scrolledOut } from './suggest-panel.component';
 
 const VIEW = { width: 1440, height: 900 };
 
@@ -88,5 +88,31 @@ describe('placeSuggestPanel', () => {
     );
 
     expect(place.maxHeight).toBe(0);
+  });
+});
+
+describe('scrolledOut', () => {
+  const column = { top: 100, bottom: 700, left: 1000, right: 1400 };
+  const at = (top: number): { top: number; bottom: number; left: number; right: number } => ({
+    top,
+    bottom: top + 42,
+    left: 1020,
+    right: 1380,
+  });
+
+  it('keeps a field that shows in its column, even partly', () => {
+    expect(scrolledOut(at(300), column)).toBe(false);
+    expect(scrolledOut(at(80), column)).toBe(false);
+    expect(scrolledOut(at(680), column)).toBe(false);
+  });
+
+  it('drops a field scrolled past either edge of its column', () => {
+    expect(scrolledOut(at(58), column)).toBe(true);
+    expect(scrolledOut(at(700), column)).toBe(true);
+  });
+
+  it('drops a field scrolled out sideways', () => {
+    expect(scrolledOut({ top: 300, bottom: 342, left: 1400, right: 1700 }, column)).toBe(true);
+    expect(scrolledOut({ top: 300, bottom: 342, left: 600, right: 1000 }, column)).toBe(true);
   });
 });
