@@ -706,6 +706,52 @@ test('a collaborator is shown with their picture, not their initial', async ({ p
   await expect(dialog.getByRole('img', { name: 'priax' }).locator('img')).toBeVisible();
 });
 
+test('ten collaborators scroll inside the share dialog, the creator marked and the rest removable', async ({
+  page,
+}) => {
+  const stored = await mockEditor(page);
+  const others = [
+    'priax',
+    'guillaume',
+    'vincent',
+    'louis',
+    'edgar',
+    'margaux',
+    'pixelwitch',
+    'tilemaster',
+    'chiptune_kid',
+  ].map((username, i) => ({ id: uuidOf(40 + i), username }));
+  stored.collaborators = [stored.creator, ...others];
+  const removed: unknown[] = [];
+  await page.route(projectRoute('remove-collaborator'), (route) => {
+    removed.push(route.request().postDataJSON());
+    return route.fulfill({ json: {} });
+  });
+
+  await page.goto(editorUrl('game'));
+  await page.getByRole('button', { name: /share/i }).first().click();
+  const dialog = page.getByRole('dialog');
+  const rows = dialog.locator('nc-setting-row');
+  await expect(rows).toHaveCount(10);
+  await expect(rows.first()).toContainText('alexis');
+  await expect(rows.first()).toContainText(/creator/i);
+  await expect(rows.first().getByRole('button', { name: 'Remove' })).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: 'Remove' })).toHaveCount(9);
+
+  // The list scrolls in its frame, so the dialog keeps its field and DONE on the screen.
+  const list = rows.first().locator('..');
+  expect(await list.evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true);
+  const viewport = page.viewportSize();
+  const done = await boxOf(dialog.getByRole('button', { name: 'Done' }));
+  expect(done.y + done.height).toBeLessThanOrEqual(viewport?.height ?? 0);
+
+  const last = rows.last();
+  await last.scrollIntoViewIfNeeded();
+  await last.getByRole('button', { name: 'Remove' }).click();
+  await expect(page.getByText('Removed chiptune_kid')).toBeVisible();
+  expect(removed).toEqual([{ userId: uuidOf(48) }]);
+});
+
 /**
  * The list drops over the dialog's DONE and past its edge. A press on the person drawn over DONE
  * adds them and leaves the dialog open: the list is over the button, not under it.
