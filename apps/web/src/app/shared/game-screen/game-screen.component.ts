@@ -1,5 +1,7 @@
+import { DOCUMENT } from '@angular/common';
 import type { ElementRef } from '@angular/core';
 import {
+  afterNextRender,
   booleanAttribute,
   ChangeDetectionStrategy,
   Component,
@@ -21,6 +23,8 @@ import {
   type ApiRegistry,
   type Game,
   type NetUi,
+  SCREEN_HEIGHT,
+  SCREEN_WIDTH,
   type TouchControl,
   touchControlsOf,
 } from '@naucto/engine';
@@ -52,8 +56,9 @@ import { VirtualPadComponent } from './virtual-pad.component';
 let nextId = 0;
 
 /**
- * The 320×180 screen with its transport. Scales to the container with integer
- * multiples when `fit` is 'integer', or to the full width when 'width'.
+ * The 320×180 screen with its transport, as wide as its column (see `fit`). In fullscreen the
+ * picture takes the largest whole number of device pixels a game pixel that fits above the
+ * transport, centred on black.
  */
 @Component({
   selector: 'nc-game-screen',
@@ -81,39 +86,36 @@ let nextId = 0;
   templateUrl: './game-screen.component.html',
   host: { class: 'block' },
   styles: `
-    /* The frame carries the controls, so it is what goes fullscreen. Its normal max-width and
-       margins would letterbox it inside the fullscreen surface, so drop them and centre the
-       picture; the transport is absolutely positioned against this element either way. */
+    /* The frame carries the controls, so it is what goes fullscreen: the box of the picture takes
+       the room the transport leaves under it, and the canvas is sized in it (fullscreenSize), so
+       the bars are the box's and no pixel of the picture lies under the transport. */
     .game-frame:fullscreen {
       display: flex;
-      align-items: center;
-      justify-content: center;
+      flex-direction: column;
       max-width: none;
       width: 100vw;
       height: 100vh;
       background: #000;
     }
-    /*
-     * Sized explicitly: a centred flex child with no width of its own would measure itself on the
-     * canvas, whose width is a percentage of it.
-     */
     .game-frame:fullscreen > div:first-child {
-      max-width: none;
-      width: 100vw;
-      height: 100vh;
-      aspect-ratio: auto;
-    }
-    .game-frame:fullscreen canvas {
+      flex: 1;
+      min-height: 0;
       width: 100%;
-      height: 100%;
-      object-fit: contain;
+      max-width: none;
+      aspect-ratio: auto;
+      border-width: 0;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GameScreenComponent {
   readonly game = input.required<Game | null>();
-  readonly fit = input<'width' | 'integer'>('width');
+  /**
+   * `width` fills the column's width. `window` does too, but no further than lets the screen and
+   * its transport end within the window, from where the screen starts on the page: for a page
+   * the screen heads, on a window wider than the column is tall.
+   */
+  readonly fit = input<'width' | 'window'>('width');
   readonly transport = input(true);
   /**
    * The tighter transport for a narrow column: a shorter band, no frame around the buttons, no
@@ -164,12 +166,19 @@ export class GameScreenComponent {
   readonly inviteClosed = output();
   /** True while this screen — not some other one on the page — owns the fullscreen element. */
   protected readonly isFullscreen = signal(false);
+  /** The size of the canvas in fullscreen, in CSS pixels; null out of it. */
+  protected readonly fullscreenSize = signal<{ width: number; height: number } | null>(null);
+  /** How wide the screen may be under `fit="window"`; null when nothing caps it. */
+  readonly fitWidth = signal<number | null>(null);
   protected readonly frameClass = computed(() =>
     this.overlay() ? 'game-frame relative' : 'game-frame relative mx-auto max-w-[1600px]',
   );
   /** The band under the screen, or the scrim across it. */
   protected readonly transportClass = computed(() => {
-    if (this.overlay() || this.isFullscreen()) {
+    if (this.isFullscreen()) {
+      return 'flex h-(--nc-h-xl) items-center gap-1 border-t-3 border-line bg-panel px-1';
+    }
+    if (this.overlay()) {
       return (
         'absolute inset-x-0 bottom-0 flex h-(--nc-h-lg) items-center gap-[3px] px-0.75 ' +
         'bg-[image:var(--nc-scrim-video)]'
@@ -208,6 +217,8 @@ export class GameScreenComponent {
   );
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
   private readonly frame = viewChild.required<ElementRef<HTMLElement>>('frame');
+  /** The box the picture is drawn in: the picture itself, but in fullscreen the room for it. */
+  private readonly box = viewChild.required<ElementRef<HTMLElement>>('box');
   private readonly padZone = viewChild<VirtualPadComponent>('padZone');
   private readonly padOverlay = viewChild<VirtualPadComponent>('padOverlay');
   /**
@@ -231,6 +242,59 @@ export class GameScreenComponent {
     document.addEventListener('fullscreenchange', onFullscreenChange);
     inject(DestroyRef).onDestroy(() => {
       document.removeEventListener('fullscreenchange', onFullscreenChange);
+    });
+
+    const doc = inject(DOCUMENT);
+    const view = doc.defaultView;
+    const measure = (): void => {
+      const frame = this.frame().nativeElement;
+      const box = this.box().nativeElement;
+      if (!view) {
+        return;
+      }
+      if (this.isFullscreen()) {
+        // Whole device pixels a game pixel, so every pixel of the game is drawn the same size; a
+        // fraction only on a surface too small for one.
+        const ratio = view.devicePixelRatio;
+        const room = Math.min(box.clientWidth / SCREEN_WIDTH, box.clientHeight / SCREEN_HEIGHT);
+        const whole = Math.floor(room * ratio);
+        const scale = whole >= 1 ? whole / ratio : room;
+        this.fullscreenSize.set({ width: SCREEN_WIDTH * scale, height: SCREEN_HEIGHT * scale });
+      } else {
+        this.fullscreenSize.set(null);
+      }
+      if (this.fit() !== 'window' || this.isFullscreen()) {
+        this.fitWidth.set(null);
+        return;
+      }
+      // What the frame holds besides the picture (the transport, a pad under it) ends within the
+      // window too.
+      const others = [...frame.children]
+        .filter((child) => child !== box)
+        .reduce((sum, child) => sum + (child as HTMLElement).offsetHeight, 0);
+      const top = frame.getBoundingClientRect().top + view.scrollY;
+      const height = view.innerHeight - top - others;
+      // Never wider than the frame's own max-w-[1600px], which this replaces.
+      this.fitWidth.set(
+        Math.min(1600, Math.max(SCREEN_WIDTH, Math.floor((height * SCREEN_WIDTH) / SCREEN_HEIGHT))),
+      );
+    };
+    // The body is watched because what sits above the screen moves it without resizing it.
+    const observer = new ResizeObserver(measure);
+    afterNextRender(() => {
+      observer.observe(this.frame().nativeElement);
+      observer.observe(this.box().nativeElement);
+      observer.observe(doc.body);
+      view?.addEventListener('resize', measure);
+    });
+    effect(() => {
+      this.isFullscreen();
+      this.fit();
+      untracked(measure);
+    });
+    inject(DestroyRef).onDestroy(() => {
+      observer.disconnect();
+      view?.removeEventListener('resize', measure);
     });
 
     effect(() => {
