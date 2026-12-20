@@ -52,6 +52,31 @@ export interface LineConditions {
   outages?: readonly { from: number; to: number }[];
 }
 
+/**
+ * When a message sent at `now` gets across `line`, and how many times it was lost on the way.
+ * Keeping the messages to one receiver in the order they were sent is the caller's job. The jitter
+ * is drawn first, then whether the first try is lost.
+ */
+export function crossLine(
+  line: Omit<Required<LineConditions>, 'seed'>,
+  now: number,
+  random: () => number,
+): { arrives: number; lost: number } {
+  const jitter = Math.floor(random() * (line.jitter + 1));
+  const roundTrip = Math.max(1, 2 * line.latency);
+  const out = (time: number): boolean =>
+    line.outages.some(({ from, to }) => time >= from && time <= to);
+  let lostOnce = random() < line.loss;
+  let sentAt = now;
+  let lost = 0;
+  while (lostOnce || out(sentAt) || out(sentAt + line.latency + jitter)) {
+    lostOnce = false;
+    lost += 1;
+    sentAt += roundTrip;
+  }
+  return { arrives: sentAt + line.latency + jitter, lost };
+}
+
 /** A message of a session crossing the line. Who enters and leaves the room is not one. */
 export interface RoomMessage {
   from: PlayerNumber;
@@ -300,20 +325,9 @@ export class LocalRoom implements Destroyable {
       return;
     }
     this.counts.sent += 1;
-    const jitter = Math.floor(this.nextRandom() * (line.jitter + 1));
-    const roundTrip = Math.max(1, 2 * line.latency);
-    const out = (time: number): boolean =>
-      line.outages.some(({ from: start, to: end }) => time >= start && time <= end);
-    let lostOnce = this.nextRandom() < line.loss;
-    let sentAt = now;
-    let lost = 0;
-    while (lostOnce || out(sentAt) || out(sentAt + line.latency + jitter)) {
-      lostOnce = false;
-      lost += 1;
-      sentAt += roundTrip;
-    }
+    const { arrives, lost } = crossLine(line, now, () => this.nextRandom());
     this.counts.dropped += lost;
-    const due = Math.max(sentAt + line.latency + jitter, seat ? (this.lastDue.get(seat) ?? 0) : 0);
+    const due = Math.max(arrives, seat ? (this.lastDue.get(seat) ?? 0) : 0);
     if (seat) {
       this.lastDue.set(seat, due);
     }
