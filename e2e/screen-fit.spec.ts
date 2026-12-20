@@ -125,7 +125,7 @@ test.describe('the pointer in fullscreen on a 16:10 screen', () => {
   test('reads the pixel under it, and nothing on the bars', async ({ page }) => {
     await serveGame(page, SAYS_WHERE_PRESSED);
     await page.goto(PLAY);
-    await screenOf(page).getByRole('button', { name: 'Play', exact: true }).first().click();
+    await expect(screenOf(page).getByRole('button', { name: 'Pause' })).toBeVisible();
     await goFullscreen(page);
     await expectWholeScale(page, 4);
     const picture = await rectOf(screenOf(page).locator('canvas'));
