@@ -43,6 +43,7 @@ import {
   highlightActiveLineGutter,
   keymap,
   lineNumbers,
+  tooltips,
   ViewPlugin,
   type ViewUpdate,
 } from '@codemirror/view';
@@ -349,6 +350,20 @@ export class CodeEditorComponent {
       lintGutter(),
       this.lintCompartment.of(this.lintSource(this.error(), this.warnings())),
       this.errorLineCompartment.of(errorLineHighlight(this.error()?.line ?? null)),
+      // Tooltips are placed between the scroller's edges, not the window's: on the last line in
+      // view the window has room below that the editor does not, and a short completion list
+      // would open over the status bar under it rather than above the line.
+      tooltips({
+        tooltipSpace: (view) => {
+          const { top, bottom } = view.scrollDOM.getBoundingClientRect();
+          return {
+            top,
+            bottom,
+            left: 0,
+            right: view.dom.ownerDocument.documentElement.clientWidth,
+          };
+        },
+      }),
       luaLanguage,
       luaAutocomplete(() => this.docs.namespaces()),
       luaHover(
