@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { TRY_BOTS } from '../../../../../../docs/scripts/api.mjs';
 import { NET_BOTS } from './net-bots';
 
 const play = (
@@ -16,6 +17,10 @@ const play = (
 };
 
 describe('NET_BOTS', () => {
+  it('holds a bot under every name a page may give, and none it may not', () => {
+    expect(Object.keys(NET_BOTS).sort()).toEqual([...TRY_BOTS].sort());
+  });
+
   it('moves a Pong paddle toward the ball its player sees, the host on the left', () => {
     const values = { playing: true, 'pads.left': 0, 'pads.right': 150, 'ball.y': 100 };
     expect(play('pong', 1, values)).toEqual(['ArrowDown']);
