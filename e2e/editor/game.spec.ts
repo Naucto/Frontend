@@ -751,7 +751,10 @@ test('a person listed over the share dialog’s DONE is the one added', async ({
     const top = Math.max(row.y, done.y);
     const bottom = Math.min(row.y + row.height, done.y + done.height);
     if (bottom - top >= 2) {
-      over = { name: (await option.textContent())?.trim() ?? '', y: (top + bottom) / 2 };
+      over = {
+        name: (await option.locator('nc-highlight').textContent())?.trim() ?? '',
+        y: (top + bottom) / 2,
+      };
       break;
     }
   }
