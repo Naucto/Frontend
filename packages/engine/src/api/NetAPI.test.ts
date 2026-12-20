@@ -1,3 +1,6 @@
+import { LocalNetUi } from '../net/LocalNetUi';
+import { LocalRoom } from '../net/LocalRoom';
+import { ALLOW_ALL } from '../net/NetPermissions';
 import type { NetHostOptions, NetUi } from '../net/NetUi';
 import { SharedTableSession } from '../net/SharedTableSession';
 import { LuaEnvironment } from '../vm/LuaEnvironment';
@@ -332,6 +335,26 @@ describe('NetAPI net.state', () => {
     expect(closed).toBe(true);
     expect(() => lua.evaluate('net.id()')).toThrow('no active session');
     expect(lua.evaluate('return _G.called')[0]).toBeUndefined();
+  });
+
+  it('lets go of a join it still waits for when its run ends, so no one comes and goes', async () => {
+    const room = new LocalRoom({ clock: { now: () => 0 } });
+    const lua = new LuaEnvironment();
+    const net = new NetAPI(makeApiContext(lua, { netUi: new LocalNetUi(room, ALLOW_ALL) }));
+    lua.evaluate('net.join()');
+    net.destroy();
+
+    const peers: string[] = [];
+    new LocalNetUi(room, ALLOW_ALL).host({ maxPlayers: 2 }, (session) => {
+      session?.onPeer('joined', () => peers.push('joined'));
+      session?.onPeer('left', () => peers.push('left'));
+    });
+    for (let i = 0; i < 4; i += 1) {
+      await Promise.resolve();
+    }
+    room.deliver();
+
+    expect(peers).toEqual([]);
   });
 
   it('allows hosting again after net.leave', () => {
