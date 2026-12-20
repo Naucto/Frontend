@@ -79,6 +79,18 @@ export interface MiniExample {
   assets?: TutorialAssets | null;
 }
 
+/**
+ * A change the widget types into its own code, to show that the game follows: the first group of
+ * `find` is selected, then typed over with `text` a character at a time.
+ */
+export interface MiniTyping {
+  find: RegExp;
+  text: string;
+}
+
+/** The beats of the typing: a wait once seen, the selection held, a key, the game watched. */
+const TYPING_MS = { start: 1200, select: 600, key: 230, watch: 2200 } as const;
+
 /** The lines of output that fit under the screen without scrolling. */
 const OUTPUT_LINES = 4;
 /** Starts where a map of the usual 32 rows shows whole in the tab of either layout. */
@@ -128,6 +140,9 @@ function exampleRegion(game: EditableGame, example: MiniExample): SpriteRect {
  * Several may sit on one page. Each has its own runtime, so none takes the engine of an editor it
  * is shown in, and its own mode. It plays once it is first seen if `autoplay`, pauses while
  * scrolled away and goes on when back.
+ *
+ * Laid out wide, the screen's column is `--mini-screen` across and the tab `--mini-height` high,
+ * for a page with more room than an article's column.
  */
 @Component({
   selector: 'nc-mini-editor',
@@ -164,6 +179,11 @@ export class MiniEditorComponent {
   /** The tab shown first; the first of `tabs` when left out or not among them. */
   readonly open = input<MiniEditorTab>();
   readonly autoplay = input(true, { transform: booleanAttribute });
+  /**
+   * Typed one after the other, round and round, while the widget is seen with its CODE tab open,
+   * until the visitor presses, types or focuses anything in it: then it stops for good.
+   */
+  readonly typing = input<readonly MiniTyping[]>([]);
 
   private readonly i18n = inject(TranslocoService);
   private readonly prefs = inject(EditorPrefsStore);
@@ -212,6 +232,7 @@ export class MiniEditorComponent {
   private readonly toolGroup = viewChild<unknown, ElementRef<HTMLElement>>('toolGroup', {
     read: ElementRef,
   });
+  private readonly codeEditor = viewChild(CodeEditorComponent);
   private readonly artCanvas = viewChild(SpriteCanvasComponent);
   private readonly mapCanvas = viewChild(MapCanvasComponent);
 
@@ -298,6 +319,11 @@ export class MiniEditorComponent {
   /** On screen, by any part of it. */
   private readonly visible = signal(false);
   private pausedByHiding = false;
+
+  /** The run of the typing under way; a run whose token is no longer this one stops. */
+  private typingRun: object | null = null;
+  private typingStep = 0;
+  private readonly touched = signal(false);
 
   constructor() {
     effect((onCleanup) => {
@@ -390,6 +416,72 @@ export class MiniEditorComponent {
         }
       });
     });
+
+    // The typing writes through the editor and makes none of these events: they are the visitor's.
+    const host = this.host.nativeElement;
+    const touch = (): void => {
+      this.touched.set(true);
+    };
+    for (const type of ['pointerdown', 'keydown', 'focusin']) {
+      host.addEventListener(type, touch, true);
+    }
+    inject(DestroyRef).onDestroy(() => {
+      this.typingRun = null;
+      for (const type of ['pointerdown', 'keydown', 'focusin']) {
+        host.removeEventListener(type, touch, true);
+      }
+    });
+    effect(() => {
+      const typing = this.visible() && !this.touched() && this.typing().length > 0;
+      untracked(() => {
+        if (!typing) {
+          this.typingRun = null;
+        } else if (!this.typingRun) {
+          const run = {};
+          this.typingRun = run;
+          void this.type(run);
+        }
+      });
+    });
+  }
+
+  private async type(run: object): Promise<void> {
+    const wait = (ms: number): Promise<boolean> =>
+      new Promise((resolve) => {
+        setTimeout(() => {
+          resolve(this.typingRun === run);
+        }, ms);
+      });
+    if (!(await wait(TYPING_MS.start))) {
+      return;
+    }
+    for (;;) {
+      const steps = this.typing();
+      const step = steps[this.typingStep % steps.length];
+      const editor = this.codeEditor();
+      const at = step
+        ? new RegExp(step.find.source, `${step.find.flags.replace('d', '')}d`).exec(
+            this.code()?.text.toString() ?? '',
+          )?.indices?.[1]
+        : undefined;
+      if (step && editor && at) {
+        const [from, to] = at;
+        editor.typeAt(from, to);
+        if (!(await wait(TYPING_MS.select))) {
+          return;
+        }
+        for (let typed = 0; typed < step.text.length; typed++) {
+          editor.typeAt(from + typed, typed ? from + typed : to, step.text.charAt(typed));
+          if (!(await wait(TYPING_MS.key))) {
+            return;
+          }
+        }
+        this.typingStep++;
+      }
+      if (!(await wait(TYPING_MS.watch))) {
+        return;
+      }
+    }
   }
 
   /** A game mounted after the first sight, which is Reset's, starts as the first one did. */

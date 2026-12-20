@@ -36,17 +36,20 @@ import { diskBody, diskStyleFor } from '../../shared/game-card/disk-style';
 import { CarouselHoldDirective } from '../../shared/hub/carousel-hold.directive';
 import { DiskFanComponent } from '../../shared/hub/disk-fan.component';
 import type { HubGame } from '../../shared/hub/hub-game';
+import { MiniEditorComponent } from '../../shared/mini-editor/mini-editor.component';
 import { injectHubFeed } from '../../shared/queries/hub.queries';
 import { HeroClipComponent } from './hero-clip.component';
 import { RevealDirective } from './reveal.directive';
 import { SOCIAL_LINKS } from './social-links';
 import { TeamPortraitComponent } from './team-portrait.component';
+import { TRY_EXAMPLE, TRY_TYPING } from './try-example';
 import { TypedTitleComponent } from './typed-title.component';
 
 /** The sections the side column leads to, in the order the page shows them. */
 const STOPS: readonly { id: string; icon: IconName; label: string }[] = [
   { id: 'start', icon: 'home', label: 'landing.nav.start' },
   { id: 'create', icon: 'edit', label: 'landing.nav.create' },
+  { id: 'try', icon: 'code', label: 'landing.nav.try' },
   { id: 'watch', icon: 'video', label: 'landing.nav.watch' },
   { id: 'team', icon: 'users', label: 'landing.nav.team' },
   { id: 'about', icon: 'info-box', label: 'landing.nav.about' },
@@ -92,6 +95,7 @@ const KIT_PIXEL = 3;
     LogoComponent,
     MarkComponent,
     MediaFrameComponent,
+    MiniEditorComponent,
     RevealDirective,
     SkeletonComponent,
     TabPanelDirective,
@@ -117,6 +121,8 @@ export default class LandingPage {
   protected readonly stops = STOPS;
   protected readonly team = TEAM;
   protected readonly socials = SOCIAL_LINKS;
+  protected readonly tryExample = TRY_EXAMPLE;
+  protected readonly tryTyping = TRY_TYPING;
   protected readonly githubMark = github.mark;
   /** The aurora behind the page: the palette's magenta, deep blue and teal. */
   protected readonly aurora = [IDENTITY_COLOURS[8], IDENTITY_COLOURS[10], IDENTITY_COLOURS[14]];

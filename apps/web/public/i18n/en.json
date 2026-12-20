@@ -367,6 +367,7 @@
     "nav": {
       "start": "Start",
       "create": "Create",
+      "try": "Try it",
       "watch": "Watch",
       "team": "Team",
       "about": "About",
@@ -389,6 +390,9 @@
       "pause": "Pause the clip",
       "resume": "Play the clip",
       "make": "Make a game"
+    },
+    "try": {
+      "title": "Try it out"
     },
     "watch": {
       "title": "See it in action",
