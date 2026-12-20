@@ -144,3 +144,73 @@ describe('InputState', () => {
     expect(state.btn('right')).toBe(false);
   });
 });
+
+describe('InputState mouse', () => {
+  it('reports whole pixels moved per step and carries the fractions to the next', () => {
+    const state = new InputState();
+    state.moveMouse(2.6, -1.5);
+    state.commit();
+    expect([state.mouseDX, state.mouseDY]).toEqual([2, -1]);
+    state.moveMouse(0.5, -0.5);
+    state.commit();
+    expect([state.mouseDX, state.mouseDY]).toEqual([1, -1]);
+    state.commit();
+    expect([state.mouseDX, state.mouseDY]).toEqual([0, 0]);
+  });
+
+  it('counts whole wheel steps and keeps part of one for the next step', () => {
+    const state = new InputState();
+    state.scrollMouse(0.6);
+    state.commit();
+    expect(state.mouseWheel).toBe(0);
+    state.scrollMouse(0.6);
+    state.commit();
+    expect(state.mouseWheel).toBe(1);
+    state.scrollMouse(-2);
+    state.commit();
+    expect(state.mouseWheel).toBe(-1);
+  });
+
+  it('sees a button go down, stay held, then come up', () => {
+    const state = new InputState();
+    state.setMouse(4, 4, 2);
+    state.commit();
+    expect([state.mouseDown(1), state.mousePressed(1), state.mouseUp(1)]).toEqual([
+      true,
+      true,
+      false,
+    ]);
+    state.commit();
+    expect([state.mouseDown(1), state.mousePressed(1)]).toEqual([false, true]);
+    state.setMouseButtons(0);
+    state.commit();
+    expect([state.mousePressed(1), state.mouseUp(1), state.mouseX]).toEqual([false, true, 4]);
+  });
+
+  it('holds a click shorter than a step for that step, and releases it on the next', () => {
+    const state = new InputState();
+    state.setMouse(4, 4, 1);
+    state.setMouse(4, 4, 0);
+    state.commit();
+    expect([state.mouseDown(0), state.mouseUp(0)]).toEqual([true, false]);
+    state.commit();
+    expect([state.mousePressed(0), state.mouseUp(0)]).toEqual([false, true]);
+  });
+
+  it('tells its listeners each change of what the game asks of the pointer, and lets go on reset', () => {
+    const state = new InputState();
+    const asked: boolean[] = [];
+    const stop = state.onCaptureRequest((wanted) => asked.push(wanted));
+    state.captureMouse(true);
+    state.captureMouse(true);
+    state.setMouseCaptured(true);
+    state.commit();
+    expect(state.mouseCaptured).toBe(true);
+
+    state.reset();
+    expect([state.mouseCaptured, state.mouseCaptureWanted]).toEqual([false, false]);
+    stop();
+    state.captureMouse(true);
+    expect(asked).toEqual([true, false]);
+  });
+});
