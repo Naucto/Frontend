@@ -21,23 +21,23 @@ import {
   TabsComponent,
 } from '@naucto/ui';
 
+import { CodeEditorComponent, type CursorInfo } from '../../../shared/code/code-editor.component';
+import { localSignatures } from '../../../shared/code/signature-help';
+import { EditorModeService } from '../../../shared/editing/editor-mode.service';
 import { RuntimeHostService } from '../../../shared/game-screen/runtime-host.service';
 import { ySignal } from '../../../shared/yjs/y-signal';
 import { CodeDiffComponent } from '../diff/code-diff.component';
 import { DiffStore } from '../diff/diff.store';
-import { EditorModeService } from '../state/editor-mode.service';
 import { EditorRuntimeService } from '../state/editor-runtime.service';
 import { SessionPresenceService } from '../work-session/session-presence.service';
 import { SessionSaveService } from '../work-session/session-save.service';
 import { WorkSessionService } from '../work-session/work-session.service';
-import { CodeEditorComponent, type CursorInfo } from './code-editor.component';
 import {
   CodeFileDialog,
   type CodeFileDialogData,
   type CodeFileDialogResult,
 } from './code-file.dialog';
 import { SearchBarComponent } from './search-bar.component';
-import { localSignatures } from './signature-help';
 
 /** CODE tab: file tabs, the collaborative editor, status bar. */
 @Component({

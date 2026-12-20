@@ -3,8 +3,13 @@ import { DEFAULT_GEOMETRY } from '@naucto/engine';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { withinBounds } from '../../../shared/pixel/pixel-tools';
+import {
+  MAX_ZOOM,
+  MIN_ZOOM,
+  stepZoom,
+  toolBounds,
+} from '../../../shared/pixel/sprite-canvas.component';
 import { ArtStore } from './art.store';
-import { MAX_ZOOM, MIN_ZOOM, stepZoom, toolBounds } from './sprite-canvas.component';
 
 /**
  * The canvas draws the whole sheet, so nothing about what you can see says what you may paint.

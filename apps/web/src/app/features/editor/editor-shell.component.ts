@@ -37,6 +37,7 @@ import { filter } from 'rxjs';
 import { ActivityService } from '../../core/analytics/activity.service';
 import { PresenceStore } from '../../core/presence/presence.store';
 import { injectPageTitle } from '../../core/seo/page-title';
+import { EditorModeService } from '../../shared/editing/editor-mode.service';
 import { FeedbackStore } from '../../shared/feedback/feedback.store';
 import { ReportProblemButtonComponent } from '../../shared/feedback/report-problem-button.component';
 import { RuntimeHostService } from '../../shared/game-screen/runtime-host.service';
@@ -62,7 +63,6 @@ import { OpenOnDesktopComponent } from './open-on-desktop.component';
 import { ReadOnlyBandComponent } from './read-only-band.component';
 import { SoundStore } from './sound/sound.store';
 import { ClipboardStore } from './state/clipboard.store';
-import { EditorModeService } from './state/editor-mode.service';
 import { EditorRuntimeService } from './state/editor-runtime.service';
 import {
   CONSOLE_WIDTH,

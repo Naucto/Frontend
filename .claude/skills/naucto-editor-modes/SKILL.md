@@ -14,7 +14,7 @@ it behind one of the three doors is a bug, whatever mode it was tested in.
 
 ## 1. Know where the mode comes from
 
-- `EditorModeService` (`apps/web/src/app/features/editor/state/editor-mode.service.ts`) holds it,
+- `EditorModeService` (`apps/web/src/app/shared/editing/editor-mode.service.ts`) holds it,
   provided by `editor-shell.component.ts`. Ask `mode.canWrite()` and nothing else.
 - It is **imposed** by `WorkSessionService.open`
   (`features/editor/work-session/work-session.service.ts`) when the account may only look: that
@@ -65,9 +65,9 @@ it behind one of the three doors is a bug, whatever mode it was tested in.
 
 ## 5. Add a canvas tool
 
-1. Add it to the tool type in the tab's store (`art/art.store.ts`, `map/map.store.ts`). If it
-   changes nothing, add it to `ART_LOOKING_TOOLS` or `MAP_LOOKING_TOOLS`; a tool that pans,
-   picks, selects or measures belongs there.
+1. Add it to the tool type beside its canvas (`shared/pixel/sprite-canvas.component.ts`,
+   `shared/pixel/map-canvas.component.ts`). If it changes nothing, add it to `ART_LOOKING_TOOLS`
+   or `MAP_LOOKING_TOOLS`; a tool that pans, picks, selects or measures belongs there.
 2. The tab's tool list marks every other tool `disabled` while the mode does not write, and the
    `tool` computed hands the canvas a looking tool in its place. Keep both derived from the
    list in step 1.
@@ -85,7 +85,7 @@ it behind one of the three doors is a bug, whatever mode it was tested in.
      with the gate closed, and no `doc.transact` outside the gate.
    - `apps/web/src/app/features/editor/write-doors.spec.ts`: no `doc.transact` in the app
      outside the session's load.
-   - `apps/web/src/app/features/editor/state/editor-mode.service.spec.ts` and
+   - `apps/web/src/app/shared/editing/editor-mode.service.spec.ts` and
      `work-session/work-session.service.spec.ts`: the mode, who gets which session, the report
      of a write that went round the gate.
    - `packages/ui/src/components/disabled-scope.directive.spec.ts`: the scope, the way through,

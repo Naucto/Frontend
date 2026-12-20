@@ -26,7 +26,7 @@ import {
   TooltipDirective,
 } from '@naucto/ui';
 
-import { EditorModeService } from '../../state/editor-mode.service';
+import { EditorModeService } from '../../../../shared/editing/editor-mode.service';
 
 export interface PickerItem {
   key: string;

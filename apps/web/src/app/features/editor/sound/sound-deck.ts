@@ -12,15 +12,13 @@ import { DialogService, type PresenceDot, ToastService } from '@naucto/ui';
 import { firstValueFrom } from 'rxjs';
 import * as Y from 'yjs';
 
+import { EditorModeService } from '../../../shared/editing/editor-mode.service';
+import { type Collaborator } from '../../../shared/editing/presence';
 import { SoundPlayer } from '../../../shared/sound/sound-player';
 import { ySignal } from '../../../shared/yjs/y-signal';
 import { DiffStore } from '../diff/diff.store';
-import { EditorModeService } from '../state/editor-mode.service';
 import { injectUndo } from '../state/undo-scope';
-import {
-  type Collaborator,
-  SessionPresenceService,
-} from '../work-session/session-presence.service';
+import { SessionPresenceService } from '../work-session/session-presence.service';
 import { WorkSessionService } from '../work-session/work-session.service';
 import {
   InstrumentDialog,

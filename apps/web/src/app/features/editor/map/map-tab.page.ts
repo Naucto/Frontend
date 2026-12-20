@@ -38,14 +38,22 @@ import {
 } from '@naucto/ui';
 
 import { EditorPrefsStore } from '../../../core/prefs/editor-prefs.store';
+import { CanvasKeysComponent } from '../../../shared/editing/canvas-keys.component';
+import { EditorModeService } from '../../../shared/editing/editor-mode.service';
 import { collectionsSignal } from '../../../shared/pixel/collections.signal';
 import { geometrySignal } from '../../../shared/pixel/geometry.signal';
+import {
+  MAP_LOOKING_TOOLS,
+  MapCanvasComponent,
+  type MapTool,
+  type TileRect,
+  type TileViewport,
+} from '../../../shared/pixel/map-canvas.component';
 import { type Pt } from '../../../shared/pixel/pixel-tools';
 import { SheetAtlas } from '../../../shared/pixel/sheet-atlas';
 import { SheetPainter } from '../../../shared/pixel/sheet-painter';
 import { TransformBarComponent } from '../../../shared/pixel/transform-bar.component';
 import { SheetViewComponent } from '../art/sheet-view.component';
-import { CanvasKeysComponent } from '../canvas-keys/canvas-keys.component';
 import { injectCollectionActions } from '../collection-actions';
 import { DiffStore } from '../diff/diff.store';
 import { DiffChangeComponent } from '../diff/diff-change.component';
@@ -57,20 +65,11 @@ import { WholeMarkComponent } from '../diff/whole-mark.component';
 import { logZoomScale } from '../log-zoom-scale';
 import { SizeDialog, type SizeDialogData, type SizeDialogResult } from '../size.dialog';
 import { ClipboardStore } from '../state/clipboard.store';
-import { EditorModeService } from '../state/editor-mode.service';
 import { PANEL_WIDTH } from '../state/editor-ui.store';
 import { injectUndo } from '../state/undo-scope';
 import { SessionPresenceService } from '../work-session/session-presence.service';
 import { WorkSessionService } from '../work-session/work-session.service';
-import {
-  MAP_LOOKING_TOOLS,
-  MAP_MAX_ZOOM,
-  MAP_MIN_ZOOM,
-  MapStore,
-  type MapTool,
-  type TileRect,
-} from './map.store';
-import { MapCanvasComponent, type TileViewport } from './map-canvas.component';
+import { MAP_MAX_ZOOM, MAP_MIN_ZOOM, MapStore } from './map.store';
 import { MinimapComponent } from './minimap.component';
 
 const ZOOM_SCALE = logZoomScale(MAP_MIN_ZOOM, MAP_MAX_ZOOM);

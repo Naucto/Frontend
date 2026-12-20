@@ -28,6 +28,7 @@ import {
 import { QueryClient } from '@tanstack/angular-query-experimental';
 import * as Y from 'yjs';
 
+import { EditorModeService } from '../../../shared/editing/editor-mode.service';
 import {
   injectProjectCheckpoints,
   injectProjectLimits,
@@ -35,7 +36,6 @@ import {
   invalidateProjectHistory,
   type VersionRow,
 } from '../../../shared/queries/projects.queries';
-import { EditorModeService } from '../state/editor-mode.service';
 import { SessionSaveService } from '../work-session/session-save.service';
 import { WorkSessionService } from '../work-session/work-session.service';
 import { sizeSegments } from './publish.dialog';

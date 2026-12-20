@@ -1,7 +1,7 @@
 import { highlightTree } from '@lezer/highlight';
 
-import { luaLanguage } from '../code/lua-language';
-import { naucto_highlight } from '../code/theme';
+import { luaLanguage } from '../../../shared/code/lua-language';
+import { naucto_highlight } from '../../../shared/code/theme';
 
 /**
  * The class the CODE tab's own highlighting gives each character of each line of a Lua text, so

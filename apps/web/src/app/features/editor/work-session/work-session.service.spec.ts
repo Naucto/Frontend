@@ -10,7 +10,7 @@ import * as Y from 'yjs';
 import { AuthStore } from '../../../core/auth/auth.store';
 import { AppConfigService } from '../../../core/config/app-config';
 import { CrashReporter } from '../../../core/reports/crash-reporter.service';
-import { EditorModeService } from '../state/editor-mode.service';
+import { EditorModeService } from '../../../shared/editing/editor-mode.service';
 import { HostElectionService } from './host-election.service';
 import { SessionPresenceService } from './session-presence.service';
 import { SessionSaveService } from './session-save.service';

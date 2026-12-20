@@ -25,16 +25,14 @@ import {
 } from '@naucto/ui';
 import type * as Y from 'yjs';
 
-import { ThemeService } from '../../../core/theme/theme.service';
-import {
-  MARK_LINE_WIDTH,
-  ONION_ALPHA,
-  outlineCells,
-  SHEET_GRID,
-} from '../../../shared/pixel/canvas-style';
-import { collectionsSignal } from '../../../shared/pixel/collections.signal';
-import { cutInside, FloatingLayer } from '../../../shared/pixel/floating-layer';
-import { geometrySignal } from '../../../shared/pixel/geometry.signal';
+import { ThemeService } from '../../core/theme/theme.service';
+import { EditorModeService } from '../editing/editor-mode.service';
+import { type Collaborator } from '../editing/presence';
+import { MARK_LINE_WIDTH, ONION_ALPHA, outlineCells, SHEET_GRID } from './canvas-style';
+import { type PixelClip } from './clip';
+import { collectionsSignal } from './collections.signal';
+import { cutInside, FloatingLayer } from './floating-layer';
+import { geometrySignal } from './geometry.signal';
 import {
   checkerboard,
   cursorKey,
@@ -46,18 +44,30 @@ import {
   spanning,
   stepCell,
   withinBounds,
-} from '../../../shared/pixel/pixel-tools';
-import { type SheetPainter } from '../../../shared/pixel/sheet-painter';
-import { type PixelClip } from '../state/clipboard.store';
-import { EditorModeService } from '../state/editor-mode.service';
-import { type Collaborator } from '../work-session/session-presence.service';
-import {
-  ART_LOOKING_TOOLS,
-  ArtStore,
-  type ArtTool,
-  type PixelRect,
-  type SpriteRect,
-} from './art.store';
+} from './pixel-tools';
+import { type SheetPainter } from './sheet-painter';
+
+export type ArtTool =
+  'pen' | 'fill' | 'line' | 'rect' | 'circle' | 'select' | 'eyedropper' | 'move';
+
+/** The tools that change nothing of a sheet, which is all a sheet that is only looked at offers. */
+export const ART_LOOKING_TOOLS: readonly ArtTool[] = ['select', 'eyedropper'];
+
+/** A rectangle of art pixels, inside the sheet. */
+export interface PixelRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** A rectangle of whole 8×8 cells, inside the sheet. The unit the sheet map and the flags speak. */
+export interface SpriteRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
 
 /**
  * Screen pixels per art pixel, at the ends. The whole sheet is drawn at once rather than the part
@@ -277,8 +287,8 @@ export class SpriteCanvasComponent {
    * Null until somebody zooms, and from then on theirs: screen pixels per art pixel, whatever the
    * region's size.
    */
-  private readonly art = inject(ArtStore);
-  readonly zoom = computed(() => this.art.zoom() ?? this.fitScale());
+  readonly chosenZoom = model<number | null>(null);
+  readonly zoom = computed(() => this.chosenZoom() ?? this.fitScale());
   private readonly hoverCell = signal<Pt | null>(null);
   private readonly keyboardCell = signal<Pt | null>(null);
   /** Space is the pointer's button: held, the tool drags along the cursor's moves. */
@@ -465,7 +475,7 @@ export class SpriteCanvasComponent {
 
   setZoom(scale: number): void {
     this.holdCentre();
-    this.art.setZoom(Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, scale)));
+    this.chosenZoom.set(Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, scale)));
   }
 
   zoomBy(delta: number): void {
@@ -475,7 +485,7 @@ export class SpriteCanvasComponent {
   /** Back to fitting the sheet, and back to following it when the panel resizes. */
   resetZoom(): void {
     this.holdCentre();
-    this.art.setZoom(null);
+    this.chosenZoom.set(null);
   }
 
   /** Scrolls so the given sheet cell is centred. */

@@ -46,12 +46,20 @@ import {
 } from '@naucto/ui';
 
 import { EditorPrefsStore } from '../../../core/prefs/editor-prefs.store';
+import { CanvasKeysComponent } from '../../../shared/editing/canvas-keys.component';
+import { EditorModeService } from '../../../shared/editing/editor-mode.service';
 import { collectionsSignal } from '../../../shared/pixel/collections.signal';
 import { geometrySignal } from '../../../shared/pixel/geometry.signal';
 import { type Pt } from '../../../shared/pixel/pixel-tools';
 import { SheetPainter } from '../../../shared/pixel/sheet-painter';
+import {
+  ART_LOOKING_TOOLS,
+  type ArtTool,
+  MAX_ZOOM,
+  MIN_ZOOM,
+  SpriteCanvasComponent,
+} from '../../../shared/pixel/sprite-canvas.component';
 import { TransformBarComponent } from '../../../shared/pixel/transform-bar.component';
-import { CanvasKeysComponent } from '../canvas-keys/canvas-keys.component';
 import { injectCollectionActions } from '../collection-actions';
 import { type DiffLens, DiffStore } from '../diff/diff.store';
 import { DiffChangeComponent } from '../diff/diff-change.component';
@@ -68,16 +76,14 @@ import {
   type SizeDialogResult,
 } from '../size.dialog';
 import { ClipboardStore } from '../state/clipboard.store';
-import { EditorModeService } from '../state/editor-mode.service';
 import { PANEL_WIDTH } from '../state/editor-ui.store';
 import { injectUndo } from '../state/undo-scope';
 import { PresenceSurfaceComponent } from '../work-session/presence-surface.component';
 import { SessionPresenceService } from '../work-session/session-presence.service';
 import { WorkSessionService } from '../work-session/work-session.service';
-import { ART_LOOKING_TOOLS, ArtStore, type ArtTool } from './art.store';
+import { ArtStore } from './art.store';
 import { PaletteEditorComponent } from './palette-editor.component';
 import { SheetViewComponent } from './sheet-view.component';
-import { MAX_ZOOM, MIN_ZOOM, SpriteCanvasComponent } from './sprite-canvas.component';
 
 const ZOOM_SCALE = logZoomScale(MIN_ZOOM, MAX_ZOOM);
 const PRESETS: { name: string; colours: readonly string[] }[] = [

@@ -33,13 +33,13 @@ import {
 import * as Y from 'yjs';
 
 import { ApiError, unwrap } from '../../../core/api/api-errors';
+import { EditorModeService } from '../../../shared/editing/editor-mode.service';
 import {
   injectProjectCheckpoints,
   injectProjectVersions,
 } from '../../../shared/queries/projects.queries';
 import { loadVersionDoc } from '../game/version-snapshot';
 import { historyOf, type HistoryRow } from '../game/versions-popover.component';
-import { EditorModeService } from '../state/editor-mode.service';
 import { WorkSessionService } from '../work-session/work-session.service';
 import { type AiProposal, type AiSave, isConflict, proposeOnto, signatureOf } from './ai-proposal';
 

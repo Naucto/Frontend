@@ -153,6 +153,24 @@ test('the sheet map follows a zoom, not only a scroll', async ({ page }) => {
   await expect.poll(area).toBeLessThan(before);
 });
 
+/** The canvas is gone while another tab is open, so the zoom it was given has to be the tab's. */
+test('a zoom outlives a visit to another tab', async ({ page }) => {
+  await page.goto(editorUrl('art'));
+  await expect(page.getByRole('img', { name: 'Sprite canvas' })).toBeVisible();
+  const label = page.getByRole('button', { name: 'Fit the sheet to the panel' });
+  const fitted = await label.textContent();
+
+  await page.getByRole('button', { name: 'Zoom in' }).click();
+  await expect(label).not.toHaveText(fitted ?? '');
+  const zoomed = await label.textContent();
+
+  await page.locator('nc-rail').getByRole('button', { name: 'Code' }).click();
+  await expect(page.getByRole('img', { name: 'Sprite canvas' })).toBeHidden();
+  await page.locator('nc-rail').getByRole('button', { name: 'Art' }).click();
+  await expect(page.getByRole('img', { name: 'Sprite canvas' })).toBeVisible();
+  await expect(label).toHaveText(zoomed ?? '');
+});
+
 /** A paste that merged with the stroke before it would take both back at once. */
 test('ART copies a selection and pastes it as one undo step', async ({ page }) => {
   await page.goto(editorUrl('art'));
