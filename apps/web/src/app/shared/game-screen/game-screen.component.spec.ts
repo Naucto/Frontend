@@ -126,6 +126,81 @@ describe('GameScreenComponent runtime ownership', () => {
   });
 });
 
+/**
+ * The frame of the keyboard's focus is a "you tabbed here": lit when Tab reaches the canvas, and
+ * put out by the first key or press inside the screen, so it never sits over a game being played.
+ */
+describe('GameScreenComponent focus frame', () => {
+  const setup = async (): Promise<{
+    canvas: HTMLElement;
+    framed: () => boolean;
+    settle: () => Promise<void>;
+    gameScreen: GameScreenComponent;
+  }> => {
+    const { fixture } = await render(PlainHostHarness, { providers: testProviders() });
+    const canvas = screen.getByRole('application');
+    return {
+      canvas,
+      framed: () => canvas.closest('[data-tabbed-in]') !== null,
+      settle: () => fixture.whenStable(),
+      gameScreen: fixture.componentInstance.screen(),
+    };
+  };
+
+  it('frames the screen when Tab brings the keyboard to it, until the first key', async () => {
+    const user = userEvent.setup();
+    const { canvas, framed, settle } = await setup();
+    await user.tab();
+    await settle();
+    expect(canvas).toHaveFocus();
+    expect(framed()).toBe(true);
+
+    await user.keyboard('{ArrowLeft}');
+    await settle();
+    expect(canvas).toHaveFocus();
+    expect(framed()).toBe(false);
+  });
+
+  it('frames nothing for a press, and frames again when the keyboard comes back', async () => {
+    const user = userEvent.setup();
+    const { canvas, framed, settle } = await setup();
+    await user.click(canvas);
+    await settle();
+    expect(canvas).toHaveFocus();
+    expect(framed()).toBe(false);
+
+    await user.tab();
+    await user.tab({ shift: true });
+    await settle();
+    expect(canvas).toHaveFocus();
+    expect(framed()).toBe(true);
+
+    await user.pointer({ keys: '[MouseLeft]', target: canvas });
+    await settle();
+    expect(framed()).toBe(false);
+  });
+
+  it('frames nothing when the page hands it the keyboard after a key', async () => {
+    const user = userEvent.setup();
+    const { canvas, framed, settle, gameScreen } = await setup();
+    await user.keyboard('{Enter}');
+    gameScreen.focus();
+    await settle();
+    expect(canvas).toHaveFocus();
+    expect(framed()).toBe(false);
+  });
+
+  it('puts the frame out when the keyboard leaves', async () => {
+    const user = userEvent.setup();
+    const { canvas, framed, settle } = await setup();
+    await user.tab();
+    await user.tab();
+    await settle();
+    expect(canvas).not.toHaveFocus();
+    expect(framed()).toBe(false);
+  });
+});
+
 @Component({
   selector: 'nc-debug-host',
   imports: [GameScreenComponent],

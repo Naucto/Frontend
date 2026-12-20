@@ -467,7 +467,8 @@ test('the game screen says what the game is, and the keyboard can always leave i
 
 /**
  * Where the keyboard is must be seen (RGAA 10.7): the canvas draws no outline, so its screen frames
- * itself from the inside in the active ink, over the Play button that covers an idle game.
+ * itself from the inside in the active ink when Tab brings the keyboard to it, over the Play button
+ * that covers an idle game.
  */
 test('the game screen frames itself while the keyboard is on it', async ({ page }) => {
   await serveGame(page, 'function _update() end');
@@ -503,6 +504,48 @@ test('the game screen frames itself while the keyboard is on it', async ({ page 
 
   await page.keyboard.press('Tab');
   await expect.poll(frame).not.toContain(lit);
+});
+
+/**
+ * The frame says "you tabbed here" and nothing more: the first key or press of the game puts it
+ * out, so it never sits over a game being played (see "Deliberate divergences" in AGENTS.md).
+ */
+test('the frame of a running game shows when Tab reaches it and goes at the first key or press', async ({
+  page,
+}) => {
+  await serveGame(page, 'function _update() end');
+  await page.goto(PLAY);
+  const canvas = page.getByRole('application', { name: /Game screen/ });
+  const frame = (): Promise<string> =>
+    canvas.locator('..').evaluate((screen) => getComputedStyle(screen, '::after').boxShadow);
+  const lit = /inset/;
+
+  // The game starts with the page and takes the keyboard without a frame.
+  await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
+  await expect(canvas).toBeFocused();
+  expect(await frame()).not.toMatch(lit);
+
+  await page.keyboard.press('Shift+Tab');
+  await expect(canvas).not.toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(canvas).toBeFocused();
+  await expect.poll(frame).toMatch(lit);
+
+  await page.keyboard.press('ArrowLeft');
+  await expect.poll(frame).not.toMatch(lit);
+  await expect(canvas).toBeFocused();
+
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect.poll(frame).toMatch(lit);
+  await canvas.click();
+  await expect.poll(frame).not.toMatch(lit);
+  await expect(canvas).toBeFocused();
+
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(canvas).toBeFocused();
+  await expect.poll(frame).toMatch(lit);
 });
 
 /**

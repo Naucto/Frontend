@@ -541,6 +541,12 @@ broken; an absence reads as not built.
 - **The current page and the links.** The artboards mark the current page of the main menu and
   a link in running text by colour alone. RGAA 3.1 and 10.6 refuse that: the current page is the
   menu's pressed, filled entry, and every link is underlined with a pixel arrow (`ncArrowLink`).
+- **The focus frame of a game screen while it is played.** WCAG 2.4.7 and RGAA 10.7 want the
+  focus seen for as long as it is there. The game screen frames itself in the active ink only
+  when Tab or Shift+Tab brings the keyboard to its canvas, and puts the frame out at the first
+  key or press inside it (`tabbedIn` of `nc-game-screen`): a frame over a running game, in
+  fullscreen above all, is in the way of the game. It is the one place the focus stops showing
+  on purpose; tabbing away and back lights it again.
 
 - **The two collaborators of the landing's Try it out.** The prototype sends two named pointers
   into the example's code to change its three values. Nobody is editing it, so nobody is named:
