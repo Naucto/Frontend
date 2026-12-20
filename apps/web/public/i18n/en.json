@@ -471,6 +471,7 @@
     "blurb": "Collaborators can edit everything in real time, and any of them can publish. Only the creator can add or remove collaborators.",
     "creator": "CREATOR",
     "remove": "Remove",
+    "removeWho": "Remove {{name}}",
     "justYou": "Just you so far.",
     "creatorOnly": "Only the creator can add or remove collaborators.",
     "done": "Done",

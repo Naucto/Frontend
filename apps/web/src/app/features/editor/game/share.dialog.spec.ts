@@ -70,15 +70,17 @@ describe('ShareDialogComponent', () => {
     expect(within(rowOf('theodore')).getByText('Art')).toBeInTheDocument();
     // An editor that has not said where it is yet is named by no tab.
     expect(rowOf('guillaume').querySelector('nc-presence-tag')).toBeNull();
-    expect(within(rowOf('guillaume')).getByRole('button', { name: 'Remove' })).toBeInTheDocument();
-    expect(within(rowOf('alexis')).queryByRole('button', { name: 'Remove' })).toBeNull();
+    expect(
+      within(rowOf('guillaume')).getByRole('button', { name: 'Remove guillaume' }),
+    ).toBeInTheDocument();
+    expect(within(rowOf('alexis')).queryByRole('button', { name: /^Remove/ })).toBeNull();
     expect(screen.getByRole('combobox')).toBeInTheDocument();
   });
 
   it('shows a collaborator who is not the creator the list alone', async () => {
     await mount(uuidOf(2), []);
 
-    expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Remove/ })).toBeNull();
     expect(screen.queryByRole('combobox')).toBeNull();
     expect(
       screen.getByText('Only the creator can add or remove collaborators.'),

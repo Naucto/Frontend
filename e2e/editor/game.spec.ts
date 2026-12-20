@@ -747,7 +747,7 @@ test('ten collaborators scroll inside the share dialog, the creator marked and t
 
   const last = rows.last();
   await last.scrollIntoViewIfNeeded();
-  await last.getByRole('button', { name: 'Remove' }).click();
+  await last.getByRole('button', { name: 'Remove chiptune_kid' }).click();
   await expect(page.getByText('Removed chiptune_kid')).toBeVisible();
   expect(removed).toEqual([{ userId: uuidOf(48) }]);
 });
