@@ -14,6 +14,8 @@ import {
   fullName,
   loadApi,
   readEngineApi,
+  TRY_RE,
+  tryOptions,
   withEngine,
 } from '../docs/scripts/api.mjs';
 
@@ -475,37 +477,27 @@ function listing(code) {
 }
 
 /**
- * `{{try:<example> tabs=code,art open=art autoplay=false}}`: a game to change and run on the page.
- * The example is a folder beside the page, its `main.lua` and an optional `assets.json`.
+ * A game the page runs in a mini editor (`{{try:}}`, whose rules are `tryOptions`'), read from its
+ * folder beside the page.
  */
-const TRY_RE = /\{\{try:([\w-]+)((?:\s+[a-z]+=[\w,]+)*)\s*\}\}/g;
-const TRY_TABS = ['code', 'art', 'map', 'sound'];
-async function exampleOf(dir, name, options) {
-  const settings = Object.fromEntries(
-    [...options.matchAll(/([a-z]+)=([\w,]+)/g)].map(([, key, value]) => [key, value]),
-  );
-  const tabs = (settings.tabs ?? 'code').split(',');
-  const unknown = Object.keys(settings).filter(
-    (key) => !['tabs', 'open', 'autoplay'].includes(key),
-  );
-  if (
-    unknown.length ||
-    tabs.some((tab) => !TRY_TABS.includes(tab)) ||
-    (settings.open !== undefined && !tabs.includes(settings.open)) ||
-    !['true', 'false', undefined].includes(settings.autoplay)
-  ) {
-    throw new Error(`docs-build: {{try:${name}${options}}} in ${dir} is not something it can show`);
+async function exampleOf(dir, slug, name, options) {
+  const { problems, ...settings } = tryOptions(options);
+  if (problems.length) {
+    throw new Error(`docs-build: {{try:${name}${options}}} in ${dir} ${problems.join('; ')}`);
   }
   const lua = await readFile(join(dir, name, 'main.lua'), 'utf8');
   const assetsFile = join(dir, name, 'assets.json');
   return {
     lua,
     assets: (await exists(assetsFile)) ? JSON.parse(await readFile(assetsFile, 'utf8')) : null,
-    tabs,
-    open: settings.open ?? null,
-    autoplay: settings.autoplay !== 'false',
-    // What a reader of the editor's DOC pane is shown instead: the editor runs one game, its own.
-    listingHtml: codeBlock(highlightLua(lua), 'lua'),
+    ...settings,
+    // What a reader of the editor's DOC pane is shown instead, since the editor runs one game, its
+    // own: the code, and where it runs. The link asks for a tab of its own, which the article
+    // lets through: the pane would open the same page again.
+    listingHtml:
+      `<p>This example runs, with its screen and Reset, on ` +
+      `<a href="/learn/${esc(slug)}" target="_blank" rel="noreferrer">its page in Learn</a>.</p>\n` +
+      codeBlock(highlightLua(lua), 'lua'),
   };
 }
 
@@ -568,10 +560,11 @@ for await (const file of walk(resolve(docs, 'content'))) {
   const assets = meta.assets
     ? JSON.parse(await readFile(join(dirname(file), meta.assets), 'utf8'))
     : null;
+  const slug = meta.slug ?? relative(resolve(docs, 'content'), file).replace(/\.md$/, '');
   const apis = [];
   const examples = [];
   for (const [, name, options] of body.matchAll(TRY_RE)) {
-    examples.push(await exampleOf(dirname(file), name, options));
+    examples.push(await exampleOf(dirname(file), slug, name, options));
   }
   let tried = 0;
   const md0 = body
@@ -593,7 +586,7 @@ for await (const file of walk(resolve(docs, 'content'))) {
   const html = renderMarkdown(md).replace(LISTING_MARK, () => (code ? listing(code) : ''));
   currentPage = null;
   pages.push({
-    slug: meta.slug ?? relative(resolve(docs, 'content'), file).replace(/\.md$/, ''),
+    slug,
     title: meta.title ?? meta.slug,
     section: meta.section ?? 'reference',
     order: meta.order ?? 99,

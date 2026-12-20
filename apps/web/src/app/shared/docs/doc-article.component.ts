@@ -86,7 +86,9 @@ export class DocArticleComponent {
       return;
     }
     const anchor = (event.target as HTMLElement).closest('a');
-    if (!anchor) {
+    // A link that asks for a tab of its own gets one: an example's way, from the DOC pane, to the
+    // page where it runs.
+    if (!anchor || anchor.target === '_blank') {
       return;
     }
     const api = anchor.dataset.api;

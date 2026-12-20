@@ -16,7 +16,7 @@ export interface DocExample {
   tabs: MiniEditorTab[];
   open: MiniEditorTab | null;
   autoplay: boolean;
-  /** Its code, highlighted, for where no second game runs. */
+  /** Its code, highlighted, and the page it runs on, for where no second game runs. */
   listingHtml: string;
 }
 

@@ -24,7 +24,12 @@
             [open]="segment.example.open ?? undefined"
             [autoplay]="segment.example.autoplay" />
         } @placeholder {
-          <div class="my-3 h-[434px] flat-lg bevel-fill-panel"></div>
+          <!-- As tall as the widget will be in either layout, so the page does not jump: narrow,
+               the screen's 16:9 over a fixed rest; wide, a fixed height. -->
+          <div class="my-3 @container">
+            <div
+              class="h-[calc(56.25cqw+520px)] flat-lg bevel-fill-panel @min-[680px]:h-[438px]"></div>
+          </div>
         }
       } @else {
         <div class="doc-html" [innerHTML]="segment.listing"></div>

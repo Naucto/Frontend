@@ -160,6 +160,13 @@ test('the editor’s reference shows an example as its code and runs no second g
   await pane.getByRole('option').first().click();
   await expect(pane.locator('#try-it')).toBeVisible();
   await expect(pane.locator('.doc-code', { hasText: 'local rings = 6' })).toBeVisible();
+  // Where it runs is a tab of its own: the pane would only open the same page again.
+  const learn = pane.getByRole('link', { name: 'its page in Learn' });
+  await expect(learn).toHaveAttribute('href', '/learn/editors/code');
+  await expect(learn).toHaveAttribute('target', '_blank');
+  const [tab] = await Promise.all([page.context().waitForEvent('page'), learn.click()]);
+  await expect(tab).toHaveURL(/\/learn\/editors\/code$/);
+  await expect(pane.locator('#try-it')).toBeVisible();
   await expect(pane.locator('nc-mini-editor')).toHaveCount(0);
   await expect(page.locator('nc-game-screen')).toHaveCount(1);
 });
