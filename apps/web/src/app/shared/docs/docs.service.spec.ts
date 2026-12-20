@@ -13,6 +13,7 @@ const page = (slug: string, title: string, sections: DocPage['sections']): DocPa
   lua: null,
   assets: null,
   apis: [],
+  examples: [],
   headings: [],
   sections,
   html: '',
