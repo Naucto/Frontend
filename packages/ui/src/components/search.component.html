@@ -17,6 +17,7 @@
   [attr.aria-autocomplete]="list() ? 'list' : null"
   [attr.aria-controls]="expanded() ? list() : null"
   [attr.aria-expanded]="list() ? expanded() : null"
+  [attr.aria-activedescendant]="expanded() ? activeOption() : null"
   (input)="onInput($event)"
   (keydown.enter)="submitted.emit(value())"
   class="min-w-0 flex-1 pb-[2px] text-ink outline-none placeholder:text-ink-4 disabled:cursor-not-allowed disabled:text-ink-4"

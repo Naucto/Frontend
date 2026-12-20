@@ -76,18 +76,21 @@ export class ShareDialogComponent {
   protected async invite(person: PersonHit): Promise<void> {
     try {
       await addCollaborator(this.data.session.id, person.username);
-      await this.data.saves.refreshProject();
-      this.toasts.show(
-        this.transloco.translate('share.invited', { name: person.username }),
-        'success',
-      );
     } catch (error: unknown) {
       // The server's own message tells the refusals apart.
       this.toasts.show(
         error instanceof Error ? error.message : this.transloco.translate('share.inviteFailed'),
         'error',
       );
+      return;
     }
+    this.toasts.show(
+      this.transloco.translate('share.invited', { name: person.username }),
+      'success',
+    );
+    // The add is done whatever the read-back answers: one that fails leaves the list behind, and
+    // saying the add failed would have it tried again.
+    await this.data.saves.refreshProject().catch(() => undefined);
   }
 
   protected async remove(person: { id: string; username: string }): Promise<void> {
@@ -98,16 +101,17 @@ export class ShareDialogComponent {
           body: { userId: person.id },
         }),
       );
-      await this.data.saves.refreshProject();
-      this.toasts.show(
-        this.transloco.translate('share.removed', { name: person.username }),
-        'success',
-      );
     } catch (error: unknown) {
       this.toasts.show(
         error instanceof Error ? error.message : this.transloco.translate('share.removeFailed'),
         'error',
       );
+      return;
     }
+    this.toasts.show(
+      this.transloco.translate('share.removed', { name: person.username }),
+      'success',
+    );
+    await this.data.saves.refreshProject().catch(() => undefined);
   }
 }

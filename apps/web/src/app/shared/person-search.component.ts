@@ -22,9 +22,12 @@ import { AuthStore } from '../core/auth/auth.store';
 import { injectFriends } from './queries/friends.queries';
 import { qk } from './queries/query-keys';
 import { type PersonHit, searchPeople } from './queries/search.queries';
+import { UserAvatarComponent } from './user-avatar.component';
 
 /** Enough to choose from without the panel becoming a directory. */
 const SHOWN = 6;
+
+let nextId = 0;
 
 /**
  * Pick a person by name, friends first.
@@ -46,9 +49,10 @@ const SHOWN = 6;
     SearchComponent,
     SuggestPanelComponent,
     SuggestRowComponent,
+    UserAvatarComponent,
   ],
   templateUrl: './person-search.component.html',
-  host: { class: 'relative block' },
+  host: { class: 'block' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PersonSearchComponent {
@@ -58,6 +62,7 @@ export class PersonSearchComponent {
   readonly picked = output<PersonHit>();
 
   private readonly auth = inject(AuthStore);
+  protected readonly listId = `nc-person-search-${String(nextId++)}`;
   protected readonly text = signal('');
   protected readonly dismissed = signal(true);
   protected readonly term = computed(() => this.text().trim());
@@ -112,6 +117,15 @@ export class PersonSearchComponent {
   private readonly rows = computed(() => [...this.friendHits(), ...this.otherHits()]);
 
   protected readonly cursor = linkedSignal({ source: this.term, computation: () => 0 });
+
+  /** The caret stays in the field, so the field names the row the arrows are on. */
+  protected optionId(index: number): string {
+    return `${this.listId}-${String(index)}`;
+  }
+
+  protected readonly activeOption = computed(() =>
+    this.open() && this.rows().length ? this.optionId(this.cursor()) : null,
+  );
 
   protected onKey(event: KeyboardEvent): void {
     const count = this.rows().length;
