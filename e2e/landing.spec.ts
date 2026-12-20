@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
 
+import type { Page } from '@playwright/test';
+
 import { uuidOf } from '../packages/api-client/testing';
 import { expect, test } from './fixtures';
 import { FEED, mockHub } from './mocks/hub';
@@ -9,6 +11,24 @@ import { mockSignedIn } from './mocks/session';
 const YOUTUBE = /youtube|ytimg|googlevideo/;
 
 const CLIP = readFileSync(new URL('./mocks/clip.webm', import.meta.url));
+
+/** The hub features its games each with a clip of its own, served as `found` says. */
+async function mockClips(page: Page, found = true): Promise<void> {
+  await page.route('**/e2e/clip-*.webm', (route) =>
+    found
+      ? route.fulfill({ body: CLIP, contentType: 'video/webm' })
+      : route.fulfill({ status: 404, body: '' }),
+  );
+  await mockHub(page, {
+    feed: {
+      ...FEED,
+      hero: FEED.hero.map((entry, i) => ({
+        ...entry,
+        game: { ...entry.game, clipUrl: `/e2e/clip-${String(i + 1)}.webm` },
+      })),
+    },
+  });
+}
 
 test.describe('landing', () => {
   test('a visitor finds it at the site address, with the games the hub features today', async ({
@@ -69,18 +89,7 @@ test.describe('landing', () => {
   test('turns when the clip in front ends, and loads only the next clip ahead', async ({
     page,
   }) => {
-    await page.route('**/e2e/clip-*.webm', (route) =>
-      route.fulfill({ body: CLIP, contentType: 'video/webm' }),
-    );
-    await mockHub(page, {
-      feed: {
-        ...FEED,
-        hero: FEED.hero.map((entry, i) => ({
-          ...entry,
-          game: { ...entry.game, clipUrl: `/e2e/clip-${String(i + 1)}.webm` },
-        })),
-      },
-    });
+    await mockClips(page);
     await page.goto('/');
 
     const featured = page.getByRole('region', { name: 'Featured games' });
@@ -97,15 +106,44 @@ test.describe('landing', () => {
         expect.stringContaining('/e2e/clip-1.webm'),
         expect.stringContaining('/e2e/clip-2.webm'),
       ]);
-    // The dot waits for the clip rather than for the clock.
-    await expect
-      .poll(() => fill.evaluate((element) => element.getAnimations()[0]?.playState))
-      .toBe('paused');
     await expect(featured.locator('nc-hero-clip video[data-game]')).toHaveAttribute('loop');
 
     await page.mouse.move(2, 2);
     await expect(featured.getByRole('status')).toContainText('2 of 4: Neon Drift');
     await expect.poll(clips).toContainEqual(expect.stringContaining('/e2e/clip-3.webm'));
+    // Nothing holds the carousel any more: its dot waits for the clip rather than for the clock.
+    await expect
+      .poll(() => fill.evaluate((element) => element.getAnimations()[0]?.playState))
+      .toBe('paused');
+  });
+
+  test('turns on its own time past a clip that cannot be played', async ({ page }) => {
+    await mockClips(page, false);
+    await page.goto('/');
+    await page.mouse.move(2, 2);
+
+    const featured = page.getByRole('region', { name: 'Featured games' });
+    const fill = featured.locator('[role="tablist"] [aria-selected="true"] span').first();
+    await expect
+      .poll(() => fill.evaluate((element) => element.getAnimations()[0]?.playState))
+      .toBe('running');
+    await expect(featured.getByRole('button', { name: 'Pause the clip' })).toHaveCount(0);
+  });
+
+  test('loads no clip where motion stays still, until its Play is pressed', async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('naucto.reduce-motion', 'true');
+    });
+    await mockClips(page);
+    await page.goto('/');
+
+    const featured = page.getByRole('region', { name: 'Featured games' });
+    const clip = featured.locator('nc-hero-clip video');
+    await expect(featured.getByRole('status')).toContainText('1 of 4: Orbit Run');
+    await expect(clip).toHaveCount(0);
+    await featured.getByRole('button', { name: 'Play the clip' }).click();
+    await expect(clip).toHaveCount(1);
+    await expect(clip).toHaveAttribute('src', /\/e2e\/clip-1\.webm$/);
   });
 
   test('Play turns the carousel again while the focus stays on it', async ({ page }) => {

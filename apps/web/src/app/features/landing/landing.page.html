@@ -33,8 +33,6 @@
     <section
       id="start"
       ncReveal
-      ncCarouselHold
-      #hold="ncCarouselHold"
       tabindex="-1"
       class="grid min-h-[calc(100svh-80px)] snap-start scroll-mt-[50svh] content-center items-center gap-x-[36px] gap-y-[36px] py-[48px] outline-none lg:grid-cols-[minmax(0,1fr)_minmax(0,646px)]">
       <div class="grid min-w-0 justify-items-start gap-[24px]">
@@ -61,19 +59,20 @@
           <nc-skeleton class="aspect-[1/1.02]" width="clamp(112px, 26vw, 168px)" height="auto" />
         </div>
       } @else if (game(); as shown) {
-        @let playing = (!still() || clipOn()) && !hold.stopped();
         <!-- The clip, the fan rising into its foot like a disk going into the drive, and the pager
              under the fan. -->
         <div
           data-reveal
           role="region"
           aria-roledescription="carousel"
+          ncCarouselHold
+          #hold="ncCarouselHold"
           class="[--reveal-delay:150ms] grid min-w-0 [--disk:clamp(112px,26vw,168px)]"
           [attr.aria-label]="t('hub.pile.label')">
           <nc-hero-clip
             [game]="shown"
             [next]="nextClip()"
-            [playing]="playing"
+            [playing]="(!still() || clipOn()) && !hold.stopped()"
             [loop]="still() || games().length < 2 || hold.held()"
             [still]="still()"
             (toggled)="still() ? clipOn.set($event) : hold.stop(!$event)"
@@ -82,7 +81,7 @@
           <nc-disk-fan
             class="relative -mt-[calc(var(--disk)*0.12)] [--fan-disk:var(--disk)] [--fan-h:calc(var(--disk)*1.02+12px)] [--fan-top:12px] [--fan-w:100%] [--fan-x:calc(var(--disk)*0.31)] [--fan-y:calc(var(--disk)*0.1)]"
             [games]="games()"
-            [waiting]="!!shown.clipUrl && !broken().has(shown.id)"
+            [waiting]="!!shown.clipUrl"
             [(index)]="front"
             (picked)="play($event)" />
         </div>

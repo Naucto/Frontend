@@ -52,8 +52,14 @@ export class HeroClipComponent {
         return;
       }
       if (this.playing()) {
-        // A refused play leaves the cover under it, which stands for the clip.
-        video.nativeElement.play().catch(() => undefined);
+        // A browser that refuses to play it (no autoplay, a power saver) leaves the cover, and the
+        // carousel turns on its own time as for a game without a clip. A play cut short by a pause
+        // or by the clip leaving is no refusal.
+        video.nativeElement.play().catch((error: unknown) => {
+          if (error instanceof DOMException && error.name === 'NotAllowedError') {
+            this.failed.emit(id);
+          }
+        });
       } else {
         video.nativeElement.pause();
       }

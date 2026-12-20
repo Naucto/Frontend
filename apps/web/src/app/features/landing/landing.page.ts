@@ -126,9 +126,13 @@ export default class LandingPage {
     (this.feed.data()?.hero ?? []).map(({ game }): HubGame => game),
   );
   protected readonly front = signal(0);
-  protected readonly game = computed(
-    () => this.games()[Math.min(this.front(), this.games().length - 1)] ?? null,
-  );
+  /** The clips that could not be played: the carousel turns past them on its own time. */
+  protected readonly broken = signal<ReadonlySet<string>>(new Set());
+  /** The game in front, without the clip it could not play: its cover stands for it. */
+  protected readonly game = computed(() => {
+    const game = this.games()[Math.min(this.front(), this.games().length - 1)];
+    return game && this.broken().has(game.id) ? { ...game, clipUrl: null } : (game ?? null);
+  });
   /** What the ground takes when the cover gives no colours, as on the hub. */
   protected readonly tint = computed(() => {
     const game = this.game();
@@ -138,14 +142,13 @@ export default class LandingPage {
   protected readonly still = this.theme.still;
   /** Where motion stays still, the clip in front plays once its Play is pressed, and not before. */
   protected readonly clipOn = linkedSignal({ source: this.front, computation: () => false });
-  /** The clips that could not be played: the carousel turns past them on its own time. */
-  protected readonly broken = signal<ReadonlySet<string>>(new Set());
   /** Loaded ahead while the clip in front plays, so the turn does not wait for it. */
   protected readonly nextClip = computed(() => {
-    const games = this.games();
-    return this.still() || games.length < 2
-      ? null
-      : (games[(this.front() + 1) % games.length]?.clipUrl ?? null);
+    if (this.still() || this.games().length < 2) {
+      return null;
+    }
+    const next = this.games()[(this.front() + 1) % this.games().length];
+    return next && !this.broken().has(next.id) ? (next.clipUrl ?? null) : null;
   });
 
   protected readonly clip = signal<LandingClip>('art');
