@@ -1,4 +1,4 @@
-import { DatePipe, DOCUMENT } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import type { ElementRef } from '@angular/core';
 import {
   afterRenderEffect,
@@ -60,10 +60,6 @@ import { HowToPlayComponent } from './how-to-play.component';
 import { PlayTrackingDirective } from './play-tracking.directive';
 import { ReleaseGameService } from './release-game.service';
 import { type CameFor, SessionStripComponent } from './session-strip.component';
-
-/** The frame the embed code asks for: the screen at twice its size, with its title and transport. */
-const EMBED_WIDTH = 640;
-const EMBED_HEIGHT = 440;
 
 /** How many games each related shelf shows. */
 const RELATED_SHOWN = 2;
@@ -142,7 +138,6 @@ export default class GamePage {
   private readonly auth = inject(AuthStore);
   private readonly router = inject(Router);
   private readonly toasts = inject(ToastService);
-  private readonly document = inject(DOCUMENT);
   private readonly transloco = inject(TranslocoService);
   private readonly loader = inject(ReleaseGameService);
   private readonly presence = inject(PresenceStore);
@@ -452,17 +447,6 @@ export default class GamePage {
     this.flags.report({ targetType: 'PROJECT', targetId: release.id, label: release.name });
   }
 
-  /**
-   * Copies the HTML another site pastes to show the game in a frame. The frame holds the screen
-   * at the console's 16:9 and the line of the game's name above it.
-   */
-  protected copyEmbed(id: string, name: string): void {
-    const title = name.replace(/[&<>"]/g, (char) => `&#${String(char.charCodeAt(0))};`);
-    const code = `<iframe src="${this.document.location.origin}/embed/${id}" title="${title}" width="${String(EMBED_WIDTH)}" height="${String(EMBED_HEIGHT)}" frameborder="0" allow="fullscreen; gamepad; autoplay" allowfullscreen></iframe>`;
-    void navigator.clipboard.writeText(code).then(() => {
-      this.toasts.show(this.transloco.translate('game.embedCopied'), 'success');
-    });
-  }
   protected remix(id: string): void {
     this.standing.run(() => {
       this.fork.mutate(id, {

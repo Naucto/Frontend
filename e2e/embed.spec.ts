@@ -11,16 +11,6 @@ test.describe('a game framed by another site', () => {
     await serveGame(page, 'function _update() end');
   });
 
-  test('the game page copies the code that frames it', async ({ page, context }) => {
-    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-    await page.goto(PLAY);
-    await page.getByRole('button', { name: 'Copy embed code' }).click();
-
-    const code = await page.evaluate(() => navigator.clipboard.readText());
-    expect(code).toContain(`src="http://localhost:3001${EMBED}"`);
-    expect(code).toContain(`title="${release.name}"`);
-  });
-
   test('shows the game alone, with its name and a way to its page, and asks nothing', async ({
     page,
   }) => {
