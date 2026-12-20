@@ -79,7 +79,7 @@
             (finished)="front.set((front() + 1) % games().length)"
             (failed)="clipFailed($event)" />
           <nc-disk-fan
-            class="relative -mt-[calc(var(--disk)*0.12)] [--fan-disk:var(--disk)] [--fan-h:calc(var(--disk)*1.02+12px)] [--fan-top:12px] [--fan-w:100%] [--fan-x:calc(var(--disk)*0.31)] [--fan-y:calc(var(--disk)*0.1)]"
+            class="relative -mt-[calc(var(--disk)*0.25+12px)] [--fan-disk:var(--disk)] [--fan-h:calc(var(--disk)*1.02+12px)] [--fan-top:12px] [--fan-w:100%] [--fan-x:calc(var(--disk)*0.31)] [--fan-y:calc(var(--disk)*0.1)]"
             [games]="games()"
             [waiting]="!!shown.clipUrl"
             [(index)]="front"
@@ -127,6 +127,7 @@
                 [attr.aria-label]="
                   t(clipsPlaying() ? 'landing.create.pause' : 'landing.create.resume')
                 "
+                [ncTooltip]="t(clipsPlaying() ? 'landing.create.pause' : 'landing.create.resume')"
                 (click)="clipsPlaying.set(!clipsPlaying())">
                 <nc-icon [name]="clipsPlaying() ? 'pause' : 'play'" [size]="18" />
               </button>

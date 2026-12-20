@@ -8,7 +8,7 @@ import {
   viewChildren,
 } from '@angular/core';
 import { TranslocoDirective } from '@jsverse/transloco';
-import { ButtonDirective, IconComponent, MediaFrameComponent } from '@naucto/ui';
+import { ButtonDirective, IconComponent, MediaFrameComponent, TooltipDirective } from '@naucto/ui';
 
 import type { HubGame } from '../../shared/hub/hub-game';
 
@@ -22,7 +22,13 @@ import type { HubGame } from '../../shared/hub/hub-game';
  */
 @Component({
   selector: 'nc-hero-clip',
-  imports: [TranslocoDirective, ButtonDirective, IconComponent, MediaFrameComponent],
+  imports: [
+    TranslocoDirective,
+    ButtonDirective,
+    IconComponent,
+    MediaFrameComponent,
+    TooltipDirective,
+  ],
   templateUrl: './hero-clip.component.html',
   host: { class: 'block min-w-0' },
   changeDetection: ChangeDetectionStrategy.OnPush,

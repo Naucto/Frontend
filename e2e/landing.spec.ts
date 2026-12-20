@@ -86,6 +86,17 @@ test.describe('landing', () => {
     await expect(next.locator('.action')).toHaveCSS('opacity', '1');
   });
 
+  test('labels its icon buttons on hover', async ({ page }) => {
+    await mockClips(page);
+    await page.goto('/');
+
+    const featured = page.getByRole('region', { name: 'Featured games' });
+    await featured.getByRole('button', { name: 'Pause the clip' }).hover();
+    await expect(page.getByRole('tooltip')).toHaveText('Pause the clip');
+    await featured.getByRole('button', { name: 'Pause the carousel' }).hover();
+    await expect(page.getByRole('tooltip')).toHaveText('Pause the carousel');
+  });
+
   test('turns when the clip in front ends, and loads only the next clip ahead', async ({
     page,
   }) => {

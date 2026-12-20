@@ -16,6 +16,7 @@
     iconOnly
     type="button"
     [attr.aria-label]="stopped() ? playLabel() : pauseLabel()"
+    [ncTooltip]="stopped() ? playLabel() : pauseLabel()"
     (click)="stopped.set(!stopped())">
     <nc-mark [name]="stopped() ? 'play' : 'pause'" />
   </button>
