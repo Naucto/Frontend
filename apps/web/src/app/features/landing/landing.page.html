@@ -229,7 +229,7 @@
             <a
               target="_blank"
               rel="noopener"
-              class="group glare grid cursor-pointer gap-[12px] raised-lg p-[12px] text-ink hover:bevel-lit hover:text-active-ink focus-visible:bevel-lit focus-visible:text-active-ink active:bevel-down"
+              class="group grid cursor-pointer gap-[12px] raised-lg p-[12px] text-ink hover:bevel-lit hover:text-active-ink focus-visible:bevel-lit focus-visible:text-active-ink active:bevel-down"
               [href]="person.href">
               <nc-team-portrait [src]="'/landing/' + person.photo + '-480.jpg'" />
               <span class="flex items-center justify-between gap-[8px] px-[3px] text-ui">
@@ -343,7 +343,9 @@
         </div>
       </div>
     </section>
-    <!-- The last stop of the scroll: the end of the page, with the footer. -->
-    <div aria-hidden="true" class="snap-end scroll-mb-[100svh]"></div>
+    <!-- The last stop: the footer, or the end of the page when the footer is shorter than the
+         window. Its margin, far taller than any window, makes one snap area of the whole band
+         down to the page's end, so a footer taller than the window scrolls freely. -->
+    <div aria-hidden="true" class="snap-start scroll-mb-[10000px]"></div>
   </div>
 </ng-container>

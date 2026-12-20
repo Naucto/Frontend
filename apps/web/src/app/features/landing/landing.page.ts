@@ -176,8 +176,8 @@ export default class LandingPage {
     });
 
     // Scrolling always settles on a section. The page's top, with the bar above the first one,
-    // and its end, with the footer, are stops too, and a section taller than the window scrolls
-    // freely inside. The setting is the document's, so it leaves with the page.
+    // and its end, with the footer, are stops too, and a section or a footer taller than the
+    // window scrolls freely inside. The setting is the document's, so it leaves with the page.
     const root = this.document.documentElement;
     root.style.scrollSnapType = 'y mandatory';
 

@@ -1,11 +1,10 @@
+import { hexToRgb } from '@naucto/engine';
 import { BAYER_8, IDENTITY_COLOURS } from '@naucto/ui';
 
-/** How far the ordered dither pushes a channel either way, out of 255. */
+/** The whole span of the ordered dither's nudge on a channel, out of 255: about −28 to +27. */
 const SPREAD = 56;
 
-const PALETTE = IDENTITY_COLOURS.map((hex) =>
-  [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16)),
-);
+const PALETTE = IDENTITY_COLOURS.map(hexToRgb);
 
 /**
  * Turns RGBA pixels, `width` to a row, into the palette's colours in place: each pixel is nudged
@@ -20,10 +19,10 @@ export function ditherToPalette(pixels: Uint8ClampedArray, width: number): void 
     const red = (pixels[at] ?? 0) + nudge;
     const green = (pixels[at + 1] ?? 0) + nudge;
     const blue = (pixels[at + 2] ?? 0) + nudge;
-    let nearest = PALETTE[0] ?? [0, 0, 0];
+    let nearest: readonly number[] = PALETTE[0] ?? [0, 0, 0];
     let best = Number.POSITIVE_INFINITY;
     for (const colour of PALETTE) {
-      const [paletteRed = 0, paletteGreen = 0, paletteBlue = 0] = colour;
+      const [paletteRed, paletteGreen, paletteBlue] = colour;
       const distance =
         (paletteRed - red) ** 2 * 0.3 +
         (paletteGreen - green) ** 2 * 0.59 +

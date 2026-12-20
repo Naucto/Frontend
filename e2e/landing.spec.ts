@@ -135,6 +135,28 @@ test.describe('landing', () => {
     await expect(page.getByRole('banner')).toBeInViewport();
   });
 
+  test('a footer taller than a short window still scrolls to its last link', async ({ page }) => {
+    await page.setViewportSize({ width: 683, height: 330 });
+    await mockHub(page);
+    await page.goto('/');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    const footer = page.getByRole('contentinfo');
+    const security = footer.getByRole('link', { name: 'Security' });
+
+    await page.keyboard.press('End');
+    await footer.getByRole('button', { name: 'Legal' }).click();
+    await expect(security).toBeVisible();
+    await page.keyboard.press('End');
+    await expect(security).toBeInViewport();
+
+    await page.keyboard.press('Home');
+    await expect(page.getByRole('banner')).toBeInViewport();
+    await footer.getByRole('link', { name: 'Privacy' }).focus();
+    await page.keyboard.press('Tab');
+    await expect(security).toBeFocused();
+    await expect(security).toBeInViewport();
+  });
+
   test('a card of the team shows the photo under the pointer and under the keyboard', async ({
     page,
   }) => {
