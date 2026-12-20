@@ -120,14 +120,19 @@ test.describe('bug reports', () => {
   });
 });
 
-/** A screen that was never played has no frame to give: a report attaches the game being played. */
+/**
+ * A screen that was never played has no frame to give: a report attaches the game being played,
+ * which on its page is from the start, and nothing while it waits for a session.
+ */
 test('a bug report offers the frame of a game once it is played', async ({ page }) => {
   await serveGame(page, 'function _draw() gfx.clear(3) end');
   // After the game's routes, which answer for a signed-out reader.
   await mockSignedIn(page);
   await page.route('**/reports/prompt', answer(200, { eligible: false, declined: false }));
+  // Never answered: the game waits for the session it was opened on.
+  await page.route('**/game-sessions/waiting**', () => undefined);
 
-  await page.goto(PLAY);
+  await page.goto(`${PLAY}?session=waiting`);
   const dialog = page.getByRole('dialog', { name: 'Report a problem' });
   await page.getByTestId('report-problem').click();
   await expect(dialog.getByLabel('Summary')).toBeVisible();
@@ -135,7 +140,8 @@ test('a bug report offers the frame of a game once it is played', async ({ page 
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
 
-  await page.getByRole('button', { name: 'Play' }).first().click();
+  await page.goto(PLAY);
+  await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
   await page.getByTestId('report-problem').click();
   await dialog.getByRole('button', { name: 'Game frame' }).click();
   await expect(dialog.getByRole('img', { name: 'The screenshot attached' })).toBeVisible();

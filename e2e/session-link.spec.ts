@@ -27,7 +27,7 @@ const play = (page: Page): Locator =>
   page.getByRole('button', { name: 'Play', exact: true }).first();
 
 test.describe('a game opened on a session', () => {
-  test('says which session before it starts, and joins it from _init without a dialog', async ({
+  test('starts once the session is known, and joins it from _init without a dialog', async ({
     page,
   }) => {
     await serveGame(page, JOINS_FROM_INIT);
@@ -35,12 +35,6 @@ test.describe('a game opened on a session', () => {
     const room = await mockRoom(page);
 
     await page.goto(link);
-    await expect(strip(page)).toContainText('Friday night');
-    await expect(strip(page)).toContainText('hosted by louis');
-    await expect(strip(page).getByRole('img', { name: 'louis' })).toBeVisible();
-    await expect(strip(page).locator('nc-chip')).toHaveText('2 of 4');
-
-    await play(page).click();
     const alert = page.getByRole('alert');
     await expect(alert).toContainText('in Friday night of louis, 2 of 4');
     await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -63,10 +57,9 @@ test.describe('a game opened on a session', () => {
     const room = await mockRoom(page);
 
     await page.goto(`${link}&code=WXYZ`);
-    await expect(strip(page)).toContainText('Friday night');
+    await expect(page.locator('nc-game-screen canvas')).toBeFocused();
     expect(room.lookups[0]).toBe('?code=WXYZ');
 
-    await play(page).click();
     await page.keyboard.down('Space');
     await expect(page.getByRole('alert')).toContainText('joined as 1');
     await page.keyboard.up('Space');
@@ -75,7 +68,7 @@ test.describe('a game opened on a session', () => {
     await expect(page).toHaveURL(new RegExp(`${PLAY}$`));
   });
 
-  test('says when the session has ended, and a join then tells why and opens the dialog', async ({
+  test('starts alone when the session has ended, and a join tells why and opens the dialog', async ({
     page,
   }) => {
     await serveGame(page, JOINS_FROM_MENU);
@@ -84,10 +77,7 @@ test.describe('a game opened on a session', () => {
     const room = await mockRoom(page, ROOM, { gone: true });
 
     await page.goto(link);
-    await expect(strip(page)).toContainText('This session has ended.');
-    await expect(strip(page).getByRole('button', { name: 'Play alone' })).toBeVisible();
-
-    await play(page).click();
+    await expect(page.locator('nc-game-screen canvas')).toBeFocused();
     await page.keyboard.down('Space');
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByRole('heading', { name: 'Join a session' })).toBeVisible();
@@ -108,8 +98,7 @@ test.describe('a game opened on a session', () => {
     );
 
     await page.goto(link);
-    await expect(strip(page).locator('nc-chip')).toHaveText('4 of 4');
-    await play(page).click();
+    await expect(page.locator('nc-game-screen canvas')).toBeFocused();
     await page.keyboard.down('Space');
     await expect(
       page.getByRole('dialog').getByRole('heading', { name: 'Join a session' }),
@@ -118,7 +107,9 @@ test.describe('a game opened on a session', () => {
     await expect(page.locator('nc-toast-host').getByText('Game session is full')).toBeVisible();
   });
 
-  test('asks a signed-out visitor to sign in at Play, then joins', async ({ page }) => {
+  test('waits for a signed-out visitor, asks them to sign in at Play, then joins', async ({
+    page,
+  }) => {
     await serveGame(page, JOINS_FROM_INIT);
     await page.route('**/auth/login', answer(200, { access_token: 'token' }));
     await page.route(
@@ -138,6 +129,9 @@ test.describe('a game opened on a session', () => {
       strip(page).getByRole('button', { name: 'Sign in to join the session' }),
     ).toBeVisible();
     expect(room.lookups).toEqual([]);
+    // The game does not start without the session, and nobody is asked to sign in on arrival.
+    await expect(page.getByRole('button', { name: 'Pause' })).toHaveCount(0);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
 
     await play(page).click();
     const dialog = page.getByRole('dialog');
@@ -154,7 +148,6 @@ test.describe('a game opened on a session', () => {
 
   test('starts without the session for a visitor who would rather play alone', async ({ page }) => {
     await serveGame(page, JOINS_FROM_INIT);
-    await mockSignedIn(page);
     const room = await mockRoom(page);
 
     await page.goto(link);
@@ -176,8 +169,6 @@ test.describe('a game opened on a session', () => {
     const room = await mockRoom(page);
 
     await page.goto(link);
-    await expect(strip(page)).toContainText('Friday night');
-    await play(page).click();
 
     await expect(
       page.getByRole('dialog').getByRole('heading', { name: 'Join a session' }),
@@ -208,8 +199,6 @@ test.describe('a game opened on a session', () => {
     const room = await mockRoom(page);
 
     await page.goto(link);
-    await expect(strip(page)).toContainText('Friday night');
-    await play(page).click();
     await expect.poll(() => room.end()).toBe(true);
 
     await expect(
