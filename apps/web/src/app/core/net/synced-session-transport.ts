@@ -196,7 +196,7 @@ export class SyncedSessionTransport implements SessionTransport {
 
   private readonly drainOutgoing = (): void => {
     this.outgoingTimer = null;
-    const now = Date.now();
+    const now = performance.now();
     while ((this.outgoing[0]?.due ?? Infinity) <= now) {
       this.outgoing.shift()?.send();
     }
@@ -208,16 +208,18 @@ export class SyncedSessionTransport implements SessionTransport {
 
   /**
    * A real session's data channel is reliable and ordered, so a lost frame is late, never gone:
-   * it is sent again a round trip later, and what was sent after it waits behind it.
+   * it is sent again a round trip later, and what was sent after it waits behind it. The bench's
+   * latency is added to a real link, so each loss also costs the round trip measured on it.
    */
   private impaired(send: () => void): void {
-    const now = Date.now();
-    const { arrives } = crossLine(
+    const now = performance.now();
+    const { arrives, lost } = crossLine(
       { latency: this.impairment.latencyMs, jitter: 0, loss: this.impairment.loss, outages: [] },
       now,
       Math.random,
     );
-    const due = Math.max(arrives, this.outgoing.at(-1)?.due ?? 0);
+    const late = arrives + lost * (this.hostPeer()?.rttMs ?? 0);
+    const due = Math.max(late, this.outgoing.at(-1)?.due ?? 0);
     if (due <= now && this.outgoing.length === 0) {
       send();
       return;

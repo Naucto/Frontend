@@ -53,12 +53,12 @@ export interface LineConditions {
 }
 
 /**
- * When a message sent at `now` gets across `line`, and how many times it was lost on the way. The
- * line is a reliable channel: a loss is noticed a round trip later and the message sent again. The
- * jitter is drawn first, then whether the first try is lost.
+ * When a message sent at `now` gets across `line`, and how many times it was lost on the way.
+ * Keeping the messages to one receiver in the order they were sent is the caller's job. The jitter
+ * is drawn first, then whether the first try is lost.
  */
 export function crossLine(
-  line: Pick<Required<LineConditions>, 'latency' | 'jitter' | 'loss' | 'outages'>,
+  line: Omit<Required<LineConditions>, 'seed'>,
   now: number,
   random: () => number,
 ): { arrives: number; lost: number } {
