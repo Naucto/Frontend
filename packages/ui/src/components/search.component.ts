@@ -65,6 +65,11 @@ export class SearchComponent {
    * Whether that listbox is on screen. The box points at it only then: closed, it is no element.
    */
   readonly expanded = input(false);
+  /**
+   * The id of the option the keys are on, for a list whose caret stays in the box. A list whose
+   * options take the focus themselves leaves it out.
+   */
+  readonly activeOption = input<string | null>(null);
   readonly submitted = output<string>();
   /** Put the caret in the box — a keyboard shortcut somewhere else has no other way in. */
   focus(): void {

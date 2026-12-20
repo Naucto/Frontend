@@ -397,7 +397,7 @@ test('a suspended account opens its own game the same way, and is told why', asy
   await expect(page.getByRole('textbox', { name: 'Name' })).toBeDisabled();
   const sidebar = page.locator('nc-game-publishing');
   await expect(sidebar.getByRole('button', { name: 'Delete' })).toBeDisabled();
-  await expect(sidebar.getByRole('searchbox')).toBeDisabled();
+  await expect(sidebar.getByRole('combobox')).toBeDisabled();
   await sidebar.getByRole('button', { name: 'Play' }).first().click();
   await expect(sidebar.getByRole('button', { name: 'Pause' })).toBeVisible();
   expect(writes).toEqual([]);
