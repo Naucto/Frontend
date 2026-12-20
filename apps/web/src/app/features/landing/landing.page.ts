@@ -122,8 +122,7 @@ export default class LandingPage {
   protected readonly team = TEAM;
   protected readonly socials = SOCIAL_LINKS;
   protected readonly tryExample = TRY_EXAMPLE;
-  /** Where motion stays still, the example neither plays nor types until it is asked to. */
-  protected readonly tryTyping = computed(() => (this.theme.still() ? [] : TRY_TYPING));
+  protected readonly tryTyping = TRY_TYPING;
   protected readonly githubMark = github.mark;
   /** The aurora behind the page: the palette's magenta, deep blue and teal. */
   protected readonly aurora = [IDENTITY_COLOURS[8], IDENTITY_COLOURS[10], IDENTITY_COLOURS[14]];

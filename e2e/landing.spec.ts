@@ -395,6 +395,24 @@ test.describe('landing', () => {
     await expect(output).not.toContainText('sparks: 3');
   });
 
+  for (const width of [390, 1440]) {
+    test(`Try it out holds the widget's height before it loads, at ${String(width)} px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await mockHub(page);
+      await page.goto('/');
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      const section = page.locator('#try');
+      const held = await section.locator('> div[aria-hidden] > div').boundingBox();
+
+      await section.scrollIntoViewIfNeeded();
+      const widget = section.locator('nc-mini-editor');
+      await expect(widget).toBeVisible();
+      expect((await widget.boundingBox())?.height).toBeCloseTo(held?.height ?? 0, 0);
+    });
+  }
+
   test('Try it out types in its code by itself, and stops for good when the visitor touches it', async ({
     page,
   }) => {
