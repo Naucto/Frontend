@@ -1,5 +1,5 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { readdirSync, readFileSync } from 'node:fs';
+import { basename, join, resolve } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
@@ -9,10 +9,11 @@ import { exampleGame } from './example-game';
 import { MAIN_FILE } from './keys';
 import type { TutorialAssets } from './tutorial-assets';
 
-const TUTORIALS = resolve(import.meta.dirname, '../../../../docs/content/tutorials');
-const ASSET_FILES = readdirSync(TUTORIALS)
-  .map((tutorial) => join(TUTORIALS, tutorial, 'assets.json'))
-  .filter((file) => existsSync(file));
+// Every game the docs hand out: a tutorial's and an example a page runs in a mini editor.
+const CONTENT = resolve(import.meta.dirname, '../../../../docs/content');
+const ASSET_FILES = readdirSync(CONTENT, { recursive: true, encoding: 'utf8' })
+  .filter((file) => basename(file) === 'assets.json')
+  .map((file) => join(CONTENT, file));
 
 describe('exampleGame', () => {
   it('is the starter game with the example’s code in its main file', () => {
