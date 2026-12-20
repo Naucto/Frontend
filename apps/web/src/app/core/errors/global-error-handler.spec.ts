@@ -5,11 +5,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api/api-errors';
 import { CrashReporter } from '../reports/crash-reporter.service';
 import { GlobalErrorHandler } from './global-error-handler';
+import { StaleChunkReload } from './stale-chunk-reload';
 
 describe('GlobalErrorHandler', () => {
   const report = vi.fn();
   const show = vi.fn();
   const debug = vi.fn();
+  const recover = vi.fn();
 
   const handler = (): GlobalErrorHandler => {
     TestBed.configureTestingModule({
@@ -17,6 +19,7 @@ describe('GlobalErrorHandler', () => {
         GlobalErrorHandler,
         { provide: CrashReporter, useValue: { report } },
         { provide: ToastService, useValue: { show, debug } },
+        { provide: StaleChunkReload, useValue: { recover } },
       ],
     });
     return TestBed.inject(GlobalErrorHandler);
@@ -27,6 +30,7 @@ describe('GlobalErrorHandler', () => {
     report.mockReset();
     show.mockReset();
     debug.mockReset();
+    recover.mockReset().mockReturnValue(false);
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
   });
 
@@ -45,5 +49,16 @@ describe('GlobalErrorHandler', () => {
 
     expect(report).not.toHaveBeenCalled();
     expect(show).toHaveBeenCalledWith('Server error', 'error');
+  });
+
+  it('says nothing of a missing chunk the page is reloading for', () => {
+    recover.mockReturnValue(true);
+    const error = new TypeError('Failed to fetch dynamically imported module: /chunk-A.js');
+
+    handler().handleError(error);
+
+    expect(recover).toHaveBeenCalledWith(error);
+    expect(report).not.toHaveBeenCalled();
+    expect(debug).not.toHaveBeenCalled();
   });
 });
