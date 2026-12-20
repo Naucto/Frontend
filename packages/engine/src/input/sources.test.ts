@@ -129,13 +129,13 @@ describe('PointerSource', () => {
 
   /**
    * A canvas of 640×360 at the corner of the page, so a screen pixel is two CSS pixels, and a
-   * pointer lock the browser grants or refuses as `grant` says.
+   * pointer lock the browser grants or refuses as `grant` says, or grants when `later` is called.
    */
   function screen(running: () => boolean = () => true): {
     target: HTMLCanvasElement;
     state: InputState;
     source: PointerSource;
-    lock: { grant: boolean; requests: number; leave: () => void };
+    lock: { grant: boolean | 'later'; requests: number; leave: () => void; later: () => void };
   } {
     const target = document.createElement('canvas');
     target.tabIndex = 0;
@@ -145,8 +145,13 @@ describe('PointerSource', () => {
     const changed = (): void => {
       document.dispatchEvent(new Event('pointerlockchange'));
     };
+    const take = (): void => {
+      held = target;
+      changed();
+    };
     const lock = {
-      grant: true,
+      grant: true as boolean | 'later',
+      later: (): void => undefined,
       requests: 0,
       leave: (): void => {
         held = null;
@@ -163,8 +168,11 @@ describe('PointerSource', () => {
       if (!lock.grant) {
         return Promise.reject(new Error('refused'));
       }
-      held = target;
-      changed();
+      if (lock.grant === 'later') {
+        lock.later = take;
+        return Promise.resolve();
+      }
+      take();
       return Promise.resolve();
     };
     const state = stateOf();
@@ -254,6 +262,68 @@ describe('PointerSource', () => {
       false,
       null,
     ]);
+  });
+
+  it('hands a game no movement made while it did not run', () => {
+    let running = false;
+    const { target, state, source } = screen(() => running);
+    pointer(target, 'pointermove', { x: 20, y: 36 });
+    pointer(target, 'pointermove', { x: 80, y: 36 });
+    running = true;
+    state.commit();
+    expect([state.mouseX, state.mouseDX]).toEqual([40, 0]);
+
+    pointer(target, 'pointermove', { x: 90, y: 36 });
+    state.commit();
+    expect([state.mouseX, state.mouseDX]).toEqual([45, 5]);
+    source.detach();
+  });
+
+  it('takes the pointer for a running game only, on the first click once it runs', async () => {
+    let running = false;
+    const { target, state, source, lock } = screen(() => running);
+    state.captureMouse(true);
+    pointer(target, 'pointerdown', { x: 4, y: 4, buttons: 1 });
+    await flush();
+    expect(lock.requests).toBe(0);
+
+    running = true;
+    pointer(target, 'pointerdown', { x: 4, y: 4, buttons: 1 });
+    await flush();
+    state.commit();
+    expect([lock.requests, state.mouseCaptured]).toEqual([1, true]);
+    source.detach();
+  });
+
+  it('gives back a lock granted after the game let go of it', async () => {
+    const { state, source, lock } = screen();
+    state.captureMouse(true);
+    state.captureMouse(false);
+    await flush();
+    expect(lock.requests).toBe(0);
+
+    lock.grant = 'later';
+    state.captureMouse(true);
+    await flush();
+    // The game halts in the step it asked in; the browser answers after.
+    state.captureMouse(false);
+    lock.later();
+    state.commit();
+    expect([lock.requests, state.mouseCaptured, document.pointerLockElement]).toEqual([
+      1,
+      false,
+      null,
+    ]);
+    source.detach();
+  });
+
+  it('puts a pointer captured off the screen at its centre', async () => {
+    const { state, source } = screen();
+    state.captureMouse(true);
+    await flush();
+    state.commit();
+    expect([state.mouseCaptured, state.mouseX, state.mouseY]).toEqual([true, 160, 90]);
+    source.detach();
   });
 
   it('takes the wheel once the running game was clicked into, a notch a step', () => {

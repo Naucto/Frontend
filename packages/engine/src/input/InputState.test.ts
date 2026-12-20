@@ -197,6 +197,28 @@ describe('InputState mouse', () => {
     expect([state.mousePressed(0), state.mouseUp(0)]).toEqual([false, true]);
   });
 
+  it('lets go of a drag that leaves the screen in the step it ends, and places no press off it', () => {
+    const state = new InputState();
+    state.setMouse(5, 5, 1);
+    state.commit();
+    state.setMouse(6, 6, 1);
+    state.setMouse(null, null, 0);
+    state.commit();
+    expect([state.mousePressed(0), state.mouseUp(0), state.mouseX]).toEqual([false, true, null]);
+
+    state.setMouse(7, 7, 1);
+    state.setMouse(null, null, 0);
+    state.commit();
+    expect([state.mouseDown(0), state.mouseX, state.mouseY]).toEqual([true, 7, 7]);
+    state.commit();
+    expect(state.mouseUp(0)).toBe(true);
+
+    // In the bars round a letterboxed screen: a button with no place on it.
+    state.setMouse(null, null, 1);
+    state.commit();
+    expect(state.mousePressed(0)).toBe(false);
+  });
+
   it('tells its listeners each change of what the game asks of the pointer, and lets go on reset', () => {
     const state = new InputState();
     const asked: boolean[] = [];
