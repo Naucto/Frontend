@@ -14,6 +14,14 @@
     </div>
   </ng-template>
 
+  <input
+    #picker
+    type="file"
+    accept=".ncto"
+    class="hidden"
+    data-testid="import-picker"
+    (change)="importFile(picker.files?.[0])" />
+
   <!-- The lists opened whole carry a visible title of their own, once they are drawn. -->
   @if (opened() === null || query.isError() || query.isPending()) {
     <h1 class="sr-only">{{ t('games.title') }}</h1>
@@ -71,24 +79,42 @@
               {{ t('hub.seeAll') }}
             </a>
             <ng-container
-              *ncShelfItem="let game of draftItems(); open as open; flyoutId as flyoutId">
-              @if (game) {
-                <nc-shelf-disk
-                  action="edit"
-                  [game]="game"
-                  [link]="['/edit', game.id]"
-                  [open]="open"
-                  [flyoutId]="flyoutId" />
-              } @else {
-                <a routerLink="/games/new" class="block">
-                  <nc-floppy action="new" [caption]="t('nav.newGame')" />
-                </a>
+              *ncShelfItem="let item of draftItems(); open as open; flyoutId as flyoutId">
+              @switch (item) {
+                @case ('new') {
+                  <a routerLink="/games/new" class="block">
+                    <nc-floppy action="new" [caption]="t('nav.newGame')" />
+                  </a>
+                }
+                @case ('import') {
+                  <button
+                    type="button"
+                    ncDropZone
+                    #zone="ncDropZone"
+                    class="block w-full cursor-pointer"
+                    data-testid="import-game"
+                    (click)="pickFile(picker)"
+                    (dropped)="importFile($event[0])">
+                    <nc-floppy
+                      action="new"
+                      tone="secondary"
+                      glyph="upload"
+                      [caption]="t('games.import.action')"
+                      [open]="zone.over()" />
+                  </button>
+                }
+                @default {
+                  <nc-shelf-disk
+                    action="edit"
+                    [game]="asGame(item)"
+                    [link]="['/edit', asGame(item).id]"
+                    [open]="open"
+                    [flyoutId]="flyoutId" />
+                }
               }
             </ng-container>
-            <ng-container *ncShelfFlyout="let game of draftItems(); when: isGame">
-              @if (game) {
-                <nc-game-flyout [game]="game" />
-              }
+            <ng-container *ncShelfFlyout="let item of draftItems(); when: isGame">
+              <nc-game-flyout [game]="asGame(item)" />
             </ng-container>
           </nc-shelf>
         }

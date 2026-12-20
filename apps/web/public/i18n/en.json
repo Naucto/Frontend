@@ -510,7 +510,39 @@
     "editorSoon": "The editor lands in the next stack layer.",
     "backToGames": "Back to my games",
     "loadFailed": "Could not load your games",
-    "createFailed": "Could not create a new game"
+    "createFailed": "Could not create a new game",
+    "import": {
+      "action": "Import",
+      "title": "Import a game",
+      "reading": "reading {{file}}",
+      "older": "made with an older Naucto",
+      "draft": "new draft \"{{name}}\"",
+      "uploading": "uploading…",
+      "opening": "opening the editor…",
+      "steps": {
+        "reading": "Reading the file",
+        "uploading": "Uploading",
+        "opening": "Opening the editor"
+      },
+      "notGame": {
+        "title": "Not a Naucto game",
+        "hint": "{{file}} is not a game exported from Naucto."
+      },
+      "tooLarge": {
+        "title": "Too large to import",
+        "hint": "{{file}} is {{size}}. A game may hold {{max}}."
+      },
+      "newer": {
+        "title": "Made with a newer Naucto",
+        "hint": "Reload to get the latest version, then import it again."
+      },
+      "failed": {
+        "title": "Could not import the game",
+        "hint": "Check your connection and try again."
+      },
+      "chooseAnother": "Choose another file",
+      "reload": "Reload"
+    }
   },
   "collections": {
     "title": "Collections",

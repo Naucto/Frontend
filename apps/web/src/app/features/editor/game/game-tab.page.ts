@@ -18,9 +18,9 @@ import {
   TabsComponent,
 } from '@naucto/ui';
 
+import { parseTags } from '../../../shared/yjs/project-tags';
 import { ySignal, yTextField } from '../../../shared/yjs/y-signal';
 import { DiffStore } from '../diff/diff.store';
-import { parseTags } from '../state/project-tags';
 import { WorkSessionService } from '../work-session/work-session.service';
 import { ClipRecorder } from './clip-recorder.service';
 import { DetailsComponent } from './details.component';

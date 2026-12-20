@@ -8,6 +8,7 @@ import {
   ButtonDirective,
   ChipComponent,
   DialogService,
+  DropZoneDirective,
   ErrorStateComponent,
   IconComponent,
   MarkComponent,
@@ -29,6 +30,7 @@ import { ShelfDiskComponent } from '../../shared/hub/shelf-disk.component';
 import { GoodStandingAction } from '../../shared/moderation/good-standing-action';
 import { injectMyCollections } from '../../shared/queries/collections.queries';
 import { injectMyProjects } from '../../shared/queries/projects.queries';
+import { PendingImport } from './pending-import';
 
 type Shelf = 'drafts' | 'published' | 'collections';
 
@@ -46,6 +48,7 @@ type Shelf = 'drafts' | 'published' | 'collections';
     ButtonDirective,
     ChipComponent,
     CollectionBoxComponent,
+    DropZoneDirective,
     ErrorStateComponent,
     FloppyComponent,
     GameFlyoutComponent,
@@ -66,6 +69,7 @@ export default class MyGamesPage {
   protected readonly router = inject(Router);
   private readonly dialogs = inject(DialogService);
   private readonly standing = inject(GoodStandingAction);
+  private readonly pending = inject(PendingImport);
 
   protected readonly query = injectMyProjects(100);
   protected readonly collections = injectMyCollections();
@@ -77,8 +81,15 @@ export default class MyGamesPage {
   protected readonly published = computed(() =>
     this.projects().filter((project) => !!project.publishedAt),
   );
-  /** A shelf leads with what does not exist yet: the game, or the collection, to make. */
-  protected readonly draftItems = computed<(HubGame | null)[]>(() => [null, ...this.drafts()]);
+  /**
+   * A shelf leads with what does not exist yet: the game, or the collection, to make. Drafts also
+   * offer to bring one back from a file.
+   */
+  protected readonly draftItems = computed<(HubGame | 'new' | 'import')[]>(() => [
+    'new',
+    'import',
+    ...this.drafts(),
+  ]);
   protected readonly collectionItems = computed(() => [null, ...(this.collections.data() ?? [])]);
 
   protected readonly opened = computed<Shelf | null>(() => {
@@ -86,7 +97,26 @@ export default class MyGamesPage {
     return shelf === 'drafts' || shelf === 'published' || shelf === 'collections' ? shelf : null;
   });
 
-  protected readonly isGame = (game: HubGame | null): boolean => game !== null;
+  protected readonly isGame = (item: HubGame | string): boolean => typeof item !== 'string';
+  protected readonly asGame = (item: HubGame | string): HubGame => item as HubGame;
+
+  /** The picker opens on the press itself: a browser opens none for a script after the fact. */
+  protected pickFile(picker: HTMLInputElement): void {
+    this.standing.run(() => {
+      picker.value = '';
+      picker.click();
+    });
+  }
+
+  protected importFile(file: File | undefined): void {
+    if (!file) {
+      return;
+    }
+    this.standing.run(() => {
+      this.pending.hand(file);
+      void this.router.navigate(['/games/import']);
+    });
+  }
 
   protected newCollection(): void {
     this.standing.run(() => {

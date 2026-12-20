@@ -20,7 +20,7 @@ import type * as Y from 'yjs';
 import { unwrap } from '../../../core/api/api-errors';
 import { invalidateProjectHistory } from '../../../shared/queries/projects.queries';
 import { qk } from '../../../shared/queries/query-keys';
-import { parseTags } from '../state/project-tags';
+import { parseTags } from '../../../shared/yjs/project-tags';
 import { HostElectionService } from './host-election.service';
 
 const AUTOSAVE_MS = 5 * 60 * 1000;

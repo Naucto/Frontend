@@ -86,6 +86,7 @@ export { GameLoop, type LoopDriver, STEP_MS } from './loop/GameLoop';
 export { Stats } from './loop/Stats';
 export {
   isFromFutureSchema,
+  isGameDocument,
   migrateGame,
   MIGRATION_ORIGIN,
   type MigrationReport,

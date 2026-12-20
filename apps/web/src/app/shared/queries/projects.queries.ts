@@ -11,6 +11,7 @@ import {
   type CreateQueryResult,
   injectQuery,
   type QueryClient,
+  queryOptions,
 } from '@tanstack/angular-query-experimental';
 
 import { unwrap } from '../../core/api/api-errors';
@@ -72,13 +73,19 @@ export function injectProjectCheckpoints(id: () => string): CreateQueryResult<Ve
   }));
 }
 
-/** The ceilings the server holds every project to; set per deployment, hence the long stale time. */
+/**
+ * The ceilings the server holds every project to; set per deployment, hence the long stale time.
+ * A step that awaits them rather than shows them reads them with `QueryClient.query`.
+ */
+export const PROJECT_LIMITS_QUERY = queryOptions({
+  queryKey: qk.projectLimits(),
+  staleTime: 10 * 60 * 1000,
+  queryFn: async () => unwrap(await projectContentControllerGetLimits()),
+});
+
+/** The ceilings, for a page that shows them. */
 export function injectProjectLimits(): CreateQueryResult<ProjectLimitsDto> {
-  return injectQuery(() => ({
-    queryKey: qk.projectLimits(),
-    staleTime: 10 * 60 * 1000,
-    queryFn: async () => unwrap(await projectContentControllerGetLimits()),
-  }));
+  return injectQuery(() => PROJECT_LIMITS_QUERY);
 }
 
 /** The signed-in reader's own projects, drafts included, the last one touched first. */
