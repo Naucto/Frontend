@@ -73,6 +73,7 @@ export { GAMEPAD_DEADZONE, GamepadSource, isPadControlDown } from './input/Gamep
 export type { InputSource } from './input/InputSource';
 export { InputState } from './input/InputState';
 export { KeyboardSource } from './input/KeyboardSource';
+export { PointerSource } from './input/PointerSource';
 export { INPUT_PRESET_IDS, INPUT_PRESETS, type InputPresetId } from './input/presets';
 export {
   TOUCH_CONTROLS,

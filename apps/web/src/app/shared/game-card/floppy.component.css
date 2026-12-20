@@ -593,8 +593,8 @@
 }
 
 /*
- * The disk that is not there yet: the same parts in outline, which give way to a disk in the
- * theme's accent once it is reached. Its window is the page's panel, not a label's dark ground, so
+ * The disk that is not there yet: the same parts in outline, which give way to a disk in its
+ * tone's colour once it is reached. Its window is the page's panel, not a label's dark ground, so
  * the caption reads on it in either theme. Inside `.ghost` every shade is the one line colour, so
  * each part is drawn by the rule that draws it on a real disk.
  */

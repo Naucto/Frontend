@@ -30,7 +30,7 @@ export type FloppyAction = 'none' | 'play' | 'edit' | 'new' | 'join';
  * The colour of the `new` disk: the theme's accent for the one thing a shelf leads with, jade for
  * a second way in beside it (an import), which stays apart from the accent in either theme.
  */
-export type FloppyTone = 'primary' | 'secondary';
+type FloppyTone = 'primary' | 'secondary';
 /** `bandBottom` lays the author and the counts along the bottom of the label. */
 export type FloppyInfo = 'none' | 'bandBottom';
 

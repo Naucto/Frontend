@@ -9,6 +9,7 @@ import {
   type EngineState,
   GamepadSource,
   KeyboardSource,
+  PointerSource,
   SoundEngine,
   TouchSource,
   WebAudioBackend,
@@ -73,7 +74,7 @@ export class RuntimeHostService {
   }
 
   /**
-   * Adds the on-screen pad as a third source. Kept out of `mount` because the pad's element only
+   * Adds the on-screen pad as one more source. Kept out of `mount` because the pad's element only
    * exists while the pad is rendered, and the same runtime outlives an orientation change.
    */
   attachPad(root: HTMLElement): () => void {
@@ -115,14 +116,12 @@ export class RuntimeHostService {
     this.sound = new SoundEngine(this.audio, game);
     const gamepad = new GamepadSource();
     this.gamepad.set(gamepad);
+    const running = (): boolean => this.engine?.currentState === 'running';
     const engine = new Engine({
       game,
       gfx: this.gfx,
       sound: this.sound,
-      inputs: [
-        new KeyboardSource({ running: () => this.engine?.currentState === 'running' }),
-        gamepad,
-      ],
+      inputs: [new KeyboardSource({ running }), new PointerSource({ running }), gamepad],
       inputTarget: canvas,
       ...opts,
     });
