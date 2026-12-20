@@ -40,6 +40,8 @@ const ENV = {
 
   NAUCTO_API: text,
   NAUCTO_SEED_PASSWORD: text,
+  NAUCTO_CLIP_OWNER: text,
+  NAUCTO_CLIP_GUEST: text,
 
   DATABASE_URL: text,
   S3_ENDPOINT: text,
