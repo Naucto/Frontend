@@ -1,13 +1,16 @@
 import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
 import { client, type UserAnalyticsSummaryDto } from '@naucto/api-client';
 import { uuidOf } from '@naucto/api-client/testing';
 import { DialogService } from '@naucto/ui';
-import { render, screen } from '@testing-library/angular';
+import { QueryClient } from '@tanstack/angular-query-experimental';
+import { render, screen, within } from '@testing-library/angular';
 import userEvent from '@testing-library/user-event';
 import { of } from 'rxjs';
 
 import { BrowserAccountService } from '../../core/analytics/browser-account.service';
 import { FeaturesService } from '../../core/config/features.service';
+import { qk } from '../../shared/queries/query-keys';
 import { testProviders } from '../../testing/providers';
 import { PrivacySettingsComponent } from './privacy-settings.component';
 
@@ -117,12 +120,29 @@ describe('PrivacySettingsComponent', () => {
     const games = await screen.findAllByRole('listitem');
     const [played, deleted] = games as [HTMLElement, HTMLElement];
     expect(played).toHaveTextContent('maker');
+    expect(within(played).getByText('Play time')).toHaveClass('sr-only');
+    expect(within(played).getByText('Games started')).toHaveClass('sr-only');
     expect(played).toHaveTextContent('9');
     expect(played.querySelector('img')).toHaveAttribute('src', 'https://cdn.test/cover.png?v=1');
     expect(deleted).toHaveTextContent('1 min');
     expect(deleted.querySelector('a')).toBeNull();
     expect(deleted).not.toHaveTextContent('maker');
     expect(container.querySelectorAll('nc-floppy')).toHaveLength(2);
+  });
+
+  it('hides the games played longest once a reload fails, as it does the counts', async () => {
+    serve(SUMMARY);
+    await mount(true);
+    expect(await screen.findByText('Played longest')).toBeInTheDocument();
+
+    globalThis.fetch = async () => new Response('{}', { status: 500 });
+    await TestBed.inject(QueryClient).refetchQueries({ queryKey: qk.myAnalytics() });
+
+    expect(
+      await screen.findByText('Could not load what was counted. Try again later.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Played longest')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Ferry Click' })).not.toBeInTheDocument();
   });
 
   it('says when no game was played yet', async () => {

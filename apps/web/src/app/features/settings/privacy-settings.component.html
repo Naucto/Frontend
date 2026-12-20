@@ -76,7 +76,7 @@
     }
   </nc-settings-group>
 
-  @if (stats.data(); as summary) {
+  @if (!stats.isError() && stats.data(); as summary) {
     <nc-settings-group [title]="t('settings.analytics.topGames')">
       @if (summary.topGames.length > 0) {
         <ol class="grid grid-cols-3 gap-x-3 gap-y-2 px-2.25 py-2 md:grid-cols-5">
@@ -100,7 +100,9 @@
                 }
               </div>
               <div class="mt-1 flex flex-col items-center gap-0.5">
+                <span class="sr-only">{{ t('settings.analytics.playtime') }}</span>
                 <nc-stat icon="clock" [value]="duration(game.playtimeMs)" />
+                <span class="sr-only">{{ t('settings.analytics.plays') }}</span>
                 <nc-stat icon="play" [value]="game.plays" />
               </div>
             </li>
