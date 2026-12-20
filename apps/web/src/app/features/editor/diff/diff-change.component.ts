@@ -22,7 +22,7 @@ const REJECT = { NEW: 'editor.diff.discard', DELETED: 'editor.diff.keep' } as co
 /**
  * The accept and reject of a change, or of several decided together, put beside what changes. A
  * thing added or removed whole says so in its words, and so does an `entry` taken with every change
- * in it. Comparing decides nothing.
+ * in it.
  */
 @Component({
   selector: 'nc-diff-change',

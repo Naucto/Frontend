@@ -61,7 +61,7 @@ function likeness(parts: readonly WordPart[]): number {
  * is two blocks, the lines as they were in hot and under them the lines as they become in jade,
  * with the words that differ marked where a line is the other rewritten. A click on a change
  * waiting for a decision accepts it; the pair on its first line rejects it or takes the decision
- * back. Comparing two versions draws the same diff and decides nothing.
+ * back.
  *
  * A decided change is drawn as what it decided: the new lines once accepted, the old ones once
  * rejected, with only the bar beside them still saying which.
