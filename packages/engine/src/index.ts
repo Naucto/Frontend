@@ -9,6 +9,7 @@ export type {
   SoundPort,
   SysPort,
 } from './api/ports';
+export { type ApiRegistry, defaultApis } from './api/registry';
 export * from './diff/changes';
 export * from './diff/decisions';
 export * from './diff/lines';

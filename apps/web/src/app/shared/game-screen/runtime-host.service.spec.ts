@@ -1,10 +1,12 @@
 import { ErrorHandler } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import type { Game } from '@naucto/engine';
+import { defaultApis, EditableGame, type Game, WebAudioBackend } from '@naucto/engine';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import * as Y from 'yjs';
 
 import { CrashReporter } from '../../core/reports/crash-reporter.service';
 import { testProviders } from '../../testing/providers';
+import { ActiveRuntimeService } from './active-runtime.service';
 import { RuntimeHostService } from './runtime-host.service';
 
 describe('RuntimeHostService in a browser without WebGL2', () => {
@@ -47,5 +49,79 @@ describe('RuntimeHostService in a browser without WebGL2', () => {
     const { report, handle } = mountWithoutWebgl();
     expect(report).not.toHaveBeenCalled();
     expect(handle).not.toHaveBeenCalled();
+  });
+});
+
+describe('RuntimeHostService running a game', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  /**
+   * jsdom has no WebGL: a context whose constants are all 0 and whose every call answers an object
+   * lets the renderer build, and the game run, with nothing drawn.
+   */
+  const fakeWebgl = (): void => {
+    const gl = new Proxy(
+      {},
+      {
+        get: (_target, key) =>
+          typeof key === 'string' && key === key.toUpperCase() ? 0 : () => ({}),
+      },
+    );
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(gl as RenderingContext);
+  };
+
+  const setUp = (
+    code: string,
+  ): { host: RuntimeHostService; game: Game; active: ActiveRuntimeService } => {
+    TestBed.configureTestingModule({
+      providers: [
+        ...testProviders(),
+        RuntimeHostService,
+        { provide: CrashReporter, useValue: { report: vi.fn() } },
+      ],
+    });
+    fakeWebgl();
+    // Nor any audio: a play unlocks it.
+    vi.spyOn(WebAudioBackend.prototype, 'unlock').mockResolvedValue();
+    const game = new EditableGame(new Y.Doc());
+    game.seedDefaults();
+    const main = game.files[0];
+    main?.text.delete(0, main.text.length);
+    main?.text.insert(0, code);
+    return {
+      host: TestBed.inject(RuntimeHostService),
+      game,
+      active: TestBed.inject(ActiveRuntimeService),
+    };
+  };
+
+  it('gives the game the APIs it is mounted with', () => {
+    const { host, game } = setUp('function _init() net.host() end');
+    const { gfx, map, input, sound, sys } = defaultApis();
+    host.mount(document.createElement('canvas'), game, { apis: { gfx, map, input, sound, sys } });
+    host.play();
+    expect(host.state()).toBe('halted');
+    expect(host.error()?.message).toMatch(/attempt to index a nil value \(global 'net'\)/);
+    host.destroy();
+  });
+
+  it('gives it every API when mounted with none', () => {
+    const { host, game } = setUp('function _init() print(type(net)) end');
+    host.mount(document.createElement('canvas'), game);
+    host.play();
+    expect(host.lines().map((line) => line.text)).toEqual(['table']);
+    host.destroy();
+  });
+
+  it('becomes the current runtime when played, not when mounted, until it is torn down', () => {
+    const { host, game, active } = setUp('function _draw() end');
+    host.mount(document.createElement('canvas'), game);
+    expect(active.current()).toBeNull();
+    host.play();
+    expect(active.current()).toBe(host);
+    host.destroy();
+    expect(active.current()).toBeNull();
   });
 });

@@ -1,7 +1,9 @@
 import { ChangeDetectionStrategy, Component, inject, viewChild } from '@angular/core';
+import { type ApiRegistry, defaultApis, EditableGame } from '@naucto/engine';
 import { render, screen, within } from '@testing-library/angular';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import * as Y from 'yjs';
 
 import { testProviders } from '../../testing/providers';
 import { GameScreenComponent } from './game-screen.component';
@@ -30,6 +32,17 @@ class PlainHostHarness {
   readonly screen = viewChild.required(GameScreenComponent);
 }
 
+@Component({
+  selector: 'nc-offline-host',
+  imports: [GameScreenComponent],
+  template: '<nc-game-screen [game]="game" [apis]="apis" />',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class OfflineHostHarness {
+  readonly game = new EditableGame(new Y.Doc());
+  readonly apis: ApiRegistry = { sys: defaultApis().sys };
+}
+
 describe('GameScreenComponent runtime ownership', () => {
   it('reuses the runtime its host provides', async () => {
     // The editor's CODE and GAME tabs inject the shell's instance: if the screen made its own,
@@ -37,6 +50,18 @@ describe('GameScreenComponent runtime ownership', () => {
     const { fixture } = await render(RuntimeOwnerHarness, { providers: testProviders() });
     const host = fixture.componentInstance;
     expect(host.screen().runtime).toBe(host.own);
+  });
+
+  it('mounts the game with the APIs it is given', async () => {
+    const mount = vi.spyOn(RuntimeHostService.prototype, 'mount').mockReturnValue(null);
+    const { fixture } = await render(OfflineHostHarness, { providers: testProviders() });
+    const { game, apis } = fixture.componentInstance;
+    expect(mount).toHaveBeenCalledWith(
+      expect.any(HTMLCanvasElement),
+      game,
+      expect.objectContaining({ apis }),
+    );
+    mount.mockRestore();
   });
 
   it('creates its own runtime when nothing above it provides one', async () => {
