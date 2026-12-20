@@ -1,0 +1,92 @@
+name: Engine package
+on:
+  push:
+    branches: [main]
+    tags: ['engine/v*']
+  pull_request:
+permissions:
+  contents: read
+concurrency: { group: 'engine-package-${{ github.ref }}', cancel-in-progress: true }
+jobs:
+  # Installs dependencies, whose scripts run here: this job holds no token that can publish.
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      # The package carries the reference built from the docs submodule.
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run docs:build
+      - name: Build @naucto/engine into packages/engine/dist
+        run: npm run build:package -w @naucto/engine
+        env:
+          ENGINE_SOURCE_COMMIT: ${{ github.event.pull_request.head.sha }}
+      - name: Resolve version and dist-tag
+        id: meta
+        shell: bash
+        run: |
+          base=$(node -p "require('./packages/engine/package.json').version")
+          if [[ "$GITHUB_REF" == refs/tags/engine/v* ]]; then
+            tagged="${GITHUB_REF#refs/tags/engine/v}"
+            if [[ "$tagged" != "$base" ]]; then
+              echo "Tag version $tagged does not match packages/engine/package.json version $base" >&2
+              exit 1
+            fi
+            echo "version=$base" >> "$GITHUB_OUTPUT"
+            echo "tag=latest" >> "$GITHUB_OUTPUT"
+          elif [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            pr="${{ github.event.pull_request.number }}"
+            echo "version=$base-pr.$pr.$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
+            echo "tag=pr-$pr" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=$base-main.$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
+            echo "tag=next" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Stamp the version
+        working-directory: packages/engine/dist
+        # A tagged release asks for the version package.json already holds, which `npm version`
+        # rejects without --allow-same-version.
+        run: npm version "${{ steps.meta.outputs.version }}" --no-git-tag-version --allow-same-version
+      - uses: actions/upload-artifact@v4
+        with:
+          name: engine-package
+          path: packages/engine/dist
+          retention-days: 7
+  # Publishes what the build made and runs nothing of the repository's. Not for a fork's pull
+  # request nor Dependabot's, whose branches live in this repository.
+  publish:
+    needs: build
+    if: github.event.pull_request.head.repo.fork != true && github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      # The Node version, and nothing else of the repository.
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .nvmrc
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          registry-url: https://npm.pkg.github.com
+          scope: '@naucto'
+      - uses: actions/download-artifact@v4
+        with:
+          name: engine-package
+          path: dist
+      - name: Publish
+        working-directory: dist
+        run: npm publish --ignore-scripts --tag "${{ needs.build.outputs.tag }}"
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
