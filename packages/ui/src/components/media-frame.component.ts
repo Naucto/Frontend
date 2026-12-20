@@ -17,7 +17,8 @@ import { IconComponent } from './icon.component';
  *
  * It shows `src`, or what is projected in its place (a video, chips over the picture), or with
  * neither its empty state. The actions are projected as `[actions]`, each an `ncMediaAction`.
- * With `dropImages`, an image dropped on it is handed over as `imageDrop`.
+ * With `dropImages`, an image dropped on it is handed over as `imageDrop`; with `dropFiles`, any
+ * file is handed over as `fileDrop`, for a caller that says why it does not take one.
  */
 @Component({
   selector: 'nc-media-frame',
@@ -47,6 +48,8 @@ export class MediaFrameComponent {
   readonly tone = input<'default' | 'hot'>('default');
   readonly dropImages = input(false, { transform: booleanAttribute });
   readonly imageDrop = output<File>();
+  readonly dropFiles = input(false, { transform: booleanAttribute });
+  readonly fileDrop = output<File>();
 
   protected readonly dragging = signal(false);
   protected readonly showEmpty = computed(() => this.empty() ?? !this.src());
@@ -60,7 +63,7 @@ export class MediaFrameComponent {
   });
 
   protected onDragOver(event: DragEvent): void {
-    if (!this.dropImages()) {
+    if (!this.dropImages() && !this.dropFiles()) {
       return;
     }
     event.preventDefault();
@@ -68,11 +71,16 @@ export class MediaFrameComponent {
   }
 
   protected onDrop(event: DragEvent): void {
-    if (!this.dropImages()) {
+    if (!this.dropImages() && !this.dropFiles()) {
       return;
     }
     event.preventDefault();
     this.dragging.set(false);
+    const [first] = event.dataTransfer?.files ?? [];
+    if (this.dropFiles() && first) {
+      this.fileDrop.emit(first);
+      return;
+    }
     const file = [...(event.dataTransfer?.files ?? [])].find((item) =>
       item.type.startsWith('image/'),
     );

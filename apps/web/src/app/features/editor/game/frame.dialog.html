@@ -1,0 +1,75 @@
+<nc-dialog-shell
+  *transloco="let t"
+  [kicker]="isVideo ? t('editor.game.clip.title') : t('editor.game.cover')"
+  [title]="isVideo ? t('editor.game.frame.clipTitle') : t('editor.game.frame.coverTitle')">
+  <div class="grid grid-cols-[minmax(0,1fr)_216px] items-start gap-2.5">
+    <div class="grid gap-1.5">
+      <nc-crop-stage
+        class="flat-sm bevel-edge-line-strong bevel-fill-inset"
+        [picture]="data.picture"
+        [(window)]="window"
+        [label]="t('editor.game.frame.window')"
+        band>
+        @if (isVideo) {
+          <video
+            #media
+            class="absolute inset-0 h-full w-full"
+            [src]="data.url"
+            [muted]="true"
+            autoplay
+            loop
+            playsinline
+            (loadeddata)="refresh()"
+            (timeupdate)="loop(media)"></video>
+        } @else {
+          <img
+            #media
+            class="pixelated absolute inset-0 h-full w-full"
+            [src]="data.url"
+            alt=""
+            (load)="refresh()" />
+        }
+      </nc-crop-stage>
+      @if (latestStart > 0) {
+        <div class="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-1.5">
+          <nc-slider
+            [label]="t('editor.game.frame.startsAt')"
+            [readout]="clock(start())"
+            [min]="0"
+            [max]="latestStart"
+            [value]="start()"
+            (valueChange)="startAt($event)" />
+          <nc-chip>
+            <span class="text-ink">{{ clock(keptSeconds()) }}</span>
+            <span class="text-ink-4">
+              {{ t('editor.game.clip.of', { limit: clock(data.seconds) }) }}
+            </span>
+          </nc-chip>
+        </div>
+      }
+    </div>
+    <div class="grid content-start justify-items-center gap-1.5 pt-1">
+      <nc-floppy
+        class="w-full"
+        [disk]="data.disk"
+        [cover]="preview()"
+        [interactive]="false"
+        info="bandBottom"
+        [by]="data.by"
+        [likes]="data.likes"
+        [comments]="data.comments" />
+      <button type="button" ncButton variant="ghost" size="sm" (click)="centre()">
+        <nc-mark name="sync" />
+        {{ t('editor.game.frame.centre') }}
+      </button>
+    </div>
+  </div>
+  <ng-container footer>
+    <button type="button" ncButton variant="ghost" (click)="cancel()">
+      {{ t('editor.code.cancel') }}
+    </button>
+    <button type="button" ncButton variant="primary" [disabled]="saving()" (click)="save()">
+      {{ isVideo ? t('editor.game.frame.saveClip') : t('editor.game.frame.saveCover') }}
+    </button>
+  </ng-container>
+</nc-dialog-shell>
