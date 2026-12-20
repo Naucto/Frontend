@@ -149,22 +149,45 @@ for (const { width, least } of BARS) {
   });
 }
 
-/** The ART header's tool group stays clear of its toggles on a laptop. */
+/**
+ * The ART header's tool group stays clear of every action beside it on a laptop, whether they
+ * share its row (1440) or have taken one of their own under it (1280).
+ */
 for (const width of [1280, 1440]) {
   test.describe(`ART header (${String(width)}px)`, () => {
     test.use({ viewport: { width, height: 900 } });
 
-    test('keeps every tool clear of the toggles', async ({ page }) => {
+    test('keeps every tool clear of the actions', async ({ page }) => {
       await mockEditor(page);
       await page.goto(editorUrl('art'));
       const tools = page.getByRole('radiogroup', { name: 'Tools' });
       await expect(tools.getByRole('radio', { name: 'Move' })).toBeVisible();
-      const lock = page.getByRole('switch', { name: 'Lock' });
-      const [group, toggle] = await Promise.all([tools.boundingBox(), lock.boundingBox()]);
-      if (!group || !toggle) {
+      const group = await tools.boundingBox();
+      if (!group) {
         throw new Error('header off screen');
       }
-      expect(group.x + group.width).toBeLessThanOrEqual(toggle.x);
+      const actions = [
+        page.getByRole('switch', { name: 'Lock', exact: true }),
+        page.getByRole('switch', { name: 'Crop', exact: true }),
+        page.getByRole('switch', { name: 'Keyboard', exact: true }),
+        page.getByRole('button', { name: 'Undo', exact: true }),
+        page.getByRole('button', { name: 'Redo', exact: true }),
+        page.getByRole('button', { name: 'Copy', exact: true }),
+        page.getByRole('button', { name: 'Paste', exact: true }),
+      ];
+      for (const action of actions) {
+        const box = await action.boundingBox();
+        if (!box) {
+          throw new Error('header off screen');
+        }
+        // Clear of the group on one side or another: beside it on its row, or under it on the next.
+        const clear =
+          box.x >= group.x + group.width ||
+          box.x + box.width <= group.x ||
+          box.y >= group.y + group.height ||
+          box.y + box.height <= group.y;
+        expect(clear).toBe(true);
+      }
     });
   });
 }

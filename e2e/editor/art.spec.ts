@@ -2,7 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 
 import { editorUrl, mockEditor } from '../editor-mocks';
 import { expect, test } from '../fixtures';
-import { boxOf, drag, pansByHand, screenPixels } from './helpers';
+import { boxOf, drag, expectHeaderFits, pansByHand, screenPixels } from './helpers';
 
 test.use({ viewport: { width: 1920, height: 1030 } });
 
@@ -70,6 +70,20 @@ test('ART tab gives the canvas the console’s width, and paints with the pen', 
 
   await page.screenshot({ path: 'test-results/v-editor-art.png' });
 });
+
+const HEADER_ROWS = { 1440: 1, 1360: 1, 1280: 2, 1100: 2 } as const;
+for (const [width, rows] of Object.entries(HEADER_ROWS)) {
+  test(`ART's header keeps the picked tool's name whole at ${width} wide`, async ({ page }) => {
+    await page.setViewportSize({ width: Number(width), height: 800 });
+    await page.goto(editorUrl('art'));
+    await expect(page.getByRole('img', { name: 'Sprite canvas' })).toBeVisible();
+    // The shortest name and the longest: the header does not move with the tool picked.
+    await expectHeaderFits(page, 'Pen', rows);
+    const header = await boxOf(page.locator('section header').first());
+    await expectHeaderFits(page, 'Select', rows);
+    expect(await boxOf(page.locator('section header').first())).toEqual(header);
+  });
+}
 
 /**
  * Cropped, the canvas is the region, so every coordinate in it carries the region's origin. A
