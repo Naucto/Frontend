@@ -11,7 +11,9 @@ export type ClosedMode = Exclude<EditorMode, 'normal'>;
 
 /**
  * The mode of one editing session, and the one answer to "may this editor write". Provided by
- * the editor shell, so every tab of a session reads the same mode.
+ * the editor shell, so every tab of a session reads the same mode, and by `nc-mini-editor`, whose
+ * game is its own. The code editor, the canvases and the roll ask it, so a page that embeds them
+ * provides one.
  *
  * A mode comes from two places. The code imposes one where the person may not write whatever
  * they want: a game opened to look at. The person chooses one otherwise. The imposed one wins,

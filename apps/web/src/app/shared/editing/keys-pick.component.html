@@ -1,0 +1,15 @@
+<ng-container *transloco="let t">
+  <span class="text-micro tracking-[0.1em] text-ink-2 uppercase">{{ label() }}</span>
+  <ng-content />
+  <div
+    class="flex flex-wrap items-center gap-x-2 gap-y-1 text-micro tracking-[0.1em] text-ink-2 uppercase">
+    <span class="flex items-center gap-[6px]">
+      <nc-keycap size="sm">{{ t('editor.keyboard.keys.enter') }}</nc-keycap>
+      {{ t('editor.keyboard.picker.use') }}
+    </span>
+    <span class="flex items-center gap-[6px]">
+      <nc-keycap size="sm">{{ t('editor.keyboard.keys.esc') }}</nc-keycap>
+      {{ t('editor.keyboard.picker.cancel') }}
+    </span>
+  </div>
+</ng-container>

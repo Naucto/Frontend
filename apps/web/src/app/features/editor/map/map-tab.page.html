@@ -97,7 +97,7 @@
         [label]="t('editor.map.canvas')"
         [keysHint]="t('editor.keyboard.hint')"
         [(keyboard)]="keyboard"
-        [holdKeyboard]="keyboard() && picking()"
+        [holdKeyboard]="keyboard() && pick.picking()"
         (keyboardLeft)="onKeyboardLeft()"
         (hover)="onHover($event)"
         (pointer)="onPointer($event)"
@@ -122,36 +122,15 @@
           [spoken]="spoken()"
           [jumpLabel]="t('editor.keyboard.jumpEight')"
           [pick]="{ key: 'T', label: t('editor.keyboard.pickTile') }">
-          @if (picking()) {
-            <div
-              #picker
-              keysPop
-              role="group"
-              class="flat-lg bevel-fill-panel bevel-edge-line-strong grid w-[288px] gap-1 p-1"
-              [attr.aria-label]="t('editor.keyboard.pickTile')"
-              (keydown)="onPickerKey($event)"
-              (focusout)="onPickerFocusOut($event)">
-              <span class="text-micro tracking-[0.1em] text-ink-2 uppercase">
-                {{ t('editor.keyboard.pickTile') }}
-              </span>
+          @if (pick.picking()) {
+            <nc-keys-pick keysPop [pick]="pick" [label]="t('editor.keyboard.pickTile')">
               <nc-sheet-view
                 [painter]="shownPainter()"
                 [region]="map.brush()"
                 (regionChange)="map.setBrush($event)"
                 [label]="t('editor.map.tilePicker')"
                 [hint]="t('editor.sheetMap.hint')" />
-              <div
-                class="flex flex-wrap items-center gap-x-2 gap-y-1 text-micro tracking-[0.1em] text-ink-2 uppercase">
-                <span class="flex items-center gap-[6px]">
-                  <nc-keycap size="sm">{{ t('editor.keyboard.keys.enter') }}</nc-keycap>
-                  {{ t('editor.keyboard.picker.use') }}
-                </span>
-                <span class="flex items-center gap-[6px]">
-                  <nc-keycap size="sm">{{ t('editor.keyboard.keys.esc') }}</nc-keycap>
-                  {{ t('editor.keyboard.picker.cancel') }}
-                </span>
-              </div>
-            </div>
+            </nc-keys-pick>
           }
         </nc-canvas-keys>
       }

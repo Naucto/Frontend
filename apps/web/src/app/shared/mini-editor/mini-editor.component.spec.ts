@@ -23,7 +23,10 @@ const EXAMPLE: MiniExample = {
           bpm: 240,
           stepsPerBeat: 4,
           steps: 16,
-          notes: [{ step: 0, pitch: 'C5', length: 1, instrument: 'chirp' }],
+          notes: [
+            { step: 0, pitch: 'C5', length: 1, instrument: 'chirp' },
+            { step: 2, pitch: 'E5', length: 4, instrument: 'chirp' },
+          ],
         },
       },
     },
@@ -131,5 +134,24 @@ describe('MiniEditorComponent', () => {
     const { widget, roll } = await start(['sound']);
     roll().audition.emit({ instrument: 'chirp', pitch: 72 });
     expect(preview).toHaveBeenCalledWith(gameOf(widget).getInstruments().get('chirp'), 72, 0.3);
+  });
+
+  it('keeps an END dragged in when a note is edited after it', async () => {
+    const { widget, roll } = await start(['sound']);
+    roll().stepsChange.emit(4);
+    const cut = gameOf(widget).getSfx().get('0');
+    expect(cut?.steps).toBe(4);
+    expect(cut?.notes.map((note) => [note.step, note.length])).toEqual([
+      [0, 1],
+      [2, 2],
+    ]);
+
+    const notes = cut?.notes ?? [];
+    const [first] = notes;
+    expect(first).toBeDefined();
+    if (first) {
+      roll().notesChange.emit([...notes, { ...first, step: 1 }]);
+    }
+    expect(gameOf(widget).getSfx().get('0')?.steps).toBe(4);
   });
 });

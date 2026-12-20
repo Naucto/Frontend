@@ -43,6 +43,8 @@ import {
   type NoteMark,
   type NotePick,
   PianoRollComponent,
+  type RollCell,
+  soundCursorWords,
 } from '../../../../shared/sound/piano-roll.component';
 import { DiffStore } from '../../diff/diff.store';
 import { DiffChangeComponent } from '../../diff/diff-change.component';
@@ -276,19 +278,8 @@ export class NoteSheetEditorComponent {
     this.keyboardToggle()?.nativeElement.querySelector('button')?.focus();
   }
 
-  protected onCursor(cell: { step: number; pitch: number; note: Note | null } | null): void {
-    if (!cell) {
-      this.spoken.set('');
-      return;
-    }
-    this.spoken.set(
-      this.i18n.translate(cell.note ? 'editor.keyboard.soundAtNote' : 'editor.keyboard.soundAt', {
-        pitch: midiToNoteName(cell.pitch),
-        // Counted from 1, as the ruler counts.
-        step: Math.round((cell.step + 1) * 100) / 100,
-        n: cell.note?.length ?? 0,
-      }),
-    );
+  protected onCursor(cell: RollCell | null): void {
+    this.spoken.set(soundCursorWords((key, params) => this.i18n.translate(key, params), cell));
   }
 
   protected onPointer(pointer: { x: number; y: number } | null): void {
