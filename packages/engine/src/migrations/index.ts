@@ -42,6 +42,15 @@ function hasLegacyContent(doc: Y.Doc): boolean {
 }
 
 /**
+ * Whether the bytes loaded into the document were a game. Every game the editor has opened carries
+ * its schema, and one from before the marker holds content only the first schema wrote; a document
+ * with neither is not a game, whatever else it holds.
+ */
+export function isGameDocument(doc: Y.Doc): boolean {
+  return typeof doc.getMap(KEYS.meta).get('schemaVersion') === 'number' || hasLegacyContent(doc);
+}
+
+/**
  * Which schema a document is written in; an unmarked one is the first schema only if it holds its
  * content, otherwise it is about to be seeded at the current one.
  */

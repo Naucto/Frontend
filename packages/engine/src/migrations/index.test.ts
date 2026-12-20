@@ -4,7 +4,7 @@ import * as Y from 'yjs';
 import { EditableGame } from '../game/EditableGame';
 import { Game } from '../game/Game';
 import { GAME_SCHEMA_VERSION, KEYS, LEGACY_KEYS } from '../game/keys';
-import { migrateGame, needsMigration, schemaVersionOf } from './index';
+import { isGameDocument, migrateGame, needsMigration, schemaVersionOf } from './index';
 
 /** A document marked at a schema, without the actions only the current one gives a new game. */
 function docAt(version: number, code: string): Y.Doc {
@@ -194,5 +194,22 @@ describe('reading and migrating a document', () => {
 
     expect(watching).not.toHaveBeenCalled();
     watching.mockRestore();
+  });
+});
+
+describe('isGameDocument', () => {
+  it('knows a game by its schema, or by the content only the first schema wrote', () => {
+    expect(isGameDocument(docAt(GAME_SCHEMA_VERSION, 'print(1)'))).toBe(true);
+    expect(isGameDocument(docAt(GAME_SCHEMA_VERSION + 1, 'print(1)'))).toBe(true);
+    const legacy = new Y.Doc();
+    legacy.getText(LEGACY_KEYS.code).insert(0, 'print(1)');
+    expect(isGameDocument(legacy)).toBe(true);
+  });
+
+  it('refuses a document that holds something else, or nothing', () => {
+    const other = new Y.Doc();
+    other.getMap('notes').set('title', 'groceries');
+    expect(isGameDocument(other)).toBe(false);
+    expect(isGameDocument(new Y.Doc())).toBe(false);
   });
 });

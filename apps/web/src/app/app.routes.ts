@@ -95,6 +95,12 @@ export const routes: Routes = [
         title: 'New game — Naucto',
       },
       {
+        path: 'games/import',
+        loadComponent: () => import('./features/games/import-game.page'),
+        canActivate: [authGuard],
+        title: 'Import a game — Naucto',
+      },
+      {
         path: 'collections',
         loadComponent: () => import('./features/collections/collections.page'),
         title: 'Collections — Naucto',

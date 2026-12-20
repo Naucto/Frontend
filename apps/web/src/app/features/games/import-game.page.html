@@ -1,0 +1,85 @@
+<div *transloco="let t" class="mx-auto mt-6 grid w-[460px] max-w-full gap-2">
+  <input
+    #picker
+    type="file"
+    accept=".ncto"
+    class="hidden"
+    data-testid="import-picker"
+    (change)="picked(picker)" />
+  @if (failure(); as failed) {
+    <nc-error-state
+      [level]="1"
+      [icon]="failed === 'newer' ? 'reload' : 'alert'"
+      [title]="
+        failed === 'not-game'
+          ? t('games.import.notGame.title')
+          : failed === 'too-large' || failed === 'refused'
+            ? t('games.import.tooLarge.title')
+            : failed === 'newer'
+              ? t('games.import.newer.title')
+              : t('games.import.failed.title')
+      "
+      [hint]="
+        failed === 'not-game'
+          ? t('games.import.notGame.hint', { file: file()?.name })
+          : failed === 'too-large'
+            ? t('games.import.tooLarge.hint', {
+                file: file()?.name,
+                size: formatBytes(file()?.size ?? 0),
+                max: formatBytes(ceiling()),
+              })
+            : failed === 'refused'
+              ? t('games.import.tooLarge.refused', { file: file()?.name })
+              : failed === 'newer'
+                ? t('games.import.newer.hint')
+                : failed === 'suspended'
+                  ? t('moderation.suspended.blocked')
+                  : t('games.import.failed.hint')
+      "
+      [retryLabel]="
+        failed === 'newer'
+          ? t('games.import.reload')
+          : failed === 'failed'
+            ? t('game.retry')
+            : failed === 'suspended'
+              ? undefined
+              : t('games.import.chooseAnother')
+      "
+      (retry)="retry()">
+      <a ncButton variant="ghost" size="sm" routerLink="/games">
+        <nc-mark name="arrow-left" />
+        {{ t('games.title') }}
+      </a>
+    </nc-error-state>
+  } @else {
+    <h1 class="sr-only">{{ t('games.import.title') }}</h1>
+    <nc-lcd>
+      @if (file(); as reading) {
+        <div>&gt; {{ t('games.import.reading', { file: reading.name }) }}</div>
+      }
+      @if (older()) {
+        <div>&gt; {{ t('games.import.older') }}</div>
+      }
+      @if (name(); as draft) {
+        <div>&gt; {{ t('games.import.draft', { name: draft }) }}</div>
+      }
+      @if (step() !== 'reading') {
+        <div>&gt; {{ t('games.import.uploading') }}</div>
+      }
+      @if (step() === 'opening') {
+        <div>&gt; {{ t('games.import.opening') }}</div>
+      }
+    </nc-lcd>
+    <nc-progress
+      [label]="t('games.import.title')"
+      [value]="progress()"
+      [max]="stepCount"
+      [valueText]="
+        step() === 'reading'
+          ? t('games.import.steps.reading')
+          : step() === 'uploading'
+            ? t('games.import.steps.uploading')
+            : t('games.import.steps.opening')
+      " />
+  }
+</div>
