@@ -1,5 +1,41 @@
+import type { Instrument, Pattern, Sfx, Song, SongBlock } from '../sound/model';
+import { noteNameToMidi } from '../sound/model';
+import { INSTRUMENT_PRESETS } from '../sound/presets';
+import { decodeInstrument, decodePattern, decodeSfx, decodeSong } from '../sound/storage';
 import type { EditableGame } from './EditableGame';
 import { SPRITE_SIZE } from './keys';
+
+/** A note as a page writes it: the pitch a name ("C4") or a MIDI number, the volume 1 when left out. */
+interface TutorialNote {
+  step: number;
+  pitch: string | number;
+  length: number;
+  instrument: string;
+  volume?: number;
+}
+
+type WithTutorialNotes<T> = Partial<Omit<T, 'notes'>> & { notes?: readonly TutorialNote[] };
+
+/**
+ * A game's sound library in the form the game stores it, so the engine's own reader fills what an
+ * entry leaves out and drops what it cannot read. Besides, an instrument may start from a preset,
+ * by name, and a note may name its pitch. Sound effects and musics are keyed by slot.
+ */
+interface TutorialSound {
+  instruments?: readonly ({
+    [Key in keyof Instrument]?: Instrument[Key] extends object
+      ? Partial<Instrument[Key]>
+      : Instrument[Key];
+  } & { id: string; preset?: string })[];
+  patterns?: readonly (WithTutorialNotes<Pattern> & { id: string })[];
+  sfx?: Record<string, WithTutorialNotes<Sfx>>;
+  songs?: Record<
+    string,
+    Partial<Omit<Song, 'blocks'>> & {
+      blocks: readonly (Partial<SongBlock> & Pick<SongBlock, 'id' | 'pattern' | 'start'>)[];
+    }
+  >;
+}
 
 /**
  * What a tutorial's game holds besides its code, written the way a person would say it.
@@ -13,9 +49,66 @@ export interface TutorialAssets {
   sprites?: Record<string, readonly string[]>;
   flags?: Record<string, number>;
   map?: readonly { row: number; from: number; to: number; tile: number }[];
+  sound?: TutorialSound;
 }
 
-/** Writes the assets into the game's first sheet and first map, over whatever was there. */
+// A name nobody can read is a typo in a file the site ships, and a note or an instrument quietly
+// left out would make the game sound wrong rather than fail where the page is checked.
+function withPitches<T extends { notes?: readonly TutorialNote[] }>(sheet: T): T {
+  return {
+    ...sheet,
+    notes: sheet.notes?.map((note) => {
+      if (typeof note.pitch === 'number') {
+        return note;
+      }
+      const pitch = noteNameToMidi(note.pitch);
+      if (pitch === null) {
+        throw new Error(`not a note: ${note.pitch}`);
+      }
+      return { ...note, pitch };
+    }),
+  };
+}
+
+function applyTutorialSound(game: EditableGame, sound: TutorialSound): void {
+  for (const { preset, ...entry } of sound.instruments ?? []) {
+    let settings = {};
+    if (preset !== undefined) {
+      const found = INSTRUMENT_PRESETS.find((candidate) => candidate.name === preset);
+      if (!found) {
+        throw new Error(`no instrument preset named ${preset}`);
+      }
+      settings = found.settings;
+    }
+    const instrument = decodeInstrument({ ...settings, ...entry });
+    if (instrument) {
+      game.setInstrument(instrument);
+    }
+  }
+  for (const entry of sound.patterns ?? []) {
+    const pattern = decodePattern(withPitches(entry));
+    if (pattern) {
+      game.setPattern(pattern);
+    }
+  }
+  for (const [slot, entry] of Object.entries(sound.sfx ?? {})) {
+    const sfx = decodeSfx(withPitches(entry));
+    if (sfx) {
+      game.setSfx(Number(slot), sfx);
+    }
+  }
+  for (const [slot, entry] of Object.entries(sound.songs ?? {})) {
+    const song = decodeSong(entry);
+    if (song) {
+      game.setSong(Number(slot), song);
+    }
+  }
+}
+
+/**
+ * Writes the assets into the game's first sheet and first map, and the sound into its library,
+ * over whatever was there.
+ */
 export function applyTutorialAssets(game: EditableGame, assets: TutorialAssets): void {
   const sheet = game.sheets[0];
   const map = game.maps[0];
@@ -36,5 +129,8 @@ export function applyTutorialAssets(game: EditableGame, assets: TutorialAssets):
     for (let x = span.from; x <= span.to; x++) {
       map?.setTile(x, span.row, span.tile);
     }
+  }
+  if (assets.sound) {
+    applyTutorialSound(game, assets.sound);
   }
 }
