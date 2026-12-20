@@ -528,16 +528,24 @@ test('a music on Loop keeps the switch on and plays its loop over and over', asy
   const loopEnd = await left(end);
   await page.getByRole('button', { name: 'Play the music' }).click();
   await expect(page.getByRole('button', { name: 'Pause the music' })).toBeVisible();
-  // The head stood past the last block, which plays from the start.
+  // The head sits at the end of the music, which plays from the start.
   await expect.poll(() => left(head)).toBeLessThan(loopEnd);
-  // One bar at 124 BPM lasts under two seconds: three seconds go past the loop's end.
-  const seen: number[] = [];
-  for (let i = 0; i < 30; i++) {
-    seen.push(await left(head));
-    await page.waitForTimeout(100);
-  }
-  expect(Math.max(...seen)).toBeLessThanOrEqual(loopEnd);
-  expect(seen.some((at, i) => i > 0 && at < (seen[i - 1] ?? 0))).toBe(true);
+  let previous = await left(head);
+  let furthest = previous;
+  // Once at the loop's end, the head goes back to its start: it went back, and never past it.
+  await expect
+    .poll(
+      async () => {
+        const at = await left(head);
+        const wentBack = at < previous;
+        previous = at;
+        furthest = Math.max(furthest, at);
+        return wentBack;
+      },
+      { timeout: 10_000, intervals: [100] },
+    )
+    .toBe(true);
+  expect(furthest).toBeLessThan(loopEnd);
   await expect(page.getByRole('button', { name: 'Pause the music' })).toBeVisible();
   await expect(loop).toBeChecked();
 });
