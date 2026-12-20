@@ -29,6 +29,7 @@ export {
 export * from './game/cells';
 export * from './game/defaults';
 export { EditableGame, type ResizePreview } from './game/EditableGame';
+export { exampleGame } from './game/example-game';
 export {
   type CodeFile,
   Game,
