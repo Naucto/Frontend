@@ -992,44 +992,47 @@
  *
  * `glare-sweep` is the same band crossing again and again, for something at work rather than
  * pointed at (a progress bar's fill). Both paint the band below and differ only in what gives it
- * content and how it moves.
+ * content and how it moves. The band is painted with no specificity, as the shapes are, so a
+ * utility on the same `::after` still wins over it.
  */
-:is(.glare, .glare-sweep)::after {
-  position: absolute;
-  inset: calc(var(--bv-border-t) * -1) calc(var(--bv-nr) * -1) calc(var(--bv-border-b) * -1)
-    calc(var(--bv-nl) * -1);
-  pointer-events: none;
-  clip-path: var(--bv-clip);
-  background: linear-gradient(
-      115deg,
-      transparent calc(50% - 25% * var(--nc-glare-s)),
-      var(--nc-glare) calc(50% - 25% * var(--nc-glare-s)) calc(50% + 25% * var(--nc-glare-s)),
-      transparent calc(50% + 25% * var(--nc-glare-s))
-    )
-    no-repeat;
-  background-size: var(--nc-glare-w) 100%;
-  mask-image:
-    linear-gradient(
-      115deg,
-      transparent calc(50% - 7% * var(--nc-glare-s)),
-      #000 calc(50% - 7% * var(--nc-glare-s)) calc(50% + 7% * var(--nc-glare-s)),
-      transparent calc(50% + 7% * var(--nc-glare-s))
-    ),
-    var(--nc-dither-25),
-    linear-gradient(
-      115deg,
-      transparent calc(50% - 16% * var(--nc-glare-s)),
-      #000 calc(50% - 16% * var(--nc-glare-s)) calc(50% + 16% * var(--nc-glare-s)),
-      transparent calc(50% + 16% * var(--nc-glare-s))
-    ),
-    var(--nc-dither-50);
-  mask-size:
-    var(--nc-glare-w) 100%,
-    12px 12px,
-    var(--nc-glare-w) 100%,
-    12px 12px;
-  mask-repeat: no-repeat, repeat, no-repeat, repeat;
-  mask-composite: add, add, intersect, add;
+@layer utilities {
+  :where(.glare, .glare-sweep)::after {
+    position: absolute;
+    inset: calc(var(--bv-border-t) * -1) calc(var(--bv-nr) * -1) calc(var(--bv-border-b) * -1)
+      calc(var(--bv-nl) * -1);
+    pointer-events: none;
+    clip-path: var(--bv-clip);
+    background: linear-gradient(
+        115deg,
+        transparent calc(50% - 25% * var(--nc-glare-s)),
+        var(--nc-glare) calc(50% - 25% * var(--nc-glare-s)) calc(50% + 25% * var(--nc-glare-s)),
+        transparent calc(50% + 25% * var(--nc-glare-s))
+      )
+      no-repeat;
+    background-size: var(--nc-glare-w) 100%;
+    mask-image:
+      linear-gradient(
+        115deg,
+        transparent calc(50% - 7% * var(--nc-glare-s)),
+        #000 calc(50% - 7% * var(--nc-glare-s)) calc(50% + 7% * var(--nc-glare-s)),
+        transparent calc(50% + 7% * var(--nc-glare-s))
+      ),
+      var(--nc-dither-25),
+      linear-gradient(
+        115deg,
+        transparent calc(50% - 16% * var(--nc-glare-s)),
+        #000 calc(50% - 16% * var(--nc-glare-s)) calc(50% + 16% * var(--nc-glare-s)),
+        transparent calc(50% + 16% * var(--nc-glare-s))
+      ),
+      var(--nc-dither-50);
+    mask-size:
+      var(--nc-glare-w) 100%,
+      12px 12px,
+      var(--nc-glare-w) 100%,
+      12px 12px;
+    mask-repeat: no-repeat, repeat, no-repeat, repeat;
+    mask-composite: add, add, intersect, add;
+  }
 }
 @utility glare {
   position: relative;
@@ -1055,7 +1058,7 @@
   @media (prefers-reduced-motion: no-preference) {
     &::after {
       content: '';
-      animation: nc-glide var(--nc-sweep-time, 2400ms) linear infinite;
+      animation: nc-glide 2400ms linear infinite;
     }
   }
 }
