@@ -23,9 +23,9 @@ import { join } from 'node:path';
 
 import { type Browser, chromium, type Page } from '@playwright/test';
 
+import { API, api, assertLocal, findOwn, type ProjectRow } from './backend';
 import { getEnv, getOptionalEnv } from './env';
 
-const API = getOptionalEnv('NAUCTO_API', 'http://localhost:3000');
 const APP = getOptionalEnv('E2E_BASE_URL', 'http://localhost:3017');
 const OWNER = getEnv('NAUCTO_CLIP_OWNER');
 const GUEST = getEnv('NAUCTO_CLIP_GUEST');
@@ -57,22 +57,6 @@ addEventListener('DOMContentLoaded', () => {
 });
 `;
 
-async function api<T>(path: string, init: RequestInit & { token?: string } = {}): Promise<T> {
-  const { token, ...rest } = init;
-  const res = await fetch(`${API}${path}`, {
-    ...rest,
-    headers: {
-      ...(typeof rest.body === 'string' ? { 'content-type': 'application/json' } : {}),
-      ...(token ? { authorization: `Bearer ${token}` } : {}),
-    },
-  });
-  if (!res.ok) {
-    throw new Error(`${String(res.status)} ${rest.method ?? 'GET'} ${path}: ${await res.text()}`);
-  }
-  const text = await res.text();
-  return (text ? JSON.parse(text) : null) as T;
-}
-
 /** A fresh `Platformer` for the owner, from the tutorial, shared with the guest. */
 async function prepareGame(): Promise<string> {
   const content = join(WORK, 'platformer.bin');
@@ -83,18 +67,15 @@ async function prepareGame(): Promise<string> {
   );
   const { access_token: token } = await api<{ access_token: string }>('/auth/login', {
     method: 'POST',
-    body: JSON.stringify({ email: OWNER, password: PASSWORD }),
+    json: { email: OWNER, password: PASSWORD },
   });
-  const mine = await api<{ projects: { id: string; name: string }[] }>('/projects?limit=100', {
-    token,
-  });
-  for (const old of mine.projects.filter((project) => project.name === GAME)) {
+  for (let old = await findOwn(token, GAME); old; old = await findOwn(token, GAME)) {
     await api<unknown>(`/projects/${old.id}`, { method: 'DELETE', token });
   }
-  const project = await api<{ id: string }>('/projects', {
+  const project = await api<ProjectRow>('/projects', {
     method: 'POST',
     token,
-    body: JSON.stringify({ name: GAME, shortDesc: 'A tiny run-and-jump.' }),
+    json: { name: GAME, shortDesc: 'A tiny run-and-jump.' },
   });
   const form = new FormData();
   form.append('file', new Blob([readFileSync(content)]), `${GAME}.ncto`);
@@ -102,7 +83,7 @@ async function prepareGame(): Promise<string> {
   await api<unknown>(`/projects/${project.id}/add-collaborator`, {
     method: 'PATCH',
     token,
-    body: JSON.stringify({ email: GUEST }),
+    json: { email: GUEST },
   });
   return project.id;
 }
@@ -197,18 +178,6 @@ async function glide(page: Page, x: number, y: number, pxPerStep = 14): Promise<
   pointers.set(page, { x, y });
 }
 
-async function clickOn(page: Page, selector: ReturnType<Page['locator']>): Promise<void> {
-  const box = await selector.boundingBox();
-  if (!box) {
-    throw new Error(`nothing to click: ${selector.toString()}`);
-  }
-  await glide(page, box.x + box.width / 2, box.y + box.height / 2);
-  await pause(page, 120);
-  await page.mouse.down();
-  await pause(page, 60);
-  await page.mouse.up();
-}
-
 /**
  * Paints `rows` (one character per pixel, a palette slot in hex or `.` for none) with the pen into
  * the 8×8 sprite at cell (`cellX`, `cellY`), a stroke per run of one colour as a hand would.
@@ -227,7 +196,15 @@ async function paint(page: Page, cellX: number, cellY: number, rows: string[]): 
   const swatches = page.locator('nc-panel-column nc-swatch-picker').last().locator('button');
   const colours = [...new Set(rows.join('').replaceAll('.', ''))];
   for (const colour of colours) {
-    await clickOn(page, swatches.nth(Number.parseInt(colour, 16)));
+    const swatch = await swatches.nth(Number.parseInt(colour, 16)).boundingBox();
+    if (!swatch) {
+      throw new Error(`no swatch for colour ${colour}`);
+    }
+    await glide(page, swatch.x + swatch.width / 2, swatch.y + swatch.height / 2);
+    await pause(page, 120);
+    await page.mouse.down();
+    await pause(page, 60);
+    await page.mouse.up();
     await pause(page, 200);
     for (const [y, row] of rows.entries()) {
       for (const run of row.matchAll(new RegExp(`${colour}+`, 'g'))) {
@@ -243,19 +220,6 @@ async function paint(page: Page, cellX: number, cellY: number, rows: string[]): 
       }
     }
   }
-}
-
-/** Both canvases zoomed on the top rows of the sheet, so the pixels being painted read. */
-async function zoomOnTop(page: Page, clicks: number): Promise<void> {
-  const zoomIn = page.getByRole('button', { name: 'Zoom in' }).first();
-  for (let i = 0; i < clicks; i++) {
-    await zoomIn.click();
-  }
-  await page.getByRole('img', { name: 'Sprite canvas' }).evaluate((canvas) => {
-    for (let el = canvas.parentElement; el; el = el.parentElement) {
-      el.scrollTo({ left: 0, top: 0 });
-    }
-  });
 }
 
 const COIN = [
@@ -283,8 +247,17 @@ async function artClip(browser: Browser, id: string): Promise<void> {
   const owner = await open(browser, OWNER, `/edit/${id}/art`, true);
   const guest = await open(browser, GUEST, `/edit/${id}/art`, false);
   for (const page of [owner, guest]) {
-    await page.getByRole('img', { name: 'Sprite canvas' }).waitFor();
-    await zoomOnTop(page, 5);
+    // Both canvases zoomed on the top rows of the sheet, so the pixels being painted read.
+    const canvas = page.getByRole('img', { name: 'Sprite canvas' });
+    await canvas.waitFor();
+    for (let i = 0; i < 5; i++) {
+      await page.getByRole('button', { name: 'Zoom in' }).first().click();
+    }
+    await canvas.evaluate((element) => {
+      for (let el = element.parentElement; el; el = el.parentElement) {
+        el.scrollTo({ left: 0, top: 0 });
+      }
+    });
   }
   await pause(owner, 2500);
   const stop = await film(owner, join(OUT, 'art-collab.mp4'));
@@ -375,8 +348,16 @@ async function codeClip(browser: Browser, id: string): Promise<void> {
   await guest.context().close();
 }
 
+const CLIPS = ['art', 'code', 'both'];
+
 async function main(): Promise<void> {
   const which = process.argv[2] ?? 'both';
+  if (!CLIPS.includes(which)) {
+    throw new Error(`landing-clips records ${CLIPS.join(', ')}; not ${which}.`);
+  }
+  // A run deletes the owner's games named Platformer: only ever on this machine.
+  assertLocal(API, 'landing-clips');
+  assertLocal(APP, 'landing-clips');
   mkdirSync(WORK, { recursive: true });
   const id = await prepareGame();
   const browser = await chromium.launch();

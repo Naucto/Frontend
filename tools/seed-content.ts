@@ -39,10 +39,10 @@ import {
   defaultSong,
 } from '../packages/engine/src/sound/model';
 import { INSTRUMENT_PRESETS } from '../packages/engine/src/sound/presets';
+import { API, api, assertLocal, findOwn, type ProjectRow } from './backend';
 import { getOptionalEnv } from './env';
 import { encodePng } from './png';
 
-const API = getOptionalEnv('NAUCTO_API', 'http://localhost:3000');
 const PASSWORD = getOptionalEnv('NAUCTO_SEED_PASSWORD', 'Naucto!dev1');
 
 const USAGE = `usage: seed-content
@@ -269,31 +269,6 @@ const FORK = {
 };
 
 // ---------------------------------------------------------------------------- api
-
-interface ApiInit extends Omit<RequestInit, 'headers'> {
-  token?: string;
-  json?: unknown;
-  /** A record rather than `HeadersInit`, so it can be spread without becoming a list of indices. */
-  headers?: Record<string, string>;
-}
-
-async function api<T>(path: string, init: ApiInit = {}): Promise<T> {
-  const { token, json, headers, ...rest } = init;
-  const res = await fetch(`${API}${path}`, {
-    ...rest,
-    body: json === undefined ? rest.body : JSON.stringify(json),
-    headers: {
-      ...(json === undefined ? {} : { 'content-type': 'application/json' }),
-      ...(token ? { authorization: `Bearer ${token}` } : {}),
-      ...headers,
-    },
-  });
-  if (!res.ok) {
-    throw new Error(`${String(res.status)} ${init.method ?? 'GET'} ${path}: ${await res.text()}`);
-  }
-  const text = await res.text();
-  return (text ? JSON.parse(text) : null) as T;
-}
 
 async function signIn(username: string): Promise<string> {
   const { access_token } = await api<{ access_token: string }>('/auth/login', {
@@ -565,16 +540,6 @@ function buildContent(seed: SeedGame): Uint8Array {
 
 // ---------------------------------------------------------------------------- seeding
 
-interface ProjectRow {
-  id: string;
-  name: string;
-}
-
-async function findOwn(token: string, name: string): Promise<ProjectRow | undefined> {
-  const mine = await api<{ projects: ProjectRow[] }>('/projects?limit=100', { token });
-  return mine.projects.find((project) => project.name === name);
-}
-
 async function seedGame(seed: SeedGame): Promise<string> {
   const token = await signIn(seed.author);
   let project = await findOwn(token, seed.name);
@@ -777,9 +742,7 @@ async function main(): Promise<void> {
     return;
   }
 
-  if (!API.includes('localhost') && !API.includes('127.0.0.1')) {
-    throw new Error(`seed:content refuses to write to ${API}; it is a local development fixture.`);
-  }
+  assertLocal(API, 'seed:content');
 
   const ids = new Map<string, string>();
   for (const seed of GAMES) {
