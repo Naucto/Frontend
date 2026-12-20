@@ -81,7 +81,6 @@ const settle = async (): Promise<void> => {
 
 /** Rounds of mail delivered once the last frame ran, so what was on its way has arrived. */
 const LAST_ROUNDS = 20;
-const SEATS = { min: 2, max: 16 } as const;
 
 /** One player's console, for as long as it is on. */
 class Seat {
@@ -241,7 +240,7 @@ export async function runMultiplayer(
           });
           return;
         }
-        room.maxPlayers = Math.min(SEATS.max, Math.max(SEATS.min, Math.trunc(options.maxPlayers)));
+        room.maxPlayers = options.maxPlayers;
         const session = open(seat, 'host');
         queueMicrotask(() => {
           onReady(session);

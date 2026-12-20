@@ -141,8 +141,7 @@ class RoomTransport implements SessionTransport {
  * whoever drives it otherwise (a headless run, once per frame).
  */
 export class LocalRoom implements Destroyable {
-  /** Seats the host opened the session with; a join past them is refused. */
-  maxPlayers = 0;
+  private seatCount = 0;
   private readonly clock: RoomClock;
   private conditions: Required<LineConditions> | null = null;
   private randomState = 0;
@@ -192,7 +191,10 @@ export class LocalRoom implements Destroyable {
     this.setLine(line);
   }
 
-  /** Changes the line from the next message on, its random draws starting again from its seed. */
+  /**
+   * Changes the line from the next message on, its random draws starting again from its seed. What
+   * is already on its way arrives first.
+   */
   setLine(line: LineConditions | undefined): void {
     if (line === undefined) {
       this.conditions = null;
@@ -206,6 +208,125 @@ export class LocalRoom implements Destroyable {
       outages: line.outages ?? [],
     };
     this.randomState = this.conditions.seed >>> 0;
+  }
+
+  private nextRandom(): number {
+    this.randomState = (1664525 * this.randomState + 1013904223) >>> 0;
+    return this.randomState / 0x100000000;
+  }
+
+  private report(
+    seat: RoomTransport | null,
+    event: keyof SessionTransportEvents,
+    copy: unknown[],
+    from: PlayerNumber,
+    sentAt: number,
+    due: number,
+    lost: number,
+  ): void {
+    if (!seat || this.messageListeners.size === 0) {
+      return;
+    }
+    const message: RoomMessage = {
+      from,
+      to: seat.selfPlayer,
+      kind: event as RoomMessage['kind'],
+      data: event === 'request' ? copy[1] : copy[0],
+      sentAt,
+      due,
+      lost,
+    };
+    for (const listener of this.messageListeners) {
+      listener(message);
+    }
+  }
+
+  /** When the next delivery is due on the room's clock, or null when nothing is on its way. */
+  get nextDue(): number | null {
+    if (this.mail.length > 0) {
+      return this.clock.now();
+    }
+    return this.pending.reduce<number | null>(
+      (earliest, { due }) => (earliest === null ? due : Math.min(earliest, due)),
+      null,
+    );
+  }
+
+  private schedule(): void {
+    const at = this.nextDue;
+    if (!this.clock.wakeAt || at === null || (this.wake && this.wake.at <= at)) {
+      return;
+    }
+    this.wake?.cancel();
+    this.wake = {
+      at,
+      cancel: this.clock.wakeAt(at, () => {
+        this.wake = null;
+        this.deliver();
+      }),
+    };
+  }
+
+  private post<E extends keyof SessionTransportEvents>(
+    seat: RoomTransport | null,
+    event: E,
+    args: Parameters<SessionTransportEvents[E]>,
+    from?: PlayerNumber,
+  ): void {
+    const copy = JSON.parse(JSON.stringify(args)) as typeof args;
+    const deliver = (): void => {
+      seat?.fire(event, ...copy);
+    };
+    const line = this.conditions;
+    const now = this.clock.now();
+    // Only a session's data has a sender: who enters and leaves never waits on the line.
+    if (from === undefined || line === null) {
+      // A line taken away may still carry messages to this seat: what follows waits for them.
+      const behind = from !== undefined && seat ? (this.lastDue.get(seat) ?? 0) : 0;
+      if (behind > now) {
+        this.pending.push({ due: behind, deliver });
+      } else {
+        this.mail.push(deliver);
+      }
+      if (from !== undefined) {
+        this.report(seat, event, copy, from, now, Math.max(now, behind), 0);
+      }
+      this.schedule();
+      return;
+    }
+    this.counts.sent += 1;
+    const jitter = Math.floor(this.nextRandom() * (line.jitter + 1));
+    const roundTrip = Math.max(1, 2 * line.latency);
+    const out = (time: number): boolean =>
+      line.outages.some(({ from: start, to: end }) => time >= start && time <= end);
+    let lostOnce = this.nextRandom() < line.loss;
+    let sentAt = now;
+    let lost = 0;
+    while (lostOnce || out(sentAt) || out(sentAt + line.latency + jitter)) {
+      lostOnce = false;
+      lost += 1;
+      sentAt += roundTrip;
+    }
+    this.counts.dropped += lost;
+    const due = Math.max(sentAt + line.latency + jitter, seat ? (this.lastDue.get(seat) ?? 0) : 0);
+    if (seat) {
+      this.lastDue.set(seat, due);
+    }
+    this.pending.push({ due, deliver });
+    this.report(seat, event, copy, from, now, due, lost);
+    this.schedule();
+  }
+
+  /**
+   * Seats the host opened the session with, from 2 to 16 as in a real session; a join past them is
+   * refused.
+   */
+  get maxPlayers(): number {
+    return this.seatCount;
+  }
+
+  set maxPlayers(count: number) {
+    this.seatCount = Math.min(16, Math.max(2, Math.trunc(count)));
   }
 
   get hosted(): boolean {
@@ -264,27 +385,14 @@ export class LocalRoom implements Destroyable {
       letter();
     }
     const sent = this.pending.splice(0);
-    for (const packet of sent) {
-      if (packet.due > until) {
-        this.pending.push(packet);
-      } else {
-        packet.deliver();
-        this.counts.delivered += 1;
-      }
+    // What is not due yet goes back first, so what a delivery sends on lines up behind it.
+    this.pending.push(...sent.filter((packet) => packet.due > until));
+    for (const packet of sent.filter((each) => each.due <= until)) {
+      packet.deliver();
+      this.counts.delivered += 1;
     }
     this.schedule();
     return mail.length > 0 || sent.length > 0;
-  }
-
-  /** When the next delivery is due on the room's clock, or null when nothing is on its way. */
-  get nextDue(): number | null {
-    if (this.mail.length > 0) {
-      return this.clock.now();
-    }
-    return this.pending.reduce<number | null>(
-      (earliest, { due }) => (earliest === null ? due : Math.min(earliest, due)),
-      null,
-    );
   }
 
   get stats(): LineCounts {
@@ -298,95 +406,5 @@ export class LocalRoom implements Destroyable {
     this.pending.length = 0;
     this.messageListeners.clear();
     this.hostWaiters.clear();
-  }
-
-  private post<E extends keyof SessionTransportEvents>(
-    seat: RoomTransport | null,
-    event: E,
-    args: Parameters<SessionTransportEvents[E]>,
-    from?: PlayerNumber,
-  ): void {
-    const copy = JSON.parse(JSON.stringify(args)) as typeof args;
-    const deliver = (): void => {
-      seat?.fire(event, ...copy);
-    };
-    const line = this.conditions;
-    const now = this.clock.now();
-    // Only a session's data has a sender: who enters and leaves never waits on the line.
-    if (from === undefined || line === null) {
-      this.mail.push(deliver);
-      if (from !== undefined) {
-        this.report(seat, event, copy, from, now, now, 0);
-      }
-      this.schedule();
-      return;
-    }
-    this.counts.sent += 1;
-    const jitter = Math.floor(this.nextRandom() * (line.jitter + 1));
-    const roundTrip = Math.max(1, 2 * line.latency);
-    const out = (time: number): boolean =>
-      line.outages.some(({ from: start, to: end }) => time >= start && time <= end);
-    let lostOnce = this.nextRandom() < line.loss;
-    let sentAt = now;
-    let lost = 0;
-    while (lostOnce || out(sentAt) || out(sentAt + line.latency + jitter)) {
-      lostOnce = false;
-      lost += 1;
-      sentAt += roundTrip;
-    }
-    this.counts.dropped += lost;
-    const due = Math.max(sentAt + line.latency + jitter, seat ? (this.lastDue.get(seat) ?? 0) : 0);
-    if (seat) {
-      this.lastDue.set(seat, due);
-    }
-    this.pending.push({ due, deliver });
-    this.report(seat, event, copy, from, now, due, lost);
-    this.schedule();
-  }
-
-  private report(
-    seat: RoomTransport | null,
-    event: keyof SessionTransportEvents,
-    copy: unknown[],
-    from: PlayerNumber,
-    sentAt: number,
-    due: number,
-    lost: number,
-  ): void {
-    if (!seat || this.messageListeners.size === 0) {
-      return;
-    }
-    const message: RoomMessage = {
-      from,
-      to: seat.selfPlayer,
-      kind: event as RoomMessage['kind'],
-      data: event === 'request' ? copy[1] : copy[0],
-      sentAt,
-      due,
-      lost,
-    };
-    for (const listener of this.messageListeners) {
-      listener(message);
-    }
-  }
-
-  private schedule(): void {
-    const at = this.nextDue;
-    if (!this.clock.wakeAt || at === null || (this.wake && this.wake.at <= at)) {
-      return;
-    }
-    this.wake?.cancel();
-    this.wake = {
-      at,
-      cancel: this.clock.wakeAt(at, () => {
-        this.wake = null;
-        this.deliver();
-      }),
-    };
-  }
-
-  private nextRandom(): number {
-    this.randomState = (1664525 * this.randomState + 1013904223) >>> 0;
-    return this.randomState / 0x100000000;
   }
 }

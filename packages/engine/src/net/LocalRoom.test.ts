@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { LocalNetUi } from './LocalNetUi';
 import { LocalRoom, type RoomClock, type RoomMessage } from './LocalRoom';
@@ -39,10 +39,14 @@ class HandClock implements RoomClock {
   }
 }
 
-const opened = (netUi: LocalNetUi, as: 'host' | 'join'): Promise<SharedTableSession | null> =>
+const opened = (
+  netUi: LocalNetUi,
+  as: 'host' | 'join',
+  maxPlayers = 2,
+): Promise<SharedTableSession | null> =>
   new Promise((resolve) => {
     if (as === 'host') {
-      netUi.host({ maxPlayers: 2 }, resolve);
+      netUi.host({ maxPlayers }, resolve);
     } else {
       netUi.join(resolve);
     }
@@ -114,15 +118,89 @@ describe('a local room', () => {
     room.onMessage((message) => messages.push(message));
     const host = await opened(new LocalNetUi(room, ALLOW_ALL), 'host');
     const guest = await opened(new LocalNetUi(room, ALLOW_ALL), 'join');
+    const seen: number[] = [];
+    guest?.onChange('ball.x', (_path, value) => {
+      if (typeof value === 'number') {
+        seen.push(value);
+      }
+    });
     for (let step = 1; step <= 40; step += 1) {
       host?.setValue('ball.x', step);
       await clock.advance(16);
     }
     await clock.advance(500);
     expect(guest?.values()).toEqual({ 'ball.x': 40 });
-    const toGuest = messages.filter(({ to }) => to === 2).map(({ due }) => due);
-    expect(toGuest).toEqual([...toGuest].sort((a, b) => a - b));
+    expect(seen).toEqual([...seen].sort((a, b) => a - b));
+    expect(seen.at(-1)).toBe(40);
     expect(messages.some(({ lost }) => lost > 0)).toBe(true);
+  });
+
+  it('holds back behind a lost message what the host relays while it is on its way', async () => {
+    const clock = new HandClock();
+    const room = new LocalRoom({ clock, line: { latency: 10, outages: [{ from: 101, to: 101 }] } });
+    const host = await opened(new LocalNetUi(room, ALLOW_ALL), 'host', 3);
+    const guest = await opened(new LocalNetUi(room, ALLOW_ALL), 'join');
+    const other = await opened(new LocalNetUi(room, ALLOW_ALL), 'join');
+    await clock.advance(100);
+    const heard: unknown[] = [];
+    guest?.onEvent('say', (_from, payload) => heard.push(payload));
+    other?.emit('say', 'relayed');
+    await clock.advance(1);
+    host?.emit('say', 'first');
+    await clock.advance(100);
+    expect(heard).toEqual(['first', 'relayed']);
+  });
+
+  it('lets nothing overtake what a line taken away still carries', async () => {
+    const clock = new HandClock();
+    const room = new LocalRoom({ clock, line: { latency: 100 } });
+    const host = await opened(new LocalNetUi(room, ALLOW_ALL), 'host');
+    const guest = await opened(new LocalNetUi(room, ALLOW_ALL), 'join');
+    await clock.advance(300);
+    const heard: unknown[] = [];
+    guest?.onEvent('say', (_from, payload) => heard.push(payload));
+    host?.emit('say', 'first');
+    await clock.advance(10);
+    room.setLine(undefined);
+    host?.emit('say', 'second');
+    await clock.advance(1);
+    expect(heard).toEqual([]);
+    await clock.advance(100);
+    expect(heard).toEqual(['first', 'second']);
+  });
+
+  it('delays what crosses during an outage and loses none of it', async () => {
+    const clock = new HandClock();
+    const room = new LocalRoom({ clock, line: { latency: 10, outages: [{ from: 100, to: 130 }] } });
+    const host = await opened(new LocalNetUi(room, ALLOW_ALL), 'host');
+    const guest = await opened(new LocalNetUi(room, ALLOW_ALL), 'join');
+    await clock.advance(100);
+    host?.setValue('ball.x', 1);
+    await clock.advance(30);
+    expect(guest?.values()).toEqual({});
+    await clock.advance(100);
+    expect(guest?.values()).toEqual({ 'ball.x': 1 });
+    expect(room.stats.pending).toBe(0);
+    expect(room.stats.dropped).toBeGreaterThan(0);
+  });
+
+  it('opens two seats at least, as a real session does', async () => {
+    const room = new LocalRoom({ clock: new HandClock() });
+    expect(await opened(new LocalNetUi(room, ALLOW_ALL), 'host', 1)).not.toBeNull();
+    expect(room.maxPlayers).toBe(2);
+    expect(await opened(new LocalNetUi(room, ALLOW_ALL), 'join')).not.toBeNull();
+  });
+
+  it('leaves no timer behind once destroyed', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const room = new LocalRoom({ line: { latency: 30 } });
+    const host = await opened(new LocalNetUi(room, ALLOW_ALL), 'host');
+    await opened(new LocalNetUi(room, ALLOW_ALL), 'join');
+    host?.setValue('ball.x', 1);
+    await Promise.resolve();
+    expect(vi.getTimerCount()).toBeGreaterThan(0);
+    room.destroy();
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it('tells the others who leaves, and the end of a session its host leaves', async () => {
@@ -141,4 +219,8 @@ describe('a local room', () => {
     expect(ended).toBe(true);
     expect(left.session).toBeNull();
   });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
