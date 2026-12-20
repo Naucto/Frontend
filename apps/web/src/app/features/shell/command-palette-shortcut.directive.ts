@@ -23,6 +23,10 @@ export class CommandPaletteShortcutDirective {
   private palette: DialogRef<unknown, CommandPaletteComponent> | null = null;
 
   protected onKey(event: KeyboardEvent): void {
+    // A keydown the browser makes up itself, as autofill does, carries no `key`.
+    if (event.key === undefined) {
+      return;
+    }
     if (
       event.key.toLowerCase() !== 'k' ||
       !(event.ctrlKey || event.metaKey) ||

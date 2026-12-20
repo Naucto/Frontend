@@ -608,6 +608,10 @@ export default class ArtTabPage {
   }
 
   protected onKey(event: KeyboardEvent): void {
+    // A keydown the browser makes up itself, as autofill does, carries no `key`.
+    if (event.key === undefined) {
+      return;
+    }
     if ((event.target as HTMLElement | null)?.tagName === 'INPUT') {
       return;
     }

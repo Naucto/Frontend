@@ -154,7 +154,8 @@ export class TimelineEdits {
 
   onKey(event: KeyboardEvent, host: TimelineKeyHost): void {
     const target = event.target as HTMLElement | null;
-    if (target?.tagName === 'INPUT') {
+    // A keydown the browser makes up itself, as autofill does, carries no `key`.
+    if (event.key === undefined || target?.tagName === 'INPUT') {
       return;
     }
     const mod = event.ctrlKey || event.metaKey;

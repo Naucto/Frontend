@@ -449,7 +449,8 @@ export class MiniEditorComponent {
 
   /** K shows or hides the panel of keys, a tool's letter takes it, as in the editor's tabs. */
   protected onCanvasKey(event: KeyboardEvent): void {
-    if (event.ctrlKey || event.metaKey || event.altKey) {
+    // A keydown the browser makes up itself, as autofill does, carries no `key`.
+    if (event.key === undefined || event.ctrlKey || event.metaKey || event.altKey) {
       return;
     }
     const key = event.key.toUpperCase();

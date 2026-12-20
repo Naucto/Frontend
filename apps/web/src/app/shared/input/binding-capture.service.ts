@@ -28,6 +28,10 @@ export class BindingCaptureService {
 
   constructor() {
     const onKey = (event: KeyboardEvent): void => {
+      // A keydown the browser makes up itself, as autofill does, carries no `key`.
+      if (event.key === undefined) {
+        return;
+      }
       if (!this.settle) {
         return;
       }
