@@ -74,7 +74,8 @@ export interface MiniExample {
 
 /** The lines of output that fit under the screen without scrolling. */
 const OUTPUT_LINES = 4;
-const MAP_ZOOM = { min: 1, max: 4, start: 2 } as const;
+/** Starts where a map of the usual 32 rows shows whole in the tab of either layout. */
+const MAP_ZOOM = { min: 1, max: 4, start: 1 } as const;
 /** Starts where a sound effect's sixteen steps and its END fit the narrow tab of either layout. */
 const ROLL_ZOOM = { min: 0.5, max: 4, start: 0.75 } as const;
 
