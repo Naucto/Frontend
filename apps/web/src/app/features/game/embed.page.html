@@ -1,11 +1,5 @@
 <main *transloco="let t" class="flex h-dvh flex-col justify-center overflow-hidden bg-letterbox">
-  @if (title()) {
-    <h1 class="truncate bg-panel px-1 py-0.5 font-display text-title text-ink">
-      {{ release.data()?.name ?? 'Naucto' }}
-    </h1>
-  } @else {
-    <h1 class="sr-only">{{ release.data()?.name ?? 'Naucto' }}</h1>
-  }
+  <h1 class="sr-only">{{ release.data()?.name ?? 'Naucto' }}</h1>
   @if (failure(); as reason) {
     <div class="flat-lg bevel-fill-panel m-1">
       <nc-error-state [level]="2" [title]="t(reason.title)" [hint]="t(reason.body)" />
@@ -22,19 +16,28 @@
       fit="window"
       [headingLevel]="2"
       [showFps]="false"
-      compact>
-      <a
-        transport-end
-        ncButton
-        variant="ghost"
-        size="lg"
-        iconOnly
-        [href]="pageUrl()"
-        target="_blank"
-        rel="noopener"
-        [attr.aria-label]="t('embed.open')">
-        <nc-logo [size]="24" />
-      </a>
+      overlay
+      autoHide>
+      <div
+        screen-overlay
+        class="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-1 p-1">
+        @if (title()) {
+          <!-- Shown with the transport, as a video player shows its title. -->
+          <p
+            aria-hidden="true"
+            class="truncate bg-scrim px-1 py-0.5 font-display text-title text-ink opacity-0 transition-opacity duration-200 group-hover/screen:opacity-100 group-data-idle/screen:opacity-100 [@media(hover:none)]:opacity-100">
+            {{ release.data()?.name }}
+          </p>
+        }
+        <a
+          class="pointer-events-auto ml-auto shrink-0 opacity-80 hover:opacity-100 focus-visible:opacity-100"
+          [href]="pageUrl()"
+          target="_blank"
+          rel="noopener"
+          [attr.aria-label]="t('embed.open')">
+          <nc-logo [size]="36" />
+        </a>
+      </div>
     </nc-game-screen>
   } @else {
     <nc-skeleton height="100%" class="flex-1" />

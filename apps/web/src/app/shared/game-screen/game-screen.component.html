@@ -1,4 +1,8 @@
-<div #frame [class]="frameClass()" [style.max-width.px]="fitWidth()">
+<div
+  #frame
+  [class]="frameClass()"
+  [style.max-width.px]="fitWidth()"
+  [attr.data-idle]="host.state() === 'idle' ? '' : null">
   <!-- The canvas draws no outline of its own: the frame of its keyboard focus is this box's last
        child, so it lies over the picture and over every layer above it, the Play button included. -->
   <div
@@ -104,6 +108,9 @@
         [overlay]="true"
         class="hidden landscape:block" />
     }
+    <!-- Laid over the picture, above the Play and the scanlines: what the caller places on the game
+         itself, such as the name and the way to Naucto of an embed. -->
+    <ng-content select="[screen-overlay]" />
   </div>
   @if (padControls().length) {
     <nc-virtual-pad #padZone [controls]="padControls()" class="block landscape:hidden" />
@@ -183,8 +190,6 @@
           <nc-icon name="fullscreen" />
         </button>
       </span>
-      <!-- Last of the band: what leads away from the game, such as the way to Naucto of an embed. -->
-      <ng-content select="[transport-end]" />
     </div>
   }
 </div>

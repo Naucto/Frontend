@@ -51,11 +51,27 @@ test.describe('a game framed by another site', () => {
     await expect(screen.locator('img')).toHaveCount(0);
   });
 
-  test('shows the name above the screen when the address asks for it', async ({ page }) => {
+  test('shows the name over the picture only when the address asks for it', async ({ page }) => {
+    const name = page.locator('nc-game-screen').getByText(release.name, { exact: true });
+    await page.goto(EMBED);
+    await expect(page.locator('canvas')).toBeVisible();
+    await expect(name).toHaveCount(0);
     await page.goto(`${EMBED}?title=1`);
-    const heading = page.getByRole('heading', { level: 1, name: release.name });
-    await expect(heading).toBeVisible();
-    await expect(heading).not.toHaveClass(/sr-only/);
+    await expect(name).toBeVisible();
+  });
+
+  test('hides the controls while the game runs and nobody points at it', async ({ page }) => {
+    await page.goto(`${EMBED}?autoplay=1`);
+    // The band that holds Restart is what fades, not the button.
+    const transport = page
+      .locator('nc-game-screen')
+      .getByRole('button', { name: 'Restart' })
+      .locator('xpath=ancestor::div[contains(@class, "bottom-0")]');
+    await page.mouse.move(1, 1);
+    await page.mouse.move(-1, -1);
+    await expect(transport).toHaveCSS('opacity', '0');
+    await page.locator('canvas').hover();
+    await expect(transport).toHaveCSS('opacity', '1');
   });
 
   test('says so when the game is not there', async ({ page }) => {
