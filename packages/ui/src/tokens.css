@@ -103,6 +103,9 @@
   /* The rim of a well: the dark top and sides that make a field read as sunk. */
   --color-well: var(--nc-well);
   --color-scrim: var(--nc-scrim);
+  /* Round a game's picture where it does not fill its room, as a film is shown: black in either
+     theme, because the picture's own colours are what the eye should meet. */
+  --color-letterbox: #000;
   /* The piano keyboard, which has no theme twin: a key stands for ivory or ebony, and neither
      depends on how the room is lit. Written out rather than pointing at a private name for the
      same reason — the private layer is there so a theme can swap it. */
