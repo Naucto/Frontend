@@ -21,8 +21,8 @@ import { ReleaseGameService } from './release-game.service';
 
 /**
  * A published game alone, for another site to show in an iframe: the screen, the game's name and
- * a way to its page on Naucto. nginx lets any site frame this address and no other. It waits for
- * a press to start, since a page that embeds a game is read before it is played.
+ * a way to its page on Naucto. nginx lets any site frame this address and no other. The game
+ * starts on its own, as on its page: no click needed, and no black screen before it.
  */
 @Component({
   selector: 'nc-embed-page',

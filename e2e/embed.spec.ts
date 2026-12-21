@@ -21,6 +21,10 @@ test.describe('a game framed by another site', () => {
     await expect(open).toHaveAttribute('href', PLAY);
     await expect(open).toHaveAttribute('target', '_blank');
     await expect(page.locator('canvas')).toBeVisible();
+    // It starts on its own, as on its page: no Play over a black screen.
+    await expect(
+      page.locator('nc-game-screen').getByRole('button', { name: 'Play', exact: true }),
+    ).toHaveCount(0);
     // No shell, no consent banner: the page framing it is another site's.
     await expect(page.getByRole('navigation')).toHaveCount(0);
     await expect(page.getByRole('region', { name: /cookies|analytics/i })).toHaveCount(0);
