@@ -1,7 +1,10 @@
 @if (visible()) {
-  <!-- A banner, not a dialog: no scrim, and the page under it stays usable while it waits. -->
+  <!-- A banner, not a dialog: no scrim, and the page under it stays usable while it waits.
+       data-nosnippet: it is the first text of every page, so a search engine would otherwise
+       quote it under each result in place of what the page is about. -->
   <div
     *transloco="let t"
+    data-nosnippet
     role="region"
     [attr.aria-label]="t('consent.title')"
     class="flat-lg fixed right-[16px] bottom-[16px] left-[16px] z-[900] grid gap-[12px] bevel-fill-panel p-[14px] [filter:drop-shadow(0_6px_0_var(--color-well))] sm:right-auto sm:w-[420px]">
