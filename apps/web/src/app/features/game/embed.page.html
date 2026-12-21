@@ -18,6 +18,8 @@
       [ncPlayTracking]="id()"
       [gameTitle]="release.data()?.name ?? ''"
       [gameDescription]="release.data()?.shortDesc || release.data()?.longDesc || ''"
+      [autoPlay]="autoplay()"
+      [poster]="release.data()?.coverUrl ?? null"
       fit="window"
       [headingLevel]="2"
       [showFps]="false"

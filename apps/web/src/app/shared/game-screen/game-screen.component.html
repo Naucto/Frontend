@@ -33,17 +33,30 @@
       </span>
     }
     @if (host.state() === 'idle' && !host.unsupported()) {
+      @if (poster(); as src) {
+        <img
+          [src]="src"
+          alt=""
+          class="pixelated absolute inset-0 size-full object-cover"
+          [style.imageRendering]="'pixelated'" />
+      }
       <button
         type="button"
-        class="@container absolute inset-0 flex items-center justify-center bg-page/60 text-ink hover:text-gold-ink"
+        class="group @container absolute inset-0 flex cursor-pointer items-center justify-center"
+        [class]="poster() ? 'bg-page/30' : 'bg-page/60'"
         (click)="play()"
         *transloco="let t"
         [attr.aria-label]="t('game.screen.play')">
-        <span class="contents @min-[640px]:hidden">
-          <nc-icon name="play" [size]="24" />
-        </span>
-        <span class="hidden @min-[640px]:contents">
-          <nc-icon name="play" [size]="24" doubled />
+        <!-- The press is the whole screen; what it shows is the kit's Run button, so the arrow
+             reads as something to press and not as part of the picture under it. -->
+        <span
+          class="raised-lg glare bevel-hot text-on-hot flex items-center justify-center px-2.5 py-1.5 group-hover:bevel-fill-hot-hover group-active:bevel-down @min-[640px]:px-4 @min-[640px]:py-3">
+          <span class="contents @min-[640px]:hidden">
+            <nc-icon name="play" [size]="24" />
+          </span>
+          <span class="hidden @min-[640px]:contents">
+            <nc-icon name="play" [size]="24" doubled />
+          </span>
         </span>
       </button>
     }
