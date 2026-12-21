@@ -55,6 +55,11 @@ import { VirtualPadComponent } from './virtual-pad.component';
 
 let nextId = 0;
 
+/** Out of sight unless the screen is pointed at, focused, idle, or has no hover to point with. */
+const AUTO_HIDE =
+  'opacity-0 transition-opacity duration-200 group-hover/screen:opacity-100 ' +
+  'group-data-idle/screen:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100';
+
 /**
  * The 320×180 screen with its transport, as wide as its column (see `fit`). In fullscreen the
  * picture takes the largest whole number of device pixels a game pixel that fits above the
@@ -132,6 +137,13 @@ export class GameScreenComponent {
    * the controls on the game.
    */
   readonly overlay = input(false, { transform: booleanAttribute });
+  /**
+   * With `overlay`, keep the transport out of sight while the game runs and nobody points at the
+   * screen, as a video player does: it shows on hover, on focus, before the game starts and on a
+   * screen with no hover at all. What is laid over the picture can follow it with
+   * `group-hover/screen:` and `group-data-idle/screen:`.
+   */
+  readonly autoHide = input(false, { transform: booleanAttribute });
   readonly showFps = input(true);
   /** CPU beside the FPS badge, and the frame-step button: editor affordances, not player ones. */
   readonly debug = input(false, { transform: booleanAttribute });
@@ -182,7 +194,9 @@ export class GameScreenComponent {
   /** How wide the screen may be under `fit="window"`; null when nothing caps it. */
   readonly fitWidth = signal<number | null>(null);
   protected readonly frameClass = computed(() =>
-    this.overlay() ? 'game-frame relative' : 'game-frame relative mx-auto max-w-[1600px]',
+    this.overlay()
+      ? 'game-frame group/screen relative mx-auto'
+      : 'game-frame group/screen relative mx-auto max-w-[1600px]',
   );
   /** The band under the screen, or the scrim across it. */
   protected readonly transportClass = computed(() => {
@@ -190,10 +204,10 @@ export class GameScreenComponent {
       return 'flex h-(--nc-h-xl) items-center gap-1 border-t-3 border-line bg-panel px-1';
     }
     if (this.overlay()) {
-      return (
+      const shape =
         'absolute inset-x-0 bottom-0 flex h-(--nc-h-lg) items-center gap-[3px] px-0.75 ' +
-        'bg-[image:var(--nc-scrim-video)]'
-      );
+        'bg-[image:var(--nc-scrim-video)]';
+      return this.autoHide() ? `${shape} ${AUTO_HIDE}` : shape;
     }
     const shape = this.compact()
       ? 'h-(--nc-h-lg) gap-0.75 border-y-3 border-line px-0.75'
@@ -295,8 +309,9 @@ export class GameScreenComponent {
       }
       // What the frame holds besides the picture (the transport, a pad under it) ends within the
       // window too.
+      // A transport laid over the picture takes none of the room.
       const others = [...frame.children]
-        .filter((child) => child !== box)
+        .filter((child) => child !== box && view.getComputedStyle(child).position !== 'absolute')
         .reduce((sum, child) => sum + (child as HTMLElement).offsetHeight, 0);
       const top = frame.getBoundingClientRect().top + view.scrollY;
       const height = view.innerHeight - top - others;

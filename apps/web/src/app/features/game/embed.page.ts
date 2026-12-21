@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import { TranslocoDirective } from '@jsverse/transloco';
 import type { Game } from '@naucto/engine';
-import { ArrowLinkDirective, ErrorStateComponent, SkeletonComponent } from '@naucto/ui';
+import { ErrorStateComponent, LogoComponent, SkeletonComponent } from '@naucto/ui';
 
 import { ApiError } from '../../core/api/api-errors';
 import { injectPageTitle } from '../../core/seo/page-title';
@@ -19,17 +19,22 @@ import { injectRelease, injectReleaseContentUrl } from '../../shared/queries/rel
 import { PlayTrackingDirective } from './play-tracking.directive';
 import { ReleaseGameService } from './release-game.service';
 
+/** A switch of the address's query: on when written `1` or `true`. */
+const queryFlag = (value: string | undefined): boolean => value === '1' || value === 'true';
+
 /**
- * A published game alone, for another site to show in an iframe: the screen, the game's name and
- * a way to its page on Naucto. nginx lets any site frame this address and no other. The game
- * waits for a press over its cover, unless the address asks it to start on its own
- * (`?autoplay=1`), as on its page.
+ * A published game alone, for another site to show in an iframe: the picture across the whole
+ * frame, on black where it does not fill it, with the transport laid over it and shown on hover,
+ * as a video player does, and the Naucto moon in its top right corner, which opens the game's
+ * page. nginx lets any site frame this address and no other. The address may ask for the game's
+ * name over the picture (`?title=1`) and for the game to start on its own (`?autoplay=1`), as on
+ * its page; without it, the game waits for a press over its cover.
  */
 @Component({
   selector: 'nc-embed-page',
   imports: [
     TranslocoDirective,
-    ArrowLinkDirective,
+    LogoComponent,
     ErrorStateComponent,
     SkeletonComponent,
     GameScreenComponent,
@@ -41,9 +46,9 @@ import { ReleaseGameService } from './release-game.service';
 export default class EmbedPage {
   readonly id = input.required<string>();
   /** Read from the query: `1` or `true` starts the game once it is loaded. */
-  readonly autoplay = input(false, {
-    transform: (value: string | undefined) => value === '1' || value === 'true',
-  });
+  readonly autoplay = input(false, { transform: queryFlag });
+  /** Read from the query: `1` or `true` shows the game's name over the picture. */
+  readonly title = input(false, { transform: queryFlag });
 
   private readonly loader = inject(ReleaseGameService);
   protected readonly release = injectRelease(() => this.id());
