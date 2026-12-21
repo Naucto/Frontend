@@ -163,6 +163,8 @@ export class GameScreenComponent {
   /** The game's title and description, which a screen reader is told as the canvas's description. */
   readonly gameTitle = input('');
   readonly gameDescription = input('');
+  /** A picture of the game shown under the Play button until it starts, such as its cover. */
+  readonly poster = input<string | null>(null);
   /**
    * The rank of the title of a state drawn over the picture (no WebGL, a game that stopped): 2
    * right under the page's h1, as on the game page, 3 under the heading of a section, as in the

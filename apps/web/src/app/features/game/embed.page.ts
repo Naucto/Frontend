@@ -22,7 +22,8 @@ import { ReleaseGameService } from './release-game.service';
 /**
  * A published game alone, for another site to show in an iframe: the screen, the game's name and
  * a way to its page on Naucto. nginx lets any site frame this address and no other. The game
- * starts on its own, as on its page: no click needed, and no black screen before it.
+ * waits for a press over its cover, unless the address asks it to start on its own
+ * (`?autoplay=1`), as on its page.
  */
 @Component({
   selector: 'nc-embed-page',
@@ -39,6 +40,10 @@ import { ReleaseGameService } from './release-game.service';
 })
 export default class EmbedPage {
   readonly id = input.required<string>();
+  /** Read from the query: `1` or `true` starts the game once it is loaded. */
+  readonly autoplay = input(false, {
+    transform: (value: string | undefined) => value === '1' || value === 'true',
+  });
 
   private readonly loader = inject(ReleaseGameService);
   protected readonly release = injectRelease(() => this.id());

@@ -33,9 +33,17 @@
       </span>
     }
     @if (host.state() === 'idle' && !host.unsupported()) {
+      @if (poster(); as src) {
+        <img
+          [src]="src"
+          alt=""
+          class="pixelated absolute inset-0 size-full object-cover"
+          [style.imageRendering]="'pixelated'" />
+      }
       <button
         type="button"
-        class="@container absolute inset-0 flex items-center justify-center bg-page/60 text-ink hover:text-gold-ink"
+        class="@container absolute inset-0 flex items-center justify-center text-ink hover:text-gold-ink"
+        [class]="poster() ? 'bg-page/30' : 'bg-page/60'"
         (click)="play()"
         *transloco="let t"
         [attr.aria-label]="t('game.screen.play')">
