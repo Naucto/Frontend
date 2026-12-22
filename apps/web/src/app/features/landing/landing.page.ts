@@ -30,8 +30,8 @@ import {
   TooltipDirective,
 } from '@naucto/ui';
 
-import { github } from '../../core/auth/oauth/providers/github';
 import { ThemeService } from '../../core/theme/theme.service';
+import { BrandLogoComponent } from '../../shared/brand-logo/brand-logo.component';
 import { diskBody, diskStyleFor } from '../../shared/game-card/disk-style';
 import { CarouselHoldDirective } from '../../shared/hub/carousel-hold.directive';
 import { DiskFanComponent } from '../../shared/hub/disk-fan.component';
@@ -85,6 +85,7 @@ const KIT_PIXEL = 3;
   imports: [
     RouterLink,
     TranslocoDirective,
+    BrandLogoComponent,
     BrandMarkComponent,
     ButtonDirective,
     CarouselHoldDirective,
@@ -123,7 +124,6 @@ export default class LandingPage {
   protected readonly socials = SOCIAL_LINKS;
   protected readonly tryExample = TRY_EXAMPLE;
   protected readonly tryTyping = TRY_TYPING;
-  protected readonly githubMark = github.mark;
   /** The aurora behind the page: the palette's magenta, deep blue and teal. */
   protected readonly aurora = [IDENTITY_COLOURS[8], IDENTITY_COLOURS[10], IDENTITY_COLOURS[14]];
 

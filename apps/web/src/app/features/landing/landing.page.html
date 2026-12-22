@@ -265,7 +265,7 @@
           [attr.aria-label]="t('landing.about.elsewhere')">
           <li>
             <a ncButton size="lg" target="_blank" rel="noopener" href="https://github.com/naucto">
-              <nc-brand-mark [mark]="githubMark" [size]="24" />
+              <nc-brand-logo name="github" />
               {{ t('landing.about.github') }}
             </a>
           </li>
@@ -280,7 +280,11 @@
                 [href]="link.href"
                 [attr.aria-label]="link.name"
                 [ncTooltip]="link.name">
-                <nc-brand-mark [mark]="link.mark" [size]="24" />
+                @if (link.logo) {
+                  <nc-brand-logo [name]="link.logo" />
+                } @else {
+                  <nc-brand-mark [mark]="link.drawing" [size]="24" />
+                }
               </a>
             </li>
           }
