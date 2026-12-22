@@ -11,7 +11,7 @@ import { QueryClient } from '@tanstack/angular-query-experimental';
 import { ApiError, unwrap } from '../../core/api/api-errors';
 import { GoodStandingAction } from '../moderation/good-standing-action';
 import { qk } from '../queries/query-keys';
-import { type NamedPerson,nameOf } from './named-person';
+import { type NamedPerson, nameOf } from './named-person';
 
 /** Ends a friendship from anywhere a friend is named, once the viewer confirms it. */
 @Injectable({ providedIn: 'root' })

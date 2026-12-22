@@ -109,8 +109,7 @@ test.describe('blocking', () => {
     };
 
     await ask();
-    await expect(question).toContainText('Juno is not told.');
-    await expect(question).not.toContainText(/project/i);
+    await expect(question).toContainText('Juno is not told about the block.');
     await page.keyboard.press('Escape');
     await expect(more).toBeFocused();
     expect(people.calls).toEqual([]);

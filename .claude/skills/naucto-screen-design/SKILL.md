@@ -44,7 +44,8 @@ state uses the scope, so it shows what the kit will really draw. A new kit contr
 `disabled` reads the scope with `closedBy` and is shown under "Disabled context" on `/ui-kit`;
 `.claude/skills/naucto-editor-modes/SKILL.md` is the method inside the editor.
 
-What moderation shows has its pieces already. Report is a ghost `sm` button with the `flag` mark;
+What moderation shows has its pieces already. Report is a ghost `sm` button with the `flag` mark, or
+an entry of `nc-person-menu` where a person has one, never both;
 something hidden wears an `nc-chip` of tone `hot` in the place of what it replaces (who can open a
 collection); what was removed or withheld is said in an `nc-notice`, in its `band` variant
 across a shell or an editor (`nc-suspension-band`, `nc-read-only-band`); a list of decisions is

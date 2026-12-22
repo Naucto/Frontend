@@ -76,14 +76,14 @@ describe('PersonBlock', () => {
     globalThis.fetch = realFetch;
   });
 
-  it('asks first, saying what goes away and how to undo it', async () => {
+  it('asks first, saying what stays and how to undo it', async () => {
     TestBed.inject(PersonBlock).ask(JUNO, done);
     await said();
 
     expect(confirmDanger).toHaveBeenCalledWith({
       title: 'Block Juno?',
       message:
-        'Juno is not told. You no longer see them among your friends, in search or in comments, nor their games on the hub.\n\nYou can unblock Juno at any time under Blocked on your Friends page.',
+        'Juno is not told about the block. On a project you share, Juno still sees you when you are there together.\n\nYou can unblock Juno at any time under Blocked on your Friends page.',
       confirmLabel: 'Block',
     });
     expect(asked).toEqual([BLOCK]);

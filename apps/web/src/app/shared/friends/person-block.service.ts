@@ -5,7 +5,7 @@ import { DialogService, ToastService } from '@naucto/ui';
 
 import { ApiError, unwrap } from '../../core/api/api-errors';
 import { GoodStandingAction } from '../moderation/good-standing-action';
-import { type NamedPerson,nameOf } from './named-person';
+import { type NamedPerson, nameOf } from './named-person';
 import { PeopleReload } from './people-reload.service';
 
 /** Blocks a person from anywhere they are named, once the viewer confirms it, and lets them back. */
@@ -16,22 +16,6 @@ export class PersonBlock {
   private readonly people = inject(PeopleReload);
   private readonly toasts = inject(ToastService);
   private readonly transloco = inject(TranslocoService);
-
-  /** `onBlocked` runs once they are blocked, and not when the viewer backs out or it fails. */
-  ask(person: NamedPerson, onBlocked: () => void): void {
-    this.standing.run(() => {
-      void this.confirmAndBlock(person, onBlocked);
-    });
-  }
-
-  /** At once, with nothing to confirm. Resolves when the screens hold what the server now says. */
-  unblock(person: NamedPerson, onUnblocked: () => void): Promise<void> {
-    return new Promise((resolve) => {
-      this.standing.run(() => {
-        void this.letBack(person, onUnblocked).finally(resolve);
-      }, resolve);
-    });
-  }
 
   private async confirmAndBlock(person: NamedPerson, onBlocked: () => void): Promise<void> {
     const name = nameOf(person);
@@ -71,5 +55,21 @@ export class PersonBlock {
     this.toasts.show(this.transloco.translate('friends.unblockDone', { name }), 'success');
     onUnblocked();
     await this.people.reload();
+  }
+
+  /** `onBlocked` runs once they are blocked, and not when the viewer backs out or it fails. */
+  ask(person: NamedPerson, onBlocked: () => void): void {
+    this.standing.run(() => {
+      void this.confirmAndBlock(person, onBlocked);
+    });
+  }
+
+  /** At once, with nothing to confirm. Resolves when the screens hold what the server now says. */
+  unblock(person: NamedPerson, onUnblocked: () => void): Promise<void> {
+    return new Promise((resolve) => {
+      this.standing.run(() => {
+        void this.letBack(person, onUnblocked).finally(resolve);
+      }, resolve);
+    });
   }
 }

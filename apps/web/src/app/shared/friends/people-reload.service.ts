@@ -4,8 +4,9 @@ import { type Query, QueryClient } from '@tanstack/angular-query-experimental';
 import { AuthStore } from '../../core/auth/auth.store';
 
 /**
- * The first word of the keys that name nobody but the account itself (`qk`). Everything else is
- * read again, so a new query is covered without being listed anywhere.
+ * The first word of the keys that name nobody but the account itself (`qk`), and of the pictures
+ * people have, which a block hides from nobody. Everything else is read again, so a new query is
+ * covered without being listed anywhere.
  */
 const NOBODY_ELSE: ReadonlySet<unknown> = new Set([
   'me',
@@ -38,6 +39,14 @@ export class PeopleReload {
   /** How many times it ran, for whatever holds people outside the queries. */
   readonly runs = signal(0);
 
+  private async run(): Promise<void> {
+    this.runs.update((runs) => runs + 1);
+    // An answer already on its way was given before the change.
+    await this.queries.cancelQueries({ predicate: holdsPeople });
+    this.queries.removeQueries({ type: 'inactive', predicate: holdsPeople });
+    await this.queries.invalidateQueries({ predicate: holdsPeople });
+  }
+
   constructor() {
     if (this.channel) {
       this.channel.onmessage = ({ data }: MessageEvent<ReloadMessage>): void => {
@@ -52,13 +61,5 @@ export class PeopleReload {
   async reload(): Promise<void> {
     this.channel?.postMessage({ account: this.auth.userId() } satisfies ReloadMessage);
     await this.run();
-  }
-
-  private async run(): Promise<void> {
-    this.runs.update((runs) => runs + 1);
-    // An answer already on its way was given before the change.
-    await this.queries.cancelQueries({ predicate: holdsPeople });
-    this.queries.removeQueries({ type: 'inactive', predicate: holdsPeople });
-    await this.queries.invalidateQueries({ predicate: holdsPeople });
   }
 }

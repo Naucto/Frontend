@@ -4,6 +4,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   type ElementRef,
   inject,
   input,
@@ -38,6 +39,7 @@ import { unwrap } from '../../../core/api/api-errors';
 import { AuthStore } from '../../../core/auth/auth.store';
 import { FeaturesService } from '../../../core/config/features.service';
 import { CommentBubbleComponent } from '../../../shared/comments/comment-bubble.component';
+import { PeopleReload } from '../../../shared/friends/people-reload.service';
 import { ContentFlagLauncher } from '../../../shared/moderation/content-flag-launcher.service';
 import { GoodStandingAction } from '../../../shared/moderation/good-standing-action';
 import { qk } from '../../../shared/queries/query-keys';
@@ -77,6 +79,7 @@ export class CommentsComponent {
   private readonly features = inject(FeaturesService);
   private readonly flags = inject(ContentFlagLauncher);
   private readonly standing = inject(GoodStandingAction);
+  private readonly people = inject(PeopleReload);
   protected readonly page = signal(1);
   protected readonly maxLen = MAX_LEN;
   protected draft = '';
@@ -108,6 +111,14 @@ export class CommentsComponent {
   protected readonly hasMore = computed(() => this.comments().length < this.total());
 
   constructor() {
+    // The pages already read are not in a query: once people were read again, so are they.
+    const runs = this.people.runs();
+    effect(() => {
+      if (this.people.runs() !== runs) {
+        this.loaded.set([]);
+        this.page.set(1);
+      }
+    });
     afterRenderEffect(() => {
       if (this.replyTo() !== null) {
         this.replyField()?.nativeElement.focus();
