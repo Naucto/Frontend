@@ -17,6 +17,9 @@ const VARIANT: Record<LcdVariant, { frame: string; pad: string }> = {
   flush: { frame: 'bg-lcd', pad: 'px-[14px] py-[12px]' },
 };
 
+/** A log is gaining lines while its last two, and now, are no further apart than this. */
+const PRINTING_MS = 500;
+
 /**
  * Phosphor LCD surface: what the machine says back.
  *
@@ -79,12 +82,20 @@ export class LcdComponent {
       }
       const view = this.view().nativeElement;
       const content = this.content().nativeElement;
-      // The last line in view when the reader left the end. Seeing it whole again is being back: a
-      // log can gain lines faster than they scroll, and its own end would stay out of reach.
+      // The last line in view when the reader left the end. While lines come in, seeing it whole
+      // again is being back: they can come faster than one scrolls, and the end would stay out of
+      // reach. In a quiet log only the end is, or the lines printed meanwhile would be jumped over.
       let lastInView: Element | null = null;
+      let printedAt = -Infinity;
+      let sincePrevious = Infinity;
       const isUnder = (line: Element, by = 0): boolean =>
         line.getBoundingClientRect().bottom > view.getBoundingClientRect().bottom + by;
       const isAtEnd = (): boolean => view.scrollTop >= view.scrollHeight - view.clientHeight - 1;
+      const isBack = (): boolean =>
+        isAtEnd() ||
+        (sincePrevious < PRINTING_MS &&
+          performance.now() - printedAt < PRINTING_MS &&
+          !(lastInView?.isConnected && isUnder(lastInView)));
       const leave = (moved = 0): void => {
         this.following = false;
         lastInView = content.lastElementChild;
@@ -97,7 +108,7 @@ export class LcdComponent {
       const onScroll = (): void => {
         const moved = view.scrollTop - this.top;
         this.top = view.scrollTop;
-        if (moved > 0 && !this.following && !(lastInView?.isConnected && isUnder(lastInView))) {
+        if (moved > 0 && !this.following && isBack()) {
           this.toEnd();
         } else if (moved < 0 && this.following && !isAtEnd()) {
           leave(moved);
@@ -127,12 +138,19 @@ export class LcdComponent {
           this.toEnd();
         }
       });
+      // Not told by the sizes: a full log drops a line for each it gains, and keeps its height.
+      const lines = new MutationObserver(() => {
+        sincePrevious = performance.now() - printedAt;
+        printedAt = performance.now();
+      });
+      lines.observe(content, { childList: true });
       sizes.observe(view);
       sizes.observe(content);
       onCleanup(() => {
         view.removeEventListener('scroll', onScroll);
         view.removeEventListener('wheel', onUp);
         view.removeEventListener('keydown', onUp);
+        lines.disconnect();
         sizes.disconnect();
       });
     });
