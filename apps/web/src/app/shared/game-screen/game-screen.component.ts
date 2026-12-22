@@ -183,7 +183,10 @@ export class GameScreenComponent {
    * `net.join()` enters it straight away instead of asking the player which one.
    */
   readonly invite = input<SessionInvite | null>(null);
-  /** Rooms hosted from this screen are the editor testing its own game, not the game being played. */
+  /**
+   * Rooms hosted from this screen are the editor testing its own game, not the game being played.
+   * Without WebGL2, its dialog says what can still be edited.
+   */
   readonly editorTest = input(false, { transform: booleanAttribute });
   /** The game's title and description, which a screen reader is told as the canvas's description. */
   readonly gameTitle = input('');

@@ -34,12 +34,16 @@ export class WebglMissingComponent {
   readonly announce = input.required<boolean>();
   /** Where the text is read when this screen has no room for a dialog either. */
   readonly gamePage = input.required<string | null>();
-  protected readonly roomy = computed(() =>
+  /**
+   * The whole text shows from a height its lines take, and the short one below it, so the two
+   * classes hold the same heights. Measure again when `game.webgl.title` or `body` changes.
+   */
+  protected readonly wholeClass = computed(() =>
     this.overlay()
       ? 'pb-4 [@container(min-height:220px)]:flex'
       : '[@container(min-height:165px)]:flex',
   );
-  protected readonly tight = computed(() =>
+  protected readonly shortClass = computed(() =>
     this.overlay()
       ? 'pb-4 [@container(min-height:220px)]:hidden'
       : '[@container(min-height:165px)]:hidden',

@@ -114,12 +114,16 @@ export class RuntimeHostService {
     game: Game,
     opts: Pick<EngineOptions, 'apis' | 'netUi' | 'netPermissions' | 'netInvite'> = {},
   ): Engine | null {
+    const remounted = this.canvas() === canvas;
     this.destroy();
     this.canvas.set(canvas);
     try {
       this.gfx = new WebGL2Backend(canvas, game);
     } catch (error) {
-      if (!(error instanceof WebGlError)) {
+      // A context lost since this canvas was last mounted drew the game until then: the browser
+      // supports WebGL2, and must not be told that it does not.
+      const lost = remounted && canvas.getContext('webgl2')?.isContextLost();
+      if (!(error instanceof WebGlError) || lost) {
         throw error;
       }
       if (!(error instanceof WebGl2UnavailableError)) {

@@ -1,5 +1,5 @@
 <ng-container *transloco="let t">
-  <div class="hidden h-full flex-col justify-center" [class]="roomy()">
+  <div class="hidden h-full flex-col justify-center" [class]="wholeClass()">
     <nc-error-state
       boxed
       tone="neutral"
@@ -7,7 +7,7 @@
       [title]="t('game.webgl.title')"
       [hint]="t('game.webgl.body')" />
   </div>
-  <div class="flex h-full flex-col justify-center" [class]="tight()">
+  <div class="flex h-full flex-col justify-center" [class]="shortClass()">
     <nc-error-state boxed tone="neutral" [level]="level()" [title]="t('game.webgl.short')">
       @if (gamePage(); as page) {
         <a ncButton variant="secondary" [href]="page" target="_blank" rel="noopener">

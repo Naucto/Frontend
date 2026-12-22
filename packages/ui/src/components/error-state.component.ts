@@ -49,7 +49,7 @@ export class ErrorStateComponent {
   /**
    * The state is laid over a box whose size is set by something else, such as a game's picture. It
    * adds no height of its own, reads wider, and gives up its icon and a step of its title where the
-   * box is small. Its parent is the size container it measures (`@container-[size]`).
+   * box is small. It measures its nearest ancestor marked `@container-[size]`, which the caller sets.
    */
   readonly boxed = input(false, { transform: booleanAttribute });
   readonly retry = output();
