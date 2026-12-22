@@ -52,7 +52,12 @@ export class FriendRemoval {
     this.queries.setQueryData<FriendDto[]>(qk.friends(), (friends) =>
       friends?.filter((each) => each.id !== friend.id),
     );
-    this.queries.setQueryData<FriendshipStatusDto>(qk.friendship(friend.id), { status: 'NONE' });
+    // Already stale: a request sent from another page makes it PENDING without touching this key.
+    this.queries.setQueryData<FriendshipStatusDto>(
+      qk.friendship(friend.id),
+      { status: 'NONE' },
+      { updatedAt: 0 },
+    );
     void this.queries.invalidateQueries({ queryKey: qk.friends() });
     this.toasts.show(this.transloco.translate('friends.removed', { name }), 'success');
     onRemoved();

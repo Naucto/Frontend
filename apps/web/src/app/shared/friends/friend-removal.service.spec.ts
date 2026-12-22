@@ -100,13 +100,25 @@ describe('FriendRemoval', () => {
     expect(toasts()).toEqual([{ tone: 'success', text: 'Juno is no longer your friend' }]);
   });
 
+  it('leaves the friendship to be read again by the next page that shows it', async () => {
+    TestBed.inject(FriendRemoval).ask(JUNO, onRemoved);
+    await vi.waitFor(() => {
+      expect(onRemoved).toHaveBeenCalled();
+    });
+
+    const query = TestBed.inject(QueryClient)
+      .getQueryCache()
+      .find({ queryKey: qk.friendship(JUNO.id) });
+    expect(query?.isStaleByTime(30_000)).toBe(true);
+  });
+
   it('asks the server nothing when the viewer backs out', async () => {
     answer = false;
     TestBed.inject(FriendRemoval).ask(JUNO, onRemoved);
     await vi.waitFor(() => {
       expect(confirmDanger).toHaveBeenCalled();
     });
-    await Promise.resolve();
+    await new Promise((resolve) => setTimeout(resolve));
 
     expect(asked).toEqual([]);
     expect(friends()).toEqual(['juno', 'wren']);

@@ -166,8 +166,8 @@ export default class FriendsPage {
   }
 
   /**
-   * The one action a row offers, if any. BUILDING has none: you cannot drop into someone's editor
-   * from here, and the design draws that row without a button.
+   * The way into the game a row offers, if any. BUILDING has none: you cannot drop into someone's
+   * editor from here.
    */
   protected playable(friend: Friend): {
     releaseId: string;
@@ -227,9 +227,8 @@ export default class FriendsPage {
   }
 
   /**
-   * Answering a request is the one action on this page whose failure has to be visible: the row
-   * disappears on success, so a silent error leaves the sender listed and the reader believing they
-   * answered.
+   * The failure of an answer has to be visible: the row disappears on success, so a silent error
+   * leaves the sender listed and the reader believing they answered.
    */
   protected async answer(id: string, accept: boolean): Promise<void> {
     this.answering.set(id);
