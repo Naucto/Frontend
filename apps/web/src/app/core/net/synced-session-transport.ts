@@ -483,10 +483,11 @@ export class SyncedSessionTransport implements SessionTransport {
       this.announce(player);
     });
     conn.on('close', () => {
-      this.release(peer);
       peer.channelOpen = false;
       peer.direct = false;
       peer.rttMs = null;
+      // Last, so that what the held frames are answered with goes by the relay.
+      this.release(peer);
     });
 
     return peer;

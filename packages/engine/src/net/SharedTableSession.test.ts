@@ -510,6 +510,29 @@ describe('SharedTableSession', () => {
     expect(joins).toEqual([]);
   });
 
+  it('rolls a refused write back to nothing when a later snapshot no longer holds its path', async () => {
+    const { sent, fire, slave } = manualSlave();
+    fire('response', {
+      kind: 'snapshot',
+      entries: [{ path: 'pads.right', value: 76, version: 1 }],
+    });
+    slave.setValue('pads.right', 70);
+    await flush();
+
+    fire('response', { kind: 'snapshot', entries: [] });
+    expect(slave.getValue('pads.right')).toBe(70);
+    fire('response', {
+      kind: 'write-nack',
+      reqId: sent[0]!.reqId,
+      rejected: [{ path: 'pads.right', reason: 'conflict' }],
+    });
+    expect(slave.getValue('pads.right')).toBeUndefined();
+
+    slave.setValue('pads.right', 5);
+    await flush();
+    expect(sent[1]!.ops[0]).toMatchObject({ path: 'pads.right', value: 5, baseVersion: 0 });
+  });
+
   it('stops calling a change listener once it unsubscribes', () => {
     const hub = new Hub();
     const host = makeSession('host', 1, hub);

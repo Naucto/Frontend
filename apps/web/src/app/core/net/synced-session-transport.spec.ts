@@ -58,6 +58,7 @@ interface FakeSignaling {
 }
 
 interface FakePeer {
+  destroyed?: boolean;
   signal: Mock;
   send: Mock;
   fire: (event: string, arg?: unknown) => void;
@@ -136,6 +137,19 @@ class TwoRoutes {
 
   open(end: 'host' | 'slave'): void {
     this.ends[end].fire('connect');
+  }
+
+  /** Cuts the channel: what was on its way is lost, and a send on it throws. */
+  close(): void {
+    this.routes.channelToHost.length = 0;
+    this.routes.channelToSlave.length = 0;
+    for (const end of [this.ends.host, this.ends.slave]) {
+      end.destroyed = true;
+      end.send.mockImplementation(() => {
+        throw new Error('the channel is closed');
+      });
+      end.fire('close');
+    }
   }
 
   /** Delivers the oldest frame of a route, and lets both sessions send what it leads to. */
@@ -438,6 +452,48 @@ describe('SyncedSessionTransport', () => {
       expect(game.slave.getValue('playing')).toBe(true);
       game.destroy();
       vi.useRealTimers();
+    });
+
+    it('answers by the relay a write it still held when the channel closed', async () => {
+      const game = new TwoRoutes();
+      await game.drain();
+      game.open('host');
+      game.open('slave');
+      await game.deliver('channelToHost');
+      game.slave.setValue('pads.right', 70);
+      await settle();
+      await game.deliver('channelToHost');
+      expect(game.host.getValue('pads.right')).toBe(76);
+
+      game.close();
+      await game.drain();
+      expect(game.host.getValue('pads.right')).toBe(70);
+
+      game.slave.setValue('pads.right', 60);
+      await settle();
+      await game.drain();
+      expect(game.host.getValue('pads.right')).toBe(60);
+      game.destroy();
+    });
+
+    it('stays on the relay when its last frame before the move arrives after the channel closed', () => {
+      const transport = new SyncedSessionTransport(options('slave', 2));
+      const heard: unknown[] = [];
+      transport.on('state', (data) => heard.push(data));
+      transport.on('response', (data) => heard.push(data));
+      signaling().opts.onOpen();
+      peer(0).fire('connect');
+      peer(0).fire('data', JSON.stringify({ type: 'handover' }));
+      peer(0).fire('data', JSON.stringify({ type: 'response', data: 'held' }));
+      expect(heard).toEqual([]);
+
+      peer(0).destroyed = true;
+      peer(0).fire('close');
+      signaling().opts.onFrame({ type: 'response', data: { kind: 'relay-end' } });
+      signaling().opts.onFrame({ type: 'state', data: 'relayed' });
+
+      expect(heard).toEqual(['held', 'relayed']);
+      transport.destroy();
     });
 
     it('hears the relay again once the channel has closed', () => {
