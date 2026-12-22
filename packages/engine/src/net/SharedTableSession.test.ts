@@ -188,6 +188,28 @@ describe('SharedTableSession', () => {
     expect(slave.getValue('pads.left')).toBe(11);
   });
 
+  it('lets a client that wrote before its snapshot write the path again once refused', async () => {
+    const { sent, fire, slave } = manualSlave();
+
+    // The host already holds the path, so this write is made against a version it will refuse.
+    slave.setValue('pads.right', 5);
+    await flush();
+    fire('response', {
+      kind: 'snapshot',
+      entries: [{ path: 'pads.right', value: 76, version: 3 }],
+    });
+    fire('response', {
+      kind: 'write-nack',
+      reqId: sent[0]!.reqId,
+      rejected: [{ path: 'pads.right', reason: 'conflict' }],
+    });
+    expect(slave.getValue('pads.right')).toBe(76);
+
+    slave.setValue('pads.right', 70);
+    await flush();
+    expect(sent[1]!.ops[0]).toMatchObject({ path: 'pads.right', value: 70, baseVersion: 3 });
+  });
+
   it('coalesces streamed writes to an in-flight path instead of throwing', async () => {
     const { sent, fire, slave } = manualSlave();
     fire('response', { kind: 'snapshot', entries: [{ path: 'pads.right', value: 0, version: 1 }] });

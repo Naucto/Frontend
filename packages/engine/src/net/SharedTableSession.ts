@@ -619,6 +619,32 @@ export class SharedTableSession implements Destroyable {
     this.transport.sendRequest({ kind: 'write', reqId, ops });
   }
 
+  /** Whether a local write to `path` still waits for the host's answer. */
+  private isOutstanding(path: string): boolean {
+    return (
+      this.inflightPaths.has(path) || this.deferredWrites.has(path) || this.pendingBefore.has(path)
+    );
+  }
+
+  /**
+   * An outstanding path keeps its prediction, and what the host holds becomes what a nack rolls
+   * back to; the ack reconciles the version.
+   */
+  private rebase(path: string, host: TableEntry | undefined): void {
+    if (this.pendingBefore.has(path)) {
+      this.pendingBefore.set(path, host);
+    }
+    const deferred = this.deferredWrites.get(path);
+    if (deferred) {
+      deferred.before = host;
+    }
+    for (const write of this.inflight.values()) {
+      if (write.previous.has(path)) {
+        write.previous.set(path, host);
+      }
+    }
+  }
+
   private onState(payload: StatePayload): void {
     if (!isRecord(payload)) {
       return;
@@ -639,30 +665,15 @@ export class SharedTableSession implements Destroyable {
           continue;
         }
 
-        // A path with a local write outstanding keeps its prediction, and the host's value becomes
-        // what a nack rolls back to; the ack reconciles the version.
-        const deferred = this.deferredWrites.get(op.path);
-        if (this.inflightPaths.has(op.path) || deferred || this.pendingBefore.has(op.path)) {
+        if (this.isOutstanding(op.path)) {
           let host: TableEntry | undefined | null = null;
           if (op.op === 'del') {
             host = undefined;
           } else if (op.op === 'set' && isTableScalar(op.value) && typeof op.version === 'number') {
             host = { value: op.value, version: op.version };
           }
-          if (host === null) {
-            continue;
-          }
-
-          if (this.pendingBefore.has(op.path)) {
-            this.pendingBefore.set(op.path, host);
-          }
-          if (deferred) {
-            deferred.before = host;
-          }
-          for (const write of this.inflight.values()) {
-            if (write.previous.has(op.path)) {
-              write.previous.set(op.path, host);
-            }
+          if (host !== null) {
+            this.rebase(op.path, host);
           }
           continue;
         }
@@ -874,8 +885,7 @@ export class SharedTableSession implements Destroyable {
       return;
     }
 
-    // A later snapshot heals a gap in the patches, so what it no longer holds is gone, unless
-    // a local write is still outstanding on it.
+    // A later snapshot heals a gap in the patches, so what it no longer holds is gone.
     if (this.snapshotApplied) {
       const held = new Set(
         payload.entries.map((entry) =>
@@ -883,12 +893,12 @@ export class SharedTableSession implements Destroyable {
         ),
       );
       for (const path of [...this.store.keys()]) {
-        if (
-          !held.has(path) &&
-          !this.inflightPaths.has(path) &&
-          !this.deferredWrites.has(path) &&
-          !this.pendingBefore.has(path)
-        ) {
+        if (held.has(path)) {
+          continue;
+        }
+        if (this.isOutstanding(path)) {
+          this.rebase(path, undefined);
+        } else {
           this.removeEntry(path);
         }
       }
@@ -901,7 +911,13 @@ export class SharedTableSession implements Destroyable {
         isTableScalar(entry.value) &&
         typeof entry.version === 'number'
       ) {
-        this.writeEntry(entry.path, entry.value, entry.version);
+        // A game may write before its first snapshot: overwritten, the path would roll back to
+        // nothing on the nack, and every later write would carry a version the host refuses.
+        if (this.isOutstanding(entry.path)) {
+          this.rebase(entry.path, { value: entry.value, version: entry.version });
+        } else {
+          this.writeEntry(entry.path, entry.value, entry.version);
+        }
       }
     }
 
