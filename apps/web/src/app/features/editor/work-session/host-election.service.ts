@@ -105,8 +105,9 @@ export class HostElectionService {
   }
 
   /**
-   * A recorded host that closed its tab without leaving is still the server's host, and was never in
-   * this client's awareness to be seen departing.
+   * A recorded host that is not in the room is still the server's host, and will not be seen
+   * departing: it closed its tab without leaving before this client came, or did not follow the
+   * session to its new room.
    */
   watchForAbsentHost(): void {
     this.stop();

@@ -288,7 +288,9 @@ export class WorkSessionService implements SavedSession {
     }
     try {
       const session = unwrap(await workSessionControllerJoin({ path: { id: this.projectId } }));
-      if (this.over()) {
+      if (this.closing) {
+        // As in `openLive`: the leave `close` sent may have reached the server before this join.
+        await workSessionControllerLeave({ path: { id: this.projectId } }).catch(() => undefined);
         return;
       }
       this.election.follow(session.hostId);
@@ -303,7 +305,7 @@ export class WorkSessionService implements SavedSession {
         this.end(error.message);
         return;
       }
-      // Not an answer: the server is restarting or out of reach.
+      // Neither yes nor no: the server is restarting, out of reach, or the session has expired.
       this.confirmRetry = setTimeout(() => {
         this.confirmPlace();
       }, CONFIRM_RETRY_MS);

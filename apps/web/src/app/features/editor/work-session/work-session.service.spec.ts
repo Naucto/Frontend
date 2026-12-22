@@ -423,23 +423,29 @@ describe('WorkSessionService', () => {
       vi.unstubAllGlobals();
     });
 
-    it('ends for an account the server no longer lets in, and keeps nothing to save', async () => {
-      const service = await openWithPeer();
-      const saves = TestBed.inject(SessionSaveService);
-      service.game.entryFile?.text.insert(0, '-- unsaved\n');
-      answerJoinWith(() => json({ message: 'No access to this project' }, 403));
+    it.each([
+      [403, 'No access to this project'],
+      [404, 'Project not found'],
+    ])(
+      'ends when the join is refused by a %i, and keeps nothing to save',
+      async (status, message) => {
+        const service = await openWithPeer();
+        const saves = TestBed.inject(SessionSaveService);
+        service.game.entryFile?.text.insert(0, '-- unsaved\n');
+        answerJoinWith(() => json({ message }, status));
 
-      await reconnect();
+        await reconnect();
 
-      await vi.waitFor(() => {
-        expect(service.status()).toBe('error');
-      });
-      expect(service.error()).toBe('No access to this project');
-      expect(TestBed.inject(SessionPresenceService).awareness()).toBeNull();
-      expect(saves.dirty()).toBe(false);
-      await saves.save({ force: true });
-      expect(called(`PATCH /projects/${GAME}/content`)).toHaveLength(0);
-    });
+        await vi.waitFor(() => {
+          expect(service.status()).toBe('error');
+        });
+        expect(service.error()).toBe(message);
+        expect(TestBed.inject(SessionPresenceService).awareness()).toBeNull();
+        expect(saves.dirty()).toBe(false);
+        await saves.save({ force: true });
+        expect(called(`PATCH /projects/${GAME}/content`)).toHaveLength(0);
+      },
+    );
 
     it('goes on in the room the server moved it to, without whoever was in the old one', async () => {
       const service = await openWithPeer();
@@ -463,6 +469,31 @@ describe('WorkSessionService', () => {
         expect.objectContaining({ userId: ME, isSelf: true, view: { tab: 'art' } }),
       ]);
       expect(calls.map((call) => call.key)).not.toContain(`POST /work-sessions/kick/${GAME}`);
+    });
+
+    it('leaves again when it was closed while asking, since the join may land last', async () => {
+      const service = await openWithPeer();
+      let release: () => void = () => undefined;
+      answerJoinWith(
+        () =>
+          new Promise<Response>((resolve) => {
+            release = () => {
+              resolve(placeIn(room));
+            };
+          }),
+      );
+      await reconnect();
+      await vi.waitFor(() => {
+        expect(called(`POST /work-sessions/join/${GAME}`)).toHaveLength(1);
+      });
+
+      await service.close();
+      const left = called(`POST /work-sessions/leave/${GAME}`).length;
+      release();
+
+      await vi.waitFor(() => {
+        expect(called(`POST /work-sessions/leave/${GAME}`)).toHaveLength(left + 1);
+      });
     });
 
     it('stays where it is, and with whom, when the room has not changed', async () => {
