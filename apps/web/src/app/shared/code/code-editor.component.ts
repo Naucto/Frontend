@@ -90,6 +90,23 @@ function writability(canWrite: boolean): Extension {
       ];
 }
 
+/**
+ * On a few thousand lines the browser's own thumb is some 18 px long. A thumb is given a least
+ * length by the WebKit pseudo-elements alone, and styling one part of the bar is styling them all.
+ */
+const longThumb = EditorView.theme({
+  '.cm-scroller::-webkit-scrollbar': { width: '15px', height: '15px' },
+  '.cm-scroller::-webkit-scrollbar-track, .cm-scroller::-webkit-scrollbar-corner': {
+    background: 'var(--nc-line)',
+  },
+  '.cm-scroller::-webkit-scrollbar-thumb': {
+    minWidth: '96px',
+    minHeight: '96px',
+    border: '3px solid transparent',
+    background: 'var(--nc-ink-3) padding-box',
+  },
+});
+
 function contentLabel(label: string): Extension {
   return EditorView.contentAttributes.of({ 'aria-label': label });
 }
@@ -124,6 +141,11 @@ export class CodeEditorComponent {
   readonly warnings = input<readonly MigrationWarning[]>([]);
   /** What the project declares, for calls the documentation has never heard of. */
   readonly locals = input<readonly LocalSignature[]>([]);
+  /**
+   * How much of the right edge the caret keeps clear of, where something stands over the code. It
+   * then stands over the scrollbar too, whose thumb is kept long enough not to be lost under it.
+   */
+  readonly clearRight = input(0);
   readonly cursor = output<CursorInfo>();
   /** Mod-f was pressed in the editor. */
   readonly findRequested = output();
@@ -332,6 +354,7 @@ export class CodeEditorComponent {
     this.view?.destroy();
     this.undo?.destroy();
     this.undo = new Y.UndoManager(text);
+    const clearRight = untracked(this.clearRight);
     const extensions = [
       lineNumbers(),
       highlightActiveLineGutter(),
@@ -379,6 +402,15 @@ export class CodeEditorComponent {
       ),
       syntaxHighlighting(naucto_highlight),
       nauctoTheme,
+      // The room is on the lines rather than on the text as a whole, so that the active line's
+      // ground still runs from end to end.
+      ...(clearRight
+        ? [
+            EditorView.scrollMargins.of(() => ({ right: clearRight })),
+            EditorView.theme({ '.cm-line': { paddingRight: `${String(clearRight)}px` } }),
+            longThumb,
+          ]
+        : []),
       // Ours first: the array is tried in order, so Mod-f is claimed before the browser's own
       // find bar.
       keymap.of([

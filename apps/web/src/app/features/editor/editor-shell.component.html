@@ -114,7 +114,8 @@
               [splitAt]="REFERENCE_SPLIT_BREAKPOINT"
               [primaryWidth]="consoleWidth()"
               [secondaryWidth]="REFERENCE_WIDTH"
-              [switchLabel]="switchKey() ? t(switchKey()) : ''"
+              [switchLabel]="ui.activeTab() === 'code' ? t('docs.helpTab') : ''"
+              switchIcon="book-open"
               (switched)="ui.toggleReference()">
               <!-- Built only while it is open: the reference has nothing running in it, so unlike
                the console it costs nothing to rebuild and something to keep. -->

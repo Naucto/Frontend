@@ -69,14 +69,15 @@
               class="w-[3ch] shrink-0 text-center select-none"
               [class]="glyphInk[line.kind]"
               [textContent]="glyph[line.kind]"></span>
-            <span class="pr-2 whitespace-pre text-ink">
+            <span class="whitespace-pre text-ink" [style.padding-right.px]="PANEL_SWITCH_REACH">
               @for (segment of line.segments; track $index) {
                 <span [class]="segment.cls" [textContent]="segment.text"></span>
               }
             </span>
             @if (line.first && line.item && !whole()) {
               <span
-                class="sticky right-0 z-1 ml-auto flex h-[22px] items-center overflow-visible px-0.5">
+                [style.right.px]="PANEL_SWITCH_REACH - RULER_WIDTH"
+                class="sticky z-1 ml-auto flex h-[22px] items-center overflow-visible px-0.5">
                 <!-- A line has room to say what was decided, not for the words of the pair. -->
                 <nc-hunk-actions
                   [iconOnly]="line.decision === 'pending'"
@@ -88,7 +89,10 @@
         }
       </div>
     </div>
-    <div class="relative w-[12px] shrink-0 border-l-3 border-line bg-panel" aria-hidden="true">
+    <div
+      class="relative shrink-0 border-l-3 border-line bg-panel"
+      [style.width.px]="RULER_WIDTH"
+      aria-hidden="true">
       @for (tick of ticks(); track tick.key) {
         <span
           class="absolute inset-x-[3px] h-[4px]"

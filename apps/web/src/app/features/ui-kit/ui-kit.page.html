@@ -1064,22 +1064,22 @@
         <div class="label">Panel column, option, section, setting row</div>
         <!-- A region holding one column and the second that unfolds beside it. Its own height,
              because a region takes the one it is given and there is no editor here to give it. -->
-        <div class="flat-sm h-[168px]">
+        <div class="flat-sm grid h-[168px] grid-cols-[minmax(0,1fr)_auto]">
+          <p class="p-1.5 pr-[54px] text-meta text-ink-3">The tab opens the second column.</p>
           <nc-panel-region
             [secondaryOpen]="regionOpen()"
             [viewportWidth]="1920"
             [splitAt]="1602"
             [primaryWidth]="140"
-            [secondaryWidth]="110">
-            <nc-panel-column secondary edge="none" title="Reference">
+            [secondaryWidth]="110"
+            switchLabel="Help (F1)"
+            switchIcon="book-open"
+            (switched)="regionOpen.set(!regionOpen())">
+            <nc-panel-column secondary title="Help">
               <p class="p-1.5 text-meta text-ink-3">Unfolded beside.</p>
             </nc-panel-column>
             <nc-panel-column primary title="Console">
-              <nc-edge-handle
-                mark="chevron-left"
-                label="Fold the column away"
-                (pressed)="regionOpen.set(!regionOpen())" />
-              <p class="p-1.5 text-meta text-ink-3">The grip folds the other one out.</p>
+              <p class="p-1.5 text-meta text-ink-3">Stays where it is.</p>
             </nc-panel-column>
           </nc-panel-region>
         </div>

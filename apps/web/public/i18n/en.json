@@ -1158,8 +1158,6 @@
     "publishBlockedHidden": "Blocked: a moderator hid this game",
     "hiddenBand": "A moderator hid this game. It is off the hub and cannot be published until it is restored. You can still open and edit it.",
     "publishBlockedFields": "Blocked — a game needs a name and a summary",
-    "openReference": "Open the reference",
-    "swapToReference": "Swap to the reference",
     "popOut": "Pop the viewer out",
     "cannotOpen": "This project would not open",
     "tooNew": "This game was saved by a newer version of Naucto. Reload the page to get it; until then, opening the game here could lose part of it.",
@@ -1814,7 +1812,8 @@
   },
   "docs": {
     "title": "Learn",
-    "reference": "Reference",
+    "help": "Help",
+    "helpTab": "Help (F1)",
     "search": "Search",
     "back": "Back",
     "insert": "Insert at cursor",
@@ -1850,9 +1849,7 @@
       "api": "API reference",
       "editors": "Editors",
       "reference": "Reference"
-    },
-    "close": "Close the reference",
-    "swapBack": "Swap back to the game"
+    }
   },
   "miniEditor": {
     "tabs": "Example",

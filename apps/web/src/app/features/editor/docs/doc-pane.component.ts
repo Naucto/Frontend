@@ -18,6 +18,7 @@ import {
   DialogService,
   HighlightComponent,
   IconComponent,
+  KeycapComponent,
   MarkComponent,
   SearchComponent,
   ToastService,
@@ -38,13 +39,14 @@ import { EditorModeService } from '../../../shared/editing/editor-mode.service';
 import { EditorRuntimeService } from '../state/editor-runtime.service';
 import { DocRequestService } from './doc-request.service';
 
-/** The editor's reference pane: search, the tree, a page or a function card. */
+/** The editor's Help pane: search, the tree, a page or a function card. */
 @Component({
   selector: 'nc-doc-pane',
   imports: [
     TranslocoDirective,
     ButtonDirective,
     IconComponent,
+    KeycapComponent,
     MarkComponent,
     SearchComponent,
     ApiCardComponent,

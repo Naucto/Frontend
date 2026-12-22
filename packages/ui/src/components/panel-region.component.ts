@@ -1,7 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
-import { type MarkName } from '../icons/glyphs';
-import { EdgeHandleComponent } from './edge-handle.component';
+import { type IconName } from '../icons/glyphs';
+import { IconComponent } from './icon.component';
+import { MarkComponent } from './mark.component';
+import { TooltipDirective } from './tooltip.directive';
+
+/** How far the switch reaches over what stands beside the region, which leaves it that much room. */
+export const PANEL_SWITCH_REACH = 45;
 
 /**
  * How a region is showing its two panels.
@@ -20,7 +25,7 @@ export type PanelRegionMode = 'primary' | 'beside' | 'instead';
  */
 @Component({
   selector: 'nc-panel-region',
-  imports: [EdgeHandleComponent],
+  imports: [IconComponent, MarkComponent, TooltipDirective],
   templateUrl: './panel-region.component.html',
   host: { class: 'relative flex h-full min-h-0' },
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -33,10 +38,11 @@ export class PanelRegionComponent {
   readonly primaryWidth = input(0);
   readonly secondaryWidth = input(0);
   /**
-   * What the control on the region's edge does next, in the caller's own words. Empty for a region
-   * with nothing to switch to, which is what leaves the control out.
+   * What the tab on the region's edge opens, in the caller's own words. Empty for a region with
+   * nothing to switch to, which is what leaves the tab out.
    */
   readonly switchLabel = input('');
+  readonly switchIcon = input<IconName>('book-open');
   readonly switched = output();
 
   readonly mode = computed<PanelRegionMode>(() => {
@@ -44,17 +50,6 @@ export class PanelRegionComponent {
       return 'primary';
     }
     return this.viewportWidth() >= this.splitAt() ? 'beside' : 'instead';
-  });
-
-  /** A chevron where the secondary can arrive beside the primary, a swap where it cannot. */
-  protected readonly switchMark = computed<MarkName>(() => {
-    if (this.mode() === 'instead') {
-      return 'swap';
-    }
-    if (this.mode() === 'beside') {
-      return 'chevron-right';
-    }
-    return this.viewportWidth() >= this.splitAt() ? 'chevron-left' : 'swap';
   });
 
   protected readonly primaryTrack = computed(() =>
@@ -69,4 +64,13 @@ export class PanelRegionComponent {
     }
     return mode === 'beside' ? this.secondaryWidth() : this.primaryWidth();
   });
+
+  /** The switch may stand over a scrollbar: the wheel goes on to what is under it. */
+  protected scrollUnder(event: WheelEvent): void {
+    const tab = event.currentTarget as HTMLElement;
+    tab.ownerDocument
+      .elementsFromPoint(event.clientX, event.clientY)
+      .find((el) => !tab.contains(el) && /auto|scroll/.test(getComputedStyle(el).overflowY))
+      ?.scrollBy(event.deltaX, event.deltaY);
+  }
 }

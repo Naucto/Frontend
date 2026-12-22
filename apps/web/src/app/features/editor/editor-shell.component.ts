@@ -37,6 +37,7 @@ import { filter } from 'rxjs';
 import { ActivityService } from '../../core/analytics/activity.service';
 import { PresenceStore } from '../../core/presence/presence.store';
 import { injectPageTitle } from '../../core/seo/page-title';
+import { DocsService } from '../../shared/docs/docs.service';
 import { EditorModeService } from '../../shared/editing/editor-mode.service';
 import { FeedbackStore } from '../../shared/feedback/feedback.store';
 import { ReportProblemButtonComponent } from '../../shared/feedback/report-problem-button.component';
@@ -154,6 +155,7 @@ export default class EditorShellComponent implements OnInit {
   private readonly presence = inject(PresenceStore);
   private readonly activity = inject(ActivityService);
   private readonly feedback = inject(FeedbackStore);
+  private readonly docs = inject(DocsService);
   private readonly docRequests = inject(DocRequestService);
   private readonly editorRuntime = inject(EditorRuntimeService);
   protected readonly session = inject(WorkSessionService);
@@ -212,17 +214,6 @@ export default class EditorShellComponent implements OnInit {
     source: () => this.session.status() === 'ready' && !this.ui.tooNarrow(),
     computation: (now, prev) => (prev?.value ?? false) || now,
   });
-  protected readonly switchKey = computed(() => {
-    if (this.ui.activeTab() !== 'code') {
-      return '';
-    }
-    const wide = this.ui.viewportWidth() >= REFERENCE_SPLIT_BREAKPOINT;
-    if (this.ui.referenceOpen()) {
-      return wide ? 'docs.close' : 'docs.swapBack';
-    }
-    return wide ? 'editor.openReference' : 'editor.swapToReference';
-  });
-
   protected readonly consoleWidth = computed(() =>
     this.ui.activeTab() === 'code' ? CONSOLE_WIDTH : 0,
   );
@@ -238,10 +229,33 @@ export default class EditorShellComponent implements OnInit {
   protected readonly REFERENCE_WIDTH = REFERENCE_WIDTH;
   protected readonly REFERENCE_SPLIT_BREAKPOINT = REFERENCE_SPLIT_BREAKPOINT;
 
+  private toggleHelp(from: Node): void {
+    const symbol = this.editorRuntime.symbolAtCursor?.() ?? null;
+    const workspace = this.workspace()?.nativeElement;
+    // Pressed in the code on another function than the last one asked for, it moves the open pane.
+    const moves =
+      symbol !== null &&
+      symbol !== this.docRequests.requested().name &&
+      this.docs.lookup(symbol) !== null &&
+      !!workspace?.contains(from);
+    if (this.ui.referenceOpen() && !moves) {
+      this.ui.setReferenceOpen(false);
+      // A pane that goes with the focus inside it would leave the keyboard nowhere.
+      if (from instanceof Element && from.closest('nc-doc-pane')) {
+        workspace?.focus();
+      }
+      return;
+    }
+    this.ui.setReferenceOpen(true);
+    if (symbol) {
+      this.docRequests.show(symbol);
+    }
+  }
+
   /**
-   * F1 shows the docs for the symbol under the caret; Ctrl/⌘-K focuses the doc search. Bound on the
-   * document, so on a tab with no reference the keystroke goes on to the window, where the command
-   * palette answers it.
+   * F1 opens the docs, on the symbol under the caret, and closes them; Ctrl/⌘-K focuses the doc
+   * search. Bound on the document, so on a tab with no reference the keystroke goes on to the
+   * window, where the command palette answers it.
    */
   protected onShortcut(event: KeyboardEvent): void {
     // A keydown the browser makes up itself, as autofill does, carries no `key`.
@@ -253,11 +267,13 @@ export default class EditorShellComponent implements OnInit {
     }
     const meta = event.ctrlKey || event.metaKey;
     if (event.key === 'F1') {
+      // The game's canvas claims every key it hears, and keeps this one only while it plays.
+      if (event.defaultPrevented && this.editorRuntime.host()?.state() === 'running') {
+        return;
+      }
       event.preventDefault();
-      this.ui.setReferenceOpen(true);
-      const symbol = this.editorRuntime.symbolAtCursor?.() ?? null;
-      if (symbol) {
-        this.docRequests.show(symbol);
+      if (!event.repeat) {
+        this.toggleHelp(event.target as Node);
       }
       return;
     }

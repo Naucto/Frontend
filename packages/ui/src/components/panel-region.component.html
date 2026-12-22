@@ -1,5 +1,31 @@
 @if (switchLabel()) {
-  <nc-edge-handle [mark]="switchMark()" [label]="switchLabel()" (pressed)="switched.emit()" />
+  <!-- No frame on the right, where it meets the line down the region's edge: closed it stops at that
+       line, open it covers it and runs into the panel. Placed on a whole pixel, which half of an
+       odd height is not. -->
+  <button
+    type="button"
+    class="flat-sm bevel-open-r absolute top-[round(down,50%-24px,1px)] z-20 flex h-[48px] flex-col items-center gap-[3px] pt-[3px]"
+    [class]="
+      secondaryOpen()
+        ? 'right-[calc(100%-3px)] w-[48px] pr-[3px] bevel-fill-page bevel-lit text-active-ink'
+        : 'right-full w-[45px] bevel-fill-raised bevel-edge-line-strong text-ink-body hover:bevel-lit hover:text-active-ink'
+    "
+    [attr.aria-label]="switchLabel()"
+    [attr.aria-pressed]="secondaryOpen()"
+    [ncTooltip]="switchLabel()"
+    (wheel)="scrollUnder($event)"
+    (click)="switched.emit()">
+    <nc-icon [name]="switchIcon()" />
+    @if (viewportWidth() < splitAt()) {
+      <!-- Drawn five cells high in a box of eight: the box's empty rows are not the tab's. -->
+      <nc-icon name="swap-sides" [size]="24" class="-mt-[4px]" />
+    } @else {
+      <!-- A five-cell drawing sits a pixel into an icon's box: the arrow lines up with it. -->
+      <span class="w-[18px] pl-px">
+        <nc-mark [name]="secondaryOpen() ? 'arrow-right' : 'arrow-left'" />
+      </span>
+    }
+  </button>
 }
 <!-- minmax(0,1fr) rather than the implicit auto track: an auto track gives a grid item its min-
      content width as an automatic minimum, so the panel would overflow the width set here. -->
