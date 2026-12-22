@@ -681,6 +681,7 @@
       "title": "This browser doesn't seem to support WebGL2",
       "body": "Naucto needs WebGL2 to run games, and could not find it here. Check your browser's settings, or open Naucto in another browser.",
       "stillEdit": "Code, sprites, maps and sounds can still be edited and saved.",
+      "check": "Check WebGL2 in this browser",
       "short": "No WebGL2 found",
       "help": "What to do",
       "close": "Close",

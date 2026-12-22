@@ -61,6 +61,10 @@ test.describe('the play page without WebGL2', () => {
     const dialog = page.getByRole('dialog', { name: TITLE });
     await expect(dialog).toContainText("Check your browser's settings");
     await expect(dialog).not.toContainText('can still be edited');
+    const check = dialog.getByRole('link', { name: 'Check WebGL2 in this browser' });
+    await expect(check).toHaveAttribute('href', 'https://get.webgl.org/webgl2/');
+    await expect(check).toHaveAttribute('target', '_blank');
+    await expect(check).toHaveAttribute('rel', 'noopener noreferrer');
     await expect(dialog.getByRole('button', { name: 'Close' }).first()).toBeFocused();
     await dialog.getByRole('button', { name: 'Close' }).last().click();
     await expect(dialog).toHaveCount(0);
