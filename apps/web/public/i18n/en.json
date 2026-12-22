@@ -1755,8 +1755,8 @@
     "changeBanner": "Change banner",
     "status": "Status",
     "image": {
-      "picture": "PROFILE PICTURE",
-      "banner": "PROFILE BANNER",
+      "picture": "Profile picture",
+      "banner": "Profile banner",
       "shape": {
         "picture": "1:1",
         "banner": "2:1"

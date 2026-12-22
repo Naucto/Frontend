@@ -129,7 +129,7 @@ test.describe('a profile', () => {
     await expect(page.getByText('Colour', { exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Remove the banner' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Set a banner' }).click();
-    await expect(page.getByRole('dialog')).toContainText('PROFILE BANNER');
+    await expect(page.getByRole('dialog')).toContainText('Profile banner');
     await page.keyboard.press('Escape');
 
     await page.unrouteAll({ behavior: 'ignoreErrors' });
