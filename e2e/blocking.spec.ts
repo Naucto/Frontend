@@ -155,9 +155,10 @@ test.describe('blocking', () => {
     await block(page, 'Moss');
 
     await expect(page.getByText('Moss is blocked')).toBeVisible();
-    const unblock = page.getByRole('button', { name: 'Unblock' });
+    // Nothing else says they are blocked, so the button says who it is about.
+    const unblock = page.getByRole('button', { name: 'Unblock Moss', exact: true });
     await expect(unblock).toBeVisible();
-    await expect(page.locator('nc-chip', { hasText: 'Blocked' })).toBeVisible();
+    await expect(page.locator('nc-chip', { hasText: 'Blocked' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Add friend' })).toHaveCount(0);
     await expect(page).toHaveURL(/\/u\/moss$/);
     await page.getByRole('button', { name: 'More about Moss' }).click();

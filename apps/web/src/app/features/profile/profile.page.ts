@@ -29,7 +29,6 @@ import {
 import {
   AvatarComponent,
   ButtonDirective,
-  ChipComponent,
   DialogService,
   DitherBackdropComponent,
   DitherBannerComponent,
@@ -84,7 +83,6 @@ type Zone = 'nickname' | 'description';
     TranslocoDirective,
     AvatarComponent,
     ButtonDirective,
-    ChipComponent,
     DitherBackdropComponent,
     DitherBannerComponent,
     EmptyStateComponent,
