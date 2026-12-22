@@ -66,7 +66,7 @@
     @if (host.unsupported()) {
       <nc-webgl-missing
         [level]="headingLevel()"
-        [overlay]="overlay()"
+        [overlay]="overlay() || isFullscreen()"
         [editor]="editorTest()"
         [announce]="announceWebgl()"
         [brief]="webglBrief()"

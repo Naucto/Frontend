@@ -96,6 +96,27 @@ test.describe('the play page without WebGL2', () => {
     expect(crashes).toEqual([]);
   });
 
+  for (const { width, height } of [
+    { width: 1440, height: 900 },
+    { width: 568, height: 320 },
+    { width: 390, height: 844 },
+  ]) {
+    test(`keeps the message clear of the transport in fullscreen, at ${String(width)}x${String(height)}`, async ({
+      page,
+    }) => {
+      await servePreset(page, 'platformer');
+      await page.setViewportSize({ width, height });
+      await page.goto(PLAY);
+      await page.getByRole('dialog').waitFor();
+      await page.keyboard.press('Escape');
+      await page.getByRole('button', { name: 'Fullscreen' }).click();
+      await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(true);
+
+      await expect(page.getByRole('alert')).toContainText("Check your browser's settings");
+      await expectWhole(page);
+    });
+  }
+
   for (const width of [320, 390, 768]) {
     test(`shows the whole message and no touch pad at ${String(width)}px`, async ({ browser }) => {
       const context = await browser.newContext({
