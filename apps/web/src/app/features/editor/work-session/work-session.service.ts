@@ -19,10 +19,11 @@ import {
   type MigrationWarning,
   needsMigration,
 } from '@naucto/engine';
-import { WebrtcProvider } from 'y-webrtc';
+import { type Awareness, removeAwarenessStates } from 'y-protocols/awareness';
+import { type SignalingConn, WebrtcProvider } from 'y-webrtc';
 import * as Y from 'yjs';
 
-import { unwrap } from '../../../core/api/api-errors';
+import { ApiError, unwrap } from '../../../core/api/api-errors';
 import { AuthStore } from '../../../core/auth/auth.store';
 import { AppConfigService } from '../../../core/config/app-config';
 import { CrashReporter } from '../../../core/reports/crash-reporter.service';
@@ -34,6 +35,9 @@ import { SessionPresenceService } from './session-presence.service';
 import { LOAD_ORIGIN, type SavedSession, SessionSaveService } from './session-save.service';
 
 export type SessionStatus = 'joining' | 'loading' | 'upgrading' | 'ready' | 'error' | 'closed';
+
+/** How long a session whose place could not be confirmed waits before it asks again. */
+const CONFIRM_RETRY_MS = 5000;
 
 /** The statuses of a session still being opened, when what is written is the load's and no edit. */
 const OPENING: readonly SessionStatus[] = ['joining', 'loading', 'upgrading'];
@@ -87,6 +91,8 @@ export class WorkSessionService implements SavedSession {
   private provider: WebrtcProvider | null = null;
   private projectId = '';
   private closing = false;
+  private confirming: Promise<void> = Promise.resolve();
+  private confirmRetry: ReturnType<typeof setTimeout> | null = null;
   /** Set while a guest waits for the host's upgrade; settles that wait without it. */
   private stopWaitingForSchema: (() => void) | null = null;
   /**
@@ -140,6 +146,11 @@ export class WorkSessionService implements SavedSession {
     });
   }
 
+  /** Closed, or ended by the server: nothing may be opened or revived any more. */
+  private over(): boolean {
+    return this.closing || this.status() === 'error';
+  }
+
   get id(): string {
     return this.projectId;
   }
@@ -175,16 +186,144 @@ export class WorkSessionService implements SavedSession {
     }
   };
 
-  /** Joins the room's peers and starts telling them who this client is. */
-  private connect(roomId: string, offer: WebRtcOfferDto): void {
-    const signaling = offer.signaling.map((url) => this.config.reachable(url));
-    this.provider = new WebrtcProvider(roomId, this.doc, {
-      signaling,
+  private readonly onSignalingConnect = (): void => {
+    this.confirmPlace();
+  };
+
+  /** Joins a room's peers, over the awareness given or a new one, and returns that awareness. */
+  private enterRoom(roomId: string, offer: WebRtcOfferDto, awareness?: Awareness): Awareness {
+    const provider = new WebrtcProvider(roomId, this.doc, {
+      signaling: offer.signaling.map((url) => this.config.reachable(url)),
       peerOpts: offer.peerOpts,
       maxConns: offer.maxConns,
+      ...(awareness ? { awareness } : {}),
     });
-    this.presence.connect(this.provider.awareness);
-    this.provider.awareness.on('change', this.onAwarenessChange);
+    this.provider = provider;
+    for (const conn of provider.signalingConns as SignalingConn[]) {
+      conn.on('connect', this.onSignalingConnect);
+    }
+    // The room may have been closed between the join that named it and now. A connection still to
+    // be made asks once it is; one that y-webrtc kept from an earlier room will not say anything.
+    if ((provider.signalingConns as SignalingConn[]).some((conn) => conn.connected)) {
+      this.confirmPlace();
+    }
+    return provider.awareness;
+  }
+
+  /** Lets go of the room and of every peer in it. */
+  private leaveRoom(): void {
+    const provider = this.provider;
+    if (!provider) {
+      return;
+    }
+    this.provider = null;
+    provider.awareness.off('change', this.onAwarenessChange);
+    for (const conn of provider.signalingConns as SignalingConn[]) {
+      conn.off('connect', this.onSignalingConnect);
+    }
+    provider.destroy();
+  }
+
+  /**
+   * Leaves without the goodbye y-webrtc sends the room. The others are changing rooms at the same
+   * moment, and one that saw this client depart would take it, or whoever it does not see yet in
+   * the new room, out of the session.
+   */
+  private slipOut(): void {
+    this.provider?.room?.webrtcConns.forEach((peer) => {
+      peer.destroy();
+    });
+    this.leaveRoom();
+  }
+
+  /**
+   * Goes on in the room the server moved the session to, with the peers it let in.
+   *
+   * The awareness is kept, because the code editor is built on it: a new one would cost the reader
+   * their caret and their undo. Whoever was in the old room is forgotten, and comes back by
+   * joining the new one.
+   */
+  private async changeRoom(roomId: string, offer: WebRtcOfferDto): Promise<void> {
+    const left = this.provider;
+    if (!left) {
+      return;
+    }
+    const { awareness } = left;
+    const mine = awareness.getLocalState();
+    this.slipOut();
+    // y-webrtc closes the room, and clears this client's own state, once the key has resolved.
+    await left.key;
+    if (this.over()) {
+      return;
+    }
+    const others = [...awareness.getStates().keys()].filter((id) => id !== awareness.clientID);
+    removeAwarenessStates(awareness, others, 'room changed');
+    awareness.setLocalState(mine);
+    this.presence.refresh(others);
+    this.enterRoom(roomId, offer, awareness);
+    awareness.on('change', this.onAwarenessChange);
+  }
+
+  /** Ends the live session of an account the server no longer lets in. */
+  private end(reason: string): void {
+    this.election.stop();
+    this.saves.stop();
+    this.saves.dirty.set(false);
+    this.presence.disconnect();
+    this.slipOut();
+    this.error.set(reason);
+    this.status.set('error');
+  }
+
+  /**
+   * Asks the server whether this account still has its place, and in which room.
+   *
+   * Nothing the server does cuts a channel between two peers. When it takes someone out of the
+   * project it closes the signaling of everybody instead, and names a new room to those it still
+   * lets in: leaving the old one is how each of them stops hearing the one who was removed.
+   */
+  private async askForPlace(): Promise<void> {
+    if (this.over() || !this.provider) {
+      return;
+    }
+    try {
+      const session = unwrap(await workSessionControllerJoin({ path: { id: this.projectId } }));
+      if (this.over()) {
+        return;
+      }
+      this.election.follow(session.hostId);
+      if (session.roomId !== this.provider.roomName) {
+        await this.changeRoom(session.roomId, session.webrtcOffer);
+      }
+    } catch (error) {
+      if (this.over()) {
+        return;
+      }
+      if (error instanceof ApiError && (error.status === 403 || error.status === 404)) {
+        this.end(error.message);
+        return;
+      }
+      // Not an answer: the server is restarting or out of reach.
+      this.confirmRetry = setTimeout(() => {
+        this.confirmPlace();
+      }, CONFIRM_RETRY_MS);
+    }
+  }
+
+  /** One question at a time, so an older answer never moves the session back. */
+  private confirmPlace(): void {
+    if (this.confirmRetry) {
+      clearTimeout(this.confirmRetry);
+      this.confirmRetry = null;
+    }
+    this.confirming = this.confirming.then(() => this.askForPlace());
+  }
+
+  /** Joins the room's peers and starts telling them who this client is. */
+  private connect(roomId: string, offer: WebRtcOfferDto): void {
+    const awareness = this.enterRoom(roomId, offer);
+    this.presence.connect(awareness);
+    awareness.on('change', this.onAwarenessChange);
     if (!this.election.isHost()) {
       this.election.watchForAbsentHost();
     }
@@ -296,8 +435,8 @@ export class WorkSessionService implements SavedSession {
   /**
    * Joins the session, then loads, connects, upgrades and seeds the document one step at a time.
    *
-   * The session can be closed during any wait, and a step that ran after that would revive what
-   * `close` took down, so the one check for it sits between the steps rather than inside each.
+   * The session can be over during any wait, and a step that ran after that would revive what
+   * was taken down, so the one check for it sits between the steps rather than inside each.
    */
   private async openLive(projectId: string, details: ProjectExResponseDto): Promise<void> {
     const session = unwrap(await workSessionControllerJoin({ path: { id: projectId } }));
@@ -363,7 +502,7 @@ export class WorkSessionService implements SavedSession {
     ];
     for (const step of steps) {
       await step();
-      if (this.closing) {
+      if (this.over()) {
         return;
       }
     }
@@ -452,12 +591,13 @@ export class WorkSessionService implements SavedSession {
     this.election.stop();
     this.saves.stop();
     this.stopWaitingForSchema?.();
+    if (this.confirmRetry) {
+      clearTimeout(this.confirmRetry);
+    }
     // y-webrtc allows one provider per room name per process, and the next shell on this project
     // opens that room while the save and leave below are still in flight.
-    this.provider?.awareness.off('change', this.onAwarenessChange);
     this.presence.disconnect();
-    this.provider?.destroy();
-    this.provider = null;
+    this.leaveRoom();
     try {
       if (this.election.isHost() && this.saves.dirty()) {
         await this.saves.save();

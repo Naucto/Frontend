@@ -97,11 +97,19 @@ export class HostElectionService {
     this.promoted = onPromoted;
   }
 
+  stop(): void {
+    if (this.hostCheck) {
+      clearTimeout(this.hostCheck);
+    }
+    this.hostCheck = null;
+  }
+
   /**
    * A recorded host that closed its tab without leaving is still the server's host, and was never in
    * this client's awareness to be seen departing.
    */
   watchForAbsentHost(): void {
+    this.stop();
     this.hostCheck = setTimeout(() => {
       this.hostCheck = null;
       const host = this.hostId;
@@ -112,10 +120,16 @@ export class HostElectionService {
     }, HOST_PRESENCE_MS);
   }
 
-  stop(): void {
-    if (this.hostCheck) {
-      clearTimeout(this.hostCheck);
+  /** Takes the server's word, given again since the join, on who hosts the session now. */
+  follow(hostId: string): void {
+    if (hostId === this.auth.userId()) {
+      if (!this.isHost()) {
+        this.becomeHost();
+      }
+      return;
     }
-    this.hostCheck = null;
+    this.hostId = hostId;
+    this.isHost.set(false);
+    this.watchForAbsentHost();
   }
 }

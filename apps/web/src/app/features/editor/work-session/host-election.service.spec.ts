@@ -134,4 +134,24 @@ describe('HostElectionService', () => {
     expect(election.isHost()).toBe(true);
     expect(promoted).toHaveBeenCalledTimes(1);
   });
+
+  it('takes over when the server names it later on, and only once', () => {
+    election.start(GAME, HOST, promoted);
+
+    election.follow(ME);
+    election.follow(ME);
+
+    expect(election.isHost()).toBe(true);
+    expect(promoted).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops hosting when the server names another account', () => {
+    election.start(GAME, ME, promoted);
+
+    election.follow(HOST);
+    election.stop();
+
+    expect(election.isHost()).toBe(false);
+    expect(promoted).not.toHaveBeenCalled();
+  });
 });
