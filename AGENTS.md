@@ -607,6 +607,15 @@ broken; an absence reads as not built.
   keeping Node-only modules out of the browser bundle, it clears a released stack slot by assigning
   `undefined` rather than with `delete`: SpiderMonkey never compiles `delete` on an array element,
   and the VM releases slots on every call return, which cost an eighth of a running game on Firefox.
+- `y-webrtc` needs `patches/y-webrtc+10.3.0.patch`: of two peers that announce themselves to each
+  other, only one makes the offer. Unpatched, two that enter a room at the same instant both do, and
+  end up connected without hearing each other. Everyone enters at the same instant when the server
+  moves a session to a new room.
+- **The server cannot cut a peer off, so the others leave them.** Edits travel from peer to peer.
+  When someone loses their access to a project the backend gives the work session a new room and
+  closes the signaling of the old one. `WorkSessionService` joins again each time its signaling
+  comes back: refused, the session ends on the error screen; named another room, it moves there and
+  drops every connection of the old one. Nothing relies on the client of whoever was removed.
 - `packages/api-client/src` is generated from `packages/api-client/openapi.json` by the same
   `postinstall` and gitignored. `openapi.json` is the backend's `swagger.json`
   (`npm run generate:swagger` there, on the branch the change goes with), copied whole, passed

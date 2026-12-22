@@ -5,6 +5,7 @@ import { uuidOf } from '@naucto/api-client/testing';
 import { EditableGame, GAME_SCHEMA_VERSION } from '@naucto/engine';
 import { QueryClient } from '@tanstack/angular-query-experimental';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { applyAwarenessUpdate, Awareness, encodeAwarenessUpdate } from 'y-protocols/awareness';
 import * as Y from 'yjs';
 
 import { AuthStore } from '../../../core/auth/auth.store';
@@ -329,6 +330,238 @@ describe('WorkSessionService', () => {
 
       expect(service.game.palette[3]).toBe('#abcdef');
       expect(report).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('a live session whose signaling comes back', () => {
+    /** The signaling server's side of one connection, opened by the test. */
+    class SignalingSocket {
+      static readonly opened: SignalingSocket[] = [];
+      static latest(): SignalingSocket {
+        const latest = SignalingSocket.opened.at(-1);
+        if (!latest) {
+          throw new Error('no signaling connection was asked for');
+        }
+        return latest;
+      }
+
+      readonly sent: Record<string, unknown>[] = [];
+      onopen: () => void = () => undefined;
+      onclose: () => void = () => undefined;
+      onmessage: (event: { data: string }) => void = () => undefined;
+
+      constructor() {
+        SignalingSocket.opened.push(this);
+      }
+
+      send(frame: string): void {
+        this.sent.push(JSON.parse(frame) as Record<string, unknown>);
+      }
+
+      close(): void {
+        this.onclose();
+      }
+    }
+
+    const PEER = 4242;
+    let rooms = 0;
+    let room: string;
+    let url: string;
+
+    const placeIn = (roomId: string, hostId = ME): Response =>
+      json({
+        hostId,
+        roomId,
+        users: [ME],
+        webrtcOffer: { signaling: [url], peerOpts: {}, maxConns: 1 },
+      });
+
+    const answerJoinWith = (route: Route): void => {
+      routes[`POST /work-sessions/join/${GAME}`] = route;
+    };
+
+    /** Opens the session with a collaborator in the room, and its signaling up. */
+    const openWithPeer = async (): Promise<WorkSessionService> => {
+      const service = TestBed.inject(WorkSessionService);
+      await service.open(GAME);
+      SignalingSocket.latest().onopen();
+      await vi.waitFor(() => {
+        expect(called(`POST /work-sessions/join/${GAME}`)).toHaveLength(2);
+      });
+      const awareness = TestBed.inject(SessionPresenceService).awareness();
+      if (!awareness) {
+        throw new Error('the session is not connected');
+      }
+      const peer = new Awareness(Object.assign(new Y.Doc(), { clientID: PEER }));
+      peer.setLocalState({ userId: uuidOf(2), name: 'louis' });
+      applyAwarenessUpdate(awareness, encodeAwarenessUpdate(peer, [PEER]), 'a peer');
+      peer.destroy();
+      calls.length = 0;
+      return service;
+    };
+
+    const reconnect = async (): Promise<void> => {
+      const before = SignalingSocket.opened.length;
+      SignalingSocket.latest().close();
+      await vi.waitFor(() => {
+        expect(SignalingSocket.opened.length).toBeGreaterThan(before);
+      });
+      SignalingSocket.latest().onopen();
+    };
+
+    beforeEach(() => {
+      vi.stubGlobal('WebSocket', SignalingSocket);
+      SignalingSocket.opened.length = 0;
+      // y-webrtc keeps one connection per address and one room per name for the whole process.
+      rooms += 1;
+      room = `room-${String(rooms)}`;
+      url = `ws://signaling-${String(rooms)}.test/`;
+      answerJoinWith(() => placeIn(room));
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it.each([
+      [403, 'No access to this project'],
+      [404, 'Project not found'],
+    ])(
+      'ends when the join is refused by a %i, and keeps nothing to save',
+      async (status, message) => {
+        const service = await openWithPeer();
+        const saves = TestBed.inject(SessionSaveService);
+        service.game.entryFile?.text.insert(0, '-- unsaved\n');
+        answerJoinWith(() => json({ message }, status));
+
+        await reconnect();
+
+        await vi.waitFor(() => {
+          expect(service.status()).toBe('error');
+        });
+        expect(service.error()).toBe(message);
+        expect(TestBed.inject(SessionPresenceService).awareness()).toBeNull();
+        expect(saves.dirty()).toBe(false);
+        await saves.save({ force: true });
+        expect(called(`PATCH /projects/${GAME}/content`)).toHaveLength(0);
+      },
+    );
+
+    it('goes on in the room the server moved it to, without whoever was in the old one', async () => {
+      const service = await openWithPeer();
+      const presence = TestBed.inject(SessionPresenceService);
+      const awareness = presence.awareness();
+      presence.setView({ tab: 'art' });
+      expect(presence.collaborators()).toHaveLength(2);
+      answerJoinWith(() => placeIn(`${room}-moved`));
+
+      await reconnect();
+
+      await vi.waitFor(() => {
+        expect(SignalingSocket.latest().sent).toContainEqual({
+          type: 'subscribe',
+          topics: [`${room}-moved`],
+        });
+      });
+      expect(service.status()).toBe('ready');
+      expect(presence.awareness()).toBe(awareness);
+      expect(presence.collaborators()).toEqual([
+        expect.objectContaining({ userId: ME, isSelf: true, view: { tab: 'art' } }),
+      ]);
+      expect(calls.map((call) => call.key)).not.toContain(`POST /work-sessions/kick/${GAME}`);
+    });
+
+    it('leaves again when it was closed while asking, since the join may land last', async () => {
+      const service = await openWithPeer();
+      let release: () => void = () => undefined;
+      answerJoinWith(
+        () =>
+          new Promise<Response>((resolve) => {
+            release = () => {
+              resolve(placeIn(room));
+            };
+          }),
+      );
+      await reconnect();
+      await vi.waitFor(() => {
+        expect(called(`POST /work-sessions/join/${GAME}`)).toHaveLength(1);
+      });
+
+      await service.close();
+      const left = called(`POST /work-sessions/leave/${GAME}`).length;
+      release();
+
+      await vi.waitFor(() => {
+        expect(called(`POST /work-sessions/leave/${GAME}`)).toHaveLength(left + 1);
+      });
+    });
+
+    it('stays where it is, and with whom, when the room has not changed', async () => {
+      const service = await openWithPeer();
+
+      await reconnect();
+
+      await vi.waitFor(() => {
+        expect(called(`POST /work-sessions/join/${GAME}`)).toHaveLength(1);
+      });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(service.status()).toBe('ready');
+      expect(TestBed.inject(SessionPresenceService).collaborators()).toHaveLength(2);
+    });
+
+    it('takes over the hosting when the server names this account', async () => {
+      answerJoinWith(() => placeIn(room, uuidOf(2)));
+      await openWithPeer();
+      const election = TestBed.inject(HostElectionService);
+      expect(election.isHost()).toBe(false);
+      answerJoinWith(() => placeIn(`${room}-moved`));
+
+      await reconnect();
+
+      await vi.waitFor(() => {
+        expect(election.isHost()).toBe(true);
+      });
+    });
+
+    it('asks again, and ends nothing, while the server cannot answer', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        const service = await openWithPeer();
+        answerJoinWith(() => json({ message: 'Bad gateway' }, 502));
+        SignalingSocket.latest().close();
+        await vi.advanceTimersByTimeAsync(1);
+        SignalingSocket.latest().onopen();
+        await vi.advanceTimersByTimeAsync(1);
+        expect(called(`POST /work-sessions/join/${GAME}`)).toHaveLength(1);
+        expect(service.status()).toBe('ready');
+
+        await vi.advanceTimersByTimeAsync(5000);
+
+        expect(called(`POST /work-sessions/join/${GAME}`)).toHaveLength(2);
+        expect(service.status()).toBe('ready');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    // `patches/y-webrtc`: two peers entering one room at once must not both offer.
+    it('leaves the offer to a peer whose id sorts after its own', async () => {
+      await openWithPeer();
+      const socket = SignalingSocket.latest();
+
+      socket.onmessage({
+        data: JSON.stringify({
+          type: 'publish',
+          topic: room,
+          data: { type: 'announce', from: 'z' },
+        }),
+      });
+
+      expect(socket.sent.at(-1)).toMatchObject({
+        type: 'publish',
+        topic: room,
+        data: { type: 'announce', to: 'z' },
+      });
     });
   });
 
