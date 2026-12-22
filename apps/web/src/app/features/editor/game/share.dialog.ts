@@ -1,10 +1,7 @@
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
-import {
-  projectControllerAddCollaborator,
-  projectControllerRemoveCollaborator,
-} from '@naucto/api-client';
+import { projectControllerAddCollaborator } from '@naucto/api-client';
 import {
   ButtonDirective,
   ChipComponent,
@@ -19,6 +16,7 @@ import { unwrap } from '../../../core/api/api-errors';
 import { PersonSearchComponent } from '../../../shared/person-search.component';
 import type { PersonHit } from '../../../shared/queries/search.queries';
 import { UserAvatarComponent } from '../../../shared/user-avatar.component';
+import { CollaboratorRemoval } from '../work-session/collaborator-removal.service';
 import type { SessionPresenceService } from '../work-session/session-presence.service';
 import type { SessionSaveService } from '../work-session/session-save.service';
 import type { WorkSessionService } from '../work-session/work-session.service';
@@ -54,6 +52,7 @@ export class ShareDialogComponent {
   protected readonly ref = inject(DialogRef);
   private readonly toasts = inject(ToastService);
   private readonly transloco = inject(TranslocoService);
+  private readonly removal = inject(CollaboratorRemoval);
 
   /**
    * The project's collaborators, whether or not they are connected to the session right now, and
@@ -104,24 +103,8 @@ export class ShareDialogComponent {
   }
 
   protected async remove(person: { id: string; username: string }): Promise<void> {
-    try {
-      unwrap(
-        await projectControllerRemoveCollaborator({
-          path: { id: this.data.session.id },
-          body: { userId: person.id },
-        }),
-      );
-    } catch (error: unknown) {
-      this.toasts.show(
-        error instanceof Error ? error.message : this.transloco.translate('share.removeFailed'),
-        'error',
-      );
-      return;
+    if (await this.removal.remove(this.data.session.id, { id: person.id, name: person.username })) {
+      await this.data.saves.refreshProject().catch(() => undefined);
     }
-    this.toasts.show(
-      this.transloco.translate('share.removed', { name: person.username }),
-      'success',
-    );
-    await this.data.saves.refreshProject().catch(() => undefined);
   }
 }
