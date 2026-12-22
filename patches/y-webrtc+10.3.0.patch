@@ -1,0 +1,18 @@
+diff --git a/node_modules/y-webrtc/src/y-webrtc.js b/node_modules/y-webrtc/src/y-webrtc.js
+index 609328a..984d615 100644
+--- a/node_modules/y-webrtc/src/y-webrtc.js
++++ b/node_modules/y-webrtc/src/y-webrtc.js
+@@ -515,6 +515,13 @@ export class SignalingConn extends ws.WebsocketClient {
+             switch (data.type) {
+               case 'announce':
+                 if (webrtcConns.size < room.provider.maxConns) {
++                  // One side of a pair makes the offer, the one whose id sorts last; the other
++                  // announces itself back to it. Two peers that enter at once would each offer,
++                  // and a pair made of two initiators opens channels neither of them listens to.
++                  if (!webrtcConns.has(data.from) && peerId < data.from) {
++                    publishSignalingMessage(this, room, { type: 'announce', from: peerId, to: data.from })
++                    break
++                  }
+                   map.setIfUndefined(webrtcConns, data.from, () => new WebrtcConn(this, true, data.from, room))
+                   emitPeerChange()
+                 }

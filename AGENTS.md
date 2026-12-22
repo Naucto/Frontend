@@ -603,6 +603,10 @@ broken; an absence reads as not built.
   keeping Node-only modules out of the browser bundle, it clears a released stack slot by assigning
   `undefined` rather than with `delete`: SpiderMonkey never compiles `delete` on an array element,
   and the VM releases slots on every call return, which cost an eighth of a running game on Firefox.
+- `y-webrtc` needs `patches/y-webrtc+10.3.0.patch`: of two peers that announce themselves to each
+  other, only one makes the offer. Unpatched, two that enter a room at the same instant both do, and
+  end up connected without hearing each other. Everyone enters at the same instant when the server
+  moves a session to a new room.
 - `packages/api-client/src` is generated from `packages/api-client/openapi.json` by the same
   `postinstall` and gitignored. `openapi.json` is the backend's `swagger.json`
   (`npm run generate:swagger` there, on the branch the change goes with), copied whole, passed
