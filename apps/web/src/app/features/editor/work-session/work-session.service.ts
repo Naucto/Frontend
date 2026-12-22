@@ -1,4 +1,4 @@
-import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
+import { computed, DestroyRef, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { TranslocoService } from '@jsverse/transloco';
 import {
   projectContentControllerFetchProjectContent,
@@ -29,6 +29,7 @@ import { AppConfigService } from '../../../core/config/app-config';
 import { CrashReporter } from '../../../core/reports/crash-reporter.service';
 import { type GameSeed, SEED_KEY } from '../../../shared/docs/seed-new-game';
 import { EditorModeService } from '../../../shared/editing/editor-mode.service';
+import { PeopleReload } from '../../../shared/friends/people-reload.service';
 import { StaffPreviewService } from '../../../shared/moderation/staff-preview.service';
 import { HostElectionService } from './host-election.service';
 import { SessionPresenceService } from './session-presence.service';
@@ -66,6 +67,7 @@ export class WorkSessionService implements SavedSession {
   private readonly previews = inject(StaffPreviewService);
   private readonly mode = inject(EditorModeService);
   private readonly crashes = inject(CrashReporter);
+  private readonly people = inject(PeopleReload);
 
   readonly status = signal<SessionStatus>('joining');
   readonly error = signal<string | null>(null);
@@ -141,6 +143,14 @@ export class WorkSessionService implements SavedSession {
   constructor() {
     this.saves.attach(this);
     this.doc.on('update', this.reportStrayWrite);
+    // A block made in another tab has the project read again, as every screen with people on it is.
+    // A refusal here closes nothing: whether the session goes on is never this read's to say.
+    const runs = this.people.runs();
+    effect(() => {
+      if (this.people.runs() !== runs && untracked(this.isCollaborator)) {
+        untracked(() => this.saves.refreshProject()).catch(() => undefined);
+      }
+    });
     inject(DestroyRef).onDestroy(() => {
       void this.close();
     });

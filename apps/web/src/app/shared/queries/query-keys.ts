@@ -48,6 +48,7 @@ export const qk = {
   friends: () => ['friends'] as const,
   friendRequests: () => ['friends', 'requests'] as const,
   recentPlayers: () => ['friends', 'recent'] as const,
+  blocks: (page: number) => ['blocks', page] as const,
   sessions: (projectId: string) => ['sessions', projectId] as const,
   /** The sessions a reader may join, whatever the game. */
   openSessions: () => ['sessions', 'open'] as const,

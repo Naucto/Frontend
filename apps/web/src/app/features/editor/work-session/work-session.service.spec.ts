@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslocoService } from '@jsverse/transloco';
 import { client } from '@naucto/api-client';
@@ -12,6 +13,7 @@ import { AuthStore } from '../../../core/auth/auth.store';
 import { AppConfigService } from '../../../core/config/app-config';
 import { CrashReporter } from '../../../core/reports/crash-reporter.service';
 import { EditorModeService } from '../../../shared/editing/editor-mode.service';
+import { PeopleReload } from '../../../shared/friends/people-reload.service';
 import { HostElectionService } from './host-election.service';
 import { SessionPresenceService } from './session-presence.service';
 import { SessionSaveService } from './session-save.service';
@@ -563,6 +565,32 @@ describe('WorkSessionService', () => {
         data: { type: 'announce', to: 'z' },
       });
     });
+  });
+
+  it('reads the project again once somebody was blocked in another tab, and stays open', async () => {
+    const runs = signal(0);
+    TestBed.overrideProvider(PeopleReload, { useValue: { runs } });
+    const service = TestBed.inject(WorkSessionService);
+    await service.open(GAME);
+    TestBed.tick();
+    expect(called(`GET /projects/${GAME}`)).toHaveLength(1);
+    routes[`GET /projects/${GAME}`] = () => json({ ...details, name: 'Renamed' });
+
+    runs.set(1);
+    TestBed.tick();
+    await vi.waitFor(() => {
+      expect(service.project()?.name).toBe('Renamed');
+    });
+
+    routes[`GET /projects/${GAME}`] = () => json({ message: 'boom' }, 403);
+    runs.set(2);
+    TestBed.tick();
+    await vi.waitFor(() => {
+      expect(called(`GET /projects/${GAME}`)).toHaveLength(3);
+    });
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(service.status()).toBe('ready');
+    expect(service.project()?.name).toBe('Renamed');
   });
 
   it('refuses to open, and saves nothing, when the content cannot be fetched', async () => {

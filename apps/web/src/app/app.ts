@@ -9,6 +9,7 @@ import { ThemeService } from './core/theme/theme.service';
 import { SessionExpiredDialogComponent } from './features/auth/session-expired.dialog';
 import { ConsentBannerComponent } from './shared/consent/consent-banner.component';
 import { FeedbackPromptComponent } from './shared/feedback/feedback-prompt.component';
+import { PeopleReload } from './shared/friends/people-reload.service';
 
 @Component({
   selector: 'nc-root',
@@ -32,4 +33,6 @@ export class App {
   protected readonly heartbeat = inject(HeartbeatService);
   // Instantiated eagerly so the first page a crawler renders already says what it is.
   protected readonly seo = inject(SeoService);
+  // Instantiated eagerly so this tab hears of a block made in another.
+  protected readonly people = inject(PeopleReload);
 }

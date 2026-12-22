@@ -124,8 +124,7 @@ test.describe('removing a friend', () => {
     await more.focus();
 
     await page.keyboard.press('Enter');
-    const entry = page.getByRole('dialog', { name: 'Juno' }).getByRole('button');
-    await expect(entry).toHaveText('Remove friend');
+    const entry = page.getByRole('button', { name: 'Remove friend' });
     await expect(entry).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(entry).toBeHidden();

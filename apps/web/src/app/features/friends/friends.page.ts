@@ -36,13 +36,18 @@ import { unwrap } from '../../core/api/api-errors';
 import { AuthStore } from '../../core/auth/auth.store';
 import { PresenceStore } from '../../core/presence/presence.store';
 import { presenceLine } from '../../core/presence/presence-line';
-import { type Friended, FriendRemoval } from '../../shared/friends/friend-removal.service';
+import { FriendRemoval } from '../../shared/friends/friend-removal.service';
+import type { NamedPerson } from '../../shared/friends/named-person';
+import { PersonBlock } from '../../shared/friends/person-block.service';
+import { PersonMenuComponent } from '../../shared/friends/person-menu.component';
+import { injectBlockedPeople } from '../../shared/queries/blocks.queries';
 import { answerFriendRequest, injectFriendRequests } from '../../shared/queries/friends.queries';
 import { qk } from '../../shared/queries/query-keys';
 import { UserAvatarComponent } from '../../shared/user-avatar.component';
 import { AddFriendDialog } from './add-friend.dialog';
-import { FriendMenuComponent } from './friend-menu.component';
+import { BlockedPeopleComponent } from './blocked-people.component';
 
+type Tab = 'online' | 'all' | 'blocked';
 type Friend = FriendDto & { presence: PresenceDto | null };
 
 /**
@@ -60,15 +65,16 @@ const ACCENT: Record<string, { rule: string; name: string }> = {
   selector: 'nc-friends-page',
   imports: [
     ArrowLinkDirective,
+    BlockedPeopleComponent,
     ChipComponent,
     DatePipe,
     RouterLink,
     TranslocoDirective,
     ButtonDirective,
     EmptyStateComponent,
-    FriendMenuComponent,
     IconComponent,
     MarkComponent,
+    PersonMenuComponent,
     RelativeTimePipe,
     SegmentedComponent,
     UserAvatarComponent,
@@ -85,9 +91,10 @@ export default class FriendsPage {
   private readonly presence = inject(PresenceStore);
   private readonly transloco = inject(TranslocoService);
   private readonly removal = inject(FriendRemoval);
+  private readonly blocks = inject(PersonBlock);
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
   protected readonly ACCENT = ACCENT;
-  protected readonly tab = signal<'online' | 'all'>('online');
+  protected readonly tab = signal<Tab>('online');
   /** The request being answered, so a second click cannot answer a row that is already leaving. */
   protected readonly answering = signal<string | null>(null);
 
@@ -102,6 +109,12 @@ export default class FriendsPage {
     queryFn: async () => unwrap(await friendsControllerRecentPlayers()),
     enabled: this.auth.isAuthenticated(),
   }));
+
+  /** The first page is enough here: every page carries how many they are. */
+  private readonly blocked = injectBlockedPeople(
+    () => 1,
+    () => this.auth.isAuthenticated(),
+  );
 
   /** Presence is pushed over the notifications socket, so these rows change without a refetch. */
   protected readonly friends = computed<Friend[]>(() =>
@@ -119,7 +132,11 @@ export default class FriendsPage {
   protected readonly requests = computed(() => this.requestsQuery.data() ?? []);
   protected readonly recent = computed<RecentPlayerDto[]>(() => this.recentQuery.data() ?? []);
   protected readonly empty = computed(
-    () => !this.friends().length && !this.requests().length && !this.recent().length,
+    () =>
+      !this.friends().length &&
+      !this.requests().length &&
+      !this.recent().length &&
+      !this.blocked.data()?.total,
   );
   protected readonly tabs = computed(() => [
     {
@@ -130,13 +147,19 @@ export default class FriendsPage {
       value: 'all' as const,
       label: this.transloco.translate('friends.all', { n: this.friends().length }),
     },
+    {
+      value: 'blocked' as const,
+      label: this.blocked.data()
+        ? this.transloco.translate('friends.blockedCount', { n: this.blocked.data()?.total })
+        : this.transloco.translate('friends.blocked'),
+    },
   ]);
 
   constructor() {
     void this.presence.load();
   }
 
-  protected setTab(value: 'online' | 'all' | undefined): void {
+  protected setTab(value: Tab | undefined): void {
     if (value) {
       this.tab.set(value);
     }
@@ -210,8 +233,16 @@ export default class FriendsPage {
   }
 
   /** The card leaves with the button the focus was on, so the keyboard starts again from the title. */
-  protected remove(friend: Friended): void {
-    this.removal.ask(friend, () => this.heading()?.nativeElement.focus({ preventScroll: true }));
+  protected readonly toTitle = (): void => {
+    this.heading()?.nativeElement.focus({ preventScroll: true });
+  };
+
+  protected remove(friend: NamedPerson): void {
+    this.removal.ask(friend, this.toTitle);
+  }
+
+  protected block(person: NamedPerson): void {
+    this.blocks.ask(person, this.toTitle);
   }
 
   protected addUser(userId: string): void {

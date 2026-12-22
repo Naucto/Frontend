@@ -29,12 +29,14 @@ import {
 import {
   AvatarComponent,
   ButtonDirective,
+  ChipComponent,
   DialogService,
   DitherBackdropComponent,
   DitherBannerComponent,
   EmptyStateComponent,
   IconComponent,
   InputDirective,
+  JoinedDirective,
   MarkComponent,
   ShelfComponent,
   ShelfFlyoutDirective,
@@ -50,7 +52,10 @@ import { FeaturesService } from '../../core/config/features.service';
 import { PresenceStore } from '../../core/presence/presence.store';
 import { presenceLine } from '../../core/presence/presence-line';
 import { injectPageTitle } from '../../core/seo/page-title';
-import { type Friended, FriendRemoval } from '../../shared/friends/friend-removal.service';
+import { FriendRemoval } from '../../shared/friends/friend-removal.service';
+import type { NamedPerson } from '../../shared/friends/named-person';
+import { PersonBlock } from '../../shared/friends/person-block.service';
+import { type PersonAction, PersonMenuComponent } from '../../shared/friends/person-menu.component';
 import { diskBody, diskStyleFor } from '../../shared/game-card/disk-style';
 import { CollectionBoxComponent } from '../../shared/hub/collection-box.component';
 import { GameFlyoutComponent } from '../../shared/hub/game-flyout.component';
@@ -79,12 +84,15 @@ type Zone = 'nickname' | 'description';
     TranslocoDirective,
     AvatarComponent,
     ButtonDirective,
+    ChipComponent,
     DitherBackdropComponent,
     DitherBannerComponent,
     EmptyStateComponent,
     IconComponent,
+    JoinedDirective,
     MarkComponent,
     InputDirective,
+    PersonMenuComponent,
     ShelfComponent,
     ShelfFlyoutDirective,
     ShelfItemDirective,
@@ -111,6 +119,7 @@ export default class ProfilePage {
   private readonly features = inject(FeaturesService);
   private readonly flags = inject(ContentFlagLauncher);
   private readonly removal = inject(FriendRemoval);
+  private readonly blocks = inject(PersonBlock);
   private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
   private readonly zoneInput = viewChild<ElementRef<HTMLInputElement>>('zoneInput');
 
@@ -332,6 +341,11 @@ export default class ProfilePage {
     return at ? new Date(at).getFullYear() : null;
   });
   protected readonly friendship = computed(() => this.friendshipQuery.data()?.status ?? 'NONE');
+  protected readonly unblocking = signal(false);
+  protected readonly actions = computed<PersonAction[]>(() => [
+    ...(this.friendship() === 'BLOCKED' ? [] : (['block'] as const)),
+    ...(this.canReport() ? (['report'] as const) : []),
+  ]);
   protected readonly presenceLine = computed(() => {
     const line = presenceLine(this.presence.of(this.userId()));
     return line?.name ? `${this.transloco.translate(line.verbKey)} ${line.name}` : '';
@@ -351,9 +365,23 @@ export default class ProfilePage {
     this.adding.mutate(userId);
   }
 
-  /** Add friend takes the place of the button pressed, so the keyboard starts again from the name. */
-  protected removeFriend(profile: Friended): void {
-    this.removal.ask(profile, () => this.heading()?.nativeElement.focus({ preventScroll: true }));
+  /** Another button takes the place of the one pressed, so the keyboard starts again from the name. */
+  private readonly toName = (): void => {
+    this.heading()?.nativeElement.focus({ preventScroll: true });
+  };
+
+  protected removeFriend(profile: NamedPerson): void {
+    this.removal.ask(profile, this.toName);
+  }
+
+  protected block(profile: NamedPerson): void {
+    this.blocks.ask(profile, this.toName);
+  }
+
+  protected async unblock(profile: NamedPerson): Promise<void> {
+    this.unblocking.set(true);
+    await this.blocks.unblock(profile, this.toName);
+    this.unblocking.set(false);
   }
 
   protected report(profile: { id: string; username: string }): void {

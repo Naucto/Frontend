@@ -1,4 +1,9 @@
-import { type FriendDto, type PresenceDto, type RecentPlayerDto } from '@naucto/api-client';
+import {
+  type BlockedPersonDto,
+  type FriendDto,
+  type PresenceDto,
+  type RecentPlayerDto,
+} from '@naucto/api-client';
 import { uuidOf } from '@naucto/api-client/testing';
 import { QueryClient } from '@tanstack/angular-query-experimental';
 import { render, screen, within } from '@testing-library/angular';
@@ -42,10 +47,17 @@ async function renderWith(
   friends: FriendDto[],
   presences: Record<string, PresenceDto>,
   recent: RecentPlayerDto[] = [],
+  blocked: BlockedPersonDto[] = [],
 ): Promise<void> {
   const queries = new QueryClient();
   queries.setQueryData(qk.friends(), friends);
   queries.setQueryData(qk.recentPlayers(), recent);
+  queries.setQueryData(qk.blocks(1), {
+    people: blocked,
+    total: blocked.length,
+    page: 1,
+    limit: 20,
+  });
   await render(FriendsPage, {
     providers: [
       ...testProviders(),
@@ -118,7 +130,7 @@ describe('FriendsPage', () => {
     expect(screen.getByRole('button', { name: 'More about gone' })).toBeTruthy();
   });
 
-  it('gives a menu to the friends among the recent players, and Add to the others', async () => {
+  it('gives a menu to every recent player, with Remove for a friend and Add beside a stranger', async () => {
     const recent = (number: number, username: string, friend: boolean): RecentPlayerDto => ({
       id: uuidOf(number),
       username,
@@ -131,7 +143,27 @@ describe('FriendsPage', () => {
 
     expect(
       screen.getAllByRole('button', { name: /^More about/ }).map((button) => button.ariaLabel),
-    ).toEqual(['More about mate']);
+    ).toEqual(['More about mate', 'More about stranger']);
     expect(screen.getAllByRole('button', { name: 'Add' })).toHaveLength(1);
+
+    const entries = async (name: string): Promise<(string | undefined)[]> => {
+      await userEvent.click(screen.getByRole('button', { name: `More about ${name}` }));
+      const texts = within(screen.getByRole('dialog', { name }))
+        .getAllByRole('button')
+        .map((entry) => entry.textContent?.trim());
+      await userEvent.keyboard('{Escape}');
+      return texts;
+    };
+    expect(await entries('mate')).toEqual(['Remove friend', 'Block']);
+    expect(await entries('stranger')).toEqual(['Block']);
+  });
+
+  it('lets back someone blocked when there is nobody else on the page', async () => {
+    await renderWith([], {}, [], [aFriend(6, 'grumble')]);
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Blocked 1' }));
+    expect(screen.getByRole('link', { name: 'grumble' }).getAttribute('href')).toBe('/u/grumble');
+    expect(screen.getByText('Blocked since Oct 2026')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Unblock grumble' })).toBeTruthy();
   });
 });

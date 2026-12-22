@@ -104,7 +104,7 @@ test.describe('moderation', () => {
     await expect.poll(() => deleted.length).toBe(1);
   });
 
-  test('Report is one control on a game, a profile and a comment, and never on a removed one', async ({
+  test('Report is one control on a game and a comment, an entry on a profile, and never on a removed one', async ({
     page,
   }) => {
     await serveGame(page, 'function _draw() gfx.cls(1) end');
@@ -139,9 +139,8 @@ test.describe('moderation', () => {
     await expect(thread.nth(2).getByTestId('comment-moderated')).toHaveCount(0);
 
     await page.goto('/u/ada');
-    const profile = page.getByRole('button', { name: 'Report profile' });
-    await expect(profile).toHaveAttribute('data-variant', 'ghost');
-    await expect(profile.locator('nc-mark')).toHaveCount(1);
+    await page.getByRole('button', { name: 'More about ada' }).click();
+    await expect(page.getByRole('button', { name: 'Report profile' })).toBeVisible();
   });
 
   test('a game a moderator hid answers its page as unavailable', async ({ page }) => {
