@@ -11,7 +11,7 @@ import { ButtonDirective, DialogService, ErrorStateComponent } from '@naucto/ui'
 
 import { readJson, STORAGE_KEYS, writeJson } from '../../core/storage/local-storage';
 import { EditorModeService } from '../editing/editor-mode.service';
-import { type WebglMissingData,WebglMissingDialog } from './webgl-missing.dialog';
+import { type WebglMissingData, WebglMissingDialog } from './webgl-missing.dialog';
 
 /**
  * What stands over the picture of a game this browser cannot draw: the whole text where the picture
