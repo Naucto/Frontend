@@ -104,7 +104,7 @@ test.describe('moderation', () => {
     await expect.poll(() => deleted.length).toBe(1);
   });
 
-  test('Report is one control on a game, a profile and a comment, and never on a removed one', async ({
+  test('Report is one control on a game and a comment, an entry on a profile, and never on a removed one', async ({
     page,
   }) => {
     await serveGame(page, 'function _draw() gfx.cls(1) end');
@@ -139,9 +139,24 @@ test.describe('moderation', () => {
     await expect(thread.nth(2).getByTestId('comment-moderated')).toHaveCount(0);
 
     await page.goto('/u/ada');
-    const profile = page.getByRole('button', { name: 'Report profile' });
-    await expect(profile).toHaveAttribute('data-variant', 'ghost');
-    await expect(profile.locator('nc-mark')).toHaveCount(1);
+    await page.getByRole('button', { name: 'More about ada' }).click();
+    await expect(page.getByRole('button', { name: 'Report profile' })).toBeVisible();
+  });
+
+  test('a profile keeps its Report button for a signed-out reader, who has no menu on it', async ({
+    page,
+  }) => {
+    await page.route('**/auth/refresh', answer(401, {}));
+    await page.route(
+      '**/users/public/username/ada**',
+      answer(200, { statusCode: 200, message: '', data: { id: uuidOf(7), username: 'ada' } }),
+    );
+    await page.goto('/u/ada');
+
+    const report = page.getByRole('button', { name: 'Report profile' });
+    await expect(report).toHaveAttribute('data-variant', 'ghost');
+    await expect(report.locator('nc-mark')).toHaveCount(1);
+    await expect(page.getByRole('button', { name: 'More about ada' })).toHaveCount(0);
   });
 
   test('a game a moderator hid answers its page as unavailable', async ({ page }) => {

@@ -132,28 +132,56 @@
                 </button>
               }
             } @else if (auth.isAuthenticated()) {
-              @if (friendship() === 'FRIENDS') {
-                <button
-                  ncButton
-                  variant="secondary"
-                  size="lg"
-                  type="button"
-                  (click)="removeFriend(profile)">
-                  {{ t('friends.remove') }}
-                </button>
-              } @else {
-                <button
-                  ncButton
-                  variant="primary"
-                  size="lg"
-                  (click)="addFriend(profile.id)"
-                  [disabled]="adding.isPending() || friendship() === 'PENDING'">
-                  <nc-icon name="plus" />
-                  {{ friendship() === 'PENDING' ? t('profile.pending') : t('profile.addFriend') }}
-                </button>
+              @if (friendship() === 'BLOCKED') {
+                <nc-chip tone="hot">{{ t('friends.blocked') }}</nc-chip>
               }
-            }
-            @if (canReport()) {
+              <nc-person-menu
+                ncJoined
+                align="start"
+                [name]="profile.nickname || profile.username"
+                [actions]="actions()"
+                [variant]="friendship() === 'NONE' ? 'primary' : 'secondary'"
+                (block)="block(profile)"
+                (report)="report(profile)">
+                @switch (friendship()) {
+                  @case ('BLOCKED') {
+                    <button
+                      ncButton
+                      variant="secondary"
+                      size="lg"
+                      type="button"
+                      [disabled]="unblocking()"
+                      (click)="unblock(profile)">
+                      {{ t('friends.unblock') }}
+                    </button>
+                  }
+                  @case ('FRIENDS') {
+                    <button
+                      ncButton
+                      variant="secondary"
+                      size="lg"
+                      type="button"
+                      (click)="removeFriend(profile)">
+                      {{ t('friends.remove') }}
+                    </button>
+                  }
+                  @default {
+                    <button
+                      ncButton
+                      variant="primary"
+                      size="lg"
+                      type="button"
+                      (click)="addFriend(profile.id)"
+                      [disabled]="adding.isPending() || friendship() === 'PENDING'">
+                      <nc-icon name="plus" />
+                      {{
+                        friendship() === 'PENDING' ? t('profile.pending') : t('profile.addFriend')
+                      }}
+                    </button>
+                  }
+                }
+              </nc-person-menu>
+            } @else if (canReport()) {
               <button ncButton variant="ghost" size="sm" type="button" (click)="report(profile)">
                 <nc-mark name="flag" />
                 {{ t('moderation.reportProfile') }}

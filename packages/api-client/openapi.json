@@ -2017,6 +2017,163 @@
         "tags": ["projects"]
       }
     },
+    "/share/sitemap.xml": {
+      "get": {
+        "operationId": "ShareController_gamesSitemap",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The sitemap",
+            "content": {
+              "application/xml": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "summary": "List every game on the hub, as a sitemap for search engines",
+        "tags": ["share"],
+        "security": [
+          {},
+          {
+            "JWT-auth": []
+          }
+        ]
+      }
+    },
+    "/share/play/{id}": {
+      "get": {
+        "operationId": "ShareController_gamePreview",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Project ID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The page",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectHiddenDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No game on the hub by this id"
+          }
+        },
+        "summary": "The link preview tags of a game on the hub, as a page for the crawlers of previews",
+        "tags": ["share"],
+        "security": [
+          {},
+          {
+            "JWT-auth": []
+          }
+        ]
+      }
+    },
+    "/share/oembed": {
+      "get": {
+        "operationId": "ShareController_oembed",
+        "parameters": [
+          {
+            "name": "url",
+            "required": true,
+            "in": "query",
+            "description": "The address of a game's page or of its frame on the web app",
+            "schema": {
+              "example": "https://naucto.net/play/0193aaaa-0000-7000-8000-000000000001",
+              "type": "string"
+            }
+          },
+          {
+            "name": "maxwidth",
+            "required": false,
+            "in": "query",
+            "description": "The widest frame the consumer can show, in pixels",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "maxheight",
+            "required": false,
+            "in": "query",
+            "description": "The tallest frame the consumer can show, in pixels",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "format",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "json",
+              "type": "string",
+              "enum": ["json", "xml"]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OembedDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectHiddenDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not the address of a game on the hub"
+          },
+          "501": {
+            "description": "A format other than JSON"
+          }
+        },
+        "summary": "A game as a frame another site shows, by the oEmbed protocol (JSON only)",
+        "tags": ["share"],
+        "security": [
+          {},
+          {
+            "JWT-auth": []
+          }
+        ]
+      }
+    },
     "/game-sessions": {
       "post": {
         "operationId": "MultiplayerController_create",
@@ -2934,7 +3091,7 @@
             "description": "Target user not found"
           },
           "409": {
-            "description": "Already friends or already requested"
+            "description": "Already friends, already requested, or someone the caller blocked"
           }
         },
         "security": [
@@ -3129,6 +3286,133 @@
         ],
         "summary": "Friendship status between the caller and a user",
         "tags": ["users"]
+      }
+    },
+    "/blocks": {
+      "get": {
+        "operationId": "BlocksController_list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Page number, from 1",
+            "schema": {
+              "minimum": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Items per page",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "example": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BlockedPeopleDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "List the people the caller blocked, the latest first",
+        "tags": ["blocks"]
+      }
+    },
+    "/blocks/{userId}": {
+      "put": {
+        "description": "Each also leaves the projects the other owns. The friendship of the two, if any, is kept and comes back with an unblock; the projects do not.",
+        "operationId": "BlocksController_block",
+        "parameters": [
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "description": "ID of the person",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "400": {
+            "description": "The caller themselves"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "404": {
+            "description": "No such account, or a deleted one"
+          },
+          "429": {
+            "description": "Too many blocks in a minute"
+          },
+          "500": {
+            "description": "Blocked, but a project was not left: asking again takes them off those of the caller"
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Block a person, who is not told; no-op when they are blocked already",
+        "tags": ["blocks"]
+      },
+      "delete": {
+        "operationId": "BlocksController_unblock",
+        "parameters": [
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "description": "ID of the person",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "401": {
+            "description": "Authentication required"
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Unblock a person; no-op when they are not blocked",
+        "tags": ["blocks"]
       }
     },
     "/presence/friends": {
@@ -10813,7 +11097,7 @@
         "properties": {
           "maxContentBytes": {
             "type": "number",
-            "example": 1258291,
+            "example": 4194304,
             "description": "Maximum size (bytes) of the stored game document a game can be published at"
           },
           "maxBlobBytes": {
@@ -11039,7 +11323,7 @@
           },
           "maxContentBytes": {
             "type": "number",
-            "example": 1258291,
+            "example": 4194304,
             "description": "Maximum size (bytes) of the stored game document a game can be published at"
           },
           "withinBudget": {
@@ -11083,16 +11367,16 @@
           },
           "message": {
             "type": "string",
-            "example": "Project content is 1300000 bytes, above the 1258291 bytes limit"
+            "example": "Project content is 4300000 bytes, above the 4194304 bytes limit"
           },
           "contentBytes": {
             "type": "number",
-            "example": 1300000,
+            "example": 4300000,
             "description": "Size (bytes) of the stored game document that was refused"
           },
           "maxContentBytes": {
             "type": "number",
-            "example": 1258291
+            "example": 4194304
           }
         },
         "required": ["statusCode", "error", "code", "message", "contentBytes", "maxContentBytes"]
@@ -11365,6 +11649,73 @@
           }
         },
         "required": ["clipUrl"]
+      },
+      "OembedDto": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string",
+            "enum": ["1.0"]
+          },
+          "type": {
+            "type": "string",
+            "enum": ["rich"]
+          },
+          "provider_name": {
+            "type": "string",
+            "example": "Naucto"
+          },
+          "provider_url": {
+            "type": "string",
+            "example": "https://naucto.net"
+          },
+          "title": {
+            "type": "string",
+            "example": "Cave Diver"
+          },
+          "author_name": {
+            "type": "string",
+            "example": "theo"
+          },
+          "author_url": {
+            "type": "string",
+            "example": "https://naucto.net/u/theo"
+          },
+          "html": {
+            "type": "string",
+            "description": "The iframe that shows the game"
+          },
+          "width": {
+            "type": "number",
+            "example": 640
+          },
+          "height": {
+            "type": "number",
+            "example": 360
+          },
+          "thumbnail_url": {
+            "type": "string",
+            "description": "The game's cover"
+          },
+          "cache_age": {
+            "type": "number",
+            "description": "Seconds the answer may be kept",
+            "example": 3600
+          }
+        },
+        "required": [
+          "version",
+          "type",
+          "provider_name",
+          "provider_url",
+          "title",
+          "author_name",
+          "author_url",
+          "html",
+          "width",
+          "height",
+          "cache_age"
+        ]
       },
       "CreateGameSessionDto": {
         "type": "object",
@@ -12111,12 +12462,14 @@
       },
       "FriendshipStatus": {
         "type": "string",
-        "enum": ["NONE", "PENDING", "FRIENDS"]
+        "enum": ["NONE", "PENDING", "FRIENDS", "BLOCKED"],
+        "description": "BLOCKED when the caller blocked this person, whatever else ties the two. Never says that the caller is the one blocked"
       },
       "FriendshipStatusDto": {
         "type": "object",
         "properties": {
           "status": {
+            "description": "BLOCKED when the caller blocked this person, whatever else ties the two. Never says that the caller is the one blocked",
             "allOf": [
               {
                 "$ref": "#/components/schemas/FriendshipStatus"
@@ -12125,6 +12478,56 @@
           }
         },
         "required": ["status"]
+      },
+      "BlockedPersonDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "3f2b8c1e-9d4a-4e6f-8a7b-1c2d3e4f5a6b"
+          },
+          "username": {
+            "type": "string",
+            "example": "xX_DarkGamer_Xx"
+          },
+          "nickname": {
+            "type": "string",
+            "nullable": true,
+            "example": "JohnDoe"
+          },
+          "since": {
+            "type": "string",
+            "description": "When the caller blocked this person (ISO 8601)",
+            "example": "2026-12-22T09:00:00.000Z"
+          }
+        },
+        "required": ["id", "username", "since"]
+      },
+      "BlockedPeopleDto": {
+        "type": "object",
+        "properties": {
+          "people": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BlockedPersonDto"
+            }
+          },
+          "total": {
+            "type": "number",
+            "description": "People the caller blocked",
+            "example": 2
+          },
+          "page": {
+            "type": "number",
+            "example": 1
+          },
+          "limit": {
+            "type": "number",
+            "example": 20
+          }
+        },
+        "required": ["people", "total", "page", "limit"]
       },
       "PresenceKind": {
         "type": "string",
@@ -12794,7 +13197,7 @@
             }
           },
           "unavailableGameIds": {
-            "description": "Games it lists that left the hub, for its owner to remove. Always empty for anyone else",
+            "description": "Games it lists that its owner is not shown for now: they left the hub, or are by someone the owner blocked. Each keeps its place, and may be removed. Always empty for anyone else",
             "example": ["c1a5f0de-3b7a-4f2e-9d6c-8e4b2a1f0c3d"],
             "type": "array",
             "items": {
@@ -18498,17 +18901,17 @@
           },
           "gameCount": {
             "type": "number",
-            "description": "Published games this person owns",
+            "description": "Published games this person owns, of those the reader is shown: none when the reader blocked them",
             "example": 7
           },
           "totalPlays": {
             "type": "number",
-            "description": "Total plays across their published games",
+            "description": "Total plays across the games counted",
             "example": 12400
           },
           "totalLikes": {
             "type": "number",
-            "description": "Total likes across their published games",
+            "description": "Total likes across the games counted",
             "example": 318
           }
         },
@@ -18804,14 +19207,9 @@
             "type": "string",
             "description": "The date and time when the work session started",
             "example": "2023-04-15T12:00:00Z"
-          },
-          "roomId": {
-            "type": "string",
-            "description": "The ID of the room for this work session",
-            "example": "550e8400-e29b-41d4-a716-446655440000"
           }
         },
-        "required": ["users", "hostId", "project", "startedAt", "roomId"]
+        "required": ["users", "hostId", "project", "startedAt"]
       },
       "FeaturesResponseDto": {
         "type": "object",

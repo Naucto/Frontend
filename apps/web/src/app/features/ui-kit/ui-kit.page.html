@@ -314,6 +314,22 @@
         </span>
       </div>
       <div class="flex flex-wrap items-center gap-3">
+        <span class="label">Joined: an action and its menu in one frame</span>
+        @for (strip of [0, 1]; track strip) {
+          <span ncJoined>
+            <button ncButton size="lg" [variant]="$first ? 'primary' : 'secondary'">Action</button>
+            <button
+              ncButton
+              size="lg"
+              iconOnly
+              aria-label="More"
+              [variant]="$first ? 'primary' : 'secondary'">
+              <nc-icon name="ellipsis" [size]="24" />
+            </button>
+          </span>
+        }
+      </div>
+      <div class="flex flex-wrap items-center gap-3">
         <span class="label">Text link</span>
         <a ncArrowLink href="/ui-kit#buttons">See all</a>
       </div>

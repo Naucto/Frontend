@@ -319,6 +319,28 @@ in `.claude/skills/naucto-frontend-change/SKILL.md`.
     (`nc-read-only-band`) says why, and tells a staff member what the game is, hidden by
     moderation, not published or published, and who made it. Anyone else is told the game
     cannot be opened. `staff/edit/:id` and `staff/play/:id` are redirects to it.
+- **Blocking** (`shared/friends`): the backend decides who sees whom (`src/visibility` there), and
+  three rules hold for every screen that shows or names people.
+  - **A screen takes people as they are answered.** It never filters somebody out, never works out
+    a block from what is missing, and never asks about one but to undo it. If somebody still shows
+    who should not, the route is what is wrong. `block-readers.spec.ts` lists the few files that
+    read the viewer's own blocks (the Blocked tab, a profile, the service) and fails on another.
+  - **Nothing ever shows that someone may be blocked by another.** Whoever is blocked is answered
+    as if the other were offline, silent or gone, and a screen says it in the words it has for
+    that. No text, no colour and no log supposes a block. Only whoever blocked is told, about
+    their own.
+  - **After a block or an unblock, everything that holds people is read again.** `PersonBlock` asks,
+    then runs `PeopleReload`: what is on screen is asked for again, what was left behind is
+    forgotten, in this tab and in the browser's others. It takes every query but those whose key
+    starts with a word of `NOBODY_ELSE`, so a new query is covered from the start. What holds
+    people outside the queries follows `PeopleReload.runs`, as the editor does for its project and
+    the comments for the pages already read:
+    no screen supposes that a block took anybody off a project, and no editor closes for one.
+    Presence is taken back by the server over the socket. The lines already in the bell stay,
+    names included: the server holds no author it could leave them out by, and still answers them.
+  - **Where one blocks.** `nc-person-menu`, the dots beside a name: bare on a card, or the other
+    half of an action's frame with `ncJoined`. One unblocks from the Blocked tab of Friends and
+    from the profile, at once.
 - **Release.** `APP_RELEASE` (`core/config/release.ts`) is the version of `apps/web` and the commit
   it was built from, compiled in by `tools/build-web.ts`. The Docker image has no `.git`, so its
   build takes the commit as `--build-arg GIT_COMMIT`. A development server says `dev`.

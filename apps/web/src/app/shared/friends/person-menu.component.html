@@ -1,0 +1,30 @@
+<ng-container *transloco="let t">
+  <ng-content />
+  @if (actions().length) {
+    <button
+      ncButton
+      size="lg"
+      iconOnly
+      type="button"
+      [variant]="variant()"
+      [popoverAlign]="align()"
+      [ncPopover]="menu"
+      [pressed]="open()"
+      [(popoverOpen)]="open"
+      [attr.aria-label]="t('friends.more', { name: name() })">
+      <nc-icon name="ellipsis" [size]="24" />
+    </button>
+  }
+  <ng-template #menu>
+    <nc-popover-panel class="animate-rise" [title]="name()" [header]="false">
+      <div class="grid gap-[3px] p-[6px]">
+        @for (action of actions(); track action) {
+          <button ncOption shape="menu" type="button" (click)="pick(action)">
+            <nc-icon [name]="ENTRIES[action].icon" />
+            {{ t(ENTRIES[action].label) }}
+          </button>
+        }
+      </div>
+    </nc-popover-panel>
+  </ng-template>
+</ng-container>

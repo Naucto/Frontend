@@ -13,6 +13,10 @@ import { JoinedDirective } from './joined.directive';
       <button ncButton variant="ghost" iconOnly disabled aria-label="Step">s</button>
     </span>
     <button ncButton variant="ghost" iconOnly aria-label="Alone">a</button>
+    <span ncJoined>
+      <button ncButton variant="secondary">Unblock</button>
+      <button ncButton variant="secondary" iconOnly aria-label="More">m</button>
+    </span>
   `,
 })
 class Host {}
@@ -53,5 +57,14 @@ describe('JoinedDirective', () => {
     expect(classesOf('Pause')).toEqual(expect.arrayContaining(['bevel-hot', 'bevel-down']));
     expect(classesOf('Alone')).toEqual(expect.arrayContaining(['bevel-bare']));
     expect(classesOf('Alone')).not.toContain('not-first:bevel-open-l');
+  });
+
+  it('draws two framed buttons as one frame, the line between them there at rest', async () => {
+    await render(Host);
+    expect(classesOf('Unblock')).toContain('not-last:bevel-open-r');
+    expect(classesOf('More')).toEqual(
+      expect.arrayContaining(['not-first:bevel-open-l', 'not-first:before:bg-line-strong']),
+    );
+    expect(classesOf('More').filter((name) => name.includes('hover:before:'))).toEqual([]);
   });
 });

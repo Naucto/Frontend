@@ -261,7 +261,7 @@ test.describe('a collection page', () => {
     await expect(page.getByRole('checkbox', { name: 'Select {{name}}x' })).toBeVisible();
   });
 
-  test('shows its owner the games that left the hub, to take out', async ({ page }) => {
+  test('shows its owner the games it is not shown, to take out', async ({ page }) => {
     const api = await mockCollections(page, GAMES, {
       collections: [
         collection('couch', 'Couch co-op', { gameIds: ids(11), unavailable: ids(90, 91) }),
@@ -270,9 +270,11 @@ test.describe('a collection page', () => {
     await asAlexis(page, api);
     await page.goto('/collections/couch');
 
-    const gone = page.getByRole('region', { name: 'No longer on the hub' });
+    const gone = page.getByRole('region', { name: 'Not shown for now' });
     await expect(gone.locator('nc-chip')).toHaveText('2');
-    await expect(gone.getByRole('img', { name: 'A game that left the hub' })).toHaveCount(2);
+    await expect(gone.getByRole('img', { name: 'A game that is not shown for now' })).toHaveCount(
+      2,
+    );
     await gone.getByRole('button', { name: 'Remove' }).first().click();
     await expect(gone.getByRole('img')).toHaveCount(1);
     expect(api.calls.at(-2)).toMatchObject({
@@ -285,7 +287,7 @@ test.describe('a collection page', () => {
     await page.route('**/auth/refresh', answer(401, {}));
     await page.reload();
     await expect(page.getByRole('heading', { level: 1, name: 'Couch co-op' })).toBeVisible();
-    await expect(page.getByRole('region', { name: 'No longer on the hub' })).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Not shown for now' })).toHaveCount(0);
   });
 });
 

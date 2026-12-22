@@ -11,8 +11,7 @@ import { QueryClient } from '@tanstack/angular-query-experimental';
 import { ApiError, unwrap } from '../../core/api/api-errors';
 import { GoodStandingAction } from '../moderation/good-standing-action';
 import { qk } from '../queries/query-keys';
-
-export type Friended = Pick<FriendDto, 'id' | 'username'> & { nickname?: string | null };
+import { type NamedPerson, nameOf } from './named-person';
 
 /** Ends a friendship from anywhere a friend is named, once the viewer confirms it. */
 @Injectable({ providedIn: 'root' })
@@ -24,14 +23,14 @@ export class FriendRemoval {
   private readonly transloco = inject(TranslocoService);
 
   /** `onRemoved` runs once the friendship is over, and not when the viewer backs out or it fails. */
-  ask(friend: Friended, onRemoved: () => void): void {
+  ask(friend: NamedPerson, onRemoved: () => void): void {
     this.standing.run(() => {
       void this.confirmAndRemove(friend, onRemoved);
     });
   }
 
-  private async confirmAndRemove(friend: Friended, onRemoved: () => void): Promise<void> {
-    const name = friend.nickname?.length ? friend.nickname : friend.username;
+  private async confirmAndRemove(friend: NamedPerson, onRemoved: () => void): Promise<void> {
+    const name = nameOf(friend);
     const confirmed = await this.dialogs.confirmDanger({
       title: this.transloco.translate('friends.removeTitle', { name }),
       message: this.transloco.translate('friends.removeMessage', { name }),

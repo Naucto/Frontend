@@ -1,4 +1,5 @@
 import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
 import { client } from '@naucto/api-client';
 import { uuidOf } from '@naucto/api-client/testing';
 import { render, screen, waitFor } from '@testing-library/angular';
@@ -6,6 +7,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { AuthStore } from '../../../core/auth/auth.store';
+import { PeopleReload } from '../../../shared/friends/people-reload.service';
 import { testProviders } from '../../../testing/providers';
 import { CommentsComponent } from './comments.component';
 
@@ -25,9 +27,12 @@ const field = (): HTMLElement | null => screen.queryByRole('textbox', { name: 'W
 
 describe('CommentsComponent', () => {
   let posted: string[] = [];
+  /** What the server holds, a page of it at a time. */
+  let held: Record<string, unknown>[] = [];
 
   beforeEach(async () => {
     posted = [];
+    held = [comment(2), comment(1)];
     client.setConfig({
       baseUrl: 'http://localhost:3000',
       fetch: (request) => {
@@ -36,8 +41,14 @@ describe('CommentsComponent', () => {
           posted.push(new URL(asked.url).pathname);
           return Promise.resolve(Response.json(comment(4), { status: 201 }));
         }
+        const page = Number(new URL(asked.url).searchParams.get('page'));
         return Promise.resolve(
-          Response.json({ comments: [comment(2), comment(1)], total: 2, page: 1, limit: 20 }),
+          Response.json({
+            comments: held.slice((page - 1) * 20, page * 20),
+            total: held.length,
+            page,
+            limit: 20,
+          }),
         );
       },
     });
@@ -104,5 +115,20 @@ describe('CommentsComponent', () => {
     await userEvent.click(second!);
     expect(field()).toBeNull();
     expect(second).toHaveFocus();
+  });
+
+  it('reads the pages already open again once somebody was blocked', async () => {
+    held = Array.from({ length: 45 }, (_, i) => comment(145 - i));
+    await TestBed.inject(PeopleReload).reload();
+    await userEvent.click(await screen.findByRole('button', { name: /more/i }));
+    await screen.findByText('Comment 106');
+
+    held = held.filter(({ content }) => content !== 'Comment 140');
+    await TestBed.inject(PeopleReload).reload();
+    await waitFor(() => {
+      expect(screen.queryByText('Comment 140')).toBeNull();
+    });
+    // One less on the first page, so one more came up to it: nobody else's comment is lost.
+    await screen.findByText('Comment 125');
   });
 });

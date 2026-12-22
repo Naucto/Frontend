@@ -1,0 +1,60 @@
+<ng-container *transloco="let t">
+  <div class="label mb-[11px]">{{ t('friends.blocked') }}</div>
+  @if (blocked.data(); as found) {
+    @if (found.total) {
+      <div id="blocked-people" class="grid grid-cols-1 gap-[9px] md:grid-cols-2">
+        @for (person of found.people; track person.id) {
+          <div
+            class="flat-sm flex items-center gap-1.25 bevel-edge-line-soft bevel-fill-panel px-1.5 py-[11px]">
+            <nc-user-avatar
+              avatarClass="shrink-0"
+              [name]="person.nickname || person.username"
+              [userId]="person.id"
+              [size]="36" />
+            <div class="min-w-0 flex-1">
+              <a
+                ncArrowLink
+                plain
+                class="max-w-full text-meta text-ink-body hover:text-gold-ink"
+                [routerLink]="['/u', person.username]">
+                <span class="truncate">{{ person.nickname || person.username }}</span>
+              </a>
+              <div class="truncate text-meta text-ink-3">
+                {{ t('friends.blockedSince', { when: person.since | date: 'MMM y' }) }}
+              </div>
+            </div>
+            <button
+              ncButton
+              variant="secondary"
+              type="button"
+              [attr.aria-label]="
+                t('friends.unblockPerson', { name: person.nickname || person.username })
+              "
+              [disabled]="unblocking()"
+              (click)="unblock(person)">
+              {{ t('friends.unblock') }}
+            </button>
+          </div>
+        }
+      </div>
+      @if (pages() > 1) {
+        <div class="mt-1.5 flex justify-end">
+          <nc-pager
+            controls="blocked-people"
+            [count]="pages()"
+            [value]="page() - 1"
+            [label]="t('friends.blockedPages')"
+            (valueChange)="page.set($event + 1)" />
+        </div>
+      }
+    } @else {
+      <p class="text-meta text-ink-4">{{ t('friends.blockedEmpty') }}</p>
+    }
+  } @else if (blocked.isError()) {
+    <nc-error-state
+      [level]="2"
+      [title]="t('friends.blockedLoadFailed')"
+      [retryLabel]="t('game.retry')"
+      (retry)="blocked.refetch()" />
+  }
+</ng-container>
