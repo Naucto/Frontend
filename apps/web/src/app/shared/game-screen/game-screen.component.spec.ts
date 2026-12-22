@@ -10,7 +10,7 @@ import {
 } from '@naucto/engine';
 import { render, screen, within } from '@testing-library/angular';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 
 import type { SessionInvite } from '../../core/net/net-bridge.service';
@@ -362,5 +362,130 @@ describe('GameScreenComponent that plays on its own', () => {
     expect(elsewhere).toHaveFocus();
     elsewhere.remove();
     vi.restoreAllMocks();
+  });
+});
+
+/** In fullscreen the pointer is always over the screen: its rest is what puts the transport away. */
+describe('GameScreenComponent transport in fullscreen', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    Reflect.deleteProperty(document, 'fullscreenElement');
+    Reflect.deleteProperty(document, 'pointerLockElement');
+  });
+
+  const setup = async (): Promise<{
+    host: RuntimeHostService;
+    canvas: HTMLElement;
+    shown: () => boolean;
+    rest: (ms?: number) => void;
+    point: (type: string, pointerType?: string) => void;
+    setFullscreen: (on: boolean) => void;
+  }> => {
+    const { fixture } = await render(RuntimeOwnerHarness, { providers: testProviders() });
+    vi.useFakeTimers();
+    const canvas = screen.getByRole('application');
+    const frame = canvas.closest('.game-frame');
+    const host = fixture.componentInstance.own;
+    const setFullscreen = (on: boolean): void => {
+      Object.defineProperty(document, 'fullscreenElement', {
+        configurable: true,
+        value: on ? frame : null,
+      });
+      document.dispatchEvent(new Event('fullscreenchange'));
+      fixture.detectChanges();
+    };
+    host.state.set('running');
+    setFullscreen(true);
+    return {
+      host,
+      canvas,
+      setFullscreen,
+      shown: () => {
+        fixture.detectChanges();
+        return !frame?.hasAttribute('data-resting');
+      },
+      rest: (ms = 10_000) => {
+        fixture.detectChanges();
+        vi.advanceTimersByTime(ms);
+      },
+      point: (type, pointerType = 'mouse') => {
+        canvas.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType }));
+      },
+    };
+  };
+
+  it('goes once the pointer has rested, and comes back when it moves', async () => {
+    const { shown, rest, point } = await setup();
+    expect(shown()).toBe(true);
+    rest();
+    expect(shown()).toBe(false);
+    point('pointermove');
+    expect(shown()).toBe(true);
+    rest(1000);
+    point('pointermove');
+    rest(2000);
+    expect(shown()).toBe(true);
+    rest();
+    expect(shown()).toBe(false);
+  });
+
+  it.each(['paused', 'idle', 'halted'] as const)('stays while the game is %s', async (state) => {
+    const { host, shown, rest } = await setup();
+    rest();
+    expect(shown()).toBe(false);
+    host.state.set(state);
+    expect(shown()).toBe(true);
+    rest();
+    expect(shown()).toBe(true);
+    // The delay is counted anew once the game runs again.
+    host.state.set('running');
+    expect(shown()).toBe(true);
+    rest();
+    expect(shown()).toBe(false);
+  });
+
+  it('is there again out of fullscreen', async () => {
+    const { shown, rest, setFullscreen } = await setup();
+    rest();
+    setFullscreen(false);
+    expect(shown()).toBe(true);
+    rest();
+    expect(shown()).toBe(true);
+  });
+
+  it('keeps its controls in the tab order while out of sight, and shows for the one in focus', async () => {
+    const { shown, rest } = await setup();
+    rest();
+    expect(shown()).toBe(false);
+    const pause = screen.getByRole('button', { name: 'Pause' });
+    expect(pause.tabIndex).toBe(0);
+    expect(pause.closest('div')).toHaveClass('opacity-0', 'has-focus-visible:opacity-100');
+  });
+
+  it('never goes on a device with no hover', async () => {
+    const { shown, rest } = await setup();
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query) => ({ matches: query === '(hover: none)' }) as MediaQueryList,
+    );
+    rest();
+    expect(shown()).toBe(true);
+  });
+
+  it('comes back for a finger, and not for a mouse button, which the game reads', async () => {
+    const { shown, rest, point } = await setup();
+    rest();
+    point('pointerdown');
+    expect(shown()).toBe(false);
+    point('pointerdown', 'touch');
+    expect(shown()).toBe(true);
+  });
+
+  it('stays away while the game holds the pointer, which has no cursor to press it with', async () => {
+    const { canvas, shown, rest, point } = await setup();
+    rest();
+    Object.defineProperty(document, 'pointerLockElement', { configurable: true, value: canvas });
+    point('pointermove');
+    expect(shown()).toBe(false);
   });
 });
