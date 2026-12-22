@@ -39,6 +39,7 @@
         fit="window"
         [headingLevel]="2"
         announceWebgl
+        [hold]="share()?.sharing() ?? false"
         [autoPlay]="true" />
     }
     @if (game()?.actions; as actions) {
@@ -154,6 +155,9 @@
               <nc-icon name="edit" />
               {{ t('game.edit') }}
             </a>
+          }
+          @if (!failureTitle()) {
+            <nc-share-game class="col-span-2" [game]="release" />
           }
           <nc-add-to-collection class="col-span-2" [projectId]="release.id" />
         </div>

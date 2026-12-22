@@ -1,0 +1,70 @@
+<nc-dialog-shell
+  *transloco="let t"
+  scrollable
+  [title]="t('game.share.embedTitle', { name: game.name })">
+  <div class="mt-2 grid grid-cols-[minmax(0,1fr)] gap-2">
+    <!-- As tall whatever the width, so the controls under it stay under the pointer. -->
+    <div class="flex aspect-video items-center justify-center bg-inset">
+      <div
+        class="relative aspect-video max-w-full overflow-hidden bg-letterbox"
+        [style.width]="fullSize() ? '100%' : width() + 'px'">
+        @if (game.coverUrl; as cover) {
+          <img class="pixelated absolute inset-0 size-full object-cover" alt="" [src]="cover" />
+        }
+        @if (!autoplay()) {
+          <span class="@container absolute inset-0 flex items-center justify-center bg-page/30">
+            <nc-play-mark />
+          </span>
+        }
+        @if (showTitle()) {
+          <p
+            class="absolute top-1 left-1 max-w-[calc(100%-68px)] truncate bg-scrim px-1 py-0.5 font-display text-title text-ink">
+            {{ game.name }}
+          </p>
+        }
+        <nc-logo class="absolute! top-1 right-1 opacity-80" [size]="36" />
+      </div>
+    </div>
+    <div class="flex min-h-[42px] flex-wrap items-center gap-x-3 gap-y-1">
+      <nc-toggle [(checked)]="fullSize">
+        <span class="text-body tracking-copy text-ink normal-case">
+          {{ t('game.share.fullSize') }}
+        </span>
+      </nc-toggle>
+      @if (!fullSize()) {
+        <!-- From the console's own width to the widest its screen is drawn, by the step that keeps
+             the height a whole number. -->
+        <nc-number-field
+          unit="px"
+          [label]="t('game.share.width')"
+          [min]="320"
+          [max]="1600"
+          [step]="16"
+          [value]="width()"
+          (requested)="width.set($event)" />
+        <span class="flex items-center gap-1">
+          <span class="label">{{ t('game.share.height') }}</span>
+          <span class="text-body text-ink">{{ height() }} px</span>
+        </span>
+      }
+    </div>
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+      <nc-toggle [(checked)]="showTitle">
+        <span class="text-body tracking-copy text-ink normal-case">
+          {{ t('game.share.showTitle') }}
+        </span>
+      </nc-toggle>
+      <nc-toggle [(checked)]="autoplay">
+        <span class="text-body tracking-copy text-ink normal-case">
+          {{ t('game.share.autoplay') }}
+        </span>
+      </nc-toggle>
+    </div>
+    <div class="flex items-start flat-sm bevel-fill-inset">
+      <code
+        class="min-w-0 flex-1 px-1.5 py-1 font-mono text-meta wrap-anywhere text-ink-body"
+        [textContent]="code()"></code>
+      <nc-copy-button class="m-0.5" [text]="code()" [label]="t('game.share.copyCode')" />
+    </div>
+  </div>
+</nc-dialog-shell>

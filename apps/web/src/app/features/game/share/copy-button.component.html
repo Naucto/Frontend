@@ -1,0 +1,13 @@
+<button
+  *transloco="let t"
+  type="button"
+  ncButton
+  variant="ghost"
+  size="sm"
+  iconOnly
+  [copied]="copied()"
+  [attr.aria-label]="copied() ? t('game.share.copied') : label()"
+  [attr.title]="copied() ? t('game.share.copied') : label()"
+  (click)="copy()">
+  <nc-mark [name]="copied() ? 'check' : 'copy'" />
+</button>

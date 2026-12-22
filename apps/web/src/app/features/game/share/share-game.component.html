@@ -1,0 +1,76 @@
+<ng-container *transloco="let t">
+  <ng-template #panel>
+    <nc-popover-panel
+      class="w-[340px] max-w-[calc(100vw-32px)]"
+      [title]="t('game.share.label')"
+      [header]="false">
+      <div class="grid grid-cols-[minmax(0,1fr)] gap-1.5 p-1.5">
+        <nc-readout [value]="link()">
+          <nc-copy-button [text]="link()" [label]="t('game.share.copyLink')" />
+        </nc-readout>
+        @if (qr(); as code) {
+          <!-- Dark on light in both themes: a reader may not take the other way round. -->
+          <svg
+            class="justify-self-center"
+            role="img"
+            shape-rendering="crispEdges"
+            [attr.aria-label]="t('game.share.qrAlt', { name: game().name })"
+            [attr.viewBox]="'0 0 ' + code.size + ' ' + code.size"
+            [attr.width]="code.size * module"
+            [attr.height]="code.size * module">
+            <rect class="fill-on-accent-dark" width="100%" height="100%" />
+            <path class="fill-on-accent" [attr.d]="code.path" />
+          </svg>
+        } @else {
+          <div class="flex justify-between">
+            @for (place of places(); track place.name) {
+              <a
+                ncButton
+                size="lg"
+                iconOnly
+                target="_blank"
+                rel="noopener noreferrer"
+                [href]="place.href"
+                [attr.aria-label]="t('game.share.on', { name: place.name })"
+                [ncTooltip]="t('game.share.on', { name: place.name })">
+                <nc-brand-logo [name]="place.logo" />
+              </a>
+            }
+            <!-- In a tab of its own too: where a webmail takes the address, it would take the place
+                 of the game. -->
+            <a
+              ncButton
+              size="lg"
+              iconOnly
+              target="_blank"
+              rel="noopener noreferrer"
+              [href]="mail()"
+              [attr.aria-label]="t('game.share.byEmail')"
+              [ncTooltip]="t('game.share.byEmail')">
+              <nc-icon name="mail" class="text-brand-ink" [size]="24" />
+            </a>
+          </div>
+        }
+      </div>
+      <div class="grid gap-[3px] px-[6px] pt-0.5 pb-[6px]">
+        <!-- One button for both ways, so the press that swaps them keeps the focus. -->
+        <button
+          type="button"
+          ncOption
+          class="items-center"
+          (click)="qr() ? qr.set(null) : showQr()">
+          <nc-icon [name]="qr() ? 'share' : 'qr-code'" />
+          {{ qr() ? t('game.share.apps') : t('game.share.qr') }}
+        </button>
+        <button type="button" ncOption class="items-center" (click)="embed()">
+          <nc-icon name="code" />
+          {{ t('game.share.embed') }}
+        </button>
+      </div>
+    </nc-popover-panel>
+  </ng-template>
+  <button ncButton popoverAlign="end" [pressed]="open()" [ncPopover]="panel" [(popoverOpen)]="open">
+    <nc-icon name="share" />
+    {{ t('game.share.label') }}
+  </button>
+</ng-container>
