@@ -1,7 +1,8 @@
-import { type FriendDto, type PresenceDto } from '@naucto/api-client';
+import { type FriendDto, type PresenceDto, type RecentPlayerDto } from '@naucto/api-client';
 import { uuidOf } from '@naucto/api-client/testing';
 import { QueryClient } from '@tanstack/angular-query-experimental';
 import { render, screen, within } from '@testing-library/angular';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import { AuthStore } from '../../core/auth/auth.store';
@@ -40,9 +41,11 @@ function aPresence(number: number, kind: PresenceDto['kind']): PresenceDto {
 async function renderWith(
   friends: FriendDto[],
   presences: Record<string, PresenceDto>,
+  recent: RecentPlayerDto[] = [],
 ): Promise<void> {
   const queries = new QueryClient();
   queries.setQueryData(qk.friends(), friends);
+  queries.setQueryData(qk.recentPlayers(), recent);
   await render(FriendsPage, {
     providers: [
       ...testProviders(),
@@ -101,6 +104,34 @@ describe('FriendsPage', () => {
   it('says since when an offline friend has been a friend, not when they were last seen', async () => {
     await renderWith([aFriend(3, 'gone')], {});
 
-    expect(screen.getByText(/friends since Oct 2026/)).toBeTruthy();
+    expect(screen.getByText('Friends since Oct 2026')).toBeTruthy();
+  });
+
+  it('gives every friend a menu named after them, online or offline', async () => {
+    await renderWith([aFriend(2, 'player'), aFriend(3, 'gone')], {
+      [uuidOf(2)]: aPresence(2, 'PLAYING'),
+    });
+    expect(screen.getByRole('button', { name: 'More about player' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'More about gone' })).toBeNull();
+
+    await userEvent.click(screen.getByRole('radio', { name: 'All 2' }));
+    expect(screen.getByRole('button', { name: 'More about gone' })).toBeTruthy();
+  });
+
+  it('gives a menu to the friends among the recent players, and Add to the others', async () => {
+    const recent = (number: number, username: string, friend: boolean): RecentPlayerDto => ({
+      id: uuidOf(number),
+      username,
+      nickname: null,
+      game: 'Race',
+      playedAt: '2026-10-22T12:00:00.000Z',
+      friend,
+    });
+    await renderWith([], {}, [recent(4, 'mate', true), recent(5, 'stranger', false)]);
+
+    expect(
+      screen.getAllByRole('button', { name: /^More about/ }).map((button) => button.ariaLabel),
+    ).toEqual(['More about mate']);
+    expect(screen.getAllByRole('button', { name: 'Add' })).toHaveLength(1);
   });
 });

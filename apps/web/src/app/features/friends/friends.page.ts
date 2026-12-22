@@ -1,5 +1,13 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  type ElementRef,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import {
@@ -28,10 +36,12 @@ import { unwrap } from '../../core/api/api-errors';
 import { AuthStore } from '../../core/auth/auth.store';
 import { PresenceStore } from '../../core/presence/presence.store';
 import { presenceLine } from '../../core/presence/presence-line';
+import { type Friended, FriendRemoval } from '../../shared/friends/friend-removal.service';
 import { answerFriendRequest, injectFriendRequests } from '../../shared/queries/friends.queries';
 import { qk } from '../../shared/queries/query-keys';
 import { UserAvatarComponent } from '../../shared/user-avatar.component';
 import { AddFriendDialog } from './add-friend.dialog';
+import { FriendMenuComponent } from './friend-menu.component';
 
 type Friend = FriendDto & { presence: PresenceDto | null };
 
@@ -56,6 +66,7 @@ const ACCENT: Record<string, { rule: string; name: string }> = {
     TranslocoDirective,
     ButtonDirective,
     EmptyStateComponent,
+    FriendMenuComponent,
     IconComponent,
     MarkComponent,
     RelativeTimePipe,
@@ -73,6 +84,8 @@ export default class FriendsPage {
   private readonly dialogs = inject(DialogService);
   private readonly presence = inject(PresenceStore);
   private readonly transloco = inject(TranslocoService);
+  private readonly removal = inject(FriendRemoval);
+  private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
   protected readonly ACCENT = ACCENT;
   protected readonly tab = signal<'online' | 'all'>('online');
   /** The request being answered, so a second click cannot answer a row that is already leaving. */
@@ -153,8 +166,8 @@ export default class FriendsPage {
   }
 
   /**
-   * The one action a row offers, if any. BUILDING has none: you cannot drop into someone's editor
-   * from here, and the design draws that row without a button.
+   * The way into the game a row offers, if any. BUILDING has none: you cannot drop into someone's
+   * editor from here.
    */
   protected playable(friend: Friend): {
     releaseId: string;
@@ -196,6 +209,11 @@ export default class FriendsPage {
       });
   }
 
+  /** The card leaves with the button the focus was on, so the keyboard starts again from the title. */
+  protected remove(friend: Friended): void {
+    this.removal.ask(friend, () => this.heading()?.nativeElement.focus({ preventScroll: true }));
+  }
+
   protected addUser(userId: string): void {
     void friendsControllerSend({ body: { userId } })
       .then(unwrap)
@@ -209,9 +227,8 @@ export default class FriendsPage {
   }
 
   /**
-   * Answering a request is the one action on this page whose failure has to be visible: the row
-   * disappears on success, so a silent error leaves the sender listed and the reader believing they
-   * answered.
+   * The failure of an answer has to be visible: the row disappears on success, so a silent error
+   * leaves the sender listed and the reader believing they answered.
    */
   protected async answer(id: string, accept: boolean): Promise<void> {
     this.answering.set(id);

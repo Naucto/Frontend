@@ -154,4 +154,36 @@ test.describe('a profile', () => {
       1,
     );
   });
+
+  test('of a friend takes them off, and offers to add them again', async ({ page }) => {
+    const calls: string[] = [];
+    let removal = 500;
+    await mockSignedIn(page, ALEXIS);
+    await mockAda(page, false);
+    await page.route(`**/users/${ADA.id}/friendship`, answer(200, { status: 'FRIENDS' }));
+    await page.route(`**/friends/${ADA.id}`, (route) => {
+      calls.push(route.request().method());
+      return removal === 204 ? route.fulfill({ status: 204 }) : answer(removal, {})(route);
+    });
+    await page.goto('/u/ada');
+    const remove = page.getByRole('button', { name: 'Remove friend' });
+    const confirm = page
+      .getByRole('dialog', { name: 'Remove ada?' })
+      .getByRole('button', { name: 'Remove' });
+
+    await remove.click();
+    await confirm.click();
+    await expect(page.getByText('Could not remove ada. Nothing changed.')).toBeVisible();
+    await expect(remove).toBeVisible();
+
+    removal = 204;
+    await remove.click();
+    await confirm.click();
+    await expect(page.getByText('ada is no longer your friend')).toBeVisible();
+    await expect(remove).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Add friend' })).toBeEnabled();
+    await expect(page.getByRole('heading', { level: 1, name: 'ada' })).toBeFocused();
+    await expect(page).toHaveURL(/\/u\/ada$/);
+    expect(calls).toEqual(['DELETE', 'DELETE']);
+  });
 });

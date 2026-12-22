@@ -50,6 +50,7 @@ import { FeaturesService } from '../../core/config/features.service';
 import { PresenceStore } from '../../core/presence/presence.store';
 import { presenceLine } from '../../core/presence/presence-line';
 import { injectPageTitle } from '../../core/seo/page-title';
+import { type Friended, FriendRemoval } from '../../shared/friends/friend-removal.service';
 import { diskBody, diskStyleFor } from '../../shared/game-card/disk-style';
 import { CollectionBoxComponent } from '../../shared/hub/collection-box.component';
 import { GameFlyoutComponent } from '../../shared/hub/game-flyout.component';
@@ -109,6 +110,8 @@ export default class ProfilePage {
   private readonly queries = inject(QueryClient);
   private readonly features = inject(FeaturesService);
   private readonly flags = inject(ContentFlagLauncher);
+  private readonly removal = inject(FriendRemoval);
+  private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
   private readonly zoneInput = viewChild<ElementRef<HTMLInputElement>>('zoneInput');
 
   constructor() {
@@ -346,6 +349,11 @@ export default class ProfilePage {
 
   protected addFriend(userId: string): void {
     this.adding.mutate(userId);
+  }
+
+  /** Add friend takes the place of the button pressed, so the keyboard starts again from the name. */
+  protected removeFriend(profile: Friended): void {
+    this.removal.ask(profile, () => this.heading()?.nativeElement.focus({ preventScroll: true }));
   }
 
   protected report(profile: { id: string; username: string }): void {
