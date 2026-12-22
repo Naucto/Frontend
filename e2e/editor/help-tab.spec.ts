@@ -2,7 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 
 import { editorUrl, mockEditor, SEED_KEY } from '../editor-mocks';
 import { expect, test } from '../fixtures';
-import { boxOf } from './helpers';
+import { boxOf, takesThumbAboveHelp } from './helpers';
 
 const LONG_LINES = Array.from(
   { length: 120 },
@@ -204,4 +204,9 @@ test('a match found at the end of a long line is brought clear of the Help tab',
       return box.x + box.width;
     })
     .toBeLessThanOrEqual(tab.x);
+});
+
+test('the thumb of a very long file is never lost under the Help tab', async ({ page }) => {
+  await openCode(page, Array.from({ length: 4000 }, (_, i) => `-- line ${String(i)}`).join('\n'));
+  await takesThumbAboveHelp(page, page.locator('.cm-scroller'));
 });

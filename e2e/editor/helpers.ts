@@ -140,3 +140,25 @@ export async function expectHeaderFits(page: Page, tool: string, rows: 1 | 2): P
   expect(header.y).toBe(head.y);
   expect(header.height).toBe(head.height + (rows - 1) * (head.height - 3));
 }
+
+/**
+ * With the thumb of a very long file right behind the Help tab, it still shows above it and is
+ * taken from there. A press on the bar itself would send the view up instead of down.
+ */
+export async function takesThumbAboveHelp(page: Page, scroller: Locator): Promise<void> {
+  const top = (): Promise<number> => scroller.evaluate((el) => el.scrollTop);
+  const area = await boxOf(scroller);
+  const tab = await boxOf(page.getByRole('button', { name: 'Help (F1)' }));
+  // The middle of a thumb travels the bar less its own length, 96 px at the least.
+  const travelled = (tab.y + tab.height / 2 - area.y - 48) / (area.height - 96);
+  await scroller.evaluate((el, share) => {
+    el.scrollTop = (el.scrollHeight - el.clientHeight) * share;
+  }, travelled);
+  const before = await top();
+  const from = { x: area.x + area.width - 7, y: tab.y - 10 };
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x, from.y + 120, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(top).toBeGreaterThan(before + 1000);
+}

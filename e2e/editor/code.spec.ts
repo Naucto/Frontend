@@ -97,7 +97,7 @@ test('the reference opens beside the game when there is room', async ({ page }) 
   // Split: both. The game is NOT displaced — that is the whole point.
   await expect(page.locator('nc-doc-pane')).toBeVisible();
   await expect(page.getByText('Game preview').first()).toBeVisible();
-  await expect(page.getByText('Game paused — swap back to resume')).toHaveCount(0);
+  await expect(page.getByText('Game paused — close Help to resume')).toHaveCount(0);
 
   // Beside, not above: a runtime-built grid class Tailwind never generated stacks the columns.
   const pane = await boxOf(page.locator('nc-panel-region > div').first());
@@ -185,7 +185,7 @@ test('the reference takes the console’s place when there is not', async ({ pag
 
   // Swap: the reference is here, the viewer is not, and the banner explains why.
   await expect(page.locator('nc-doc-pane')).toBeVisible();
-  await expect(page.getByText('Game paused — swap back to resume')).toBeVisible();
+  await expect(page.getByText('Game paused — close Help to resume')).toBeVisible();
 
   await page.screenshot({ path: 'test-results/v-editor-reference-swap.png' });
 });
