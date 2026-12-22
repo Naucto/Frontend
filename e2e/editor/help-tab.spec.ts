@@ -210,3 +210,27 @@ test('the thumb of a very long file is never lost under the Help tab', async ({ 
   await openCode(page, Array.from({ length: 4000 }, (_, i) => `-- line ${String(i)}`).join('\n'));
   await takesThumbAboveHelp(page, page.locator('.cm-scroller'));
 });
+
+for (const width of [1440, 1680]) {
+  test(`Ctrl+K opens Help with the caret in its search at ${String(width)} px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await openCode(page, 'player = 1');
+    const code = page.locator('.cm-content');
+    const search = pane(page).getByPlaceholder('Search', { exact: true });
+    await code.click();
+    await page.keyboard.press('Control+k');
+    await expect(search).toBeFocused();
+    await page.keyboard.type('camera');
+    await expect(search).toHaveValue('camera');
+    await expect(code).toHaveText('player = 1');
+
+    // Asked for once: opened again from its tab, Help leaves the keyboard where it is.
+    await helpTab(page).click();
+    await expect(pane(page)).toHaveCount(0);
+    await helpTab(page).click();
+    await expect(search).toBeVisible();
+    await expect(helpTab(page)).toBeFocused();
+  });
+}
