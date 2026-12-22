@@ -60,10 +60,17 @@ const AUTO_HIDE =
   'opacity-0 transition-opacity duration-200 group-hover/screen:opacity-100 ' +
   'group-data-idle/screen:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100';
 
+/** How long the pointer rests over a game running in fullscreen before the transport fades. */
+const POINTER_REST_MS = 2500;
+
+/** Laid over the picture, on the design's scrim. */
+const OVER_PICTURE =
+  'flex h-(--nc-h-lg) items-center gap-[3px] px-0.75 bg-[image:var(--nc-scrim-video)]';
+
 /**
  * The 320×180 screen with its transport, as wide as its column (see `fit`). In fullscreen the
- * picture takes the largest whole number of device pixels a game pixel that fits above the
- * transport, centred on black.
+ * picture is as large as the display lets it be at 16:9, black where the display has another
+ * shape, and the transport lies over it, out of sight while the game runs and the pointer rests.
  */
 @Component({
   selector: 'nc-game-screen',
@@ -95,20 +102,22 @@ const AUTO_HIDE =
     '(pointerdown)': 'tabbedIn.set(false)',
   },
   styles: `
-    /* The frame carries the controls, so it is what goes fullscreen: the box of the picture takes
-       the room the transport leaves under it, and the canvas is sized in it (fullscreenSize), so
-       the bars are the box's and no pixel of the picture lies under the transport. */
+    /* The frame carries the controls, so it is what goes fullscreen. The box of the picture and the
+       transport share the first cell, so the transport takes no room from the picture; an upright
+       phone's pad has the second to itself, clear of both. The canvas fills the box and shows the
+       picture under object-fit: contain, which is what the pointer is read through. Its scale may
+       be a fraction (4.5 at 1440×900), where some pixels of the game are drawn one device pixel
+       larger than their neighbours: a whole scale would leave a border all round. */
     .game-frame:fullscreen {
-      display: flex;
-      flex-direction: column;
+      display: grid;
+      grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
       max-width: none;
       width: 100vw;
       height: 100vh;
       background: #000;
     }
     .game-frame:fullscreen > div:first-child {
-      flex: 1;
-      min-height: 0;
+      grid-area: 1 / 1;
       width: 100%;
       max-width: none;
       aspect-ratio: auto;
@@ -141,7 +150,9 @@ export class GameScreenComponent {
    * With `overlay`, keep the transport out of sight while the game runs and nobody points at the
    * screen, as a video player does: it shows on hover, on focus, before the game starts and on a
    * screen with no hover at all. What is laid over the picture can follow it with
-   * `group-hover/screen:` and `group-data-idle/screen:`.
+   * `group-hover/screen:` and `group-data-idle/screen:`. In fullscreen, where the pointer is always
+   * over the screen, every transport fades on `resting` instead, which the frame carries as
+   * `data-resting`.
    */
   readonly autoHide = input(false, { transform: booleanAttribute });
   readonly showFps = input(true);
@@ -189,8 +200,11 @@ export class GameScreenComponent {
   readonly inviteClosed = output();
   /** True while this screen — not some other one on the page — owns the fullscreen element. */
   protected readonly isFullscreen = signal(false);
-  /** The size of the canvas in fullscreen, in CSS pixels; null out of it. */
-  protected readonly fullscreenSize = signal<{ width: number; height: number } | null>(null);
+  /**
+   * The game runs in fullscreen and the pointer has not moved for `POINTER_REST_MS`. Never true on a
+   * screen with no hover, where only a tap the game also reads would bring the transport back.
+   */
+  protected readonly resting = signal(false);
   /** How wide the screen may be under `fit="window"`; null when nothing caps it. */
   readonly fitWidth = signal<number | null>(null);
   protected readonly frameClass = computed(() =>
@@ -198,15 +212,25 @@ export class GameScreenComponent {
       ? 'game-frame group/screen relative mx-auto'
       : 'game-frame group/screen relative mx-auto max-w-[1600px]',
   );
-  /** The band under the screen, or the scrim across it. */
+  /**
+   * The band under the screen, or the scrim across it. In fullscreen a press or a movement between
+   * its controls is the game's, and so is one anywhere on it while it is out of sight. Its controls
+   * keep their place in the tab order then, and it shows for the keyboard's focus only: a switch
+   * pressed with the mouse keeps the focus and must not pin it. They take the ink the scrim is
+   * made for, since the light theme's is as dark as the scrim, but for a kit button pointed at,
+   * which brings a ground of its own.
+   */
   protected readonly transportClass = computed(() => {
     if (this.isFullscreen()) {
-      return 'flex h-(--nc-h-xl) items-center gap-1 border-t-3 border-line bg-panel px-1';
+      const shape =
+        `${OVER_PICTURE} pointer-events-none relative self-end [grid-area:1/1] ` +
+        'transition-opacity duration-200 [&_button:enabled:not([data-variant]:hover)]:text-on-accent-dark';
+      return this.resting()
+        ? `${shape} opacity-0 has-focus-visible:opacity-100`
+        : `${shape} [&>:not(:empty)]:pointer-events-auto`;
     }
     if (this.overlay()) {
-      const shape =
-        'absolute inset-x-0 bottom-0 flex h-(--nc-h-lg) items-center gap-[3px] px-0.75 ' +
-        'bg-[image:var(--nc-scrim-video)]';
+      const shape = `${OVER_PICTURE} absolute inset-x-0 bottom-0`;
       return this.autoHide() ? `${shape} ${AUTO_HIDE}` : shape;
     }
     const shape = this.compact()
@@ -258,7 +282,7 @@ export class GameScreenComponent {
   );
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
   private readonly frame = viewChild.required<ElementRef<HTMLElement>>('frame');
-  /** The box the picture is drawn in: the picture itself, but in fullscreen the room for it. */
+  /** The box the picture is drawn in: the picture itself, but in fullscreen the whole display. */
   private readonly box = viewChild.required<ElementRef<HTMLElement>>('box');
   private readonly padZone = viewChild<VirtualPadComponent>('padZone');
   private readonly padOverlay = viewChild<VirtualPadComponent>('padOverlay');
@@ -292,17 +316,6 @@ export class GameScreenComponent {
       if (!view) {
         return;
       }
-      if (this.isFullscreen()) {
-        // Whole device pixels a game pixel, so every pixel of the game is drawn the same size; a
-        // fraction only on a surface too small for one.
-        const ratio = view.devicePixelRatio;
-        const room = Math.min(box.clientWidth / SCREEN_WIDTH, box.clientHeight / SCREEN_HEIGHT);
-        const whole = Math.floor(room * ratio);
-        const scale = whole >= 1 ? whole / ratio : room;
-        this.fullscreenSize.set({ width: SCREEN_WIDTH * scale, height: SCREEN_HEIGHT * scale });
-      } else {
-        this.fullscreenSize.set(null);
-      }
       if (this.fit() !== 'window' || this.isFullscreen()) {
         this.fitWidth.set(null);
         return;
@@ -324,7 +337,6 @@ export class GameScreenComponent {
     const observer = new ResizeObserver(measure);
     afterNextRender(() => {
       observer.observe(this.frame().nativeElement);
-      observer.observe(this.box().nativeElement);
       observer.observe(this.doc.body);
       view?.addEventListener('resize', measure);
     });
@@ -336,6 +348,56 @@ export class GameScreenComponent {
     inject(DestroyRef).onDestroy(() => {
       observer.disconnect();
       view?.removeEventListener('resize', measure);
+    });
+
+    // Anything that ends the run or the fullscreen brings the transport back, and the pointer's rest
+    // is counted anew from the next one.
+    effect((onCleanup) => {
+      if (!view || !this.isFullscreen() || this.host.state() !== 'running') {
+        return;
+      }
+      const frame = this.frame().nativeElement;
+      let timer: number | undefined;
+      const wake = (): void => {
+        this.resting.set(false);
+        view.clearTimeout(timer);
+        timer = view.setTimeout(() => {
+          this.resting.set(!view.matchMedia('(hover: none)').matches);
+        }, POINTER_REST_MS);
+      };
+      const onMove = (event: PointerEvent): void => {
+        // A finger or a pen moving on the screen is in the middle of a press, which is onClick's. A
+        // pointer the game captured has no cursor to reach a control with, and moves all the time.
+        const pressing = event.pointerType !== 'mouse' && event.buttons !== 0;
+        if (!pressing && !this.doc.pointerLockElement) {
+          wake();
+        }
+      };
+      // A control that faded under a press would lose its click to the game.
+      const onPress = (event: PointerEvent): void => {
+        if (event.target !== this.canvas().nativeElement) {
+          wake();
+        }
+      };
+      // A finger, on a screen that also has a mouse, brings it back once its tap is over: any sooner,
+      // the browser gives the click of that tap to the control that came back under it. A mouse
+      // button is the game's to read, and says nothing about the transport.
+      const onClick = (event: PointerEvent): void => {
+        if (event.pointerType !== 'mouse') {
+          wake();
+        }
+      };
+      wake();
+      frame.addEventListener('pointermove', onMove);
+      frame.addEventListener('pointerdown', onPress);
+      frame.addEventListener('click', onClick);
+      onCleanup(() => {
+        frame.removeEventListener('pointermove', onMove);
+        frame.removeEventListener('pointerdown', onPress);
+        frame.removeEventListener('click', onClick);
+        view.clearTimeout(timer);
+        this.resting.set(false);
+      });
     });
 
     effect(() => {

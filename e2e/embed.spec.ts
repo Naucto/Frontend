@@ -74,6 +74,24 @@ test.describe('a game framed by another site', () => {
     await expect(transport).toHaveCSS('opacity', '1');
   });
 
+  test('fades the name with the controls in fullscreen once the pointer rests', async ({
+    page,
+  }) => {
+    await page.goto(`${EMBED}?autoplay=1&title=1`);
+    const screen = page.locator('nc-game-screen');
+    const name = screen.getByText(release.name, { exact: true });
+    const transport = screen
+      .getByRole('button', { name: 'Restart' })
+      .locator('xpath=ancestor::div[1]');
+    await page.locator('canvas').hover();
+    await screen.getByRole('button', { name: 'Fullscreen' }).click();
+    await expect(transport).toHaveCSS('opacity', '0');
+    await expect(name).toHaveCSS('opacity', '0');
+    await page.mouse.move(200, 200);
+    await expect(transport).toHaveCSS('opacity', '1');
+    await expect(name).toHaveCSS('opacity', '1');
+  });
+
   test('says so when the game is not there', async ({ page }) => {
     await page.route(`**/projects/releases/${release.id}`, answer(404, { statusCode: 404 }));
     await page.goto(EMBED);

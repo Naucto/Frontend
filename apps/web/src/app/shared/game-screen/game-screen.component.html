@@ -2,7 +2,8 @@
   #frame
   [class]="frameClass()"
   [style.max-width.px]="fitWidth()"
-  [attr.data-idle]="host.state() === 'idle' ? '' : null">
+  [attr.data-idle]="host.state() === 'idle' ? '' : null"
+  [attr.data-resting]="resting() ? '' : null">
   <!-- The canvas draws no outline of its own: the frame of its keyboard focus is this box's last
        child, so it lies over the picture and over every layer above it, the Play button included. -->
   <div
@@ -20,8 +21,6 @@
       [attr.aria-label]="canvasLabel"
       [attr.aria-describedby]="gameTitle() ? aboutId + ' ' + keysId : keysId"
       class="pixelated block size-full touch-none object-contain outline-none"
-      [style.width.px]="fullscreenSize()?.width"
-      [style.height.px]="fullscreenSize()?.height"
       [style.imageRendering]="'pixelated'"></canvas>
     @if (gameTitle()) {
       <span [id]="aboutId" class="sr-only">{{ gameTitle() }}. {{ gameDescription() }}</span>
@@ -102,10 +101,12 @@
     }
     <span class="scanlines pointer-events-none absolute inset-0"></span>
     @if (padControls().length) {
+      <!-- In fullscreen it ends where the transport over the picture starts: Start sits at its foot. -->
       <nc-virtual-pad
         #padOverlay
         [controls]="padControls()"
         [overlay]="true"
+        [style.bottom]="isFullscreen() && transport() ? 'var(--nc-h-lg)' : null"
         class="hidden landscape:block" />
     }
     <!-- Laid over the picture, above the Play and the scanlines: what the caller places on the game

@@ -25,7 +25,7 @@
           <!-- Shown with the transport, as a video player shows its title. -->
           <p
             aria-hidden="true"
-            class="truncate bg-scrim px-1 py-0.5 font-display text-title text-ink opacity-0 transition-opacity duration-200 group-hover/screen:opacity-100 group-data-idle/screen:opacity-100 [@media(hover:none)]:opacity-100">
+            class="truncate bg-scrim px-1 py-0.5 font-display text-title text-ink opacity-0 transition-opacity duration-200 group-[:hover:not([data-resting])]/screen:opacity-100 group-data-idle/screen:opacity-100 [@media(hover:none)]:opacity-100">
             {{ release.data()?.name }}
           </p>
         }
