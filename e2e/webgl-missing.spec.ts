@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 import { editorUrl, mockEditor, PROJECT_ID } from './editor-mocks';
 import { expect, test } from './fixtures';
@@ -44,6 +44,20 @@ async function expectWhole(page: Page): Promise<void> {
     }),
   );
   expect(cut).toEqual([]);
+}
+
+/** An example comes once its place is scrolled to: some words by it, brought to the top. */
+async function scrollToExample(page: Page, by: string, widget: string): Promise<Locator> {
+  await page
+    .locator('nc-doc-article')
+    .getByText(by)
+    .last()
+    .evaluate((element) => {
+      element.scrollIntoView();
+    });
+  const example = page.locator(widget).first();
+  await expect(example).toBeVisible();
+  return example;
 }
 
 test.describe('the play page without WebGL2', () => {
@@ -188,24 +202,38 @@ test.describe('an embed without WebGL2', () => {
 });
 
 test.describe('what is only read without WebGL2', () => {
-  for (const width of [390, 1440]) {
-    test(`an example of the docs says it whole, with no dialog, at ${String(width)}px`, async ({
+  for (const width of [320, 390, 1440]) {
+    test(`an example of the docs offers Help, which opens the dialog, at ${String(width)}px`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height: 900 });
       await page.goto('/learn/editors/code');
-      // The widget comes once its place is scrolled to.
-      await page
-        .getByText('how many rings it drew')
-        .first()
-        .evaluate((el) => {
-          el.scrollIntoView();
-        });
-      const widget = page.locator('nc-mini-editor').first();
-      await widget.scrollIntoViewIfNeeded();
+      const widget = await scrollToExample(page, 'how many rings it drew', 'nc-mini-editor');
 
       await expectWhole(page);
+      await expect(widget.locator('nc-webgl-missing')).not.toContainText('Check your browser');
       await expect(widget.locator('nc-console-lines')).toContainText('WebGL2 not available');
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+
+      const help = widget.getByRole('button', { name: 'Help with WebGL2' });
+      await help.click();
+      const dialog = page.getByRole('dialog', { name: TITLE });
+      await expect(dialog).toContainText("Check your browser's settings");
+      await expect(dialog).not.toContainText('can still be edited');
+      await page.keyboard.press('Escape');
+      await expect(dialog).toHaveCount(0);
+      await expect(help).toBeFocused();
+    });
+
+    test(`each screen of a two-player example offers Help at ${String(width)}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/learn/tutorials/pong');
+      const widget = await scrollToExample(page, 'How it all fits together', 'nc-mini-net-editor');
+
+      await expect(widget.getByRole('button', { name: 'Help with WebGL2' })).toHaveCount(2);
+      await expectWhole(page);
       await expect(page.getByRole('dialog')).toHaveCount(0);
     });
   }
@@ -214,6 +242,9 @@ test.describe('what is only read without WebGL2', () => {
     await mockHub(page);
     await page.goto('/');
     await page.locator('nc-landing-page nav').getByRole('link', { name: 'Try it' }).click();
+    await expect(page.locator('nc-mini-editor').getByRole('alert')).toContainText(
+      "Check your browser's settings",
+    );
     await expectWhole(page);
     await expect(page.getByRole('dialog')).toHaveCount(0);
 

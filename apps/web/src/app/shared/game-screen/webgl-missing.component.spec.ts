@@ -17,7 +17,12 @@ describe('WebglMissingComponent', () => {
   });
 
   const show = async (
-    inputs: { editor?: boolean; announce?: boolean; gamePage?: string | null } = {},
+    inputs: {
+      editor?: boolean;
+      announce?: boolean;
+      gamePage?: string | null;
+      brief?: boolean;
+    } = {},
     canWrite?: boolean,
   ): Promise<ReturnType<typeof vi.fn>> => {
     const open = vi.fn();
@@ -28,6 +33,7 @@ describe('WebglMissingComponent', () => {
         editor: false,
         announce: false,
         gamePage: null,
+        brief: false,
         ...inputs,
       },
       providers: [
@@ -77,5 +83,14 @@ describe('WebglMissingComponent', () => {
       expect(help).toHaveAttribute('href', '/play/7');
     }
     expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('keeps the text behind Help where the page is read', async () => {
+    const open = await show({ brief: true });
+    expect(screen.queryByText(/Check your browser's settings/u)).toBeNull();
+    expect(open).not.toHaveBeenCalled();
+    const [help] = screen.getAllByRole('button', { name: 'Help with WebGL2' });
+    await userEvent.click(help!);
+    expect(open).toHaveBeenCalledExactlyOnceWith(WebglMissingDialog, saying(false));
   });
 });

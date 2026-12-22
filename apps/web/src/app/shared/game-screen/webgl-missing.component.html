@@ -1,21 +1,22 @@
 <ng-container *transloco="let t">
-  <div class="hidden h-full flex-col justify-center" [class]="wholeClass()">
-    <nc-error-state
-      boxed
-      tone="neutral"
-      [level]="level()"
-      [title]="t('game.webgl.title')"
-      [hint]="t('game.webgl.body')" />
-  </div>
-  @if (gamePage()) {
-    <div
-      class="hidden h-full flex-col justify-center pb-4 [@container(min-height:220px)_and_(width<=480px)]:flex">
+  @if (shown().whole; as whole) {
+    <div class="hidden h-full flex-col justify-center" [class]="whole">
+      <nc-error-state
+        boxed
+        tone="neutral"
+        [level]="level()"
+        [title]="t('game.webgl.title')"
+        [hint]="t('game.webgl.body')" />
+    </div>
+  }
+  @if (shown().titled; as titled) {
+    <div class="hidden h-full flex-col justify-center" [class]="titled">
       <nc-error-state boxed tone="neutral" [level]="level()" [title]="t('game.webgl.title')">
         <ng-container [ngTemplateOutlet]="help" />
       </nc-error-state>
     </div>
   }
-  <div class="flex h-full flex-col justify-center" [class]="shortClass()">
+  <div class="flex h-full flex-col justify-center" [class]="shown().short">
     <nc-error-state boxed tone="neutral" [level]="level()" [title]="t('game.webgl.short')">
       <ng-container [ngTemplateOutlet]="help" />
     </nc-error-state>

@@ -176,6 +176,8 @@ export class MiniEditorComponent {
   /** The tab shown first; the first of `tabs` when left out or not among them. */
   readonly open = input<MiniEditorTab>();
   readonly autoplay = input(true, { transform: booleanAttribute });
+  /** Handed to the screen (`nc-game-screen`). */
+  readonly webglBrief = input(false, { transform: booleanAttribute });
   /**
    * Typed one after the other, round and round, while the widget is seen with its CODE tab open,
    * until the visitor presses, types or focuses anything in it: then it stops for good.

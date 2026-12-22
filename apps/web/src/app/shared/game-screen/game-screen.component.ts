@@ -201,6 +201,8 @@ export class GameScreenComponent {
   readonly headingLevel = input<2 | 3>(3);
   /** Say in a dialog, once a visit, that this browser has no WebGL2: what the page is opened for. */
   readonly announceWebgl = input(false, { transform: booleanAttribute });
+  /** Without WebGL2, leave the text to a Help button: for a page that is read, as the docs are. */
+  readonly webglBrief = input(false, { transform: booleanAttribute });
   /**
    * The address of the game on Naucto, for a screen framed by another site: a dialog has no room
    * there, so what it would say is read on that page.

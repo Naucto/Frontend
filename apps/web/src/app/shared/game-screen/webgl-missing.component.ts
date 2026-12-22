@@ -36,23 +36,40 @@ export class WebglMissingComponent {
   readonly announce = input.required<boolean>();
   /** Where the text is read when this screen has no room for a dialog either. */
   readonly gamePage = input.required<string | null>();
+  /** The page is read, and the game an aside in it: the text waits behind Help at any size. */
+  readonly brief = input.required<boolean>();
   /**
-   * The whole text shows from a height its lines take, and the short one below it, so the two
-   * classes hold the same heights. Measure again when `game.webgl.title` or `body` changes.
+   * Which of the three shows, by the room of the picture: the title and the text, the title and
+   * Help, or a shorter title and Help. An empty one is never drawn, and one shows where the other
+   * stops. The heights are what the lines take: measure again when `game.webgl` changes.
    */
-  protected readonly wholeClass = computed(() => {
+  protected readonly shown = computed(() => {
+    if (this.brief()) {
+      return {
+        whole: '',
+        titled: '[@container(min-height:140px)]:flex',
+        short: '[@container(min-height:140px)]:hidden',
+      };
+    }
     if (this.gamePage()) {
-      return 'pb-4 [@container(width>480px)]:flex';
+      return {
+        whole: 'pb-4 [@container(width>480px)]:flex',
+        titled: 'pb-4 [@container(min-height:220px)_and_(width<=480px)]:flex',
+        short: 'pb-4 [@container(min-height:220px)]:hidden',
+      };
     }
     return this.overlay()
-      ? 'pb-4 [@container(min-height:220px)]:flex'
-      : '[@container(min-height:165px)]:flex';
+      ? {
+          whole: 'pb-4 [@container(min-height:220px)]:flex',
+          titled: '',
+          short: 'pb-4 [@container(min-height:220px)]:hidden',
+        }
+      : {
+          whole: '[@container(min-height:165px)]:flex',
+          titled: '',
+          short: '[@container(min-height:165px)]:hidden',
+        };
   });
-  protected readonly shortClass = computed(() =>
-    this.overlay()
-      ? 'pb-4 [@container(min-height:220px)]:hidden'
-      : '[@container(min-height:165px)]:hidden',
-  );
   private readonly dialogs = inject(DialogService);
   private readonly transloco = inject(TranslocoService);
   private readonly mode = inject(EditorModeService, { optional: true });
