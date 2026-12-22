@@ -904,7 +904,6 @@
     "perfCpu": "CPU",
     "perfFrame": "Frame",
     "consoleTabs": "Console panes",
-    "docSoon": "The reference pane arrives with the docs step.",
     "status": {
       "joining": "joining work session…",
       "loading": "loading the game…",
@@ -1659,7 +1658,7 @@
       "relayOnly": "Force a relay",
       "relayOnlyHelp": "Refuses the direct path, to measure what a relayed session costs. Real traffic through the provider, so it spends the allowance. Applies to the next session."
     },
-    "gamePaused": "Game paused — swap back to resume",
+    "gamePaused": "Game paused — close Help to resume",
     "desktopOnly": {
       "title": "The editor needs a bigger screen",
       "hint": "Sprite sheets, a piano roll and a code column do not fit a phone yet. Open this link on a laptop and it will pick up where you left off.",

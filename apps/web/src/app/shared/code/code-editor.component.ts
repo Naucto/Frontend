@@ -90,23 +90,6 @@ function writability(canWrite: boolean): Extension {
       ];
 }
 
-/**
- * On a few thousand lines the browser's own thumb is some 18 px long. A thumb is given a least
- * length by the WebKit pseudo-elements alone, and styling one part of the bar is styling them all.
- */
-const longThumb = EditorView.theme({
-  '.cm-scroller::-webkit-scrollbar': { width: '15px', height: '15px' },
-  '.cm-scroller::-webkit-scrollbar-track, .cm-scroller::-webkit-scrollbar-corner': {
-    background: 'var(--nc-line)',
-  },
-  '.cm-scroller::-webkit-scrollbar-thumb': {
-    minWidth: '96px',
-    minHeight: '96px',
-    border: '3px solid transparent',
-    background: 'var(--nc-ink-3) padding-box',
-  },
-});
-
 function contentLabel(label: string): Extension {
   return EditorView.contentAttributes.of({ 'aria-label': label });
 }
@@ -415,7 +398,6 @@ export class CodeEditorComponent {
         ? [
             EditorView.cursorScrollMargin.of({ x: clearRight, y: 5 }),
             EditorView.theme({ '.cm-line': { paddingRight: `${String(clearRight)}px` } }),
-            longThumb,
           ]
         : []),
       // Ours first: the array is tried in order, so Mod-f is claimed before the browser's own
@@ -470,6 +452,9 @@ export class CodeEditorComponent {
       state: EditorState.create({ doc: text.toString(), extensions }),
       parent: this.host().nativeElement,
     });
+    if (clearRight) {
+      this.view.scrollDOM.classList.add('scrollbar-long-thumb');
+    }
     // A remount starts from a state that knows no query, so the last one is handed over again.
     if (this.query) {
       this.view.dispatch({ effects: setSearchQuery.of(this.query) });

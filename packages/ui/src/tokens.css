@@ -1180,6 +1180,29 @@
   pointer-events: none;
 }
 
+/*
+ * A scrollbar something 48px tall stands over, as the tab of `nc-panel-region` does: the browser's
+ * own thumb is some 18px long on a few thousand lines, and would be lost under it. The WebKit
+ * pseudo-elements alone give a thumb a least length, and styling one part of the bar is styling
+ * them all. Firefox keeps its own.
+ */
+@utility scrollbar-long-thumb {
+  &::-webkit-scrollbar {
+    width: 15px;
+    height: 15px;
+  }
+  &::-webkit-scrollbar-track,
+  &::-webkit-scrollbar-corner {
+    background: var(--nc-line);
+  }
+  &::-webkit-scrollbar-thumb {
+    min-width: 96px;
+    min-height: 96px;
+    border: 3px solid transparent;
+    background: var(--nc-ink-3) padding-box;
+  }
+}
+
 @utility dither-in {
   mask-size: 12px 12px;
   animation: nc-dither-in 200ms step-end both;

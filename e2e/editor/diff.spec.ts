@@ -12,9 +12,13 @@ import {
 } from '../../packages/engine/src/sound/model';
 import { editorUrl, mockEditor, PROJECT_ID, projectRoute } from '../editor-mocks';
 import { expect, test } from '../fixtures';
-import { boxOf } from './helpers';
+import { boxOf, takesThumbAboveHelp } from './helpers';
 
-test.use({ viewport: { width: 1920, height: 1030 } });
+// With the scrollbars Playwright hides: one of them stands under the Help tab.
+test.use({
+  viewport: { width: 1920, height: 1030 },
+  launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] },
+});
 
 const MAIN_NOW = [
   'function _init()',
@@ -420,6 +424,21 @@ test('CODE draws what a change takes out and what it puts in as two blocks', asy
   await speed.first().click();
   await expect(speed).toHaveText([/speed = 3/]);
   await expect(speed).toHaveAttribute('data-line', 'same');
+});
+
+test('CODE keeps the thumb of a very long diff from being lost under the Help tab', async ({
+  page,
+}) => {
+  const long = Array.from({ length: 4000 }, (_, i) => `-- line ${String(i)}`).join('\n');
+  const extra = { id: 'player', name: 'player', text: 'player = {}' };
+  const base = savedGame(long, extra, 2);
+  await mockEditor(page, { content: base, checkpoints: [] });
+  await mockAssistant(page, { base, draft: savedGame(`speed = 3\n${long}`, extra, 2) });
+  await page.goto(editorUrl('code'));
+  await expect(page.getByRole('tab', { name: 'main', exact: true })).toBeVisible();
+  await page.getByRole('switch', { name: 'Diff' }).click();
+  await expect(page.locator('[data-line="added"]').first()).toBeVisible();
+  await takesThumbAboveHelp(page, page.locator('nc-code-diff .overflow-auto'));
 });
 
 test('MAP marks the changed areas and takes one back', async ({ page }) => {
