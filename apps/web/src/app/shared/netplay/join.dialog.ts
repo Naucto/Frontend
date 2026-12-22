@@ -87,6 +87,13 @@ export class JoinDialogComponent {
     ];
   });
 
+  /** A key still held from the game repeats into the filter, which would then match no session. */
+  protected skipHeldKey(event: KeyboardEvent): void {
+    if (event.repeat && event.key.length === 1 && !this.filter()) {
+      event.preventDefault();
+    }
+  }
+
   protected async join(session: OpenSession): Promise<void> {
     await this.run(() => this.data.bridge.joinSession(session.uuid));
   }

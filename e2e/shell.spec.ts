@@ -582,6 +582,7 @@ test.describe('app shell', () => {
 
     await page.getByRole('button', { name: 'Change', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Change your password' });
+    await expect(dialog.getByLabel('Current password')).toBeFocused();
     await dialog.getByLabel('Current password').fill('wrong-one');
     await dialog.getByLabel('New password').fill('correcthorse42');
     await dialog.getByRole('button', { name: 'Change password' }).click();

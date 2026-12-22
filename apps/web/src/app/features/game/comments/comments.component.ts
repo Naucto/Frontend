@@ -176,6 +176,14 @@ export class CommentsComponent {
     });
   }
 
+  /** An Enter that repeats was held since it pressed Reply, and says nothing about the text here. */
+  protected sendOnEnter(event: Event, commentId: string): void {
+    event.preventDefault();
+    if (!(event as KeyboardEvent).repeat) {
+      this.postReply(commentId);
+    }
+  }
+
   private async sendReply(commentId: string, text: string): Promise<void> {
     try {
       unwrap(

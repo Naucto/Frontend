@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { client } from '@naucto/api-client';
 import { uuidOf } from '@naucto/api-client/testing';
-import { render, screen } from '@testing-library/angular';
+import { render, screen, waitFor } from '@testing-library/angular';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -24,13 +24,22 @@ const comment = (number: number): Record<string, unknown> => ({
 const field = (): HTMLElement | null => screen.queryByRole('textbox', { name: 'Write a reply…' });
 
 describe('CommentsComponent', () => {
+  let posted: string[] = [];
+
   beforeEach(async () => {
+    posted = [];
     client.setConfig({
       baseUrl: 'http://localhost:3000',
-      fetch: () =>
-        Promise.resolve(
+      fetch: (request) => {
+        const asked = new Request(request);
+        if (asked.method === 'POST') {
+          posted.push(new URL(asked.url).pathname);
+          return Promise.resolve(Response.json(comment(4), { status: 201 }));
+        }
+        return Promise.resolve(
           Response.json({ comments: [comment(2), comment(1)], total: 2, page: 1, limit: 20 }),
-        ),
+        );
+      },
     });
     await render(CommentsComponent, {
       inputs: { projectId: uuidOf(3) },
@@ -64,6 +73,22 @@ describe('CommentsComponent', () => {
 
     await userEvent.click(second!);
     expect(field()).toHaveFocus();
+  });
+
+  it('leaves a kept draft unsent while the Enter that opened the field is still held', async () => {
+    const [first, second] = await screen.findAllByRole('button', { name: 'Reply' });
+    await userEvent.click(first!);
+    await userEvent.keyboard('hello{Escape}');
+    second!.focus();
+
+    await userEvent.keyboard('{Enter>4/}');
+    expect(field()).toHaveValue('hello');
+    expect(posted).toEqual([]);
+
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => {
+      expect(posted).toEqual([`/projects/${uuidOf(3)}/comments/${uuidOf(1)}/reply`]);
+    });
   });
 
   it('gives the focus back to the button that opened a reply given up', async () => {

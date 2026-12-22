@@ -75,7 +75,7 @@
                   [(ngModel)]="replyDraft"
                   [attr.aria-label]="t('comments.replyPlaceholder')"
                   [placeholder]="t('comments.replyPlaceholder')"
-                  (keydown.enter)="$event.preventDefault(); postReply(comment.id)"
+                  (keydown.enter)="sendOnEnter($event, comment.id)"
                   (keydown.escape)="cancelReply()"></textarea>
               </div>
               <div class="flex items-center justify-between">

@@ -6,7 +6,8 @@
       class="flex-1"
       [placeholder]="t('net.join.filter')"
       [hint]="''"
-      [(value)]="filter" />
+      [(value)]="filter"
+      (keydown)="skipHeldKey($event)" />
     <button
       ncButton
       variant="ghost"

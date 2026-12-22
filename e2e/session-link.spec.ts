@@ -78,10 +78,18 @@ test.describe('a game opened on a session', () => {
 
     await page.goto(link);
     await expect(page.locator('nc-game-screen canvas')).toBeFocused();
+    await page.keyboard.down('d');
     await page.keyboard.down('Space');
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByRole('heading', { name: 'Join a session' })).toBeVisible();
-    await expect(dialog.getByRole('searchbox')).toBeFocused();
+    const filter = dialog.getByRole('searchbox');
+    await expect(filter).toBeFocused();
+    // Still held from the game, it repeats into the field and types nothing.
+    await page.keyboard.down('d');
+    await expect(filter).toHaveValue('');
+    await page.keyboard.up('d');
+    await page.keyboard.press('d');
+    await expect(filter).toHaveValue('d');
     await page.keyboard.up('Space');
     await expect(page.locator('nc-toast-host').getByText('This session has ended.')).toBeVisible();
     expect(room.joins).toHaveLength(1);
