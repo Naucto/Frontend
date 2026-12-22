@@ -66,6 +66,7 @@
               <div class="relative">
                 <span class="tail tail-well" aria-hidden="true"></span>
                 <textarea
+                  #replyField
                   ncInput
                   name="reply"
                   rows="2"
@@ -75,7 +76,7 @@
                   [attr.aria-label]="t('comments.replyPlaceholder')"
                   [placeholder]="t('comments.replyPlaceholder')"
                   (keydown.enter)="$event.preventDefault(); postReply(comment.id)"
-                  (keydown.escape)="replyTo.set(null)"></textarea>
+                  (keydown.escape)="cancelReply()"></textarea>
               </div>
               <div class="flex items-center justify-between">
                 <span class="text-label text-ink-4">
@@ -151,13 +152,14 @@
         @if (auth.isAuthenticated()) {
           @if (depth === 0) {
             <button
+              #replyButton
               ncButton
               variant="ghost"
               size="sm"
               type="button"
               [pressed]="replyTo() === entry.id"
               [attr.aria-expanded]="replyTo() === entry.id"
-              (click)="replyTo.set(replyTo() === entry.id ? null : entry.id)">
+              (click)="toggleReply(entry.id, replyButton)">
               {{ t('comments.reply') }}
             </button>
           }

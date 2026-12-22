@@ -1,5 +1,15 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import {
+  afterRenderEffect,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  type ElementRef,
+  inject,
+  input,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import {
@@ -72,6 +82,9 @@ export class CommentsComponent {
   protected draft = '';
   protected replyDraft = '';
   protected readonly replyTo = signal<string | null>(null);
+  private readonly replyField = viewChild<ElementRef<HTMLTextAreaElement>>('replyField');
+  /** The Reply button that opened the field: a reply given up hands the focus back to it. */
+  private replyOpener: HTMLElement | null = null;
   private readonly loaded = signal<CommentResponseDto[]>([]);
 
   protected readonly query = injectQuery(() => ({
@@ -93,6 +106,14 @@ export class CommentsComponent {
     );
   });
   protected readonly hasMore = computed(() => this.comments().length < this.total());
+
+  constructor() {
+    afterRenderEffect(() => {
+      if (this.replyTo() !== null) {
+        this.replyField()?.nativeElement.focus();
+      }
+    });
+  }
 
   /**
    * Keep the pages already read before asking for the next one — the query only ever holds the
@@ -129,6 +150,20 @@ export class CommentsComponent {
     this.standing.run(() => {
       this.posting.mutate(text);
     });
+  }
+
+  protected cancelReply(): void {
+    this.replyTo.set(null);
+    this.replyOpener?.focus();
+  }
+
+  protected toggleReply(commentId: string, opener: HTMLElement): void {
+    if (this.replyTo() === commentId) {
+      this.cancelReply();
+      return;
+    }
+    this.replyOpener = opener;
+    this.replyTo.set(commentId);
   }
 
   protected postReply(commentId: string): void {
