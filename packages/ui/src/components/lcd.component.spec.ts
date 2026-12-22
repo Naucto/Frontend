@@ -21,6 +21,7 @@ class LogHarness {
 /** A view 100 tall over a log as tall as a test says, which jsdom would lay out as nothing. */
 class Log {
   private resized: () => void = () => undefined;
+  private printed: () => void = () => undefined;
   private height = 300;
   view!: HTMLElement;
   /** The last line of the log as it opens. */
@@ -31,11 +32,24 @@ class Log {
     const watch = (callback: () => void): void => {
       this.resized = callback;
     };
+    const watchLines = (callback: () => void): void => {
+      this.printed = callback;
+    };
     vi.stubGlobal(
       'ResizeObserver',
       class {
         constructor(callback: () => void) {
           watch(callback);
+        }
+        observe(): void {}
+        disconnect(): void {}
+      },
+    );
+    vi.stubGlobal(
+      'MutationObserver',
+      class {
+        constructor(callback: () => void) {
+          watchLines(callback);
         }
         observe(): void {}
         disconnect(): void {}
@@ -69,6 +83,7 @@ class Log {
   /** A line put in the page, before the frame that lays it out. */
   append(by: number): void {
     this.height += by;
+    this.printed();
   }
 
   grow(by: number): void {
@@ -94,6 +109,7 @@ describe('LcdComponent, following a log', () => {
     await log.open();
   });
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 
@@ -130,10 +146,28 @@ describe('LcdComponent, following a log', () => {
 
   it('is caught up with at the line the reader left from, however far its end has moved', () => {
     log.scroll(-150);
-    log.grow(240);
+    log.grow(120);
+    log.grow(120);
     log.scroll(100);
     expect(log.below).toBe(290);
     log.scroll(50);
+    expect(log.below).toBe(0);
+    log.grow(24);
+    expect(log.below).toBe(0);
+  });
+
+  it('is read line by line once it is quiet, and followed again from its real end', () => {
+    vi.useFakeTimers({ toFake: ['performance'] });
+    log.scroll(-150);
+    log.grow(240);
+    vi.advanceTimersByTime(600);
+    log.scroll(160);
+    expect(log.below).toBe(230);
+    // One line on its own does not make it a log that prints.
+    log.grow(24);
+    log.scroll(10);
+    expect(log.below).toBe(244);
+    log.scroll(243);
     expect(log.below).toBe(0);
     log.grow(24);
     expect(log.below).toBe(0);
@@ -172,7 +206,8 @@ describe('LcdComponent, following a log', () => {
 
   it('is caught up with by any move down once that line has left the log', () => {
     log.scroll(-150);
-    log.grow(240);
+    log.grow(120);
+    log.grow(120);
     log.last.remove();
     log.scroll(10);
     expect(log.below).toBe(0);

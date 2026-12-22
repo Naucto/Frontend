@@ -213,6 +213,46 @@ test('catches up with a game that prints every frame', async ({ page }) => {
   await atTheEnd(output);
 });
 
+for (const [what, stops] of [
+  ['paused', false],
+  ['halted', true],
+] as const) {
+  test(`reads every line of a ${what} game on the way down, and follows from the real end`, async ({
+    page,
+  }) => {
+    const output = await run(
+      page,
+      printing(300, 1).replace('n = n + 1', `n = n + 1 ${stops ? 'if n == 240 then n() end' : ''}`),
+    );
+    await expect(line(output, 'ready')).toBeAttached();
+    await wheel(page, output, -400);
+    await expect.poll(() => below(output)).toBeGreaterThan(2000);
+    if (stops) {
+      await expect(output).toContainText('Game halted');
+    } else {
+      await page.getByRole('button', { name: 'Pause' }).first().click();
+    }
+    // Long enough for the log to count as quiet.
+    await page.waitForTimeout(700);
+
+    // Past the line the reader left from, then further: each move goes as far as it was asked to.
+    for (const by of [600, 300]) {
+      const from = await scrolledTo(output);
+      await wheel(page, output, by);
+      await expect.poll(() => scrolledTo(output)).toBe(from + by);
+    }
+    expect(await below(output)).toBeGreaterThan(500);
+
+    await wheel(page, output, 50_000);
+    await expect.poll(() => below(output)).toBeLessThanOrEqual(1);
+    if (!stops) {
+      await page.getByRole('button', { name: 'Play' }).first().click();
+      await printsOn(output);
+      await atTheEnd(output);
+    }
+  });
+}
+
 test('follows a game that prints every frame, past the lines the log keeps', async ({ page }) => {
   const output = await run(page, printing(1990, 1));
   await expect(line(output, 'before 1990')).toBeAttached();
