@@ -1,4 +1,15 @@
-import { computed, DestroyRef, effect, inject, Injectable, signal, untracked } from '@angular/core';
+import {
+  computed,
+  DestroyRef,
+  effect,
+  inject,
+  Injectable,
+  Injector,
+  signal,
+  untracked,
+} from '@angular/core';
+import { toObservable } from '@angular/core/rxjs-interop';
+import { Router } from '@angular/router';
 import { TranslocoService } from '@jsverse/transloco';
 import {
   projectContentControllerFetchProjectContent,
@@ -19,6 +30,7 @@ import {
   type MigrationWarning,
   needsMigration,
 } from '@naucto/engine';
+import { filter, firstValueFrom } from 'rxjs';
 import { type Awareness, removeAwarenessStates } from 'y-protocols/awareness';
 import { type SignalingConn, WebrtcProvider } from 'y-webrtc';
 import * as Y from 'yjs';
@@ -31,9 +43,16 @@ import { type GameSeed, SEED_KEY } from '../../../shared/docs/seed-new-game';
 import { EditorModeService } from '../../../shared/editing/editor-mode.service';
 import { PeopleReload } from '../../../shared/friends/people-reload.service';
 import { StaffPreviewService } from '../../../shared/moderation/staff-preview.service';
+import { EditorUiStore } from '../state/editor-ui.store';
+import { BlockedInside, type Pass } from './blocked-inside.service';
 import { HostElectionService } from './host-election.service';
 import { SessionPresenceService } from './session-presence.service';
-import { LOAD_ORIGIN, type SavedSession, SessionSaveService } from './session-save.service';
+import {
+  LOAD_ORIGIN,
+  type SavedSession,
+  type SessionProject,
+  SessionSaveService,
+} from './session-save.service';
 
 export type SessionStatus = 'joining' | 'loading' | 'upgrading' | 'ready' | 'error' | 'closed';
 
@@ -68,11 +87,15 @@ export class WorkSessionService implements SavedSession {
   private readonly mode = inject(EditorModeService);
   private readonly crashes = inject(CrashReporter);
   private readonly people = inject(PeopleReload);
+  private readonly blocked = inject(BlockedInside);
+  private readonly ui = inject(EditorUiStore);
+  private readonly router = inject(Router);
+  private readonly injector = inject(Injector);
 
   readonly status = signal<SessionStatus>('joining');
   readonly error = signal<string | null>(null);
   readonly ready = computed(() => this.status() === 'ready');
-  readonly project = signal<ProjectExResponseDto | null>(null);
+  readonly project = signal<SessionProject | null>(null);
   /**
    * Whose game was loaded once to be looked at, or null for a live session. A game looked at
    * joins no work session and connects no peer, and nothing of it is saved. It is about how the
@@ -93,6 +116,8 @@ export class WorkSessionService implements SavedSession {
   private provider: WebrtcProvider | null = null;
   private projectId = '';
   private closing = false;
+  /** Whether the server was asked for a place in the session, which closing then gives back. */
+  private joined = false;
   private confirming: Promise<void> = Promise.resolve();
   private confirmRetry: ReturnType<typeof setTimeout> | null = null;
   /** Set while a guest waits for the host's upgrade; settles that wait without it. */
@@ -150,6 +175,16 @@ export class WorkSessionService implements SavedSession {
       if (this.people.runs() !== runs && untracked(this.isCollaborator)) {
         untracked(() => this.saves.refreshProject()).catch(() => undefined);
       }
+    });
+    effect(() => {
+      const blocked = this.project()?.blockedMembers;
+      if (!blocked?.length || !this.presence.awareness()) {
+        return;
+      }
+      const here = new Set(this.presence.collaborators().map(({ userId }) => userId));
+      untracked(() => {
+        this.blocked.tell(blocked.filter(({ id }) => here.has(id)));
+      });
     });
     inject(DestroyRef).onDestroy(() => {
       void this.close();
@@ -424,6 +459,9 @@ export class WorkSessionService implements SavedSession {
     if (this.preview()) {
       return;
     }
+    if (this.joined) {
+      this.blocked.pause();
+    }
     if (this.election.isHost() && this.saves.dirty()) {
       void this.saves.save({ keepalive: true });
     }
@@ -451,6 +489,7 @@ export class WorkSessionService implements SavedSession {
    * was taken down, so the one check for it sits between the steps rather than inside each.
    */
   private async openLive(projectId: string, details: ProjectExResponseDto): Promise<void> {
+    this.joined = true;
     const session = unwrap(await workSessionControllerJoin({ path: { id: projectId } }));
     if (this.closing) {
       // Closed while the join was in flight, so the leave `close` sent may have reached the
@@ -496,7 +535,6 @@ export class WorkSessionService implements SavedSession {
       () => {
         this.game.seedDefaults();
         this.applySeedCode(bytes !== null);
-        this.project.set(details);
         this.seedMeta(details);
       },
       async () => {
@@ -559,18 +597,16 @@ export class WorkSessionService implements SavedSession {
   }
 
   /**
-   * Opens the project the way the account may have it, and decides that alone. A suspended
-   * account looks at the game. Otherwise the project is asked for as its collaborators read it:
-   * answered, the account is one and gets the live session; refused, a staff member looks at
-   * the game and anyone else is told it cannot be opened.
+   * Opens a project the account is not suspended from, once `pass` says that nobody it blocked is
+   * inside or that it goes in all the same. Without one the question is asked here.
+   *
+   * Nothing joins while the window is too narrow for the editor: a page that only says so would
+   * show its reader to the others as someone at work. Widened, it starts over, since whoever is
+   * inside may have changed.
    */
-  async open(projectId: string): Promise<void> {
-    this.projectId = projectId;
-    try {
-      if (this.auth.suspension()) {
-        await this.openPreview(projectId, 'own');
-        return;
-      }
+  private async openAsCollaborator(projectId: string, pass: Pass | null): Promise<void> {
+    let details = pass?.project;
+    if (!details) {
       const asked = await projectControllerFindOne({ path: { id: projectId } });
       if (this.closing) {
         return;
@@ -579,7 +615,50 @@ export class WorkSessionService implements SavedSession {
         await this.openPreview(projectId, 'staff');
         return;
       }
-      await this.openLive(projectId, unwrap(asked));
+      details = unwrap(asked);
+    }
+    this.project.set(details);
+    if (this.ui.tooNarrow()) {
+      await firstValueFrom(
+        toObservable(this.ui.tooNarrow, { injector: this.injector }).pipe(
+          filter((tooNarrow) => !tooNarrow),
+        ),
+      );
+      await this.openAsCollaborator(projectId, null);
+      return;
+    }
+    if (pass) {
+      this.blocked.enter(projectId, pass.told);
+      await this.openLive(projectId, details);
+      return;
+    }
+    const answer = await this.blocked.ask(details, () => !this.closing);
+    if (this.closing || answer === 'away') {
+      return;
+    }
+    if (answer === 'back') {
+      // In place of this address, which would only ask again on the way back.
+      await this.router.navigate(['/games'], { replaceUrl: true });
+      return;
+    }
+    await this.openAsCollaborator(projectId, answer);
+  }
+
+  /**
+   * Opens the project the way the account may have it, and decides that alone. A suspended
+   * account looks at the game. Otherwise the project is asked for as its collaborators read it:
+   * answered, the account is one and gets the live session; refused, a staff member looks at
+   * the game and anyone else is told it cannot be opened.
+   */
+  async open(projectId: string): Promise<void> {
+    this.projectId = projectId;
+    const pass = this.blocked.takePass(projectId);
+    try {
+      if (this.auth.suspension()) {
+        await this.openPreview(projectId, 'own');
+        return;
+      }
+      await this.openAsCollaborator(projectId, pass);
     } catch (error) {
       if (this.closing) {
         return;
@@ -600,6 +679,9 @@ export class WorkSessionService implements SavedSession {
       this.status.set('closed');
       return;
     }
+    if (this.joined) {
+      this.blocked.leave();
+    }
     this.election.stop();
     this.saves.stop();
     this.stopWaitingForSchema?.();
@@ -618,7 +700,7 @@ export class WorkSessionService implements SavedSession {
       /* best effort */
     }
     try {
-      if (this.projectId) {
+      if (this.joined) {
         await workSessionControllerLeave({ path: { id: this.projectId } });
       }
     } catch {

@@ -7,6 +7,7 @@ export const STORAGE_KEYS = {
   editorReferenceOpen: 'naucto.editor.reference-open',
   editorViewerWidth: 'naucto.editor.viewer-width',
   editorPrefs: 'naucto.editor',
+  editorVisit: 'naucto.editor.visit',
   docsCollapsed: 'naucto.docs.collapsed',
   padLayout: 'naucto.pad-layout',
   howToPlayOpen: 'naucto.how-to-play-open',

@@ -23,6 +23,9 @@ it behind one of the three doors is a bug, whatever mode it was tested in.
 - It is **imposed** by `WorkSessionService.open`
   (`features/editor/work-session/work-session.service.ts`) when the account may only look: that
   method alone decides between the live session and the game loaded once.
+- Joining the work session shows the viewer to everyone in it. Nothing joins, connects or announces
+  before `BlockedInside` let them in (**Blocking** in `AGENTS.md`), nor in a window too narrow for
+  the editor.
 - Do not read `session.preview()`, the account's role or its suspension to decide whether
   something may be written. They say why a band is shown, not what an editor may do.
 
