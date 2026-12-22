@@ -14,6 +14,7 @@ import type { RuntimeHostService } from '../../shared/game-screen/runtime-host.s
 import { installMemoryStorage } from '../../testing/memory-storage';
 import { testProviders } from '../../testing/providers';
 import { DiffStore } from './diff/diff.store';
+import { DocRequestService } from './docs/doc-request.service';
 import EditorShellComponent from './editor-shell.component';
 import { EditorRuntimeService } from './state/editor-runtime.service';
 import { EditorUiStore } from './state/editor-ui.store';
@@ -67,6 +68,7 @@ describe('EditorShellComponent', () => {
           withComponentInputBinding(),
         ),
         { provide: RouteReuseStrategy, useClass: ProjectRouteReuseStrategy },
+        DocRequestService,
         EditorModeService,
         EditorRuntimeService,
         EditorUiStore,

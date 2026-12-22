@@ -5,7 +5,7 @@ import { Injectable, signal } from '@angular/core';
  * * A counter rides along with each request, so asking for the same symbol twice still moves the
  * pane.\n
  */
-@Injectable({ providedIn: 'root' })
+@Injectable()
 export class DocRequestService {
   private readonly request = signal<{ name: string | null; nonce: number }>({
     name: null,
