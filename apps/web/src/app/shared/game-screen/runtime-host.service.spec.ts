@@ -14,7 +14,9 @@ describe('RuntimeHostService in a browser without WebGL2', () => {
     vi.restoreAllMocks();
   });
 
-  const mountWithoutWebgl = (): {
+  const mountOn = (
+    context: RenderingContext | null,
+  ): {
     host: RuntimeHostService;
     mounted: ReturnType<RuntimeHostService['mount']>;
     report: ReturnType<typeof vi.fn>;
@@ -30,7 +32,7 @@ describe('RuntimeHostService in a browser without WebGL2', () => {
         { provide: ErrorHandler, useValue: { handleError: handle } },
       ],
     });
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context);
     const host = TestBed.inject(RuntimeHostService);
     // The game is never read: the renderer gives up before anything else is built.
     const mounted = host.mount(document.createElement('canvas'), {} as Game);
@@ -38,7 +40,7 @@ describe('RuntimeHostService in a browser without WebGL2', () => {
   };
 
   it('says so instead of running', () => {
-    const { host, mounted } = mountWithoutWebgl();
+    const { host, mounted } = mountOn(null);
     expect(mounted).toBeNull();
     expect(host.unsupported()).toBe(true);
     host.play();
@@ -46,9 +48,38 @@ describe('RuntimeHostService in a browser without WebGL2', () => {
   });
 
   it('reports no crash, since nothing in the game or the engine failed', () => {
-    const { report, handle } = mountWithoutWebgl();
+    const { report, handle } = mountOn(null);
     expect(report).not.toHaveBeenCalled();
     expect(handle).not.toHaveBeenCalled();
+  });
+
+  /** Every call answers nothing, so the first shader cannot even be made. */
+  const refusing = new Proxy({}, { get: () => () => null }) as RenderingContext;
+
+  it('says the same where the context cannot draw the screen, and hands the error over', () => {
+    const { host, mounted, handle } = mountOn(refusing);
+    expect(mounted).toBeNull();
+    expect(host.unsupported()).toBe(true);
+    expect(handle).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ name: 'WebGlError' }));
+  });
+
+  it('does not blame a browser that drew the game and then lost its context', () => {
+    const { host } = mountOn(refusing);
+    host.unsupported.set(false);
+    const lost = new Proxy(
+      {},
+      { get: (_target, key) => () => (key === 'isContextLost' ? true : null) },
+    ) as RenderingContext;
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(lost);
+    const canvas = host.canvas();
+    expect(() => host.mount(canvas ?? document.createElement('canvas'), {} as Game)).toThrow();
+    expect(host.unsupported()).toBe(false);
+  });
+
+  it('leaves any other error to its caller: it says nothing of the browser', () => {
+    const drawing = new Proxy({}, { get: () => () => ({}) }) as RenderingContext;
+    expect(() => mountOn(drawing)).toThrow(TypeError);
+    expect(TestBed.inject(RuntimeHostService).unsupported()).toBe(false);
   });
 });
 

@@ -52,6 +52,7 @@ import { HostDialogComponent, type HostDialogData } from '../netplay/host.dialog
 import { JoinDialogComponent } from '../netplay/join.dialog';
 import { RuntimeHostService } from './runtime-host.service';
 import { VirtualPadComponent } from './virtual-pad.component';
+import { WebglMissingComponent } from './webgl-missing.component';
 
 let nextId = 0;
 
@@ -82,6 +83,7 @@ const OVER_PICTURE =
     VirtualPadComponent,
     ErrorStateComponent,
     TranslocoDirective,
+    WebglMissingComponent,
   ],
   providers: [
     {
@@ -181,7 +183,10 @@ export class GameScreenComponent {
    * `net.join()` enters it straight away instead of asking the player which one.
    */
   readonly invite = input<SessionInvite | null>(null);
-  /** Rooms hosted from this screen are the editor testing its own game, not the game being played. */
+  /**
+   * Rooms hosted from this screen are the editor testing its own game, not the game being played.
+   * Without WebGL2, its dialog says what can still be edited.
+   */
   readonly editorTest = input(false, { transform: booleanAttribute });
   /** The game's title and description, which a screen reader is told as the canvas's description. */
   readonly gameTitle = input('');
@@ -194,6 +199,15 @@ export class GameScreenComponent {
    * editor.
    */
   readonly headingLevel = input<2 | 3>(3);
+  /** Say in a dialog, once a visit, that this browser has no WebGL2: what the page is opened for. */
+  readonly announceWebgl = input(false, { transform: booleanAttribute });
+  /** Without WebGL2, leave the text to a Help button: for a page that is read, as the docs are. */
+  readonly webglBrief = input(false, { transform: booleanAttribute });
+  /**
+   * The address of the game on Naucto, for a screen framed by another site: a dialog has no room
+   * there, so what it would say is read on that page.
+   */
+  readonly gamePage = input<string | null>(null);
   readonly mounted = output();
   readonly inviteJoined = output();
   /** The invite leads nowhere any more: its session was left, ended, or would not let the player in. */

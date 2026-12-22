@@ -246,16 +246,20 @@ describe('GameScreenComponent in a browser without WebGL2', () => {
     const { fixture } = await render(RuntimeOwnerHarness, { providers: testProviders() });
     fixture.componentInstance.own.unsupported.set(true);
     fixture.detectChanges();
-    expect(screen.getByRole('alert').textContent).toContain('This browser cannot run games');
+    expect(
+      screen.getByRole('heading', { name: "This browser doesn't seem to support WebGL2" }),
+    ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Play' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Restart' })).toBeDisabled();
   });
 
-  it('says it in the editor as well, where the console alone would stay empty', async () => {
+  it('says it in the editor as well', async () => {
     const { fixture } = await render(DebugHostHarness, { providers: testProviders() });
     fixture.componentInstance.own.unsupported.set(true);
     fixture.detectChanges();
-    expect(screen.getByRole('alert').textContent).toContain('This browser cannot run games');
+    expect(
+      screen.getByRole('heading', { name: "This browser doesn't seem to support WebGL2" }),
+    ).toBeInTheDocument();
   });
 });
 

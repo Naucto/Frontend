@@ -237,6 +237,10 @@ in `.claude/skills/naucto-frontend-change/SKILL.md`.
   CLIENT_READ=1 / CLIENT_WRITE=2, allow-by-default). An entry with `flags` is a path's own rule; one
   without declares the path, which takes the rule of its nearest ancestor that has one. The NET
   tab declares paths before anything runs and adds the session's values beside them once one does.
+- **No WebGL2.** Where the browser gives none, or one whose shaders it refuses, `RuntimeHostService`
+  sets `unsupported`, and `nc-webgl-missing` stands over the picture of every game screen. A screen
+  marked `announceWebgl` (the game page's, the editor's) also says it in a dialog, once a tab. A
+  WebGL2 that is there and fails is reported as a crash; one that is missing is not.
 - **Usage analytics** (`core/analytics`): nothing is collected while the backend's `analytics`
   feature flag is off. The banner in `shared/consent` asks once, and the answer lives six months in
   the `naucto_consent` cookie. With consent, page views (`analytics.service.ts`), beats

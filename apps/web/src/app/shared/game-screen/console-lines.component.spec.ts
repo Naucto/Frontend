@@ -64,6 +64,15 @@ describe('ConsoleLinesComponent', () => {
     expect(screen.getByText('The machine says nothing yet. Run the game.')).toBeInTheDocument();
   });
 
+  it('says why it is silent where the browser gives no WebGL2, instead of asking for a run', async () => {
+    const runtime = await renderLines([]);
+    runtime.unsupported.set(true);
+    expect(
+      await screen.findByText('WebGL2 not available: the game did not start.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('The machine says nothing yet. Run the game.')).toBeNull();
+  });
+
   it('says when the game halted', async () => {
     const runtime = await renderLines([entry(1, 'error', 'bad')]);
     expect(screen.queryByText('--- HALTED ---')).toBeNull();

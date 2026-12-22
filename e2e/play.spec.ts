@@ -86,10 +86,12 @@ test('a game that errors tells the player, and restarts from the banner', async 
 });
 
 /**
- * WebGL2 turned off is the person's browser, not a crash: the screen says what to change, and
- * nothing is reported.
+ * Shaders the browser refuses: a WebGL2 that is there and cannot draw. The person is told what one
+ * without WebGL2 is, and the crash is reported, since it may be ours to fix.
  */
-test('a browser without WebGL2 is told so, and no crash is reported', async ({ page }) => {
+test('a WebGL2 that cannot draw the screen is told like a missing one, and reported', async ({
+  page,
+}) => {
   await serveGame(page, 'function _update() end');
   const crashes: string[] = [];
   await page.route('**/reports/crash', (route) => {
@@ -97,26 +99,20 @@ test('a browser without WebGL2 is told so, and no crash is reported', async ({ p
     return route.fulfill({ status: 204 });
   });
   await page.addInitScript(() => {
-    const getContext = HTMLCanvasElement.prototype.getContext;
-    HTMLCanvasElement.prototype.getContext = function (
-      this: HTMLCanvasElement,
-      kind: string,
-      ...rest: unknown[]
-    ) {
-      return kind === 'webgl2'
-        ? null
-        : (getContext as (...args: unknown[]) => unknown).call(this, kind, ...rest);
-    } as typeof getContext;
+    WebGL2RenderingContext.prototype.getShaderParameter = () => false;
   });
 
   await page.goto(PLAY);
-  await expect(page.getByRole('alert')).toContainText('This browser cannot run games');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cave Diver');
-  await expect(page.getByRole('alert').getByRole('heading', { level: 2 })).toHaveText(
-    'This browser cannot run games',
-  );
+  const title = "This browser doesn't seem to support WebGL2";
+  await page
+    .getByRole('dialog', { name: title })
+    .getByRole('button', { name: 'Close' })
+    .last()
+    .click();
+  await expect(page.getByRole('alert').getByRole('heading', { level: 2 })).toHaveText(title);
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeDisabled();
-  expect(crashes).toEqual([]);
+  await expect.poll(() => crashes).toHaveLength(1);
+  expect(crashes[0]).toContain('Shader compilation failed');
 });
 
 /** A page that fails says so under its one h1: the game's name when it came, the failure's when not. */

@@ -12,7 +12,10 @@
     </div>
   }
   @if (silent()) {
-    <div class="opacity-60">{{ t('editor.consoleEmpty') }}</div>
+    <!-- Bound, not interpolated: the LCD keeps white space, so a template newline would show. -->
+    <div
+      class="opacity-60"
+      [textContent]="t(unsupported() ? 'editor.consoleNoWebgl' : 'editor.consoleEmpty')"></div>
   }
   @for (player of halted(); track player) {
     <div class="mt-1 text-hot">

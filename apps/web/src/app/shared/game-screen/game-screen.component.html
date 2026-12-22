@@ -64,15 +64,13 @@
       </button>
     }
     @if (host.unsupported()) {
-      <div
-        *transloco="let t"
-        class="absolute inset-0 flex items-center justify-center overflow-hidden bg-page/80">
-        <nc-error-state
-          [level]="headingLevel()"
-          [title]="t('game.webglUnavailableTitle')"
-          [hint]="t('game.webglUnavailable')"
-          tone="neutral" />
-      </div>
+      <nc-webgl-missing
+        [level]="headingLevel()"
+        [overlay]="overlay() || isFullscreen()"
+        [editor]="editorTest()"
+        [announce]="announceWebgl()"
+        [brief]="webglBrief()"
+        [gamePage]="gamePage()" />
     }
     <!-- A player has no console to read: outside the editor the screen says it stopped. -->
     @if (!debug() && host.state() === 'halted') {
@@ -99,8 +97,10 @@
         </nc-error-state>
       </div>
     }
-    <span class="scanlines pointer-events-none absolute inset-0"></span>
-    @if (padControls().length) {
+    @if (!host.unsupported()) {
+      <span class="scanlines pointer-events-none absolute inset-0"></span>
+    }
+    @if (padControls().length && !host.unsupported()) {
       <!-- In fullscreen it ends where the transport over the picture starts: Start sits at its foot. -->
       <nc-virtual-pad
         #padOverlay
@@ -113,7 +113,7 @@
          itself, such as the name and the way to Naucto of an embed. -->
     <ng-content select="[screen-overlay]" />
   </div>
-  @if (padControls().length) {
+  @if (padControls().length && !host.unsupported()) {
     <nc-virtual-pad #padZone [controls]="padControls()" class="block landscape:hidden" />
   }
   @if (transport()) {

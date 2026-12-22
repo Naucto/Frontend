@@ -28,4 +28,17 @@ describe('ErrorStateComponent', () => {
     ).toBeTruthy();
     expect(screen.getAllByRole('heading')).toHaveLength(1);
   });
+
+  it('takes no room of its own in a box, and shows its icon only where the box is tall', async () => {
+    const { fixture, container } = await render(ErrorStateComponent, {
+      inputs: { title: 'No picture', hint: 'Nothing to draw with.' },
+    });
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host).toHaveClass('py-[36px]');
+
+    fixture.componentRef.setInput('boxed', true);
+    fixture.detectChanges();
+    expect(host).not.toHaveClass('py-[36px]');
+    expect(container.querySelector('nc-icon')?.parentElement).toHaveClass('hidden');
+  });
 });
