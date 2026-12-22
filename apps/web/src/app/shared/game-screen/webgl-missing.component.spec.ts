@@ -58,7 +58,7 @@ describe('WebglMissingComponent', () => {
   it('opens nothing by itself where the page is not there for a game', async () => {
     const open = await show();
     expect(open).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole('button', { name: 'What to do' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Help with WebGL2' }));
     expect(open).toHaveBeenCalledExactlyOnceWith(WebglMissingDialog, saying(false));
   });
 
@@ -72,7 +72,10 @@ describe('WebglMissingComponent', () => {
 
   it("leads to the game's page from a frame that has no room for a dialog", async () => {
     await show({ gamePage: '/play/7' });
-    expect(screen.getByRole('link', { name: 'What to do' })).toHaveAttribute('href', '/play/7');
+    // One under the whole title and one under the short one, of which the stylesheet shows one.
+    for (const help of screen.getAllByRole('link', { name: 'Help with WebGL2' })) {
+      expect(help).toHaveAttribute('href', '/play/7');
+    }
     expect(screen.queryByRole('button')).toBeNull();
   });
 });

@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -15,11 +16,12 @@ import { type WebglMissingData, WebglMissingDialog } from './webgl-missing.dialo
 
 /**
  * What stands over the picture of a game this browser cannot draw: the whole text where the picture
- * has the room, or a short title and a way to the text where it does not.
+ * has the room, or a title and a way to the text where it does not. A screen framed by another site
+ * (`gamePage`) keeps the text for a picture wider than 480px.
  */
 @Component({
   selector: 'nc-webgl-missing',
-  imports: [TranslocoDirective, ButtonDirective, ErrorStateComponent],
+  imports: [NgTemplateOutlet, TranslocoDirective, ButtonDirective, ErrorStateComponent],
   templateUrl: './webgl-missing.component.html',
   host: { class: 'absolute inset-0 block bg-panel @container-[size]' },
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -38,11 +40,14 @@ export class WebglMissingComponent {
    * The whole text shows from a height its lines take, and the short one below it, so the two
    * classes hold the same heights. Measure again when `game.webgl.title` or `body` changes.
    */
-  protected readonly wholeClass = computed(() =>
-    this.overlay()
+  protected readonly wholeClass = computed(() => {
+    if (this.gamePage()) {
+      return 'pb-4 [@container(width>480px)]:flex';
+    }
+    return this.overlay()
       ? 'pb-4 [@container(min-height:220px)]:flex'
-      : '[@container(min-height:165px)]:flex',
-  );
+      : '[@container(min-height:165px)]:flex';
+  });
   protected readonly shortClass = computed(() =>
     this.overlay()
       ? 'pb-4 [@container(min-height:220px)]:hidden'

@@ -67,7 +67,9 @@ describe('ConsoleLinesComponent', () => {
   it('says why it is silent where the browser gives no WebGL2, instead of asking for a run', async () => {
     const runtime = await renderLines([]);
     runtime.unsupported.set(true);
-    expect(await screen.findByText('No WebGL2 found: the game did not start.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('WebGL2 not available: the game did not start.'),
+    ).toBeInTheDocument();
     expect(screen.queryByText('The machine says nothing yet. Run the game.')).toBeNull();
   });
 

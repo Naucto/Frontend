@@ -116,7 +116,7 @@ test.describe('the editor without WebGL2', () => {
 
     await expectWhole(page);
     await expect(page.locator('nc-console-lines')).toContainText(
-      'No WebGL2 found: the game did not start.',
+      'WebGL2 not available: the game did not start.',
     );
     await page.locator('.cm-content').click();
     await page.keyboard.insertText('-- still here');
@@ -131,9 +131,9 @@ test.describe('the editor without WebGL2', () => {
     await page.getByRole('button', { name: 'Edit without preview' }).click();
     await page.getByRole('button', { name: 'Pop the viewer out' }).click();
 
-    await expect(page.getByRole('alert')).toContainText('No WebGL2 found');
+    await expect(page.getByRole('alert')).toContainText('WebGL2 not available');
     await expectWhole(page);
-    const help = page.getByRole('button', { name: 'What to do' });
+    const help = page.getByRole('button', { name: 'Help with WebGL2' });
     await help.click();
     const dialog = page.getByRole('dialog', { name: TITLE });
     await expect(dialog).toContainText('can still be edited');
@@ -153,28 +153,38 @@ test.describe('the editor without WebGL2', () => {
 });
 
 test.describe('an embed without WebGL2', () => {
-  test('opens no dialog, and says the whole text where it fits', async ({ page }) => {
+  test('opens no dialog, and says the whole text where it is wide', async ({ page }) => {
     await servePreset(page, 'platformer');
-    await page.setViewportSize({ width: 480, height: 270 });
+    await page.setViewportSize({ width: 640, height: 360 });
     await page.goto(EMBED);
 
     await expect(page.getByRole('alert')).toContainText(TITLE);
+    await expect(page.getByRole('alert')).toContainText("Check your browser's settings");
+    await expect(page.getByRole('link', { name: 'Help with WebGL2' })).toHaveCount(0);
     await expectWhole(page);
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 
-  test("leads to the game's page where it does not", async ({ page }) => {
-    await servePreset(page, 'platformer');
-    await page.setViewportSize({ width: 320, height: 180 });
-    await page.goto(EMBED);
+  for (const { width, height, title } of [
+    { width: 480, height: 270, title: TITLE },
+    { width: 320, height: 180, title: 'WebGL2 not available' },
+  ]) {
+    test(`leads to the game's page instead at ${String(width)}px`, async ({ page }) => {
+      await servePreset(page, 'platformer');
+      await page.setViewportSize({ width, height });
+      await page.goto(EMBED);
 
-    await expect(page.getByRole('alert')).toContainText('No WebGL2 found');
-    await expectWhole(page);
-    const help = page.getByRole('link', { name: 'What to do' });
-    await expect(help).toHaveAttribute('href', PLAY);
-    await expect(help).toHaveAttribute('target', '_blank');
-    await expect(page.getByRole('dialog')).toHaveCount(0);
-  });
+      const alert = page.getByRole('alert');
+      await expect(alert.getByRole('heading')).toHaveText(title);
+      await expect(alert).not.toContainText("Check your browser's settings");
+      await expectWhole(page);
+      const help = page.getByRole('link', { name: 'Help with WebGL2' });
+      await expect(help).toHaveText('Help');
+      await expect(help).toHaveAttribute('href', PLAY);
+      await expect(help).toHaveAttribute('target', '_blank');
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+    });
+  }
 });
 
 test.describe('what is only read without WebGL2', () => {
@@ -195,7 +205,7 @@ test.describe('what is only read without WebGL2', () => {
       await widget.scrollIntoViewIfNeeded();
 
       await expectWhole(page);
-      await expect(widget.locator('nc-console-lines')).toContainText('No WebGL2 found');
+      await expect(widget.locator('nc-console-lines')).toContainText('WebGL2 not available');
       await expect(page.getByRole('dialog')).toHaveCount(0);
     });
   }
