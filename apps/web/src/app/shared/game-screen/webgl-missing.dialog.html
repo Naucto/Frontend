@@ -1,0 +1,16 @@
+<nc-dialog-shell
+  *transloco="let t"
+  [title]="t('game.webgl.title')"
+  [closeLabel]="t('game.webgl.close')">
+  <div class="mt-1 mb-1 grid gap-1 text-small leading-[1.6] text-ink-body">
+    <p>{{ t('game.webgl.body') }}</p>
+    @if (data.editing) {
+      <p>{{ t('game.webgl.stillEdit') }}</p>
+    }
+  </div>
+  <ng-container footer>
+    <button ncButton type="button" variant="primary" size="lg" (click)="ref.close()">
+      {{ t(data.editing ? 'game.webgl.editAnyway' : 'game.webgl.close') }}
+    </button>
+  </ng-container>
+</nc-dialog-shell>

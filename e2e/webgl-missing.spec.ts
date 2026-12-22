@@ -1,0 +1,211 @@
+import type { Page } from '@playwright/test';
+
+import { editorUrl, mockEditor, PROJECT_ID } from './editor-mocks';
+import { expect, test } from './fixtures';
+import { PLAY, release, servePreset } from './mocks/game';
+import { mockHub } from './mocks/hub';
+import { mockSignedIn } from './mocks/session';
+
+/** A browser with no WebGL2 at all, as one with hardware acceleration turned off gives. */
+test.use({ launchOptions: { args: ['--disable-3d-apis'] } });
+
+const TITLE = "This browser doesn't seem to support WebGL2";
+const EMBED = `/embed/${release.id}`;
+
+/** Every word and button of the message lies within the picture, clear of what is laid over it. */
+async function expectWhole(page: Page): Promise<void> {
+  await page.evaluate(() => document.fonts.ready);
+  await expect(page.locator('nc-webgl-missing').first()).toBeVisible();
+  const cut = await page.locator('nc-webgl-missing').evaluateAll((notices) =>
+    notices.flatMap((notice) => {
+      const box = notice.getBoundingClientRect();
+      const over = [
+        ...(notice.closest('nc-game-screen')?.querySelectorAll('nc-logo, [ncJoined]') ?? []),
+      ].map((element) => element.getBoundingClientRect());
+      return [...notice.querySelectorAll('h2, h3, p, a, button')]
+        .filter((element) => {
+          const word = element.getBoundingClientRect();
+          return (
+            word.width > 0 &&
+            (word.top < box.top ||
+              word.bottom > box.bottom ||
+              word.left < box.left ||
+              word.right > box.right ||
+              over.some(
+                (other) =>
+                  word.left < other.right &&
+                  word.right > other.left &&
+                  word.top < other.bottom &&
+                  word.bottom > other.top,
+              ))
+          );
+        })
+        .map((element) => element.textContent?.trim() ?? '');
+    }),
+  );
+  expect(cut).toEqual([]);
+}
+
+test.describe('the play page without WebGL2', () => {
+  test('says so in a dialog once a visit, then in the picture, and reports no crash', async ({
+    page,
+  }) => {
+    await servePreset(page, 'platformer');
+    const crashes: string[] = [];
+    await page.route('**/reports/crash', (route) => {
+      crashes.push(route.request().postData() ?? '');
+      return route.fulfill({ status: 204 });
+    });
+    await page.goto(PLAY);
+
+    const dialog = page.getByRole('dialog', { name: TITLE });
+    await expect(dialog).toContainText("Check your browser's settings");
+    await expect(dialog).not.toContainText('can still be edited');
+    await expect(dialog.getByRole('button', { name: 'Close' }).first()).toBeFocused();
+    await dialog.getByRole('button', { name: 'Close' }).last().click();
+    await expect(dialog).toHaveCount(0);
+
+    const alert = page.getByRole('alert');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cave Diver');
+    await expect(alert.getByRole('heading', { level: 2 })).toHaveText(TITLE);
+    await expect(alert).toContainText("Check your browser's settings");
+    await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeDisabled();
+    await expectWhole(page);
+
+    await page.reload();
+    await expect(alert).toContainText(TITLE);
+    await expect(dialog).toHaveCount(0);
+    expect(crashes).toEqual([]);
+  });
+
+  for (const width of [320, 390, 768]) {
+    test(`shows the whole message and no touch pad at ${String(width)}px`, async ({ browser }) => {
+      const context = await browser.newContext({
+        viewport: { width, height: 844 },
+        hasTouch: true,
+        isMobile: true,
+      });
+      const page = await context.newPage();
+      await servePreset(page, 'platformer');
+      await page.goto(PLAY);
+      await page.keyboard.press('Escape');
+
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await expectWhole(page);
+      await expect(page.locator('nc-virtual-pad')).toHaveCount(0);
+      await context.close();
+    });
+  }
+});
+
+test.describe('the editor without WebGL2', () => {
+  test('says what still works, and lets the code be edited', async ({ page }) => {
+    await mockEditor(page);
+    await page.goto(editorUrl('code'));
+
+    const dialog = page.getByRole('dialog', { name: TITLE });
+    await expect(dialog).toContainText(
+      'Code, sprites, maps and sounds can still be edited and saved.',
+    );
+    await dialog.getByRole('button', { name: 'Edit without preview' }).click();
+    await expect(dialog).toHaveCount(0);
+
+    await expectWhole(page);
+    await expect(page.locator('nc-console-lines')).toContainText(
+      'No WebGL2 found: the game did not start.',
+    );
+    await page.locator('.cm-content').click();
+    await page.keyboard.insertText('-- still here');
+    await expect(page.locator('.cm-content')).toContainText('-- still here');
+  });
+
+  test('keeps a way to the text in the popped-out preview, and gives the focus back', async ({
+    page,
+  }) => {
+    await mockEditor(page);
+    await page.goto(editorUrl('code'));
+    await page.getByRole('button', { name: 'Edit without preview' }).click();
+    await page.getByRole('button', { name: 'Pop the viewer out' }).click();
+
+    await expect(page.getByRole('alert')).toContainText('No WebGL2 found');
+    await expectWhole(page);
+    const help = page.getByRole('button', { name: 'What to do' });
+    await help.click();
+    const dialog = page.getByRole('dialog', { name: TITLE });
+    await expect(dialog).toContainText('can still be edited');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(help).toBeFocused();
+  });
+
+  test('promises no edit to someone who only looks at the game', async ({ page }) => {
+    await mockEditor(page, { staff: true });
+    await page.goto(`/edit/${PROJECT_ID}/code`);
+
+    const dialog = page.getByRole('dialog', { name: TITLE });
+    await expect(dialog.getByRole('button', { name: 'Close' })).toHaveCount(2);
+    await expect(dialog).not.toContainText('can still be edited');
+  });
+});
+
+test.describe('an embed without WebGL2', () => {
+  test('opens no dialog, and says the whole text where it fits', async ({ page }) => {
+    await servePreset(page, 'platformer');
+    await page.setViewportSize({ width: 480, height: 270 });
+    await page.goto(EMBED);
+
+    await expect(page.getByRole('alert')).toContainText(TITLE);
+    await expectWhole(page);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
+  test("leads to the game's page where it does not", async ({ page }) => {
+    await servePreset(page, 'platformer');
+    await page.setViewportSize({ width: 320, height: 180 });
+    await page.goto(EMBED);
+
+    await expect(page.getByRole('alert')).toContainText('No WebGL2 found');
+    await expectWhole(page);
+    const help = page.getByRole('link', { name: 'What to do' });
+    await expect(help).toHaveAttribute('href', PLAY);
+    await expect(help).toHaveAttribute('target', '_blank');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+});
+
+test.describe('what is only read without WebGL2', () => {
+  for (const width of [390, 1440]) {
+    test(`an example of the docs says it whole, with no dialog, at ${String(width)}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/learn/editors/code');
+      // The widget comes once its place is scrolled to.
+      await page
+        .getByText('how many rings it drew')
+        .first()
+        .evaluate((el) => {
+          el.scrollIntoView();
+        });
+      const widget = page.locator('nc-mini-editor').first();
+      await widget.scrollIntoViewIfNeeded();
+
+      await expectWhole(page);
+      await expect(widget.locator('nc-console-lines')).toContainText('No WebGL2 found');
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+    });
+  }
+
+  test('neither the landing page nor the hub opens a dialog', async ({ page }) => {
+    await mockHub(page);
+    await page.goto('/');
+    await page.locator('nc-landing-page nav').getByRole('link', { name: 'Try it' }).click();
+    await expectWhole(page);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+
+    await mockSignedIn(page);
+    await page.goto('/hub');
+    await expect(page.locator('nc-shelf').first()).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+});

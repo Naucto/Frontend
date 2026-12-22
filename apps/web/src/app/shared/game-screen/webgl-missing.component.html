@@ -1,0 +1,28 @@
+<ng-container *transloco="let t">
+  <div class="hidden h-full flex-col justify-center" [class]="roomy()">
+    <nc-error-state
+      boxed
+      tone="neutral"
+      [level]="level()"
+      [title]="t('game.webgl.title')"
+      [hint]="t('game.webgl.body')" />
+  </div>
+  <div class="flex h-full flex-col justify-center" [class]="tight()">
+    <nc-error-state boxed tone="neutral" [level]="level()" [title]="t('game.webgl.short')">
+      @if (gamePage(); as page) {
+        <a ncButton variant="secondary" [href]="page" target="_blank" rel="noopener">
+          {{ t('game.webgl.help') }}
+        </a>
+      } @else {
+        <button
+          ncButton
+          type="button"
+          variant="secondary"
+          aria-haspopup="dialog"
+          (click)="explain()">
+          {{ t('game.webgl.help') }}
+        </button>
+      }
+    </nc-error-state>
+  </div>
+</ng-container>

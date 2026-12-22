@@ -40,6 +40,9 @@ export class ConsoleLinesComponent {
   protected readonly silent = computed(() =>
     this.runtimes().every((runtime) => !runtime.lines().length),
   );
+  protected readonly unsupported = computed(() =>
+    this.runtimes().some((runtime) => runtime.unsupported()),
+  );
   protected readonly halted = computed(() =>
     this.runtimes().flatMap((runtime, index) => (runtime.state() === 'halted' ? [index + 1] : [])),
   );

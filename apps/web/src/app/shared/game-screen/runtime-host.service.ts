@@ -1,4 +1,12 @@
-import { computed, DestroyRef, effect, inject, Injectable, signal } from '@angular/core';
+import {
+  computed,
+  DestroyRef,
+  effect,
+  ErrorHandler,
+  inject,
+  Injectable,
+  signal,
+} from '@angular/core';
 import type { Game } from '@naucto/engine';
 import {
   type ConsoleEntry,
@@ -15,6 +23,7 @@ import {
   WebAudioBackend,
   WebGL2Backend,
   WebGl2UnavailableError,
+  WebGlError,
 } from '@naucto/engine';
 
 import { CrashReporter } from '../../core/reports/crash-reporter.service';
@@ -48,7 +57,10 @@ export class RuntimeHostService {
   readonly errorCount = computed(
     () => this.lines().filter((line) => line.level === 'error').length,
   );
-  /** The browser gives no WebGL2 context, so nothing can run here until the person changes that. */
+  /**
+   * The browser gives no WebGL2 context, or one that cannot draw the game screen, so nothing can
+   * run here until the person changes that.
+   */
   readonly unsupported = signal(false);
   readonly fps = signal(0);
   readonly cpu = signal(0);
@@ -60,6 +72,7 @@ export class RuntimeHostService {
   readonly canvas = signal<HTMLCanvasElement | null>(null);
 
   private readonly active = inject(ActiveRuntimeService);
+  private readonly errors = inject(ErrorHandler);
   private readonly crashes = inject(CrashReporter);
   private readonly seats = inject(GamepadSeatsStore);
 
@@ -92,8 +105,9 @@ export class RuntimeHostService {
   /**
    * Creates the runtime on a canvas. Safe to call again with a new game (tears the previous one
    * down). Answers null, and sets `unsupported`, in a browser without WebGL2: that is the person's
-   * environment, not a crash, so it is shown rather than reported. `apis` left out gives the game
-   * every API it is written against.
+   * environment, not a crash, so it is shown rather than reported. A context that is given and then
+   * refuses the screen (its shaders do not compile) is shown the same way, and reported: it may be
+   * ours to fix. `apis` left out gives the game every API it is written against.
    */
   mount(
     canvas: HTMLCanvasElement,
@@ -105,11 +119,14 @@ export class RuntimeHostService {
     try {
       this.gfx = new WebGL2Backend(canvas, game);
     } catch (error) {
-      if (error instanceof WebGl2UnavailableError) {
-        this.unsupported.set(true);
-        return null;
+      if (!(error instanceof WebGlError)) {
+        throw error;
       }
-      throw error;
+      if (!(error instanceof WebGl2UnavailableError)) {
+        this.errors.handleError(error);
+      }
+      this.unsupported.set(true);
+      return null;
     }
     this.unsupported.set(false);
     this.audio = new WebAudioBackend();
