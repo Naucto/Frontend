@@ -44,6 +44,7 @@ export class PanelRegionComponent {
   readonly switchLabel = input('');
   readonly switchIcon = input<IconName>('book-open');
   readonly switched = output();
+  protected readonly SWITCH_REACH = PANEL_SWITCH_REACH;
 
   readonly mode = computed<PanelRegionMode>(() => {
     if (!this.secondaryOpen()) {

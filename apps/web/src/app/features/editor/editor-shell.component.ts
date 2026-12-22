@@ -229,29 +229,6 @@ export default class EditorShellComponent implements OnInit {
   protected readonly REFERENCE_WIDTH = REFERENCE_WIDTH;
   protected readonly REFERENCE_SPLIT_BREAKPOINT = REFERENCE_SPLIT_BREAKPOINT;
 
-  private toggleHelp(from: Node): void {
-    const symbol = this.editorRuntime.symbolAtCursor?.() ?? null;
-    const workspace = this.workspace()?.nativeElement;
-    // Pressed in the code on another function than the last one asked for, it moves the open pane.
-    const moves =
-      symbol !== null &&
-      symbol !== this.docRequests.requested().name &&
-      this.docs.lookup(symbol) !== null &&
-      !!workspace?.contains(from);
-    if (this.ui.referenceOpen() && !moves) {
-      this.ui.setReferenceOpen(false);
-      // A pane that goes with the focus inside it would leave the keyboard nowhere.
-      if (from instanceof Element && from.closest('nc-doc-pane')) {
-        workspace?.focus();
-      }
-      return;
-    }
-    this.ui.setReferenceOpen(true);
-    if (symbol) {
-      this.docRequests.show(symbol);
-    }
-  }
-
   /**
    * F1 opens the docs, on the symbol under the caret, and closes them; Ctrl/⌘-K focuses the doc
    * search. Bound on the document, so on a tab with no reference the keystroke goes on to the
@@ -272,8 +249,29 @@ export default class EditorShellComponent implements OnInit {
         return;
       }
       event.preventDefault();
-      if (!event.repeat) {
-        this.toggleHelp(event.target as Node);
+      if (event.repeat) {
+        return;
+      }
+      const from = event.target as Node;
+      const workspace = this.workspace()?.nativeElement;
+      const symbol = this.editorRuntime.symbolAtCursor?.() ?? null;
+      // Pressed in the code on another function than the last one asked for, it moves the open pane.
+      const moves =
+        symbol !== null &&
+        symbol !== this.docRequests.requested().name &&
+        this.docs.lookup(symbol) !== null &&
+        !!workspace?.contains(from);
+      if (this.ui.referenceOpen() && !moves) {
+        this.ui.setReferenceOpen(false);
+        // A pane that goes with the focus inside it would leave the keyboard nowhere.
+        if (from instanceof Element && from.closest('nc-doc-pane')) {
+          workspace?.focus();
+        }
+        return;
+      }
+      this.ui.setReferenceOpen(true);
+      if (symbol) {
+        this.docRequests.show(symbol);
       }
       return;
     }

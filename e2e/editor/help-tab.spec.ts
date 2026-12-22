@@ -98,7 +98,7 @@ test('F1 opens and closes, and moves an open pane to another function', async ({
 test('F1 closes the pane from inside it, and leaves the keyboard in the workspace', async ({
   page,
 }) => {
-  await openCode(page);
+  await openCode(page, 'gfx.clear(0)');
   await helpTab(page).click();
   await pane(page).getByPlaceholder('Search', { exact: true }).click();
   await page.keyboard.press('F1');
@@ -170,4 +170,38 @@ test('the code still scrolls by its scrollbar, past the Help tab, and by the whe
   await helpTab(page).hover();
   await page.mouse.wheel(0, 300);
   await expect.poll(top).toBeGreaterThan(100);
+});
+
+test('a selection dragged near the right edge does not scroll the code away', async ({ page }) => {
+  await openCode(page, LONG_LINES);
+  const scroller = page.locator('.cm-scroller');
+  const code = await boxOf(scroller);
+  const y = code.y + 60;
+  // Short of the scrollbar, where the last words in view are.
+  const edge = code.x + code.width - 15 - 30;
+  await page.mouse.move(edge - 80, y);
+  await page.mouse.down();
+  await page.mouse.move(edge, y, { steps: 8 });
+  await page.waitForTimeout(500);
+  await page.mouse.up();
+  expect(await scroller.evaluate((el) => el.scrollLeft)).toBe(0);
+});
+
+test('a match found at the end of a long line is brought clear of the Help tab', async ({
+  page,
+}) => {
+  await openCode(page, LONG_LINES);
+  await page.locator('.cm-content').click();
+  await page.keyboard.press('Control+f');
+  await page.locator('nc-search-bar').getByRole('textbox', { name: 'Find' }).fill('well');
+  await page.keyboard.press('Enter');
+  const match = page.locator('.cm-searchMatch-selected').first();
+  await expect(match).toBeVisible();
+  const tab = await boxOf(helpTab(page));
+  await expect
+    .poll(async () => {
+      const box = await boxOf(match);
+      return box.x + box.width;
+    })
+    .toBeLessThanOrEqual(tab.x);
 });

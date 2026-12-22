@@ -7,9 +7,10 @@
     class="flat-sm bevel-open-r absolute top-[round(down,50%-24px,1px)] z-20 flex h-[48px] flex-col items-center gap-[3px] pt-[3px]"
     [class]="
       secondaryOpen()
-        ? 'right-[calc(100%-3px)] w-[48px] pr-[3px] bevel-fill-page bevel-lit text-active-ink'
-        : 'right-full w-[45px] bevel-fill-raised bevel-edge-line-strong text-ink-body hover:bevel-lit hover:text-active-ink'
+        ? 'right-[calc(100%-3px)] pr-[3px] bevel-fill-page bevel-lit text-active-ink'
+        : 'right-full bevel-fill-raised bevel-edge-line-strong text-ink-body hover:bevel-lit hover:text-active-ink'
     "
+    [style.width.px]="secondaryOpen() ? SWITCH_REACH + 3 : SWITCH_REACH"
     [attr.aria-label]="switchLabel()"
     [attr.aria-pressed]="secondaryOpen()"
     [ncTooltip]="switchLabel()"

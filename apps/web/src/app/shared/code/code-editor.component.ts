@@ -144,6 +144,7 @@ export class CodeEditorComponent {
   /**
    * How much of the right edge the caret keeps clear of, where something stands over the code. It
    * then stands over the scrollbar too, whose thumb is kept long enough not to be lost under it.
+   * Read once, when the editor is mounted: a later value is not followed.
    */
   readonly clearRight = input(0);
   readonly cursor = output<CursorInfo>();
@@ -368,7 +369,11 @@ export class CodeEditorComponent {
       // wrapped in a guard that opens the panel when that state is absent, so the panel is always
       // built and never shown. A query that reaches a command is already valid, so the node handed
       // to createPanel is a throwaway.
-      search({ createPanel: () => ({ dom: document.createElement('div') }) }),
+      search({
+        createPanel: () => ({ dom: document.createElement('div') }),
+        scrollToMatch: (range) =>
+          EditorView.scrollIntoView(range, clearRight ? { xMargin: clearRight } : {}),
+      }),
       searchMatchHighlight,
       lintGutter(),
       this.lintCompartment.of(this.lintSource(this.error(), this.warnings())),
@@ -402,11 +407,13 @@ export class CodeEditorComponent {
       ),
       syntaxHighlighting(naucto_highlight),
       nauctoTheme,
+      // The margin of the caret and not `scrollMargins`, which also widens the edge where a
+      // selection being dragged starts to scroll the code, all the way down it.
       // The room is on the lines rather than on the text as a whole, so that the active line's
       // ground still runs from end to end.
       ...(clearRight
         ? [
-            EditorView.scrollMargins.of(() => ({ right: clearRight })),
+            EditorView.cursorScrollMargin.of({ x: clearRight, y: 5 }),
             EditorView.theme({ '.cm-line': { paddingRight: `${String(clearRight)}px` } }),
             longThumb,
           ]
