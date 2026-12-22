@@ -83,7 +83,7 @@ describe('PersonBlock', () => {
     expect(confirmDanger).toHaveBeenCalledWith({
       title: 'Block Juno?',
       message:
-        'Juno is not told about the block. On a project you share, Juno still sees you when you are there together.\n\nYou can unblock Juno at any time under Blocked on your Friends page.',
+        'Juno is not told about the block. You both stay on the projects you share, and they still see you in one when you are there together.\n\nYou can unblock them at any time under Blocked on your Friends page.',
       confirmLabel: 'Block',
     });
     expect(asked).toEqual([BLOCK]);
