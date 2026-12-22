@@ -53,6 +53,8 @@ second dialog beside the first is the thing to avoid.
   the backend first. One exception, on purpose: the ceiling on what a game holds
   (`GAME_SIZE_CEILING`, in the engine) is the client's, since the server does not read games;
   `maxContentBytes` only backstops the stored document.
+- Who sees whom is the backend's too. A screen that shows or names people shows the ones it is
+  answered: it filters nobody out for a block and guesses none (**Blocking** in `AGENTS.md`).
 - If the request does not fit a folder without `core` or `shared` reaching into a feature, or
   one feature into another's internals, stop and ask: that is a decision about structure.
 
@@ -81,6 +83,14 @@ second dialog beside the first is the thing to avoid.
    page and tells a suspended account why nothing happens. Nothing else imports
    `SignedInAction` (lint). The control stays enabled: a button greyed out for want of an
    account never says what the rule is.
+
+8. A query that holds people needs nothing to follow a block: `PeopleReload`
+   (`shared/friends/people-reload.service.ts`) reads again every key but those whose first word is
+   in `NOBODY_ELSE`. A key that can name somebody never goes in that list, and what keeps people
+   outside the queries (a store, a service) reads them again when `PeopleReload.runs` changes.
+9. Words for a refusal or an absence are the ordinary ones. Whoever is blocked gets the same answer
+   as anybody whose friend is offline or whose session is over, so a message that supposes a
+   block, or tells two such answers apart, tells them.
 
 ## 4. Ids
 
@@ -182,6 +192,8 @@ behind. Never stage `docs` by accident: its pointer moves in a commit that says 
 - [ ] Every failure is narrowed on a declared `code` or an unambiguous status, and everything
       else can be tried again. A refused write leaves the screen as the server has it.
 - [ ] A write that asks for an account goes through `GoodStandingAction`.
+- [ ] A screen with people on it shows them as answered, says nothing of a block to whoever may be
+      blocked, and keeps nobody in memory that `PeopleReload` does not reach.
 - [ ] Ids are compared and passed on, nothing more.
 - [ ] The kit draws what the kit can draw, each piece used for what it is for, and prose is
       headings and paragraphs. Design rules hold; `pixel:check` owes nothing new.
