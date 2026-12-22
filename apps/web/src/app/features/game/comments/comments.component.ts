@@ -123,6 +123,17 @@ export class CommentsComponent {
     });
   }
 
+  /**
+   * Pages being read again are let finish first: asking for one more would drop that, and put it
+   * after the ones from before, with whoever was just blocked still in them.
+   */
+  protected async loadMore(): Promise<void> {
+    if (this.query.isRefetching()) {
+      await this.query.fetchNextPage({ cancelRefetch: false });
+    }
+    await this.query.fetchNextPage({ cancelRefetch: false });
+  }
+
   protected readonly posting = injectMutation(() => ({
     mutationFn: async (content: string) =>
       unwrap(
@@ -221,22 +232,17 @@ export class CommentsComponent {
     await this.refresh();
   }
 
-  /** A comment that still reads, written by someone else: nobody reports their own words. */
-  protected canReport(comment: CommentResponseDto): boolean {
-    return (
-      this.features.moderation() &&
-      comment.deleted !== true &&
-      comment.author.id !== this.auth.userId()
-    );
+  /** A comment that still reads, written by someone else: nobody reports or blocks themselves. */
+  private isSomebodyElses(comment: CommentResponseDto): boolean {
+    return comment.deleted !== true && comment.author.id !== this.auth.userId();
   }
 
-  /** The dots are for somebody else's words that still read, and for a signed-in reader. */
-  protected menuFor(comment: CommentResponseDto): boolean {
-    return (
-      this.auth.isAuthenticated() &&
-      comment.deleted !== true &&
-      comment.author.id !== this.auth.userId()
-    );
+  protected canReport(comment: CommentResponseDto): boolean {
+    return this.features.moderation() && this.isSomebodyElses(comment);
+  }
+
+  protected hasMenu(comment: CommentResponseDto): boolean {
+    return this.auth.isAuthenticated() && this.isSomebodyElses(comment);
   }
 
   /** The thread leaves with the dots the focus was on, so the keyboard starts again from the title. */

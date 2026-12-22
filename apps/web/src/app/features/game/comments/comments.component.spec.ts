@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { client } from '@naucto/api-client';
 import { uuidOf } from '@naucto/api-client/testing';
+import { QueryClient } from '@tanstack/angular-query-experimental';
 import { render, screen, waitFor } from '@testing-library/angular';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -29,27 +30,29 @@ describe('CommentsComponent', () => {
   let posted: string[] = [];
   /** What the server holds, a page of it at a time. */
   let held: Record<string, unknown>[] = [];
+  /** Holds the answers back while it is pending. */
+  let late: Promise<void> | null = null;
 
   beforeEach(async () => {
     posted = [];
     held = [comment(2), comment(1)];
+    late = null;
     client.setConfig({
       baseUrl: 'http://localhost:3000',
-      fetch: (request) => {
+      fetch: async (request) => {
         const asked = new Request(request);
         if (asked.method === 'POST') {
           posted.push(new URL(asked.url).pathname);
-          return Promise.resolve(Response.json(comment(4), { status: 201 }));
+          return Response.json(comment(4), { status: 201 });
         }
         const page = Number(new URL(asked.url).searchParams.get('page'));
-        return Promise.resolve(
-          Response.json({
-            comments: held.slice((page - 1) * 20, page * 20),
-            total: held.length,
-            page,
-            limit: 20,
-          }),
-        );
+        await late;
+        return Response.json({
+          comments: held.slice((page - 1) * 20, page * 20),
+          total: held.length,
+          page,
+          limit: 20,
+        });
       },
     });
     await render(CommentsComponent, {
@@ -133,6 +136,28 @@ describe('CommentsComponent', () => {
       held.slice(0, 40).map(({ content }) => content),
     );
     expect(screen.getByText('44')).toBeTruthy();
+  });
+
+  it('lets a read after a block finish before it adds the page asked for meanwhile', async () => {
+    held = Array.from({ length: 45 }, (_, i) => comment(145 - i));
+    await TestBed.inject(PeopleReload).reload();
+    const more = await screen.findByRole('button', { name: 'Load more comments' });
+
+    held = held.filter(({ content }) => content !== 'Comment 140');
+    let arrive = (): void => undefined;
+    late = new Promise((resolve) => {
+      arrive = resolve;
+    });
+    const read = TestBed.inject(PeopleReload).reload();
+    await waitFor(() => {
+      expect(TestBed.inject(QueryClient).isFetching()).toBe(1);
+    });
+    await userEvent.click(more);
+    arrive();
+    await read;
+
+    await screen.findByText('Comment 105');
+    expect(screen.queryByText('Comment 140')).toBeNull();
   });
 
   it('gives the dots to what others wrote, and to nothing gone or of the reader', async () => {

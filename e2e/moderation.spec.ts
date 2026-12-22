@@ -147,6 +147,20 @@ test.describe('moderation', () => {
     await expect(page.getByRole('button', { name: 'Report profile' })).toBeVisible();
   });
 
+  test('a comment keeps its Report button for a signed-out reader, who has no menu on it', async ({
+    page,
+  }) => {
+    await serveGame(page, 'function _draw() gfx.cls(1) end');
+    await mockComments(page, release.id, [comment(3, {})]);
+    await page.goto(PLAY);
+
+    const thread = page.locator('nc-comments').getByRole('listitem');
+    const report = thread.getByRole('button', { name: 'Report' });
+    await expect(report).toHaveAttribute('data-variant', 'ghost');
+    await expect(report.locator('nc-mark')).toHaveCount(1);
+    await expect(thread.getByRole('button', { name: 'More about lea' })).toHaveCount(0);
+  });
+
   test('a profile keeps its Report button for a signed-out reader, who has no menu on it', async ({
     page,
   }) => {
