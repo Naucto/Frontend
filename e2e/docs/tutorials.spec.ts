@@ -78,7 +78,7 @@ async function stepFrame(
   await page.locator('nc-game-screen canvas').first().waitFor();
   await page.getByRole('button', { name: 'Play' }).first().click();
   await act(page);
-  await expect(page.getByText('--- HALTED ---')).toHaveCount(0);
+  await expect(page.getByText('Game halted')).toHaveCount(0);
   const state = await page.evaluate(() => {
     const screen = document.querySelector('nc-game-screen');
     if (!screen) {

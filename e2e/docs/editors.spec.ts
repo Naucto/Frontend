@@ -294,7 +294,7 @@ for (const theme of THEMES) {
       await page.waitForTimeout(600);
       await page.getByRole('button', { name: 'Play' }).first().click();
       await page.getByText('1 error').waitFor();
-      await page.getByText('--- HALTED ---').waitFor();
+      await page.getByText('Game halted').waitFor();
       await page.waitForTimeout(300);
       await shoot(page, OUT, 'code-error', theme);
 

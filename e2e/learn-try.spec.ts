@@ -131,6 +131,27 @@ test.describe('an example on a page', () => {
     await expect.poll(locked).toBe(false);
   });
 
+  test('shows the last line of its console, and the page stays where it is', async ({ page }) => {
+    await page.goto('/learn/editors/code');
+    const widget = await scrollTo(page, 'how many rings it drew');
+    await expect(output(widget)).toContainText('drawing 6 rings');
+    await widget.locator('.cm-content').click();
+    await page.keyboard.press('ControlOrMeta+A');
+    const at = await page.evaluate(() => window.scrollY);
+    await page.keyboard.insertText(
+      [
+        'local n = 0',
+        'function _update()',
+        '  n = n + 1',
+        '  sys.warn("no sound effect " .. n .. ", so nothing at all is played for this one line")',
+        '  if n == 60 then input.heldi("left") end',
+        'end',
+      ].join('\n'),
+    );
+    await expect(output(widget).getByText('Game halted')).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => window.scrollY)).toBe(at);
+  });
+
   test('opens on the tab its page names', async ({ page }) => {
     await page.goto('/learn/editors/sound');
     const widget = await scrollTo(page, 'plays sound effect 0 when you click');
@@ -244,6 +265,7 @@ test.describe('a multiplayer tutorial', () => {
     await expect(widget.getByText('Host', { exact: true })).toBeVisible({ timeout: 10_000 });
     await expect(widget.getByText('Joined', { exact: true })).toBeVisible({ timeout: 10_000 });
     await expect(widget.locator('nc-console-lines')).toContainText('Player 2 joined');
+    await expect(output(widget).locator('.line').last()).toBeInViewport({ ratio: 1 });
 
     const second = widget.locator('nc-mini-seat').nth(1);
     await second.locator('canvas').click();
@@ -252,6 +274,38 @@ test.describe('a multiplayer tutorial', () => {
     await widget.getByRole('tab', { name: 'Net' }).click();
     await expect(widget.getByRole('rowheader', { name: 'ball.x' })).toBeVisible();
     await expect(widget.getByText('On the line')).toBeVisible();
+  });
+
+  test('marks each line with its player, and shows the halt without moving the page', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.goto('/learn/tutorials/pong');
+    await page
+      .getByText('watch the second player')
+      .first()
+      .evaluate((el) => {
+        el.scrollIntoView();
+      });
+    const widget = page.locator('nc-mini-net-editor');
+    await expect(output(widget)).toContainText('Player 2 joined', { timeout: 15_000 });
+    await widget.locator('.cm-content').click();
+    await page.keyboard.press('ControlOrMeta+A');
+    const at = await page.evaluate(() => window.scrollY);
+    await page.keyboard.insertText(
+      [
+        'local n = 0',
+        'function _update()',
+        '  n = n + 1',
+        '  sys.warn("no sound effect " .. n)',
+        '  if n == 60 then input.heldi("left") end',
+        'end',
+      ].join('\n'),
+    );
+    const halted = output(widget).locator('.line', { hasText: 'Game halted' });
+    await expect(halted).toHaveText([/^P1 .*Game halted$/, /^P2 .*Game halted$/]);
+    await expect(halted.last()).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => window.scrollY)).toBe(at);
   });
 });
 

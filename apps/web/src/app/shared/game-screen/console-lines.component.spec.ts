@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import type { ConsoleEntry } from '@naucto/engine';
+import { LcdComponent } from '@naucto/ui';
 import { render, screen } from '@testing-library/angular';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { testProviders } from '../../testing/providers';
 import { ConsoleLinesComponent } from './console-lines.component';
@@ -48,15 +49,28 @@ class PlayersHarness {
 }
 
 describe('ConsoleLinesComponent', () => {
-  it('marks each line by its level', async () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('grounds each line by its level, and names a warning and an error to who only hears it', async () => {
     await renderLines([
       entry(1, 'log', 'hello'),
       entry(2, 'warn', 'odd'),
       entry(3, 'error', 'bad'),
     ]);
-    expect(screen.getByText('> hello')).toBeInTheDocument();
-    expect(screen.getByText('? odd')).toHaveClass('text-orange-ink');
-    expect(screen.getByText('! bad')).toHaveClass('text-hot');
+    const [log, warning, error] = ['hello', 'odd', 'bad'].map(
+      (text) => screen.getByText(text).parentElement,
+    );
+    expect(log?.className).toBe('line');
+    expect(log?.textContent).toBe('hello');
+    expect(warning).toHaveClass('warn');
+    expect(warning?.textContent).toBe('Warning: odd');
+    expect(error).toHaveClass('error');
+    expect(error?.textContent).toBe('Error: bad');
+    // Read aloud, not shown and not copied.
+    expect(screen.getByText('Warning:')).toHaveClass('sr-only', 'select-none');
+    expect(screen.getByText('Error:')).toHaveClass('sr-only', 'select-none');
   });
 
   it('says the machine is silent until the game prints', async () => {
@@ -67,17 +81,18 @@ describe('ConsoleLinesComponent', () => {
   it('says why it is silent where the browser gives no WebGL2, instead of asking for a run', async () => {
     const runtime = await renderLines([]);
     runtime.unsupported.set(true);
-    expect(
-      await screen.findByText('WebGL2 not available: the game did not start.'),
-    ).toBeInTheDocument();
+    const said = await screen.findByText('WebGL2 not available: the game did not start.');
+    expect(said.parentElement).toHaveClass('error');
     expect(screen.queryByText('The machine says nothing yet. Run the game.')).toBeNull();
   });
 
   it('says when the game halted', async () => {
     const runtime = await renderLines([entry(1, 'error', 'bad')]);
-    expect(screen.queryByText('--- HALTED ---')).toBeNull();
+    expect(screen.queryByText('Game halted')).toBeNull();
     runtime.state.set('halted');
-    expect(await screen.findByText('--- HALTED ---')).toBeInTheDocument();
+    const halted = (await screen.findByText('Game halted')).parentElement;
+    expect(halted).toHaveClass('error');
+    expect(halted?.previousElementSibling).toBe(screen.getByText('bad').parentElement);
   });
 
   it('keeps only the last lines it is limited to', async () => {
@@ -85,14 +100,14 @@ describe('ConsoleLinesComponent', () => {
       [entry(1, 'log', 'one'), entry(2, 'log', 'two'), entry(3, 'log', 'three')],
       2,
     );
-    expect(screen.queryByText('> one')).toBeNull();
-    expect(screen.getByText('> two')).toBeInTheDocument();
-    expect(screen.getByText('> three')).toBeInTheDocument();
+    expect(screen.queryByText('one')).toBeNull();
+    expect(screen.getByText('two')).toBeInTheDocument();
+    expect(screen.getByText('three')).toBeInTheDocument();
   });
 
   it('shows no line under a limit of 0, and does not call the game silent', async () => {
     await renderLines([entry(1, 'log', 'one')], 0);
-    expect(screen.queryByText('> one')).toBeNull();
+    expect(screen.queryByText('one')).toBeNull();
     expect(screen.queryByText('The machine says nothing yet. Run the game.')).toBeNull();
   });
 
@@ -106,13 +121,30 @@ describe('ConsoleLinesComponent', () => {
     fixture.detectChanges();
 
     const lines = screen.getAllByText(/^P\d/u).map((mark) => mark.parentElement?.textContent);
-    expect(lines.map((line) => line?.replace(/\s+/gu, ' ').trim())).toEqual([
-      'P1 > hosting',
-      'P2 > joined',
-      'P1 > game on',
-    ]);
+    expect(lines).toEqual(['P1 hosting', 'P2 joined', 'P1 game on']);
     second.state.set('halted');
     fixture.detectChanges();
-    expect(screen.getByText('--- HALTED ---', { exact: false })).toHaveTextContent('P2');
+    expect(screen.getByText('Game halted').parentElement?.textContent).toBe(
+      'P2 Error: Game halted',
+    );
+  });
+
+  it('goes back to the end once the log starts over, and leaves the view alone while it grows', async () => {
+    const toEnd = vi.spyOn(LcdComponent.prototype, 'toEnd').mockReturnValue(undefined);
+    const first = entry(1, 'log', 'one');
+    const runtime = await renderLines([first]);
+    runtime.lines.set([first, entry(2, 'log', 'two')]);
+    await screen.findByText('two');
+    expect(toEnd).not.toHaveBeenCalled();
+
+    // A restart that prints before anything is drawn: the empty log is never rendered.
+    runtime.lines.set([]);
+    runtime.lines.set([entry(3, 'log', 'one again'), entry(4, 'log', 'two again')]);
+    await screen.findByText('two again');
+    expect(toEnd).toHaveBeenCalledOnce();
+
+    runtime.lines.set([]);
+    await screen.findByText('The machine says nothing yet. Run the game.');
+    expect(toEnd).toHaveBeenCalledTimes(2);
   });
 });

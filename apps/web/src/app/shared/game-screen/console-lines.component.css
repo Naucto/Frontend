@@ -1,0 +1,41 @@
+/* One severity is one block: nothing parts its lines, so a line that wraps hangs its next rows. */
+.line {
+  position: relative; /* The words only read aloud are absolute, and scroll with their line. */
+  margin-inline: -14px; /* Out to the edges of the LCD, across its padding. */
+  padding: 0 14px 0 29px;
+  border-left: 6px solid transparent;
+  text-indent: -14px;
+  min-height: 24px; /* An empty print is a line too. */
+  line-height: 24px;
+  overflow-wrap: anywhere;
+}
+.warn {
+  background-color: var(--color-wash-orange);
+  border-left: 6px dotted var(--color-lcd-orange);
+  /* `dotted` draws round dots: these are square, a kit pixel apart. */
+  border-image: repeating-linear-gradient(var(--color-lcd-orange) 0 3px, transparent 3px 6px) 0 0 0
+    6;
+}
+.error {
+  background-color: var(--color-wash-hot);
+  border-left-color: var(--color-lcd-hot);
+}
+/* Two players share the log: a line each, cut where it ends. */
+.marked {
+  overflow: hidden;
+  padding-left: 15px;
+  text-indent: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.player {
+  margin-right: 1px;
+}
+@media (forced-colors: active) {
+  .line:not(.warn, .error) {
+    border-left-color: Canvas;
+  }
+  .warn {
+    border-image: none;
+  }
+}

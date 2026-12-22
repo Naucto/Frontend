@@ -1,28 +1,43 @@
-<nc-lcd *transloco="let t" variant="flush" class="h-full leading-[1.85] tracking-copy">
+<!-- The LCD keeps white space: each text is in a span of its own, or template newlines would show. -->
+<nc-lcd *transloco="let t" variant="flush" follow class="h-full tracking-copy">
   @for (line of lines(); track line.player + ':' + line.entry.id) {
     <div
-      [class.truncate]="marked()"
-      [class.text-hot]="line.entry.level === 'error'"
-      [class.text-orange-ink]="line.entry.level === 'warn'">
+      class="line"
+      [class.warn]="line.entry.level === 'warn'"
+      [class.error]="line.entry.level === 'error'"
+      [class.marked]="marked()">
       @if (marked()) {
-        <span class="opacity-60">{{ t('input.playerShort', { n: line.player }) }}</span>
+        <span class="player">{{ t('input.playerShort', { n: line.player }) }}</span>
+        &ngsp;
       }
-      {{ line.entry.level === 'error' ? '! ' : line.entry.level === 'warn' ? '? ' : '> '
-      }}{{ line.entry.text }}
+      @if (line.entry.level === 'warn') {
+        <span class="sr-only select-none">{{ t('editor.consoleWarning') }}&ngsp;</span>
+      } @else if (line.entry.level === 'error') {
+        <span class="sr-only select-none">{{ t('editor.consoleError') }}&ngsp;</span>
+      }
+      <span>{{ line.entry.text }}</span>
     </div>
   }
   @if (silent()) {
-    <!-- Bound, not interpolated: the LCD keeps white space, so a template newline would show. -->
-    <div
-      class="opacity-60"
-      [textContent]="t(unsupported() ? 'editor.consoleNoWebgl' : 'editor.consoleEmpty')"></div>
+    @if (unsupported()) {
+      <div class="line error">
+        <span class="sr-only select-none">{{ t('editor.consoleError') }}&ngsp;</span>
+        <span>{{ t('editor.consoleNoWebgl') }}</span>
+      </div>
+    } @else {
+      <div class="line opacity-80">
+        <span>{{ t('editor.consoleEmpty') }}</span>
+      </div>
+    }
   }
   @for (player of halted(); track player) {
-    <div class="mt-1 text-hot">
+    <div class="line error" [class.marked]="marked()">
       @if (marked()) {
-        <span class="opacity-60">{{ t('input.playerShort', { n: player }) }}</span>
+        <span class="player">{{ t('input.playerShort', { n: player }) }}</span>
+        &ngsp;
       }
-      --- HALTED ---
+      <span class="sr-only select-none">{{ t('editor.consoleError') }}&ngsp;</span>
+      <span>{{ t('editor.consoleHalted') }}</span>
     </div>
   }
 </nc-lcd>
