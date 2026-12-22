@@ -3,6 +3,7 @@
   [title]="open() ? t('net.host.open') : t('net.host.title')"
   [lead]="open() ? undefined : t('net.host.hint', { n: data.options.maxPlayers })">
   @if (!open()) {
+    <!-- Not focused on opening: an Enter still held from the game would start the session. -->
     <nc-field [label]="t('net.host.name')" for="session-title">
       <input
         ncInput

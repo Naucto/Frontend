@@ -462,6 +462,7 @@ test('a tab is named and coloured in a dialog, and the last one cannot be remove
 
   await page.getByRole('button', { name: 'New file' }).click();
   await expect(page.getByRole('heading', { name: 'New tab' })).toBeVisible();
+  await expect(page.getByLabel('Tab name')).toBeFocused();
   await page.getByLabel('Tab name').fill('player');
   await page.getByRole('button', { name: 'Palette slot 4' }).click();
   await page.getByRole('button', { name: 'Create' }).click();

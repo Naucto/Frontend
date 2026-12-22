@@ -301,6 +301,7 @@ test.describe('creating, editing and deleting', () => {
     await page.getByTestId('new-collection').click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByRole('heading', { name: 'New collection' })).toBeVisible();
+    await expect(dialog.getByLabel('Title')).toBeFocused();
     await expect(dialog.getByRole('radio', { name: 'Private' })).toBeChecked();
     await expect(dialog.getByTestId('visibility-hint')).toHaveText('Only you can see it.');
     await expect(dialog.getByRole('button', { name: 'Create' })).toBeDisabled();

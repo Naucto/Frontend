@@ -1,6 +1,7 @@
 <nc-dialog-shell *transloco="let t" [title]="t('share.title')" [lead]="t('share.blurb')">
   @if (isCreator()) {
     <nc-person-search
+      cdkFocusInitial
       class="mb-2"
       [placeholder]="t('share.invite')"
       [exclude]="memberIds()"

@@ -12,6 +12,7 @@
       <span class="text-label tracking-label text-ink-3 uppercase">{{ asked.label }}</span>
       <input
         ncInput
+        cdkFocusInitial
         autocomplete="off"
         [type]="asked.kind === 'password' ? 'password' : 'text'"
         [placeholder]="asked.kind === 'name' ? asked.name : ''"
