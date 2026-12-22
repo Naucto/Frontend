@@ -45,7 +45,10 @@
               (blur)="commit('nickname', $any($event.target).value)" />
           } @else {
             <div class="group relative inline-flex min-w-0 items-center gap-1.5">
-              <h1 class="truncate font-display text-[56px] leading-[1.05] text-ink">
+              <h1
+                class="truncate font-display text-[56px] leading-[1.05] text-ink"
+                #heading
+                tabindex="-1">
                 {{ profile.nickname || profile.username }}
               </h1>
               @if (isSelf()) {
@@ -130,11 +133,14 @@
               }
             } @else if (auth.isAuthenticated()) {
               @if (friendship() === 'FRIENDS') {
-                <span
-                  class="flex h-(--nc-h-lg) items-center gap-1 text-small tracking-button text-jade-ink uppercase">
-                  <nc-mark name="check" />
-                  {{ t('profile.friends') }}
-                </span>
+                <button
+                  ncButton
+                  variant="secondary"
+                  size="lg"
+                  type="button"
+                  (click)="removeFriend(profile)">
+                  {{ t('friends.remove') }}
+                </button>
               } @else {
                 <button
                   ncButton

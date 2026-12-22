@@ -1,6 +1,8 @@
 <ng-container *transloco="let t">
   <header class="flex flex-wrap items-end gap-2">
-    <h1 class="font-display text-display text-ink">{{ t('friends.title') }}</h1>
+    <h1 class="font-display text-display text-ink" #heading tabindex="-1">
+      {{ t('friends.title') }}
+    </h1>
     @if (!empty()) {
       <nc-segmented
         class="pb-0.5"
@@ -37,7 +39,7 @@
           @for (friend of online(); track friend.id) {
             @let presence = line(friend);
             <div
-              class="flat-lg relative flex items-center gap-1.75 overflow-hidden bevel-fill-panel px-2 py-1.75">
+              class="flat-lg relative flex items-center gap-1.75 overflow-hidden bevel-fill-panel px-2 py-1.75 max-sm:flex-wrap">
               <!-- Only an activity has a colour to say: a friend who is just online gets no rule,
                    which would read as a second edge inside the frame. -->
               @if (ACCENT[friend.presence?.kind ?? '']; as accent) {
@@ -69,7 +71,7 @@
                 [name]="friend.nickname || friend.username"
                 [userId]="friend.id"
                 [size]="40" />
-              <div class="relative min-w-0">
+              <div class="relative min-w-0 flex-1">
                 <a
                   ncArrowLink
                   plain
@@ -77,8 +79,10 @@
                   [routerLink]="['/u', friend.username]">
                   <span class="truncate">{{ friend.nickname || friend.username }}</span>
                 </a>
-                <div class="flex items-baseline gap-1 text-meta text-ink-3">
-                  <span class="truncate">
+                <!-- One line that wraps: what follows the game shows whole or drops out of sight. -->
+                <div
+                  class="flex h-[1lh] flex-wrap items-baseline gap-x-1 overflow-hidden text-meta text-ink-3">
+                  <span class="max-w-full truncate">
                     {{ presence.verb }}
                     <span [class]="presence.nameClass">{{ presence.name }}</span>
                   </span>
@@ -87,17 +91,19 @@
                   }
                 </div>
               </div>
-              <span class="flex-1"></span>
               @if (playable(friend); as target) {
                 <a
                   ncButton
-                  class="relative"
+                  class="relative max-sm:order-last max-sm:w-full"
                   [variant]="target.variant"
                   [routerLink]="['/play', target.releaseId]"
                   [queryParams]="{ session: target.session }">
                   {{ t(target.label) }}
                 </a>
               }
+              <nc-friend-menu
+                [name]="friend.nickname || friend.username"
+                (remove)="remove(friend)" />
             </div>
           } @empty {
             <p class="text-meta text-ink-4">{{ t('hub.friendsEmpty') }}</p>
@@ -110,22 +116,28 @@
           <div class="label mt-2.75 mb-[11px]">{{ t('friends.offline') }}</div>
           <div class="grid grid-cols-1 gap-[9px] md:grid-cols-2 lg:grid-cols-3">
             @for (friend of offline(); track friend.id) {
-              <a
-                [routerLink]="['/u', friend.username]"
-                class="flat-sm flex items-center gap-1.25 bevel-edge-line-soft bevel-fill-panel px-1.5 py-[11px] opacity-60 transition-opacity hover:opacity-100">
-                <nc-user-avatar
+              <div
+                class="flat-sm flex items-center gap-1 bevel-edge-line-soft bevel-fill-panel px-1.5 py-[11px]">
+                <a
+                  [routerLink]="['/u', friend.username]"
+                  class="flex min-w-0 flex-1 items-center gap-1.25 opacity-60 transition-opacity hover:opacity-100">
+                  <nc-user-avatar
+                    [name]="friend.nickname || friend.username"
+                    [userId]="friend.id"
+                    [size]="36" />
+                  <div class="min-w-0">
+                    <div class="truncate text-meta text-ink-body">
+                      {{ friend.nickname || friend.username }}
+                    </div>
+                    <div class="truncate text-meta text-ink-3">
+                      {{ t('friends.friendsSince', { when: friend.since | date: 'MMM y' }) }}
+                    </div>
+                  </div>
+                </a>
+                <nc-friend-menu
                   [name]="friend.nickname || friend.username"
-                  [userId]="friend.id"
-                  [size]="36" />
-                <div class="min-w-0">
-                  <div class="truncate text-meta text-ink-body">
-                    {{ friend.nickname || friend.username }}
-                  </div>
-                  <div class="label truncate">
-                    {{ t('friends.friendsSince', { when: friend.since | date: 'MMM y' }) }}
-                  </div>
-                </div>
-              </a>
+                  (remove)="remove(friend)" />
+              </div>
             }
           </div>
         }
@@ -151,7 +163,11 @@
                   <!-- The game name keeps its own case: uppercase micro runs wider than the panel. -->
                   <div class="truncate text-meta text-ink-3">{{ person.game }}</div>
                 </div>
-                @if (!person.friend) {
+                @if (person.friend) {
+                  <nc-friend-menu
+                    [name]="person.nickname || person.username"
+                    (remove)="remove(person)" />
+                } @else {
                   <button ncButton variant="secondary" size="sm" (click)="addUser(person.id)">
                     {{ t('friends.add') }}
                   </button>
