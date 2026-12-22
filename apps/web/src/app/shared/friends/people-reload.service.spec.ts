@@ -22,7 +22,7 @@ const HOLDING_PEOPLE: Record<string, readonly unknown[]> = {
   'search panel': qk.searchSuggest('ju', false, true),
   profile: qk.profile('juno'),
   'a profile shelf': qk.profileCollabs(uuidOf(2)),
-  comments: qk.comments(GAME, 1),
+  comments: qk.comments(GAME),
   hub: qk.hubFeed(ME),
   'hub results': qk.hubResults({ search: 'ju' }),
   releases: qk.releases({ page: 1 }),

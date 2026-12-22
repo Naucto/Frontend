@@ -117,10 +117,10 @@ describe('CommentsComponent', () => {
     expect(second).toHaveFocus();
   });
 
-  it('reads the pages already open again once somebody was blocked', async () => {
+  it('reads the pages already open again once somebody was blocked, and keeps them open', async () => {
     held = Array.from({ length: 45 }, (_, i) => comment(145 - i));
     await TestBed.inject(PeopleReload).reload();
-    await userEvent.click(await screen.findByRole('button', { name: /more/i }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Load more comments' }));
     await screen.findByText('Comment 106');
 
     held = held.filter(({ content }) => content !== 'Comment 140');
@@ -128,7 +128,30 @@ describe('CommentsComponent', () => {
     await waitFor(() => {
       expect(screen.queryByText('Comment 140')).toBeNull();
     });
-    // One less on the first page, so one more came up to it: nobody else's comment is lost.
-    await screen.findByText('Comment 125');
+    // One less above, so one more came up from the third page: none of the others is lost.
+    expect(screen.getAllByText(/^Comment /).map((text) => text.textContent)).toEqual(
+      held.slice(0, 40).map(({ content }) => content),
+    );
+    expect(screen.getByText('44')).toBeTruthy();
+  });
+
+  it('gives the dots to what others wrote, and to nothing gone or of the reader', async () => {
+    const written = (number: number, over: Record<string, unknown>): Record<string, unknown> => ({
+      ...comment(number),
+      ...over,
+    });
+    held = [
+      written(9, { author: { id: uuidOf(22), username: 'moss' } }),
+      written(8, { author: { id: uuidOf(1), username: 'alexis' } }),
+      written(7, { author: { id: uuidOf(23), username: 'gone' }, deleted: true, content: '' }),
+      written(6, {
+        author: { id: uuidOf(1), username: 'alexis' },
+        replies: [written(5, { author: { id: uuidOf(24), username: 'wren' } })],
+      }),
+    ];
+    await TestBed.inject(PeopleReload).reload();
+
+    const dots = await screen.findAllByRole('button', { name: /^More about/ });
+    expect(dots.map((button) => button.ariaLabel)).toEqual(['More about moss', 'More about wren']);
   });
 });

@@ -104,7 +104,7 @@ test.describe('moderation', () => {
     await expect.poll(() => deleted.length).toBe(1);
   });
 
-  test('Report is one control on a game and a comment, an entry on a profile, and never on a removed one', async ({
+  test('Report is one control on a game, an entry on a comment and a profile, and never on a removed one', async ({
     page,
   }) => {
     await serveGame(page, 'function _draw() gfx.cls(1) end');
@@ -122,21 +122,25 @@ test.describe('moderation', () => {
 
     const thread = page.locator('nc-comments').getByRole('listitem');
     await expect(thread).toHaveCount(3);
-    for (const report of [
-      page.getByRole('button', { name: 'Report game' }),
-      thread.nth(0).getByRole('button', { name: 'Report' }),
-    ]) {
-      await expect(report).toHaveAttribute('data-variant', 'ghost');
-      await expect(report.locator('nc-mark')).toHaveCount(1);
-    }
+    const game = page.getByRole('button', { name: 'Report game' });
+    await expect(game).toHaveAttribute('data-variant', 'ghost');
+    await expect(game.locator('nc-mark')).toHaveCount(1);
+    await expect(thread.nth(0).getByRole('button', { name: 'Report' })).toHaveCount(0);
+    await thread.nth(0).getByRole('button', { name: 'More about lea' }).click();
+    await page.getByRole('button', { name: 'Report', exact: true }).click();
+    await expect(page.getByRole('dialog', { name: 'Report this comment' })).toBeVisible();
+    await page.keyboard.press('Escape');
 
     const removed = thread.nth(1);
     await expect(removed.getByTestId('comment-moderated')).toHaveText(
       'A moderator removed this comment.',
     );
-    await expect(removed.getByRole('button', { name: 'Report' })).toHaveCount(0);
+    await expect(removed.getByRole('button', { name: /^(Report|More about)/ })).toHaveCount(0);
     await expect(thread.nth(2)).toContainText('[deleted]');
     await expect(thread.nth(2).getByTestId('comment-moderated')).toHaveCount(0);
+    await expect(thread.nth(2).getByRole('button', { name: /^(Report|More about)/ })).toHaveCount(
+      0,
+    );
 
     await page.goto('/u/ada');
     await page.getByRole('button', { name: 'More about ada' }).click();

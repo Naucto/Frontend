@@ -6,7 +6,8 @@ import { UserAvatarComponent } from '../user-avatar.component';
 
 /**
  * A comment as the game page draws it: the author's avatar, then a bubble whose tail points at it,
- * holding the name, what is projected as `meta` beside it, the body, and `actions` under it.
+ * holding the name, what is projected as `meta` beside it, a `menu` in its top right corner, the
+ * body, and `actions` under it.
  * Without a `username` nothing links to the profile, as in a dialog that must not navigate away.
  */
 @Component({

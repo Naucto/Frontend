@@ -1,7 +1,9 @@
-<section *transloco="let t" class="grid gap-[18px]">
+<section *transloco="let t" class="grid grid-cols-[minmax(0,1fr)] gap-[18px]">
   <div class="flex items-center justify-between">
     <div class="flex items-center gap-1">
-      <h2 class="font-display text-title text-ink">{{ t('comments.title') }}</h2>
+      <h2 class="font-display text-title text-ink" #heading tabindex="-1">
+        {{ t('comments.title') }}
+      </h2>
       <nc-chip>{{ total() }}</nc-chip>
     </div>
     <span class="label text-ink-4">{{ t('comments.newest') }}</span>
@@ -44,9 +46,9 @@
     </form>
   }
 
-  <ul class="grid gap-[18px]">
+  <ul class="grid grid-cols-[minmax(0,1fr)] gap-[18px]">
     @for (comment of comments(); track comment.id) {
-      <li class="grid gap-1.5">
+      <li class="grid grid-cols-[minmax(0,1fr)] gap-1.5">
         <ng-container *ngTemplateOutlet="item; context: { entry: comment, depth: 0 }" />
         @for (reply of comment.replies ?? []; track reply.id) {
           <div class="ml-3 sm:ml-[58px]">
@@ -116,8 +118,8 @@
       }
     }
   </ul>
-  @if (hasMore()) {
-    <button ncButton variant="ghost" class="w-full" (click)="loadMore()">
+  @if (query.hasNextPage()) {
+    <button ncButton variant="ghost" class="w-full" (click)="query.fetchNextPage()">
       {{ t('comments.loadMore') }}
     </button>
   }
@@ -135,6 +137,17 @@
       <span meta class="text-micro tracking-wide text-ink-4 uppercase">
         {{ entry.createdAt | ncRelativeTime }}
       </span>
+      @if (menuFor(entry)) {
+        <nc-person-menu
+          menu
+          class="-my-0.5 -mr-0.5"
+          variant="secondary"
+          reportLabel="moderation.reportComment"
+          [name]="entry.author.nickname || entry.author.username"
+          [actions]="canReport(entry) ? ['block', 'report'] : ['block']"
+          (block)="block(entry.author)"
+          (report)="report(entry)" />
+      }
       @if (entry.deleted && entry.removedBy === 'MODERATION') {
         <nc-notice tone="info" data-testid="comment-moderated">
           {{ t('comments.removedByModeration') }}
@@ -171,7 +184,7 @@
             </button>
           }
         }
-        @if (canReport(entry)) {
+        @if (canReport(entry) && !auth.isAuthenticated()) {
           <button ncButton variant="ghost" size="sm" type="button" (click)="report(entry)">
             <nc-mark name="flag" />
             {{ t('moderation.reportComment') }}
