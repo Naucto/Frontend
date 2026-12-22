@@ -5,6 +5,7 @@ export const ICON_GLYPHS = {
   18: {
     alert: '2cccc0c',
     archive: '6fcfc484878',
+    ban: '678c4a4948c78',
     'book-open': '5d8a8a8f820',
     bug: '58870f870f870',
     camera: '660fcb4b4fc',
@@ -105,6 +106,7 @@ export const ICON_GLYPHS = {
   24: {
     alert: '710386cee7c2810',
     archive: '8ff81ff425a427e',
+    ban: '87ec1a1918985837e',
     'book-open': '7ee92929292fe10',
     bug: '842243cbd7ebd7e99',
     camera: '83ce781999981ff',

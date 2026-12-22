@@ -59,6 +59,18 @@ const JOINED_SIDES =
   'not-last:after:shadow-[0_3px_0_var(--color-lit-skirt)] not-last:not-data-pressed:enabled:hover:after:block ' +
   'not-last:enabled:active:after:shadow-none';
 
+/**
+ * A framed cell already shows its sides, so the line it shares with the cell before it is there at
+ * rest and keeps its colour in every state.
+ */
+const JOINED_FRAMED =
+  'relative focus-visible:z-1 not-first:bevel-open-l not-last:bevel-open-r not-first:before:absolute ' +
+  'not-first:before:inset-y-0 not-first:before:left-0 not-first:before:w-[3px]';
+const JOINED_LINE: Partial<Record<ButtonVariant, string>> = {
+  primary: `${JOINED_FRAMED} not-first:before:bg-primary-skirt`,
+  secondary: `${JOINED_FRAMED} not-first:before:bg-line-strong`,
+};
+
 /** Held down: a neutral button lights, a coloured one keeps its colour, and neither sweeps. */
 const PRESSED: Record<ButtonVariant, string> = {
   primary: `bevel-down bevel-primary text-on-primary ${DISABLED}`,
@@ -144,7 +156,7 @@ export class ButtonDirective {
       : this.copied()
         ? COPIED
         : (this.pressed() ? PRESSED : VARIANTS)[this.variant()];
-    const sides = this.joined ? JOINED_SIDES : '';
+    const sides = this.joined ? (JOINED_LINE[this.variant()] ?? JOINED_SIDES) : '';
     return `${BASE} ${state} ${sides} ${size.box} ${this.iconOnly() ? 'aspect-square' : size.px}`;
   });
 }
