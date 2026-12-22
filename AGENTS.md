@@ -578,6 +578,11 @@ broken; an absence reads as not built.
   fullscreen above all, is in the way of the game. It is the one place the focus stops showing
   on purpose; tabbing away and back lights it again.
 
+- **The signs of the console.** The artboard puts `>` or `!` before a line and closes a halted run
+  with `--- HALTED · 2 warnings ---`. The ground of the whole line says its severity instead, with
+  an edge whose shape says it without colour (dotted for a warning, solid for an error), and the
+  halt is one more error line: what is copied is the bare message.
+
 - **The two collaborators of the landing's Try it out.** The prototype sends two named pointers
   into the example's code to change its three values. Nobody is editing it, so nobody is named:
   the widget types the same changes itself through the code editor (`typing` of

@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import {
+  afterRenderEffect,
+  booleanAttribute,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  type ElementRef,
+  input,
+  viewChild,
+} from '@angular/core';
 
 /** `boxed` is the framed module (status readouts, scopes); `flush` fills its column (the console). */
 export type LcdVariant = 'boxed' | 'flush';
@@ -19,12 +28,18 @@ const VARIANT: Record<LcdVariant, { frame: string; pad: string }> = {
  *
  * The veil is the ground of the inner box, which is also the one that scrolls: a bevel owns the
  * host's background, and a ground stays put under the lines that scroll over it.
+ *
+ * With `follow` it is a log: the last line stays in view while lines come in, until the reader
+ * scrolls up, and again once they are back down.
  */
 @Component({
   selector: 'nc-lcd',
+  // Out of the way unless it is measured: what fills the view by a height of 100% goes through it.
   template: `
-    <div class="veil min-h-0 flex-1 overflow-auto" [class]="look().pad">
-      <ng-content />
+    <div #view class="veil min-h-0 flex-1 overflow-auto" [class]="look().pad">
+      <div #content [class.contents]="!follow()">
+        <ng-content />
+      </div>
     </div>
   `,
   host: {
@@ -49,5 +64,94 @@ const VARIANT: Record<LcdVariant, { frame: string; pad: string }> = {
 export class LcdComponent {
   readonly minHeight = input<number>();
   readonly variant = input<LcdVariant>('boxed');
+  readonly follow = input(false, { transform: booleanAttribute });
   protected readonly look = computed(() => VARIANT[this.variant()]);
+  private readonly view = viewChild.required<ElementRef<HTMLElement>>('view');
+  private readonly content = viewChild.required<ElementRef<HTMLElement>>('content');
+  private following = true;
+  /** Where the view was last seen scrolled to, which tells the reader's move from a new line. */
+  private top = 0;
+
+  constructor() {
+    afterRenderEffect((onCleanup) => {
+      if (!this.follow() || typeof ResizeObserver === 'undefined') {
+        return;
+      }
+      const view = this.view().nativeElement;
+      const content = this.content().nativeElement;
+      // The last line in view when the reader left the end. Seeing it whole again is being back: a
+      // log can gain lines faster than they scroll, and its own end would stay out of reach.
+      let lastInView: Element | null = null;
+      const isUnder = (line: Element, by = 0): boolean =>
+        line.getBoundingClientRect().bottom > view.getBoundingClientRect().bottom + by;
+      const isAtEnd = (): boolean => view.scrollTop >= view.scrollHeight - view.clientHeight - 1;
+      const leave = (moved = 0): void => {
+        this.following = false;
+        lastInView = content.lastElementChild;
+        // Lines printed since the last frame came in under what was in view.
+        while (lastInView?.previousElementSibling && isUnder(lastInView, -moved)) {
+          lastInView = lastInView.previousElementSibling;
+        }
+        this.anchor();
+      };
+      const onScroll = (): void => {
+        const moved = view.scrollTop - this.top;
+        this.top = view.scrollTop;
+        if (moved > 0 && !this.following && !(lastInView?.isConnected && isUnder(lastInView))) {
+          this.toEnd();
+        } else if (moved < 0 && this.following && !isAtEnd()) {
+          leave(moved);
+        }
+      };
+      // Firefox scrolls smoothly over several frames, and drops what is left of it when a new line
+      // takes the view back to the end: the move up is heard as it is asked for, not as it is made.
+      const onUp = (event: WheelEvent | KeyboardEvent): void => {
+        const up =
+          event instanceof WheelEvent
+            ? event.deltaY < 0 && !event.ctrlKey
+            : ['ArrowUp', 'PageUp', 'Home'].includes(event.key) ||
+              (event.key === ' ' && event.shiftKey);
+        if (up && this.following && view.scrollTop > 0) {
+          leave();
+        }
+      };
+      // Not template listeners: following scrolls at every new line, and each of those would check
+      // the whole page again.
+      view.addEventListener('scroll', onScroll, { passive: true });
+      view.addEventListener('wheel', onUp, { passive: true });
+      view.addEventListener('keydown', onUp);
+      // Runs once the frame is laid out, so the end is read without laying it out again.
+      const sizes = new ResizeObserver(() => {
+        // A hidden view has no size and would pass for one at its end.
+        if (this.following || (view.clientHeight > 0 && isAtEnd())) {
+          this.toEnd();
+        }
+      });
+      sizes.observe(view);
+      sizes.observe(content);
+      onCleanup(() => {
+        view.removeEventListener('scroll', onScroll);
+        view.removeEventListener('wheel', onUp);
+        view.removeEventListener('keydown', onUp);
+        sizes.disconnect();
+      });
+    });
+  }
+
+  /** Goes to the last line and follows from there, for a log that starts over. */
+  toEnd(): void {
+    const view = this.view().nativeElement;
+    this.following = true;
+    this.anchor();
+    view.scrollTop = view.scrollHeight;
+    this.top = view.scrollTop;
+  }
+
+  /**
+   * The browser holds what is read in place when lines leave from the top. Following, that would
+   * lift the view off the end.
+   */
+  private anchor(): void {
+    this.view().nativeElement.style.overflowAnchor = this.following ? 'none' : '';
+  }
 }

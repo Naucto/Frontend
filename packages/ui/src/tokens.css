@@ -122,6 +122,8 @@
   --color-lcd-ink: var(--nc-lcd-ink);
   --color-lcd-dim: var(--nc-lcd-dim);
   --color-lcd-veil: var(--nc-lcd-veil);
+  --color-lcd-hot: var(--nc-lcd-hot);
+  --color-lcd-orange: var(--nc-lcd-orange);
   --color-paper: var(--nc-paper);
   --color-sunken: var(--nc-sunken);
   --color-line: var(--nc-line);
@@ -165,6 +167,7 @@
   --color-wash-jade: color-mix(in srgb, var(--nc-jade) var(--nc-wash-opacity), transparent);
   --color-wash-sky: color-mix(in srgb, var(--nc-sky) var(--nc-wash-opacity), transparent);
   --color-wash-orange: color-mix(in srgb, var(--nc-orange) var(--nc-wash-opacity), transparent);
+  --color-wash-hot: color-mix(in srgb, var(--nc-hot) var(--nc-wash-opacity), transparent);
   /* The primary action: gold in the dark theme, ink in the light one. */
   --color-primary: var(--nc-primary);
   --color-primary-hover: var(--nc-primary-hover);
@@ -230,6 +233,10 @@
   /* The phosphor veil: the design rules every LCD surface with its own ink at low alpha, which is
      a different thing from the black scanline it lays over the game canvas. */
   --nc-lcd-veil: rgb(16 210 117 / 0.05);
+  /* A stroke on the LCD, over its ground or an accent's wash on it. The light LCD is a mid green,
+     where the -ink twins, made for a white page, are too pale to be seen. */
+  --nc-lcd-hot: #ff2674;
+  --nc-lcd-orange: #ff8426;
   /* The surface code is written on, and the section well beneath a panel. */
   --nc-paper: #0a0806;
   --nc-sunken: #0f0d0c;
@@ -336,6 +343,8 @@
   --nc-lcd-ink: #12300f;
   --nc-lcd-dim: #3e5a34;
   --nc-lcd-veil: rgb(18 48 15 / 0.07);
+  --nc-lcd-hot: #8a153f;
+  --nc-lcd-orange: #7a3f12;
   --nc-paper: #fffdf8;
   --nc-sunken: #eee9de;
   --nc-line: #c3c8d1;
@@ -389,6 +398,8 @@
     --nc-lcd-ink: #12300f;
     --nc-lcd-dim: #3e5a34;
     --nc-lcd-veil: rgb(18 48 15 / 0.07);
+    --nc-lcd-hot: #8a153f;
+    --nc-lcd-orange: #7a3f12;
     --nc-paper: #fffdf8;
     --nc-sunken: #eee9de;
     --nc-line: #c3c8d1;

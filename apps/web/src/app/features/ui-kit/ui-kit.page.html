@@ -792,13 +792,17 @@
       </div>
       <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,300px),1fr))] gap-[18px]">
         <div class="grid content-start gap-[10px]">
-          <div class="text-label tracking-label text-ink-3 uppercase">LCD: boxed and flush</div>
-          <nc-lcd [minHeight]="72">
-            &gt; RUN main &gt; Welcome to Naucto! ! main:39 attempt to index a nil value (field
-            'sprites')
-          </nc-lcd>
+          <div class="text-label tracking-label text-ink-3 uppercase">
+            LCD: boxed, flush, following its end
+          </div>
+          <nc-lcd [minHeight]="72">RUN main: Welcome to Naucto!</nc-lcd>
           <nc-lcd variant="flush" [minHeight]="48">
-            &gt; flush: the console fills its column, no frame
+            flush: the console fills its column, no frame
+          </nc-lcd>
+          <nc-lcd variant="flush" follow class="h-[72px]">
+            @for (line of perfFps; track $index) {
+              <div>frame {{ $index }}: {{ line }} FPS</div>
+            }
           </nc-lcd>
         </div>
         <div class="grid content-start gap-[10px]">
