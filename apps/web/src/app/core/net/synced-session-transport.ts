@@ -44,7 +44,23 @@ interface Peer {
   /** Last measured round-trip time in ms, null until the first pong lands. */
   rttMs: number | null;
   usage: RelayUsage | null;
+  /** Whether the other end's last relayed frame has arrived: what it sends now comes by the channel. */
+  direct: boolean;
+  /** Frames the channel brought while the other end's last relayed ones were still on their way. */
+  held: (() => void)[] | null;
 }
+
+/**
+ * The last frame an end relays before it moves to the channel, carried as the data of a request or a
+ * response: the relay takes no other type, and a session ignores a kind it does not know.
+ */
+const RELAY_END = 'relay-end';
+
+/** How long the channel waits for that frame, which a relay cut meanwhile never brings. */
+const RELAY_END_TIMEOUT_MS = 2000;
+
+const isRelayEnd = (data: unknown): boolean =>
+  typeof data === 'object' && data !== null && (data as { kind?: unknown }).kind === RELAY_END;
 
 /** How often each open channel is pinged. */
 const PING_INTERVAL_MS = 2000;
@@ -118,8 +134,13 @@ export function readRelayUsage(reports: Record<string, unknown>[]): RelayUsage |
 
 // Star-to-host P2P with relay fallback. The same `{type,data}` frames ride a
 // direct data channel when one is up and the WS relay otherwise; a slave whose
-// channel is open ignores relayed state/response so mixed-mode sessions never
-// double-apply.
+// host has moved to the channel ignores relayed state, which is broadcast, so
+// mixed-mode sessions never double-apply.
+//
+// The two ends open their channel at different times and the two routes are not
+// ordered against each other. Each end closes its relayed frames with a marker as
+// it moves, and the other holds what the channel brings until that marker is in:
+// a session gets every frame once, in the order sent.
 export class SyncedSessionTransport implements SessionTransport {
   public readonly role: SessionRole;
   public readonly selfPlayer: PlayerNumber;
@@ -314,19 +335,25 @@ export class SyncedSessionTransport implements SessionTransport {
   private onFrame(frame: GameTableServerMessage): void {
     switch (frame.type) {
       case 'state':
-        if (!this.hostPeer()?.channelOpen) {
+        if (!this.hostPeer()?.direct) {
           this.emit('state', frame.data);
         }
         break;
 
       case 'response':
-        if (!this.hostPeer()?.channelOpen) {
+        if (isRelayEnd(frame.data)) {
+          this.onRelayEnd(this.hostPeer());
+        } else {
           this.emit('response', frame.data);
         }
         break;
 
       case 'request':
-        this.emit('request', frame.from, frame.data);
+        if (isRelayEnd(frame.data)) {
+          this.onRelayEnd(this.peers.get(frame.from));
+        } else {
+          this.emit('request', frame.from, frame.data);
+        }
         break;
 
       case 'signal':
@@ -414,7 +441,15 @@ export class SyncedSessionTransport implements SessionTransport {
       },
     });
 
-    const peer: Peer = { conn, channelOpen: false, announced: false, rttMs: null, usage: null };
+    const peer: Peer = {
+      conn,
+      channelOpen: false,
+      announced: false,
+      rttMs: null,
+      usage: null,
+      direct: false,
+      held: null,
+    };
     this.peers.set(player, peer);
 
     conn.on('signal', (data) => {
@@ -428,7 +463,14 @@ export class SyncedSessionTransport implements SessionTransport {
     });
 
     conn.on('connect', () => {
+      const data = { kind: RELAY_END };
+      if (this.role === 'host') {
+        this.signaling.send({ type: 'response', to: player, data });
+      } else {
+        this.signaling.send({ type: 'request', data });
+      }
       peer.channelOpen = true;
+      this.safeSend(peer, JSON.stringify({ type: 'handover' }));
       this.announce(player);
       this.startPinging();
     });
@@ -442,10 +484,30 @@ export class SyncedSessionTransport implements SessionTransport {
     });
     conn.on('close', () => {
       peer.channelOpen = false;
+      peer.direct = false;
       peer.rttMs = null;
+      // Last, so that what the held frames are answered with goes by the relay.
+      this.release(peer);
     });
 
     return peer;
+  }
+
+  private release(peer: Peer): void {
+    const held = peer.held;
+    peer.held = null;
+    held?.forEach((deliver) => {
+      deliver();
+    });
+  }
+
+  private onRelayEnd(peer: Peer | undefined): void {
+    // One that arrives after the channel has closed would shut the relay the peer is back on.
+    if (!peer || peer.conn.destroyed) {
+      return;
+    }
+    peer.direct = true;
+    this.release(peer);
   }
 
   private onChannelData(player: PlayerNumber, raw: PeerData): void {
@@ -459,16 +521,42 @@ export class SyncedSessionTransport implements SessionTransport {
       return;
     }
 
-    switch (frame.type) {
+    const type = frame.type;
+    switch (type) {
+      case 'handover': {
+        const peer = this.peers.get(player);
+        if (peer && !peer.direct) {
+          peer.held = [];
+          setTimeout(() => {
+            if (peer.held) {
+              this.onRelayEnd(peer);
+            }
+          }, RELAY_END_TIMEOUT_MS);
+        }
+        break;
+      }
       case 'request':
-        this.emit('request', player, frame.data);
-        break;
       case 'state':
-        this.emit('state', frame.data);
+      case 'response': {
+        const deliver = (): void => {
+          if (type === 'request') {
+            this.emit(type, player, frame.data);
+          } else {
+            this.emit(type, frame.data);
+          }
+        };
+        const peer = this.peers.get(player);
+        if (peer?.held) {
+          peer.held.push(deliver);
+          break;
+        }
+        // A build that announces no handover has moved once it sends anything by the channel.
+        if (peer) {
+          peer.direct = true;
+        }
+        deliver();
         break;
-      case 'response':
-        this.emit('response', frame.data);
-        break;
+      }
       case 'ping': {
         const peer = this.peers.get(player);
         if (peer) {
@@ -568,6 +656,7 @@ export class SyncedSessionTransport implements SessionTransport {
   }
 
   private teardownPeer(peer: Peer): void {
+    peer.held = null;
     try {
       peer.conn.destroy();
     } catch {

@@ -188,6 +188,28 @@ describe('SharedTableSession', () => {
     expect(slave.getValue('pads.left')).toBe(11);
   });
 
+  it('lets a client that wrote before its snapshot write the path again once refused', async () => {
+    const { sent, fire, slave } = manualSlave();
+
+    // The host already holds the path, so this write is made against a version it will refuse.
+    slave.setValue('pads.right', 5);
+    await flush();
+    fire('response', {
+      kind: 'snapshot',
+      entries: [{ path: 'pads.right', value: 76, version: 3 }],
+    });
+    fire('response', {
+      kind: 'write-nack',
+      reqId: sent[0]!.reqId,
+      rejected: [{ path: 'pads.right', reason: 'conflict' }],
+    });
+    expect(slave.getValue('pads.right')).toBe(76);
+
+    slave.setValue('pads.right', 70);
+    await flush();
+    expect(sent[1]!.ops[0]).toMatchObject({ path: 'pads.right', value: 70, baseVersion: 3 });
+  });
+
   it('coalesces streamed writes to an in-flight path instead of throwing', async () => {
     const { sent, fire, slave } = manualSlave();
     fire('response', { kind: 'snapshot', entries: [{ path: 'pads.right', value: 0, version: 1 }] });
@@ -486,6 +508,29 @@ describe('SharedTableSession', () => {
     expect(slave.getValue('a')).toBe(2);
     expect(slave.getValue('b')).toBeUndefined();
     expect(joins).toEqual([]);
+  });
+
+  it('rolls a refused write back to nothing when a later snapshot no longer holds its path', async () => {
+    const { sent, fire, slave } = manualSlave();
+    fire('response', {
+      kind: 'snapshot',
+      entries: [{ path: 'pads.right', value: 76, version: 1 }],
+    });
+    slave.setValue('pads.right', 70);
+    await flush();
+
+    fire('response', { kind: 'snapshot', entries: [] });
+    expect(slave.getValue('pads.right')).toBe(70);
+    fire('response', {
+      kind: 'write-nack',
+      reqId: sent[0]!.reqId,
+      rejected: [{ path: 'pads.right', reason: 'conflict' }],
+    });
+    expect(slave.getValue('pads.right')).toBeUndefined();
+
+    slave.setValue('pads.right', 5);
+    await flush();
+    expect(sent[1]!.ops[0]).toMatchObject({ path: 'pads.right', value: 5, baseVersion: 0 });
   });
 
   it('stops calling a change listener once it unsubscribes', () => {
