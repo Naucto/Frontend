@@ -437,6 +437,7 @@ test('a long map name keeps its pencil and trash inside the tab', async ({ page 
   const name = 'the overworld after dark';
   await maps.getByRole('tab').first().dblclick();
   const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('textbox', { name: 'Name' })).toBeFocused();
   await dialog.getByRole('textbox', { name: 'Name' }).fill(name);
   await dialog.getByRole('button', { name: 'Save' }).click();
 

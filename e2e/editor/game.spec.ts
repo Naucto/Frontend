@@ -1064,6 +1064,7 @@ test('Escape in the share dialog’s search closes the list, not the dialog', as
   await page.goto(editorUrl('game'));
   await page.getByRole('button', { name: /share/i }).first().click();
   const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('combobox')).toBeFocused();
   await dialog.getByRole('combobox').fill('mi');
   await expect(page.getByRole('option', { name: 'mike' })).toBeVisible();
 

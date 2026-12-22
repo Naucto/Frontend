@@ -42,6 +42,7 @@ test.describe('play page', () => {
 
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+    await expect(dialog.getByLabel('Email')).toBeFocused();
     await dialog.getByLabel('Email').fill('kay@example.com');
     await dialog.getByLabel('Password').fill('correct horse battery staple');
     const forked = page.waitForRequest(`**/projects/${release.id}/fork`);

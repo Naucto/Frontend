@@ -35,6 +35,17 @@ test.describe('friends', () => {
     expect(sent).toEqual([{ userId: LOUIS.id }]);
   });
 
+  test('add friend opens with the caret in the search', async ({ page }) => {
+    await page.route('**/friends/requests', answer(200, []));
+
+    await page.goto('/friends');
+    await page.getByRole('button', { name: 'Add friend' }).first().click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('combobox')).toBeFocused();
+    await page.keyboard.type('lou');
+    await expect(dialog.getByRole('option', { name: /louis/ })).toBeVisible();
+  });
+
   test('a refused request says why and leaves the search open', async ({ page }) => {
     await page.route('**/friends/requests', (route) =>
       route.request().method() === 'POST'

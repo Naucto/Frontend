@@ -81,6 +81,7 @@ test.describe('a game opened on a session', () => {
     await page.keyboard.down('Space');
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByRole('heading', { name: 'Join a session' })).toBeVisible();
+    await expect(dialog.getByRole('searchbox')).toBeFocused();
     await page.keyboard.up('Space');
     await expect(page.locator('nc-toast-host').getByText('This session has ended.')).toBeVisible();
     expect(room.joins).toHaveLength(1);
