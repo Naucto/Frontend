@@ -223,6 +223,10 @@ in `.claude/skills/naucto-frontend-change/SKILL.md`.
   reliable ordered channel, as a real session's: a lost message is sent again, never gone.
   The NET tab's Latency and Loss hold the test rig's own transport to the same line
   (`crossLine`), so a bench session loses no message either.
+  A real session starts on the backend's relay and moves to a data channel, each end when its own
+  opens. `SyncedSessionTransport` keeps the frames in order across the move: an end closes what it
+  relays with a marker, and the other holds the channel until the marker is in. `SharedTableSession`
+  relies on it, since a write whose answer is lost is never sent again and blocks its path.
   A screen may be opened on a session (its `invite` input): the game page takes one from
   `/play/:id?session=<uuid>[&code=<join code>]`, which is what the hub's Join, a session of
   the search panel, a friend's slot and an invitation all link to, and the editor's test rig
