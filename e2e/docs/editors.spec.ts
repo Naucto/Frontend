@@ -259,7 +259,7 @@ for (const theme of THEMES) {
       await page.waitForTimeout(300);
       await shoot(page, OUT, 'code-reference-split', theme);
       await page.setViewportSize({ width: 1440, height: 900 });
-      await page.getByRole('button', { name: 'Swap back to the game' }).click();
+      await page.getByRole('button', { name: 'Help (F1)' }).click();
       await page.locator('nc-doc-pane').waitFor({ state: 'hidden' });
 
       // Find and replace, with a pattern.

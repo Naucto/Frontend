@@ -12,6 +12,7 @@ import {
 } from '../../packages/engine/src/sound/model';
 import { editorUrl, mockEditor, PROJECT_ID, projectRoute } from '../editor-mocks';
 import { expect, test } from '../fixtures';
+import { boxOf } from './helpers';
 
 test.use({ viewport: { width: 1920, height: 1030 } });
 
@@ -410,6 +411,10 @@ test('CODE draws what a change takes out and what it puts in as two blocks', asy
   await expect(speed).toHaveText([/speed = 2/, /speed = 3/]);
   await expect(page.locator('nc-code-diff .line-through')).toHaveCount(0);
   await page.screenshot({ path: 'test-results/diff-code-blocks.png' });
+  // The Help tab stands over the right edge: at its height, a click meant for Reject would open it.
+  const pair = await boxOf(page.locator('[data-line] nc-hunk-actions').first());
+  const help = await boxOf(page.getByRole('button', { name: 'Help (F1)' }));
+  expect(pair.x + pair.width).toBeLessThanOrEqual(help.x);
 
   // Accepted, only the new line is left, and it is plain.
   await speed.first().click();

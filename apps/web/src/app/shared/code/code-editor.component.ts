@@ -90,6 +90,23 @@ function writability(canWrite: boolean): Extension {
       ];
 }
 
+/**
+ * On a few thousand lines the browser's own thumb is some 18 px long. A thumb is given a least
+ * length by the WebKit pseudo-elements alone, and styling one part of the bar is styling them all.
+ */
+const longThumb = EditorView.theme({
+  '.cm-scroller::-webkit-scrollbar': { width: '15px', height: '15px' },
+  '.cm-scroller::-webkit-scrollbar-track, .cm-scroller::-webkit-scrollbar-corner': {
+    background: 'var(--nc-line)',
+  },
+  '.cm-scroller::-webkit-scrollbar-thumb': {
+    minWidth: '96px',
+    minHeight: '96px',
+    border: '3px solid transparent',
+    background: 'var(--nc-ink-3) padding-box',
+  },
+});
+
 function contentLabel(label: string): Extension {
   return EditorView.contentAttributes.of({ 'aria-label': label });
 }
@@ -124,6 +141,12 @@ export class CodeEditorComponent {
   readonly warnings = input<readonly MigrationWarning[]>([]);
   /** What the project declares, for calls the documentation has never heard of. */
   readonly locals = input<readonly LocalSignature[]>([]);
+  /**
+   * How much of the right edge the caret keeps clear of, where something stands over the code. It
+   * then stands over the scrollbar too, whose thumb is kept long enough not to be lost under it.
+   * Read once, when the editor is mounted: a later value is not followed.
+   */
+  readonly clearRight = input(0);
   readonly cursor = output<CursorInfo>();
   /** Mod-f was pressed in the editor. */
   readonly findRequested = output();
@@ -332,6 +355,7 @@ export class CodeEditorComponent {
     this.view?.destroy();
     this.undo?.destroy();
     this.undo = new Y.UndoManager(text);
+    const clearRight = untracked(this.clearRight);
     const extensions = [
       lineNumbers(),
       highlightActiveLineGutter(),
@@ -345,7 +369,11 @@ export class CodeEditorComponent {
       // wrapped in a guard that opens the panel when that state is absent, so the panel is always
       // built and never shown. A query that reaches a command is already valid, so the node handed
       // to createPanel is a throwaway.
-      search({ createPanel: () => ({ dom: document.createElement('div') }) }),
+      search({
+        createPanel: () => ({ dom: document.createElement('div') }),
+        scrollToMatch: (range) =>
+          EditorView.scrollIntoView(range, clearRight ? { xMargin: clearRight } : {}),
+      }),
       searchMatchHighlight,
       lintGutter(),
       this.lintCompartment.of(this.lintSource(this.error(), this.warnings())),
@@ -379,6 +407,17 @@ export class CodeEditorComponent {
       ),
       syntaxHighlighting(naucto_highlight),
       nauctoTheme,
+      // The margin of the caret and not `scrollMargins`, which also widens the edge where a
+      // selection being dragged starts to scroll the code, all the way down it.
+      // The room is on the lines rather than on the text as a whole, so that the active line's
+      // ground still runs from end to end.
+      ...(clearRight
+        ? [
+            EditorView.cursorScrollMargin.of({ x: clearRight, y: 5 }),
+            EditorView.theme({ '.cm-line': { paddingRight: `${String(clearRight)}px` } }),
+            longThumb,
+          ]
+        : []),
       // Ours first: the array is tried in order, so Mod-f is claimed before the browser's own
       // find bar.
       keymap.of([

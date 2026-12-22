@@ -191,30 +191,31 @@ test('the reference takes the console’s place when there is not', async ({ pag
 });
 
 /**
- * Too narrow for both, the sidebar holds one or the other and its grip switches between them both
- * ways.
+ * Too narrow for both, the sidebar holds one or the other and the Help tab switches between them
+ * both ways.
  */
-test('the sidebar swaps both ways where there is room for one', async ({ page }) => {
+test('the Help tab swaps both ways where there is room for one', async ({ page }) => {
   await page.setViewportSize({ width: 1400, height: 1030 });
   await page.goto(editorUrl('code'));
   await expect(page.getByRole('tab', { name: 'main', exact: true })).toBeVisible();
 
   await expect(page.locator('nc-doc-pane')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Swap to the reference' }).click();
+  const help = page.getByRole('button', { name: 'Help (F1)' });
+  await help.click();
   await expect(page.locator('nc-doc-pane')).toBeVisible();
+  await expect(help).toHaveAttribute('aria-pressed', 'true');
 
-  await page.getByRole('button', { name: 'Swap back to the game' }).click();
+  await help.click();
   await expect(page.locator('nc-doc-pane')).toHaveCount(0);
   await expect(page.getByText('Game preview').first()).toBeVisible();
 });
 
-test('the console grip unfolds the reference where both fit', async ({ page }) => {
+test('the Help tab unfolds the reference where both fit', async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1030 });
   await page.goto(editorUrl('code'));
   await expect(page.getByRole('tab', { name: 'main', exact: true })).toBeVisible();
 
-  await expect(page.getByRole('button', { name: 'Swap to the reference' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Open the reference' }).click();
+  await page.getByRole('button', { name: 'Help (F1)' }).click();
 
   await expect(page.locator('nc-doc-pane')).toBeVisible();
   // Beside, not instead: the running game is still there.
@@ -224,13 +225,13 @@ test('the console grip unfolds the reference where both fit', async ({ page }) =
 test('the reference stays on CODE and does not follow the reader to a canvas', async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1030 });
   await page.goto(editorUrl('code'));
-  await page.getByRole('button', { name: 'Open the reference' }).click();
+  await page.getByRole('button', { name: 'Help (F1)' }).click();
   await expect(page.locator('nc-doc-pane')).toBeVisible();
 
   for (const tab of ['game', 'art', 'map', 'sound', 'net'] as const) {
     await page.goto(editorUrl(tab));
     await expect(page.locator('nc-doc-pane')).toHaveCount(0);
-    await expect(page.locator('nc-edge-handle')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Help (F1)' })).toHaveCount(0);
     await expect(page.getByText('Game paused')).toHaveCount(0);
 
     await page.keyboard.press('F1');
@@ -253,7 +254,7 @@ test('the reference is closed from its own edge, not from a tab', async ({ page 
   await page.keyboard.press('F1');
   await expect(page.locator('nc-doc-pane')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Close the reference' }).click();
+  await page.getByRole('button', { name: 'Help (F1)' }).click();
   await expect(page.locator('nc-doc-pane')).toHaveCount(0);
   await expect(page.getByText('Game preview').first()).toBeVisible();
 });

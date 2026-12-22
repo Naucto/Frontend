@@ -17,6 +17,7 @@ import {
   IconComponent,
   LooksOnlyDirective,
   MarkComponent,
+  PANEL_SWITCH_REACH,
   type TabItem,
   TabsComponent,
 } from '@naucto/ui';
@@ -80,6 +81,8 @@ export default class CodeTabPage implements OnInit {
     }
     return this.saves.dirty() ? 'text-orange-ink' : 'text-jade-ink';
   });
+  /** The Help tab stands over the right edge of the code: the caret stops short of it. */
+  protected readonly CLEAR_RIGHT = PANEL_SWITCH_REACH + 12;
   protected readonly session = inject(WorkSessionService);
   protected readonly mode = inject(EditorModeService);
   protected readonly diff = inject(DiffStore);

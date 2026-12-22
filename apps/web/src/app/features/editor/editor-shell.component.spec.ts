@@ -10,6 +10,7 @@ import * as Y from 'yjs';
 import { ProjectRouteReuseStrategy } from '../../app.config';
 import { PresenceStore } from '../../core/presence/presence.store';
 import { EditorModeService } from '../../shared/editing/editor-mode.service';
+import type { RuntimeHostService } from '../../shared/game-screen/runtime-host.service';
 import { installMemoryStorage } from '../../testing/memory-storage';
 import { testProviders } from '../../testing/providers';
 import { DiffStore } from './diff/diff.store';
@@ -131,5 +132,56 @@ describe('EditorShellComponent', () => {
     harness.detectChanges();
 
     expect(announce).toHaveBeenCalledWith({ kind: 'BUILDING', projectId: uuidOf(7) });
+  });
+
+  describe('F1', () => {
+    const state = signal<'running' | 'paused'>('paused');
+    const press = (init: KeyboardEventInit = {}, claimed = false): KeyboardEvent => {
+      const event = new KeyboardEvent('keydown', { key: 'F1', cancelable: true, ...init });
+      if (claimed) {
+        event.preventDefault();
+      }
+      document.dispatchEvent(event);
+      return event;
+    };
+
+    const openOn = async (tab: 'code' | 'art'): Promise<InstanceType<typeof EditorUiStore>> => {
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl(`/edit/${uuidOf(7)}`, EditorShellComponent);
+      const ui = TestBed.inject(EditorUiStore);
+      ui.setTab(tab);
+      state.set('paused');
+      TestBed.inject(EditorRuntimeService).host.set({ state } as unknown as RuntimeHostService);
+      return ui;
+    };
+
+    it('opens the docs, closes them, and does neither again while the key is held', async () => {
+      const ui = await openOn('code');
+      expect(press().defaultPrevented).toBe(true);
+      expect(ui.referenceOpen()).toBe(true);
+      // Held, it still keeps the browser's own help away.
+      expect(press({ repeat: true }).defaultPrevented).toBe(true);
+      expect(ui.referenceOpen()).toBe(true);
+      press();
+      expect(ui.referenceOpen()).toBe(false);
+    });
+
+    it('is left alone on the other tabs', async () => {
+      const ui = await openOn('art');
+      expect(press().defaultPrevented).toBe(false);
+      expect(ui.referenceOpen()).toBe(false);
+    });
+
+    /** The canvas claims every key it hears, whether the game plays or not. */
+    it('is the game’s while it plays, and only then', async () => {
+      const ui = await openOn('code');
+      state.set('running');
+      press({}, true);
+      expect(ui.referenceOpen()).toBe(false);
+
+      state.set('paused');
+      press({}, true);
+      expect(ui.referenceOpen()).toBe(true);
+    });
   });
 });

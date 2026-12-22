@@ -11,7 +11,7 @@ import {
   wordDiff,
   type WordPart,
 } from '@naucto/engine';
-import { ChangeChipComponent, ChipComponent } from '@naucto/ui';
+import { ChangeChipComponent, ChipComponent, PANEL_SWITCH_REACH } from '@naucto/ui';
 import { StyleModule } from 'style-mod';
 
 import { naucto_highlight } from '../../../shared/code/theme';
@@ -34,6 +34,9 @@ interface Line {
   first: boolean;
   decision: Decision;
 }
+
+/** The overview ruler down the right edge. */
+const RULER_WIDTH = 12;
 
 const GLYPH: Record<LineKind, string> = { same: '', added: '+', removed: '\u2212' };
 
@@ -76,6 +79,9 @@ function likeness(parts: readonly WordPart[]): number {
 export class CodeDiffComponent {
   readonly fileId = input.required<string>();
   protected readonly diff = inject(DiffStore);
+  protected readonly RULER_WIDTH = RULER_WIDTH;
+  /** The Help tab stands over the right edge: a line and its pair of buttons scroll clear of it. */
+  protected readonly PANEL_SWITCH_REACH = PANEL_SWITCH_REACH;
   protected readonly glyph = GLYPH;
   protected readonly glyphInk: Record<LineKind, string> = {
     same: '',

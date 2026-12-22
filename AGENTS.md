@@ -208,8 +208,10 @@ in `.claude/skills/naucto-frontend-change/SKILL.md`.
   Control heights come from the `--nc-h-*` ladder; there are no densities and no radius scale.
 - **Editor layout**: the shell is rail + routed workspace + one `nc-panel-region` on the right. Each
   tab draws its own inspector as an `nc-panel-column` at `PANEL_WIDTH`; the console column is CODE's
-  own, and the region either unfolds the reference beside it or lends it that track when the window
-  is too narrow for both. A panel there is never unmounted — it may hold a running game or the
+  own, and the region either unfolds the reference (the pane titled Help) beside it or lends it that
+  track when the window is too narrow for both. The region's own tab opens it, over the edge of the
+  code: what scrolls there keeps `PANEL_SWITCH_REACH` clear on its right. A panel in the region is
+  never unmounted — it may hold a running game or the
   floating VIEWER pip. `EditorRuntimeService` exposes the one runtime (host, net bridge,
   insert-at-cursor) to every tab. The pieces a tab is built from and that hold no tab state live
   in `shared`, so a page outside the editor can use them: the code editor (`shared/code`), the
