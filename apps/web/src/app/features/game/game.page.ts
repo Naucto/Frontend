@@ -60,6 +60,7 @@ import { HowToPlayComponent } from './how-to-play.component';
 import { PlayTrackingDirective } from './play-tracking.directive';
 import { ReleaseGameService } from './release-game.service';
 import { type CameFor, SessionStripComponent } from './session-strip.component';
+import { ShareGameComponent } from './share/share-game.component';
 
 /** How many games each related shelf shows. */
 const RELATED_SHOWN = 2;
@@ -105,6 +106,7 @@ function topRelated(
     PlayTrackingDirective,
     AddToCollectionComponent,
     SessionStripComponent,
+    ShareGameComponent,
   ],
   templateUrl: './game.page.html',
   styles: `
@@ -165,6 +167,7 @@ export default class GamePage {
 
   protected readonly game = signal<Game | null>(null);
   private readonly screen = viewChild(GameScreenComponent);
+  protected readonly share = viewChild(ShareGameComponent);
 
   /**
    * The session the visitor came for. It outlives its params, which leave the address once it is

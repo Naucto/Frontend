@@ -7,6 +7,7 @@ import {
   type Engine,
   LocalNetUi,
   LocalRoom,
+  type SharedTableSession,
 } from '@naucto/engine';
 import { render, screen, within } from '@testing-library/angular';
 import userEvent from '@testing-library/user-event';
@@ -366,6 +367,103 @@ describe('GameScreenComponent that plays on its own', () => {
     expect(elsewhere).toHaveFocus();
     elsewhere.remove();
     vi.restoreAllMocks();
+  });
+});
+
+@Component({
+  selector: 'nc-hold-host',
+  imports: [GameScreenComponent],
+  template: '<nc-game-screen [game]="game" [hold]="hold()" />',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class HoldHarness {
+  readonly game = new EditableGame(new Y.Doc());
+  readonly hold = signal(false);
+  readonly screen = viewChild.required(GameScreenComponent);
+}
+
+/** Something else on the page takes the person's attention, as the share panel does. */
+describe('GameScreenComponent held by its page', () => {
+  const show = async (
+    state: 'running' | 'paused' | 'idle',
+  ): Promise<{
+    runtime: RuntimeHostService;
+    screen: GameScreenComponent;
+    hold: (on: boolean) => Promise<void>;
+  }> => {
+    vi.spyOn(RuntimeHostService.prototype, 'mount').mockReturnValue({} as Engine);
+    vi.spyOn(RuntimeHostService.prototype, 'pause').mockImplementation(function (
+      this: RuntimeHostService,
+    ) {
+      this.state.set('paused');
+    });
+    vi.spyOn(RuntimeHostService.prototype, 'resume').mockImplementation(function (
+      this: RuntimeHostService,
+    ) {
+      this.state.set('running');
+    });
+    const { fixture } = await render(HoldHarness, { providers: testProviders() });
+    const gameScreen = fixture.componentInstance.screen();
+    gameScreen.runtime.state.set(state);
+    await fixture.whenStable();
+    return {
+      runtime: gameScreen.runtime,
+      screen: gameScreen,
+      hold: async (on) => {
+        fixture.componentInstance.hold.set(on);
+        await fixture.whenStable();
+      },
+    };
+  };
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('pauses a running game, then lets it go on with the keyboard', async () => {
+    const { runtime, hold } = await show('running');
+    await hold(true);
+    expect(runtime.state()).toBe('paused');
+    expect(screen.getByRole('application')).not.toHaveFocus();
+
+    await hold(false);
+    expect(runtime.state()).toBe('running');
+    expect(screen.getByRole('application')).toHaveFocus();
+  });
+
+  it('leaves a game the player had paused as it was', async () => {
+    const { runtime, hold } = await show('paused');
+    await hold(true);
+    await hold(false);
+    expect(runtime.state()).toBe('paused');
+    expect(screen.getByRole('application')).not.toHaveFocus();
+  });
+
+  it('pauses a game that only starts once held', async () => {
+    const { runtime, hold } = await show('idle');
+    await hold(true);
+    expect(runtime.state()).toBe('idle');
+    runtime.state.set('running');
+    await vi.waitFor(() => {
+      expect(runtime.state()).toBe('paused');
+    });
+  });
+
+  it('never pauses a session, and goes on when one opens under the hold', async () => {
+    const { runtime, screen: gameScreen, hold } = await show('running');
+    gameScreen.netBridge.session.set({ destroy: () => undefined } as SharedTableSession);
+    await hold(true);
+    expect(runtime.state()).toBe('running');
+
+    gameScreen.netBridge.session.set(null);
+    await vi.waitFor(() => {
+      expect(runtime.state()).toBe('paused');
+    });
+    gameScreen.netBridge.session.set({ destroy: () => undefined } as SharedTableSession);
+    await vi.waitFor(() => {
+      expect(runtime.state()).toBe('running');
+    });
+    expect(screen.getByRole('application')).not.toHaveFocus();
   });
 });
 

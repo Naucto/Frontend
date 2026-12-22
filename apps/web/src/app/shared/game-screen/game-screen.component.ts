@@ -50,6 +50,7 @@ import { coarsePointer } from '../input/coarse-pointer';
 import { GoodStandingAction } from '../moderation/good-standing-action';
 import { HostDialogComponent, type HostDialogData } from '../netplay/host.dialog';
 import { JoinDialogComponent } from '../netplay/join.dialog';
+import { PlayMarkComponent } from './play-mark.component';
 import { RuntimeHostService } from './runtime-host.service';
 import { VirtualPadComponent } from './virtual-pad.component';
 import { WebglMissingComponent } from './webgl-missing.component';
@@ -80,6 +81,7 @@ const OVER_PICTURE =
     ButtonDirective,
     IconComponent,
     JoinedDirective,
+    PlayMarkComponent,
     VirtualPadComponent,
     ErrorStateComponent,
     TranslocoDirective,
@@ -166,6 +168,13 @@ export class GameScreenComponent {
    * the tab is shown.
    */
   readonly autoPlay = input(false);
+  /**
+   * Keep the game paused while something else on the page has the person's attention; let go, a
+   * game that was running goes on and has the keyboard back. Not in a session, whose other
+   * players would be left waiting: what a game does for them, above all its host's, it does in
+   * the steps a pause stops.
+   */
+  readonly hold = input(false);
   /**
    * What the game's Lua is given, read when a game is mounted; every API a game is written against
    * when left out. A screen that leaves out `net` runs the game with no network.
@@ -467,6 +476,26 @@ export class GameScreenComponent {
         for (const detachFn of detach) {
           detachFn();
         }
+      });
+    });
+    let holding = false;
+    let paused = false;
+    effect(() => {
+      const hold = this.hold();
+      const still = hold && !this.bridge.session();
+      const state = this.host.state();
+      untracked(() => {
+        if (still && state === 'running') {
+          paused = true;
+          this.host.pause();
+        } else if (!still && paused) {
+          paused = false;
+          this.host.resume();
+        }
+        if (holding && !hold && this.host.state() === 'running') {
+          this.focus();
+        }
+        holding = hold;
       });
     });
     // net.host() / net.join() from the game open the matching dialog.

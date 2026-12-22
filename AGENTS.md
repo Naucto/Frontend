@@ -320,6 +320,13 @@ in `.claude/skills/naucto-frontend-change/SKILL.md`.
 - **Release.** `APP_RELEASE` (`core/config/release.ts`) is the version of `apps/web` and the commit
   it was built from, compiled in by `tools/build-web.ts`. The Docker image has no `.git`, so its
   build takes the commit as `--build-arg GIT_COMMIT`. A development server says `dev`.
+- **Sharing a game** (`features/game/share`): the Share button of a published game's page opens
+  its link, plain links to the apps that take one (`share-places.ts`), a QR code drawn in the
+  browser and the code of its frame. Nothing there writes or loads anything from a third party,
+  so nobody is asked to sign in. The code frames `/embed/:id` with the queries `embed.page.ts`
+  reads and the attributes the backend's oEmbed answers (`embed-code.ts`): the three move
+  together. The game is held meanwhile (`hold` of `nc-game-screen`), but in a session, where
+  the other players wait on its steps.
 - **Boot order**: `provideApiClient()` runs one initializer — load `/config.json`, configure the
   client, bootstrap auth, read the feature flags — because Angular initializers otherwise run
   concurrently.
@@ -509,6 +516,15 @@ broken; an absence reads as not built.
   filled drawing (`heart-filled`, `notification-filled`, `lock-filled`), which the design does not
   draw. `npm run design:check` therefore finds none of the design's glyphs in the app: that is
   this divergence and not drift.
+
+- **Other brands' logos.** They are not drawn on the kit pixel: the brands' terms refuse a logo
+  that is redrawn or recoloured. `nc-brand-logo` (`shared/brand-logo`) shows the brand's own
+  file, path for path, in pure black or white, and `brand-logos.ts` says where each came from
+  and under which terms. Telegram, which publishes no version in one ink, is the one we cut.
+  Still drawn, and to be replaced: YouTube, TikTok, Instagram and Reddit on the landing
+  (`social-links.ts` says what each waits for), and Google, GitHub and Microsoft on the sign-in
+  buttons. A logo is added only from the brand's own page, its terms read and,
+  where the page asks for it, accepted by a person of the team; an icon set is not a source.
 
 - **`FORMAT` in the CODE tab.** The artboard pairs it with `FIND` in the file strip. There is no Lua
   formatter behind it, and `luaparse` parses but does not print. Revisit when there is one.

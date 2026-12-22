@@ -60,7 +60,7 @@ const ICON_RESIZED = /<nc-icon\b[^>]*\[&>svg\]:(?:size|w|h)-/g;
  * `doubled` is a resize.
  */
 const ICON_DOUBLED = /<nc-icon\b[^>]*\bdoubled\b/g;
-const DOUBLED_ICON_HOME = 'apps/web/src/app/shared/game-screen/game-screen.component.html';
+const DOUBLED_ICON_HOME = 'apps/web/src/app/shared/game-screen/play-mark.component.html';
 const ICON_RESIZED_CSS = /nc-icon\s*>?\s*svg\s*\{[^}]*\b(?:width|height|scale|zoom)\s*:/g;
 
 /**

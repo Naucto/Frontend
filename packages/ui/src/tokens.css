@@ -134,6 +134,7 @@
   --color-ink-2: var(--nc-ink-2);
   --color-ink-3: var(--nc-ink-3);
   --color-ink-4: var(--nc-ink-4);
+  --color-brand-ink: var(--nc-brand-ink);
   --color-gutter: var(--nc-gutter);
   /* The ink of whatever is hovered, pressed, selected or current, and the edge that lights with it. */
   --color-active-ink: var(--nc-active-ink);
@@ -241,6 +242,8 @@
   --nc-ink-2: #9c9287;
   --nc-ink-3: #8a8177;
   --nc-ink-4: #756c61;
+  /* Other brands' logos: their terms allow pure black or white and nothing between. */
+  --nc-brand-ink: #ffffff;
   --nc-gutter: #756c61;
   --nc-gold: #ffd100;
   --nc-gold-ink: #ffd100;
@@ -344,6 +347,7 @@
   --nc-ink-2: #4f5661;
   --nc-ink-3: #646c78;
   --nc-ink-4: #7b8390;
+  --nc-brand-ink: #000000;
   --nc-gutter: #7f7669;
   --nc-gold-ink: #234975;
   --nc-hot-ink: #b8174f;
@@ -396,6 +400,7 @@
     --nc-ink-2: #4f5661;
     --nc-ink-3: #646c78;
     --nc-ink-4: #7b8390;
+    --nc-brand-ink: #000000;
     --nc-gutter: #7f7669;
     --nc-gold-ink: #234975;
     --nc-hot-ink: #b8174f;
