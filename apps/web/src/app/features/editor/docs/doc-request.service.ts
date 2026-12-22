@@ -11,17 +11,21 @@ export class DocRequestService {
     name: null,
     nonce: 0,
   });
-  private readonly focus = signal(0);
+  private readonly searchAsked = signal(false);
 
   readonly requested = this.request.asReadonly();
-  /** Bumped when something asks the pane to focus its search box (Ctrl-K). */
-  readonly searchFocus = this.focus.asReadonly();
+  /** Whether the search box is to take the caret (Ctrl-K), until the pane says it has. */
+  readonly searchFocus = this.searchAsked.asReadonly();
 
   show(name: string): void {
     this.request.update((current) => ({ name, nonce: current.nonce + 1 }));
   }
 
   focusSearch(): void {
-    this.focus.update((count) => count + 1);
+    this.searchAsked.set(true);
+  }
+
+  searchFocused(): void {
+    this.searchAsked.set(false);
   }
 }
