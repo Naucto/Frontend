@@ -366,8 +366,16 @@ export class GameScreenComponent {
         }, POINTER_REST_MS);
       };
       const onMove = (event: PointerEvent): void => {
-        // A pointer the game captured has no cursor to reach a control with, and moves all the time.
-        if (event.pointerType !== 'touch' && !this.doc.pointerLockElement) {
+        // A finger or a pen moving on the screen is in the middle of a press, which is onClick's. A
+        // pointer the game captured has no cursor to reach a control with, and moves all the time.
+        const pressing = event.pointerType !== 'mouse' && event.buttons !== 0;
+        if (!pressing && !this.doc.pointerLockElement) {
+          wake();
+        }
+      };
+      // A control that faded under a press would lose its click to the game.
+      const onPress = (event: PointerEvent): void => {
+        if (event.target !== this.canvas().nativeElement) {
           wake();
         }
       };
@@ -381,9 +389,11 @@ export class GameScreenComponent {
       };
       wake();
       frame.addEventListener('pointermove', onMove);
+      frame.addEventListener('pointerdown', onPress);
       frame.addEventListener('click', onClick);
       onCleanup(() => {
         frame.removeEventListener('pointermove', onMove);
+        frame.removeEventListener('pointerdown', onPress);
         frame.removeEventListener('click', onClick);
         view.clearTimeout(timer);
         this.resting.set(false);

@@ -410,7 +410,8 @@ describe('GameScreenComponent transport in fullscreen', () => {
         vi.advanceTimersByTime(ms);
       },
       point: (type, pointerType = 'mouse') => {
-        canvas.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType }));
+        const buttons = type === 'pointermove' && pointerType !== 'mouse' ? 1 : 0;
+        canvas.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType, buttons }));
       },
     };
   };
@@ -486,6 +487,21 @@ describe('GameScreenComponent transport in fullscreen', () => {
     point('click', 'touch');
     expect(shown()).toBe(true);
   });
+
+  it.each(['mouse', 'touch'])(
+    'stays under a %s that is pressing a control',
+    async (pointerType) => {
+      const { shown, rest } = await setup();
+      rest(2000);
+      screen
+        .getByRole('button', { name: 'Pause' })
+        .dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType }));
+      rest(2000);
+      expect(shown()).toBe(true);
+      rest();
+      expect(shown()).toBe(false);
+    },
+  );
 
   it('stays away while the game holds the pointer, which has no cursor to press it with', async () => {
     const { canvas, shown, rest, point } = await setup();
