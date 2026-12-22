@@ -202,7 +202,7 @@ export class GameScreenComponent {
   protected readonly isFullscreen = signal(false);
   /**
    * The game runs in fullscreen and the pointer has not moved for `POINTER_REST_MS`. Never true on a
-   * screen with no hover, where nothing would bring the transport back.
+   * screen with no hover, where only a tap the game also reads would bring the transport back.
    */
   protected readonly resting = signal(false);
   /** How wide the screen may be under `fit="window"`; null when nothing caps it. */
@@ -217,13 +217,14 @@ export class GameScreenComponent {
    * its controls is the game's, and so is one anywhere on it while it is out of sight. Its controls
    * keep their place in the tab order then, and it shows for the keyboard's focus only: a switch
    * pressed with the mouse keeps the focus and must not pin it. They take the ink the scrim is
-   * made for, since the light theme's is as dark as the scrim.
+   * made for, since the light theme's is as dark as the scrim, but for a kit button pointed at,
+   * which brings a ground of its own.
    */
   protected readonly transportClass = computed(() => {
     if (this.isFullscreen()) {
       const shape =
         `${OVER_PICTURE} pointer-events-none relative self-end [grid-area:1/1] ` +
-        'transition-opacity duration-200 [&_button:enabled:not(:hover)]:text-on-accent-dark';
+        'transition-opacity duration-200 [&_button:enabled:not([data-variant]:hover)]:text-on-accent-dark';
       return this.resting()
         ? `${shape} opacity-0 has-focus-visible:opacity-100`
         : `${shape} [&>:not(:empty)]:pointer-events-auto`;
@@ -364,25 +365,26 @@ export class GameScreenComponent {
           this.resting.set(!view.matchMedia('(hover: none)').matches);
         }, POINTER_REST_MS);
       };
-      const onMove = (): void => {
+      const onMove = (event: PointerEvent): void => {
         // A pointer the game captured has no cursor to reach a control with, and moves all the time.
-        if (!this.doc.pointerLockElement) {
+        if (event.pointerType !== 'touch' && !this.doc.pointerLockElement) {
           wake();
         }
       };
-      // A finger on a screen that also has a mouse may lift without a movement. A mouse button is
-      // the game's to read, and says nothing about the transport.
-      const onPress = (event: PointerEvent): void => {
+      // A finger, on a screen that also has a mouse, brings it back once its tap is over: any sooner,
+      // the browser gives the click of that tap to the control that came back under it. A mouse
+      // button is the game's to read, and says nothing about the transport.
+      const onClick = (event: PointerEvent): void => {
         if (event.pointerType !== 'mouse') {
           wake();
         }
       };
       wake();
       frame.addEventListener('pointermove', onMove);
-      frame.addEventListener('pointerdown', onPress);
+      frame.addEventListener('click', onClick);
       onCleanup(() => {
         frame.removeEventListener('pointermove', onMove);
-        frame.removeEventListener('pointerdown', onPress);
+        frame.removeEventListener('click', onClick);
         view.clearTimeout(timer);
         this.resting.set(false);
       });

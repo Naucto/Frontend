@@ -214,6 +214,27 @@ test.describe('the transport in fullscreen', () => {
     await expect(transport).toHaveCSS('opacity', '1');
   });
 
+  test('is shown by a finger where it was, which presses none of its controls', async ({
+    page,
+  }) => {
+    const pause = screenOf(page).getByRole('button', { name: 'Pause' });
+    const { left, top, width, height } = await rectOf(pause);
+    const at = { x: left + width / 2, y: top + height / 2 };
+    // Playwright's own touch comes with a device that has no hover, where the transport never goes.
+    const devtools = await page.context().newCDPSession(page);
+    const tap = async (): Promise<void> => {
+      await devtools.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] });
+      await page.waitForTimeout(100);
+      await devtools.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
+    await expect(transportOf(page)).toHaveCSS('opacity', '0');
+    await tap();
+    await expect(transportOf(page)).toHaveCSS('opacity', '1');
+    await expect(pause).toBeVisible();
+    await tap();
+    await expect(pause).toHaveCount(0);
+  });
+
   test('is reached from the keyboard while out of sight, and shows for it', async ({ page }) => {
     const transport = transportOf(page);
     const last = screenOf(page).getByRole('button', { name: 'Fullscreen' });
@@ -229,6 +250,20 @@ test.describe('the transport in fullscreen', () => {
     await screenOf(page).locator('canvas').focus();
     await expect(transport).toHaveCSS('opacity', '0');
   });
+});
+
+test('the transport keeps an ink that reads on its scrim in the light theme', async ({ page }) => {
+  await mockEditor(page, { theme: 'light' });
+  await page.goto(editorUrl('code'));
+  await goFullscreen(page);
+  const light = 'rgb(250, 253, 255)';
+  await expect(screenOf(page).getByRole('button', { name: 'Restart' })).toHaveCSS('color', light);
+  // A switch brings no ground of its own when it is pointed at, as a button does.
+  const auto = screenOf(page).getByRole('switch');
+  await auto.hover();
+  // Longer than the ink takes to change.
+  await page.waitForTimeout(300);
+  await expect(auto).toHaveCSS('color', light);
 });
 
 test.describe('the transport in fullscreen with less motion asked for', () => {

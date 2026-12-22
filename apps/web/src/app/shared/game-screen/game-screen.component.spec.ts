@@ -476,8 +476,14 @@ describe('GameScreenComponent transport in fullscreen', () => {
     const { shown, rest, point } = await setup();
     rest();
     point('pointerdown');
+    point('click');
     expect(shown()).toBe(false);
+    // Not before the tap is over: the browser would give its click to a control that came back.
     point('pointerdown', 'touch');
+    point('pointermove', 'touch');
+    point('pointerup', 'touch');
+    expect(shown()).toBe(false);
+    point('click', 'touch');
     expect(shown()).toBe(true);
   });
 
