@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   input,
   output,
   signal,
@@ -20,16 +21,12 @@ import {
 
 export type PersonAction = 'remove' | 'block' | 'report';
 
-const ENTRIES: Record<PersonAction, { icon: IconName; label: string }> = {
-  remove: { icon: 'close', label: 'friends.remove' },
-  block: { icon: 'ban', label: 'friends.block' },
-  report: { icon: 'flag', label: 'moderation.reportProfile' },
-};
+const ICONS: Record<PersonAction, IconName> = { remove: 'close', block: 'ban', report: 'flag' };
 
 /**
  * What can be done about a person, behind the dots beside their name. Bare on a card. Beside an
  * action it is the other half of one frame: the action goes inside, the element takes `ncJoined`,
- * and the two share a variant.
+ * and the two share a variant. On a comment it is framed and alone, a `secondary`.
  */
 @Component({
   selector: 'nc-person-menu',
@@ -51,10 +48,17 @@ export class PersonMenuComponent {
   readonly actions = input.required<readonly PersonAction[]>();
   readonly variant = input<ButtonVariant>('ghost');
   readonly align = input<PopoverAlign>('end');
+  /** The key of what a report is about: the person, or what they wrote. */
+  readonly reportLabel = input('moderation.reportProfile');
   readonly remove = output();
   readonly block = output();
   readonly report = output();
-  protected readonly ENTRIES = ENTRIES;
+  protected readonly ICONS = ICONS;
+  protected readonly labels = computed<Record<PersonAction, string>>(() => ({
+    remove: 'friends.remove',
+    block: 'friends.block',
+    report: this.reportLabel(),
+  }));
   protected readonly open = signal(false);
   private readonly popover = viewChild(PopoverDirective);
 

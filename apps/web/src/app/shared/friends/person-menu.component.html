@@ -20,8 +20,8 @@
       <div class="grid gap-[3px] p-[6px]">
         @for (action of actions(); track action) {
           <button ncOption shape="menu" type="button" (click)="pick(action)">
-            <nc-icon [name]="ENTRIES[action].icon" />
-            {{ t(ENTRIES[action].label) }}
+            <nc-icon [name]="ICONS[action]" />
+            {{ t(labels()[action]) }}
           </button>
         }
       </div>

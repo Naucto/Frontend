@@ -132,9 +132,6 @@
                 </button>
               }
             } @else if (auth.isAuthenticated()) {
-              @if (friendship() === 'BLOCKED') {
-                <nc-chip tone="hot">{{ t('friends.blocked') }}</nc-chip>
-              }
               <nc-person-menu
                 ncJoined
                 align="start"
@@ -150,6 +147,9 @@
                       variant="secondary"
                       size="lg"
                       type="button"
+                      [attr.aria-label]="
+                        t('friends.unblockPerson', { name: profile.nickname || profile.username })
+                      "
                       [disabled]="unblocking()"
                       (click)="unblock(profile)">
                       {{ t('friends.unblock') }}
