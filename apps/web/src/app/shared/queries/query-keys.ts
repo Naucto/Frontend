@@ -6,9 +6,7 @@ export const qk = {
   releaseImage: (id: string | null) => ['release', id, 'image'] as const,
   releaseContentUrl: (id: string) => ['release', id, 'content-url'] as const,
   likeStatus: (id: string) => ['release', id, 'like'] as const,
-  /** Every page of a release's comments, to invalidate them all at once. */
-  commentsAll: (id: string) => ['release', id, 'comments'] as const,
-  comments: (id: string, page: number) => ['release', id, 'comments', page] as const,
+  comments: (id: string) => ['release', id, 'comments'] as const,
   /** Every project query at once — what a fork invalidates, since it can land on any shelf. */
   projectsAll: () => ['projects'] as const,
   /** Every profile query at once — what editing your own profile invalidates. */

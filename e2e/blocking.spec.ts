@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { uuidOf } from '../packages/api-client/testing';
 import { editorUrl, mockEditor, projectRoute } from './editor-mocks';
 import { expect, test } from './fixtures';
+import { PLAY, release, serveGame } from './mocks/game';
 import { FEED, hubGame, mockHub, mockProjects } from './mocks/hub';
 import { mockModeration } from './mocks/moderation';
 import { answer, mockSignedIn } from './mocks/session';
@@ -155,9 +156,10 @@ test.describe('blocking', () => {
     await block(page, 'Moss');
 
     await expect(page.getByText('Moss is blocked')).toBeVisible();
-    const unblock = page.getByRole('button', { name: 'Unblock' });
+    // Nothing else says they are blocked, so the button says who it is about.
+    const unblock = page.getByRole('button', { name: 'Unblock Moss', exact: true });
     await expect(unblock).toBeVisible();
-    await expect(page.locator('nc-chip', { hasText: 'Blocked' })).toBeVisible();
+    await expect(page.locator('nc-chip', { hasText: 'Blocked' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Add friend' })).toHaveCount(0);
     await expect(page).toHaveURL(/\/u\/moss$/);
     await page.getByRole('button', { name: 'More about Moss' }).click();
@@ -169,6 +171,81 @@ test.describe('blocking', () => {
     await expect(page.getByText('Moss is unblocked')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Add friend' })).toBeEnabled();
     await expect(page.getByRole('heading', { level: 1, name: 'Moss' })).toBeFocused();
+  });
+
+  test('from a comment or a reply, which takes the whole thread away, and gives it back', async ({
+    page,
+  }) => {
+    const people = await mockPeople(page);
+    const read: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().endsWith('/e2e/game.bin')) {
+        read.push(request.url());
+      }
+    });
+    await serveGame(page, 'function _draw() gfx.cls(1) end');
+    await mockSignedIn(page);
+    interface Said {
+      author: { id: string };
+      replies: Said[];
+      [field: string]: unknown;
+    }
+    const said = (
+      number: number,
+      author: { id: string },
+      content: string,
+      replies: Said[] = [],
+    ): Said => ({
+      id: uuidOf(number),
+      content,
+      createdAt: since,
+      projectId: release.id,
+      author,
+      deleted: false,
+      replies,
+    });
+    await page.route(`**/projects/${release.id}/comments**`, (route) => {
+      const shown = (all: Said[]): Said[] =>
+        all
+          .filter(({ author }) => !people.blocked.includes(author.id))
+          .map((entry) => ({ ...entry, replies: shown(entry.replies) }));
+      const threads = shown([
+        said(41, MOSS, 'Third level is broken', [said(42, JUNO, 'It is not')]),
+        said(43, TILDE, 'Finished it twice', [said(44, MOSS, 'Sure you did')]),
+      ]);
+      return answer(200, { comments: threads, total: threads.length, page: 1, limit: 20 })(route);
+    });
+    await page.goto(PLAY);
+    const comments = page.locator('nc-comments');
+    const title = comments.getByRole('heading', { name: 'Comments' });
+    await expect(comments.locator('nc-chip').first()).toHaveText('2');
+    await expect(comments.getByRole('button', { name: 'Report' })).toHaveCount(0);
+
+    // From the reply, with the keyboard alone.
+    await comments.getByRole('button', { name: 'More about Moss' }).last().focus();
+    await page.keyboard.press('Enter');
+    const entries = page.getByRole('dialog', { name: 'Moss' }).getByRole('button');
+    await expect(entries).toHaveText(['Block', 'Report']);
+    await expect(entries.first()).toBeFocused();
+    await page.keyboard.press('Enter');
+    await page.getByRole('dialog').getByRole('button', { name: 'Block' }).press('Enter');
+
+    await expect(page.getByText('Moss is blocked')).toBeVisible();
+    await expect(title).toBeFocused();
+    await expect(comments).not.toContainText('Third level is broken');
+    await expect(comments).not.toContainText('It is not');
+    await expect(comments).not.toContainText('Sure you did');
+    await expect(comments).toContainText('Finished it twice');
+    await expect(comments.locator('nc-chip').first()).toHaveText('1');
+    await expect(page).toHaveURL(new RegExp(`${PLAY}$`));
+    expect(read).toHaveLength(1);
+
+    await page.goto('/u/moss');
+    await page.getByRole('button', { name: 'Unblock Moss' }).click();
+    await expect(page.getByRole('button', { name: 'Add friend' })).toBeVisible();
+    await page.goto(PLAY);
+    await expect(comments).toContainText('It is not');
+    await expect(comments.locator('nc-chip').first()).toHaveText('2');
   });
 
   test('that fails says so and leaves everything where it was', async ({ page }) => {

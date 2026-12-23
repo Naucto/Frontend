@@ -4,7 +4,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  effect,
   type ElementRef,
   inject,
   input,
@@ -33,13 +32,18 @@ import {
   SkeletonComponent,
   ToastService,
 } from '@naucto/ui';
-import { injectMutation, injectQuery, QueryClient } from '@tanstack/angular-query-experimental';
+import {
+  injectInfiniteQuery,
+  injectMutation,
+  QueryClient,
+} from '@tanstack/angular-query-experimental';
 
 import { unwrap } from '../../../core/api/api-errors';
 import { AuthStore } from '../../../core/auth/auth.store';
 import { FeaturesService } from '../../../core/config/features.service';
 import { CommentBubbleComponent } from '../../../shared/comments/comment-bubble.component';
-import { PeopleReload } from '../../../shared/friends/people-reload.service';
+import { PersonBlock } from '../../../shared/friends/person-block.service';
+import { PersonMenuComponent } from '../../../shared/friends/person-menu.component';
 import { ContentFlagLauncher } from '../../../shared/moderation/content-flag-launcher.service';
 import { GoodStandingAction } from '../../../shared/moderation/good-standing-action';
 import { qk } from '../../../shared/queries/query-keys';
@@ -63,6 +67,7 @@ const MAX_LEN = 500;
     RelativeTimePipe,
     SkeletonComponent,
     CommentBubbleComponent,
+    PersonMenuComponent,
   ],
   templateUrl: './comments.component.html',
   styleUrl: '../../../shared/comments/speech-tail.css',
@@ -79,46 +84,38 @@ export class CommentsComponent {
   private readonly features = inject(FeaturesService);
   private readonly flags = inject(ContentFlagLauncher);
   private readonly standing = inject(GoodStandingAction);
-  private readonly people = inject(PeopleReload);
-  protected readonly page = signal(1);
+  private readonly blocks = inject(PersonBlock);
   protected readonly maxLen = MAX_LEN;
   protected draft = '';
   protected replyDraft = '';
   protected readonly replyTo = signal<string | null>(null);
+  private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
   private readonly replyField = viewChild<ElementRef<HTMLTextAreaElement>>('replyField');
   /** The Reply button that opened the field: a reply given up hands the focus back to it. */
   private replyOpener: HTMLElement | null = null;
-  private readonly loaded = signal<CommentResponseDto[]>([]);
 
-  protected readonly query = injectQuery(() => ({
-    queryKey: qk.comments(this.projectId(), this.page()),
-    queryFn: async () =>
+  /** Every page asked for so far, read again together: nothing folds back when they are. */
+  protected readonly query = injectInfiniteQuery(() => ({
+    queryKey: qk.comments(this.projectId()),
+    initialPageParam: 1,
+    queryFn: async ({ pageParam }) =>
       unwrap(
         await projectCommentControllerGetComments({
           path: { projectId: this.projectId() },
-          query: { page: this.page(), limit: PAGE, sort: 'newest' },
+          query: { page: pageParam, limit: PAGE, sort: 'newest' },
         }),
       ),
+    getNextPageParam: (last): number | undefined =>
+      last.page * PAGE < last.total ? last.page + 1 : undefined,
   }));
-  protected readonly total = computed(() => this.query.data()?.total ?? 0);
+  protected readonly total = computed(() => this.query.data()?.pages.at(-1)?.total ?? 0);
+  /** One posted meanwhile moves the others down, and the first of a page can come twice. */
   protected readonly comments = computed(() => {
-    const current = this.query.data()?.comments ?? [];
-    const seen = new Set<string>();
-    return [...this.loaded(), ...current].filter((comment) =>
-      seen.has(comment.id) ? false : (seen.add(comment.id), true),
-    );
+    const read = (this.query.data()?.pages ?? []).flatMap((page) => page.comments);
+    return [...new Map(read.map((comment) => [comment.id, comment])).values()];
   });
-  protected readonly hasMore = computed(() => this.comments().length < this.total());
 
   constructor() {
-    // The pages already read are not in a query: once people were read again, so are they.
-    const runs = this.people.runs();
-    effect(() => {
-      if (this.people.runs() !== runs) {
-        this.loaded.set([]);
-        this.page.set(1);
-      }
-    });
     afterRenderEffect(() => {
       if (this.replyTo() !== null) {
         this.replyField()?.nativeElement.focus();
@@ -127,13 +124,14 @@ export class CommentsComponent {
   }
 
   /**
-   * Keep the pages already read before asking for the next one — the query only ever holds the
-   * current page, so without this the thread would shrink back to one page on every click.
+   * Pages being read again are let finish first: asking for one more would drop that, and put it
+   * after the ones from before, with whoever was just blocked still in them.
    */
-  protected loadMore(): void {
-    const current = this.query.data()?.comments ?? [];
-    this.loaded.update((prev) => [...prev, ...current]);
-    this.page.set(this.page() + 1);
+  protected async loadMore(): Promise<void> {
+    if (this.query.isRefetching()) {
+      await this.query.fetchNextPage({ cancelRefetch: false });
+    }
+    await this.query.fetchNextPage({ cancelRefetch: false });
   }
 
   protected readonly posting = injectMutation(() => ({
@@ -234,13 +232,24 @@ export class CommentsComponent {
     await this.refresh();
   }
 
-  /** A comment that still reads, written by someone else: nobody reports their own words. */
+  /** A comment that still reads, written by someone else: nobody reports or blocks themselves. */
+  private isSomebodyElses(comment: CommentResponseDto): boolean {
+    return comment.deleted !== true && comment.author.id !== this.auth.userId();
+  }
+
   protected canReport(comment: CommentResponseDto): boolean {
-    return (
-      this.features.moderation() &&
-      comment.deleted !== true &&
-      comment.author.id !== this.auth.userId()
-    );
+    return this.features.moderation() && this.isSomebodyElses(comment);
+  }
+
+  protected hasMenu(comment: CommentResponseDto): boolean {
+    return this.auth.isAuthenticated() && this.isSomebodyElses(comment);
+  }
+
+  /** The thread leaves with the dots the focus was on, so the keyboard starts again from the title. */
+  protected block(author: CommentResponseDto['author']): void {
+    this.blocks.ask(author, () => {
+      this.heading()?.nativeElement.focus({ preventScroll: true });
+    });
   }
 
   protected report(comment: CommentResponseDto): void {
@@ -260,8 +269,6 @@ export class CommentsComponent {
   }
 
   private async refresh(): Promise<void> {
-    this.loaded.set([]);
-    this.page.set(1);
-    await this.qc.invalidateQueries({ queryKey: qk.commentsAll(this.projectId()) });
+    await this.qc.invalidateQueries({ queryKey: qk.comments(this.projectId()) });
   }
 }

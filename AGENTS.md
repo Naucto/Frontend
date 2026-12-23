@@ -333,14 +333,13 @@ in `.claude/skills/naucto-frontend-change/SKILL.md`.
     then runs `PeopleReload`: what is on screen is asked for again, what was left behind is
     forgotten, in this tab and in the browser's others. It takes every query but those whose key
     starts with a word of `NOBODY_ELSE`, so a new query is covered from the start. What holds
-    people outside the queries follows `PeopleReload.runs`, as the editor does for its project and
-    the comments for the pages already read:
+    people outside the queries follows `PeopleReload.runs`, as the editor does for its project:
     no screen supposes that a block took anybody off a project, and no editor closes for one.
     Presence is taken back by the server over the socket. The lines already in the bell stay,
     names included: the server holds no author it could leave them out by, and still answers them.
-  - **Where one blocks.** `nc-person-menu`, the dots beside a name: bare on a card, or the other
-    half of an action's frame with `ncJoined`. One unblocks from the Blocked tab of Friends and
-    from the profile, at once.
+  - **Where one blocks.** `nc-person-menu`, the dots beside a name: bare on a card, framed on a
+    comment, the other half of an action's frame with `ncJoined` on a profile. One unblocks from
+    the Blocked tab of Friends and from the profile, at once.
 - **Release.** `APP_RELEASE` (`core/config/release.ts`) is the version of `apps/web` and the commit
   it was built from, compiled in by `tools/build-web.ts`. The Docker image has no `.git`, so its
   build takes the commit as `--build-arg GIT_COMMIT`. A development server says `dev`.
