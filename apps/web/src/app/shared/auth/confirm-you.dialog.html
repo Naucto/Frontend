@@ -1,0 +1,42 @@
+<nc-dialog-shell *transloco="let t" [title]="t('auth.proof.title')">
+  @if (asksPassword) {
+    <form (submit)="$event.preventDefault(); submit()" novalidate>
+      <nc-field
+        class="mt-1.5 block"
+        [label]="t('auth.password')"
+        for="confirm-password"
+        [required]="t('auth.required')"
+        [error]="refusal() ? t(refusal()!) : ''">
+        <input
+          ncInput
+          #field
+          cdkFocusInitial
+          id="confirm-password"
+          type="password"
+          autocomplete="current-password"
+          required
+          [value]="password()"
+          (input)="password.set($any($event.target).value)" />
+      </nc-field>
+      <button type="submit" hidden></button>
+    </form>
+  } @else {
+    <nc-provider-proofs class="mt-2" [methods]="methods" (accepted)="ref.close(true)" />
+  }
+  <ng-container footer>
+    <button ncButton variant="ghost" size="lg" type="button" (click)="ref.close(false)">
+      {{ t('net.cancel') }}
+    </button>
+    @if (asksPassword) {
+      <button
+        ncButton
+        variant="primary"
+        size="lg"
+        type="button"
+        [disabled]="busy()"
+        (click)="submit()">
+        {{ t('auth.proof.continue') }}
+      </button>
+    }
+  </ng-container>
+</nc-dialog-shell>

@@ -203,19 +203,25 @@ describe('provideApiClient', () => {
     expect(calls).toHaveLength(1);
   });
 
-  it('refreshes an expired token on a password change, which needs a session', async () => {
-    const res = await client.patch({ url: '/auth/password', body: { newPassword: 'x' } });
+  it.each(['/auth/password', '/auth/reauthenticate', '/auth/links', '/auth/links/some-id'])(
+    'refreshes an expired token on %s, which needs a session',
+    async (url) => {
+      const res = await client.post({ url, body: {} });
 
-    expect(res.response?.status).toBe(200);
-    expect(refresh).toHaveBeenCalledOnce();
-    expect(calls.map((call) => call.authorization)).toEqual(['Bearer stale', 'Bearer fresh']);
-  });
+      expect(res.response?.status).toBe(200);
+      expect(refresh).toHaveBeenCalledOnce();
+      expect(calls.map((call) => call.authorization)).toEqual(['Bearer stale', 'Bearer fresh']);
+    },
+  );
 
-  it('leaves a 401 from the auth endpoints alone, so a dead refresh cannot loop', async () => {
-    const res = await client.post({ url: '/auth/login', body: { email: 'a@b.c' } });
+  it.each(['/auth/login', '/auth/pending-link'])(
+    'leaves a 401 from %s alone, so a dead refresh cannot loop',
+    async (url) => {
+      const res = await client.post({ url, body: {} });
 
-    expect(res.response?.status).toBe(401);
-    expect(refresh).not.toHaveBeenCalled();
-    expect(calls).toHaveLength(1);
-  });
+      expect(res.response?.status).toBe(401);
+      expect(refresh).not.toHaveBeenCalled();
+      expect(calls).toHaveLength(1);
+    },
+  );
 });

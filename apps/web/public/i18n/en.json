@@ -68,6 +68,7 @@
     "registerFailed": "Could not create the account.",
     "oauthFailed": "That sign-in did not complete.",
     "oauthDone": "Signed in — you can close this window.",
+    "oauthProven": "Done — you can close this window.",
     "notConfigured": "Not configured on this server.",
     "finishing": "Finishing sign-in…",
     "sessionExpired": "You have been signed out",
@@ -80,6 +81,16 @@
       "intro": "Give the address of your account and we mail you a link to choose a new password.",
       "send": "Send the link",
       "failed": "Could not send the link. Try again in a minute."
+    },
+    "proof": {
+      "title": "Confirm it's you",
+      "wrongPassword": "Wrong password.",
+      "tooMany": "Too many tries. Wait a minute and try again.",
+      "continue": "Continue",
+      "continueWith": "Continue with {{provider}}",
+      "otherAccount": "That {{provider}} account does not open this Naucto account.",
+      "blocked": "Your browser blocked the {{provider}} window. Allow pop-ups for Naucto and try again.",
+      "failed": "Could not check that. Try again in a moment."
     },
     "inbox": {
       "title": "Check your inbox",
@@ -225,6 +236,7 @@
     "delete": "Delete",
     "deleteConfirmTitle": "Delete your account?",
     "deleteConfirmHint": "This removes your account, your drafts and your friends.\n\nPublished games stay up under a deleted author unless you remove them first.\n\nThis cannot be undone.",
+    "deleteFailed": "Could not delete your account. Try again in a moment.",
     "removeGames": "Also remove my published games",
     "privacySoon": "Friend code, join policy and deletion arrive with the next backend update.",
     "editorTab": "Editor",

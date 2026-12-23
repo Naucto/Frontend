@@ -1,9 +1,37 @@
 import { authControllerLoginWithMicrosoft } from '@naucto/api-client';
 
 import { unwrap } from '../../../api/api-errors';
-import { type OAuthProviderFlow } from '../oauth-provider';
+import { type OAuthFinishContext, type OAuthProviderFlow } from '../oauth-provider';
 
 const SCOPE = 'openid email profile';
+
+/** The ID token the code is worth, which is what our backend reads. */
+async function idToken({
+  config: { microsoft: cfg },
+  code,
+  verifier,
+}: OAuthFinishContext): Promise<string> {
+  const tokenRes = await fetch(
+    `https://login.microsoftonline.com/${cfg.tenantId}/oauth2/v2.0/token`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        client_id: cfg.clientId,
+        grant_type: 'authorization_code',
+        code,
+        redirect_uri: cfg.redirectUri,
+        code_verifier: verifier(),
+        scope: SCOPE,
+      }),
+    },
+  );
+  const json = (await tokenRes.json()) as { id_token?: string; error_description?: string };
+  if (!json.id_token) {
+    throw new Error(json.error_description ?? 'microsoft_token_failed');
+  }
+  return json.id_token;
+}
 
 /**
  * Registered with Microsoft as a single-page app, so the code is exchanged here, in the popup's
@@ -23,7 +51,7 @@ export const microsoft: OAuthProviderFlow = {
   },
   kind: 'popup',
   configured: ({ microsoft: cfg }) => cfg.clientId !== '' && cfg.redirectUri !== '',
-  async start({ config: { microsoft: cfg }, state, pkceChallenge, popup }) {
+  async address({ config: { microsoft: cfg }, state, pkceChallenge }) {
     const url = new URL(`https://login.microsoftonline.com/${cfg.tenantId}/oauth2/v2.0/authorize`);
     url.searchParams.set('client_id', cfg.clientId);
     url.searchParams.set('redirect_uri', cfg.redirectUri);
@@ -33,35 +61,15 @@ export const microsoft: OAuthProviderFlow = {
     url.searchParams.set('code_challenge_method', 'S256');
     url.searchParams.set('state', state);
     url.searchParams.set('prompt', 'select_account');
-    return { token: await popup(url.toString()) };
+    return url.toString();
   },
-  async finish({ config: { microsoft: cfg }, code, verifier }) {
-    const body = new URLSearchParams({
-      client_id: cfg.clientId,
-      grant_type: 'authorization_code',
-      code,
-      redirect_uri: cfg.redirectUri,
-      code_verifier: verifier(),
-      scope: SCOPE,
-    });
-    const tokenRes = await fetch(
-      `https://login.microsoftonline.com/${cfg.tenantId}/oauth2/v2.0/token`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body,
-      },
-    );
-    const json = (await tokenRes.json()) as { id_token?: string; error_description?: string };
-    if (!json.id_token) {
-      throw new Error(json.error_description ?? 'microsoft_token_failed');
-    }
-    const res = unwrap(
+  prove: async (ctx) => ({ microsoft: { token: await idToken(ctx) } }),
+  async signIn(ctx) {
+    return unwrap(
       await authControllerLoginWithMicrosoft({
-        body: { token: json.id_token },
+        body: { token: await idToken(ctx) },
         credentials: 'include',
       }),
     );
-    return res.access_token;
   },
 };

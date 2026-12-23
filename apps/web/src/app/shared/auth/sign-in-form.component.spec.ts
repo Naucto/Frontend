@@ -150,8 +150,9 @@ const elsewhere: OAuthProviderFlow = {
   mark: { grid: [1, 1], rects: [] },
   kind: 'redirect',
   configured: () => true,
-  start: () => Promise.resolve('left-page'),
-  finish: () => Promise.resolve('never'),
+  address: () => Promise.resolve('https://example.test/authorize'),
+  prove: () => Promise.resolve({}),
+  signIn: () => Promise.resolve({ access_token: 'never', recent_for: 0 }),
 };
 
 interface FakeOAuth {

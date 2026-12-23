@@ -109,6 +109,22 @@ in `.claude/skills/naucto-frontend-change/SKILL.md`.
   tokens in `localStorage`. The cookie works once and every tab sends the same one, so the tabs of
   a browser renew in turn, and a refusal is asked about once more before the session is called
   over: nothing calls the refresh route but `renewSession` (`core/auth/session-renewal.ts`).
+- **Asking who you are again.** The server refuses a sensitive change once the last sign-in is over
+  about 15 minutes old (403 `REAUTHENTICATION_REQUIRED`, with the ways the account can prove itself).
+  - **Which question.** A change with no dialog of its own is sent through `ConfirmYou.send`
+    (`shared/auth`), which asks over the page and sends it again. One that has a dialog asks inside
+    it, through the `SensitiveQuestion` the dialog provides: the password at once when
+    `AuthStore.isRecent()` says so, what the server asks otherwise, and nothing twice once answered.
+    Nobody goes through two dialogs in a row. Left, the dialog starts nothing any more; once its
+    change is on its way (`act`), it cannot be left until the answer. An account with a password is
+    asked for it, one without for an outside account (`nc-provider-proofs`).
+  - **Popups.** A provider asked for a proof (`OAuthService.prove`) opens in a popup, so the page
+    keeps what was typed, and must be asked on a press: a browser opens no window otherwise. Whoever
+    leaves what asked closes the window with it: a proof finished later would act for somebody who
+    backed out. Only the first sign-in with a `redirect` provider leaves the page. What a proof is
+    good for is one request, sent by the page that asked.
+  - A new route under `/auth/` that needs a session goes in `NEEDS_SESSION`
+    (`core/api/api-client.provider.ts`), or an expired token is read as a refusal.
 - **Ids**: every id the backend answers (an account, a game, a comment, a report, a notification,
   a collection) is a lower-case UUID string. It is opaque: compared for equality, never ordered
   to mean older or newer, never computed on, never shown to a person. Where every client has to

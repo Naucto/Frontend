@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { client } from '@naucto/api-client';
 import { uuidOf } from '@naucto/api-client/testing';
 import { QueryClient } from '@tanstack/angular-query-experimental';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { installMemoryStorage } from '../../testing/memory-storage';
 import { readJson, STORAGE_KEYS } from '../storage/local-storage';
@@ -84,6 +84,51 @@ describe('AuthStore', () => {
     expect(store().suspension()).toBeNull();
   });
 
+  it('spares the question for as long as the server said, and not past it', async () => {
+    vi.useFakeTimers();
+    try {
+      answered.set('/auth/login', () => json(201, { access_token: 'tok', recent_for: 900 }));
+      answered.set('/users/profile', () => json(200, { id: uuidOf(1), username: 'alice' }));
+      answered.set('/auth/reauthenticate', () =>
+        json(201, { access_token: 'proven', recent_for: 900 }),
+      );
+
+      await store().loginWithPassword('a@b.test', 'pw');
+      expect(store().isRecent()).toBe(true);
+      vi.advanceTimersByTime(900_000);
+      expect(store().isRecent()).toBe(false);
+
+      await store().reauthenticate({ password: 'pw' });
+      expect(store().isRecent()).toBe(true);
+      expect(store().accessToken()).toBe('proven');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('takes how long it stays recent from a renewal too', async () => {
+    let recentFor = 0;
+    answered.set('/auth/refresh', () =>
+      json(201, { access_token: 'renewed', recent_for: recentFor }),
+    );
+    answered.set('/users/profile', () => json(200, { id: uuidOf(1), username: 'alice' }));
+    await store().bootstrap();
+    expect(store().isRecent()).toBe(false);
+
+    recentFor = 900;
+    await store().refresh();
+    expect(store().isRecent()).toBe(true);
+  });
+
+  it('asks when the server does not say how long it stays recent', async () => {
+    answered.set('/auth/login', () => json(201, { access_token: 'tok' }));
+    answered.set('/users/profile', () => json(200, { id: uuidOf(1), username: 'alice' }));
+
+    await store().loginWithPassword('a@b.test', 'pw');
+
+    expect(store().isRecent()).toBe(false);
+  });
+
   it('reads nobody as staff before anyone signs in', () => {
     expect(store().role()).toBeNull();
     expect(store().isStaff()).toBe(false);
@@ -156,6 +201,25 @@ describe('AuthStore', () => {
 
     expect(logouts).toEqual([null, 'Bearer t2']);
     expect(store().status()).toBe('anonymous');
+  });
+
+  it('notes a session however it was opened', async () => {
+    answered.set('/users/profile', () => json(200, { id: uuidOf(1), username: 'alice' }));
+    answered.set('/auth/reauthenticate', () => json(201, { access_token: 't', recent_for: 900 }));
+    const session = { access_token: 't', recent_for: 900 };
+    for (const open of [
+      () => store().completeOAuth(session),
+      () => store().reauthenticate({ password: 'pw' }),
+      // What a change of password answers.
+      () => {
+        store().takeSession(session);
+        return Promise.resolve();
+      },
+    ]) {
+      installMemoryStorage();
+      await open();
+      expect(readJson(STORAGE_KEYS.hasSession, false)).toBe(true);
+    }
   });
 
   it('leaves no trace of a session once signed out', async () => {
