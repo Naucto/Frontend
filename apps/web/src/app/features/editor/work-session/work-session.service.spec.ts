@@ -7,7 +7,7 @@ import { uuidOf } from '@naucto/api-client/testing';
 import { EditableGame, GAME_SCHEMA_VERSION } from '@naucto/engine';
 import { ToastService } from '@naucto/ui';
 import { QueryClient } from '@tanstack/angular-query-experimental';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
 import { applyAwarenessUpdate, Awareness, encodeAwarenessUpdate } from 'y-protocols/awareness';
 import * as Y from 'yjs';
 
@@ -783,6 +783,139 @@ describe('WorkSessionService', () => {
     land();
     await saving;
     expect(saves.dirty()).toBe(true);
+  });
+
+  describe('while a save is on its way', () => {
+    const SAVE = `PATCH /projects/${GAME}/content`;
+    const settle = (): Promise<unknown> => vi.advanceTimersByTimeAsync(0);
+    /** One per save sent, in order: answers it. */
+    let answers: ((response: Response) => void)[];
+    let service: WorkSessionService;
+    let saves: SessionSaveService;
+    let snapshots: MockInstance<() => Blob>;
+
+    const edit = (line: string): void => {
+      service.game.entryFile?.text.insert(0, `-- ${line}\n`);
+    };
+    const codeSent = async (index: number): Promise<string> => {
+      const blob = snapshots.mock.results[index]?.value as Blob;
+      const doc = new Y.Doc();
+      Y.applyUpdate(doc, new Uint8Array(await blob.arrayBuffer()));
+      return new EditableGame(doc).entryFile?.text.toString() ?? '';
+    };
+
+    beforeEach(async () => {
+      service = TestBed.inject(WorkSessionService);
+      saves = TestBed.inject(SessionSaveService);
+      await service.open(GAME);
+      snapshots = vi.spyOn(service, 'snapshot');
+      vi.useFakeTimers();
+      calls.length = 0;
+      answers = [];
+      routes[SAVE] = () =>
+        new Promise<Response>((resolve) => {
+          answers.push(resolve);
+        });
+      edit('first');
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(called(SAVE)).toHaveLength(1);
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('sends no other from the timers, then one with everything written meanwhile', async () => {
+      for (const line of ['second', 'third', 'fourth']) {
+        edit(line);
+        await vi.advanceTimersByTimeAsync(4000);
+      }
+      await vi.advanceTimersByTimeAsync(5 * 60 * 1000);
+      expect(called(SAVE)).toHaveLength(1);
+
+      answers[0]?.(json({}));
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(called(SAVE)).toHaveLength(2);
+      answers[1]?.(json({}));
+      await settle();
+
+      expect(saves.dirty()).toBe(false);
+      vi.useRealTimers();
+      expect(await codeSent(1)).toContain('-- fourth\n-- third\n-- second\n-- first');
+    });
+
+    it('sends what was written meanwhile when it fails', async () => {
+      edit('second');
+      await vi.advanceTimersByTimeAsync(4000);
+      answers[0]?.(json({ message: 'cut' }, 502));
+      await settle();
+      expect(saves.saveFailed()).toBe(true);
+
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(called(SAVE)).toHaveLength(2);
+      answers[1]?.(json({}));
+      await settle();
+      expect(saves.saveFailed()).toBe(false);
+      expect(saves.dirty()).toBe(false);
+    });
+
+    it.each([200, 502])(
+      'makes a click wait its turn, and send its state after a %i',
+      async (status) => {
+        edit('second');
+        const clicked = saves.save({ force: true });
+        await settle();
+        expect(called(SAVE)).toHaveLength(1);
+
+        answers[0]?.(json({}, status));
+        await settle();
+        expect(called(SAVE)).toHaveLength(2);
+        answers[1]?.(json({}));
+        await clicked;
+        expect(saves.dirty()).toBe(false);
+        vi.useRealTimers();
+        expect(await codeSent(1)).toContain('-- second');
+      },
+    );
+
+    it('spares a click the second upload when the first carried everything', async () => {
+      const clicked = saves.save({ force: true });
+      answers[0]?.(json({}));
+      await clicked;
+      expect(called(SAVE)).toHaveLength(1);
+    });
+
+    it('sends two clicks one after the other', async () => {
+      edit('second');
+      const clicks = [saves.save({ force: true }), saves.save({ force: true })];
+      answers[0]?.(json({}));
+      await settle();
+      expect(called(SAVE)).toHaveLength(2);
+      answers[1]?.(json({}));
+      await Promise.all(clicks);
+      expect(called(SAVE)).toHaveLength(2);
+    });
+
+    it('does not hold back the save of a page going away', async () => {
+      edit('second');
+      service.onPageHide(new PageTransitionEvent('pagehide'));
+      await settle();
+      expect(called(SAVE)).toHaveLength(2);
+    });
+
+    it('writes the last edit out before the session closes', async () => {
+      edit('second');
+      const closing = service.close();
+      await settle();
+      expect(called(SAVE)).toHaveLength(1);
+      answers[0]?.(json({}));
+      await settle();
+      expect(called(SAVE)).toHaveLength(2);
+      expect(service.status()).not.toBe('closed');
+      answers[1]?.(json({}));
+      await closing;
+      expect(service.status()).toBe('closed');
+    });
   });
 
   it('builds nothing once closed while the join is in flight', async () => {
