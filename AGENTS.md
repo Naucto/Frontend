@@ -113,7 +113,8 @@ in `.claude/skills/naucto-frontend-change/SKILL.md`.
     (`shared/auth`), which asks over the page and sends it again. One that has a dialog asks inside
     it, through the `SensitiveQuestion` the dialog provides: the password at once when
     `AuthStore.isRecent()` says so, what the server asks otherwise, and nothing twice once answered.
-    Nobody goes through two dialogs in a row. An account with
+    Nobody goes through two dialogs in a row. Left, the dialog
+    starts nothing any more; once its change is on its way (`act`), it cannot be left until the answer. An account with
     a password is asked for it, one without for an outside account (`nc-provider-proofs`).
   - **Popups.** A provider asked for a proof (`OAuthService.prove`) opens in a popup, so the page
     keeps what was typed, and must be asked on a press: a browser opens no window otherwise. Whoever
