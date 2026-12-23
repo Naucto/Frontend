@@ -70,7 +70,7 @@ export class DeleteAccountDialog {
     this.busy.set(true);
     this.wrong.set(false);
     try {
-      await this.question.act(async () => {
+      await this.question.act(async (signal) => {
         unwrap(
           await userControllerDeleteMe({
             body: {
@@ -78,6 +78,7 @@ export class DeleteAccountDialog {
               removePublishedGames: false,
               ...(this.question.asksPassword() ? { password: this.password() } : {}),
             },
+            signal,
           }),
         );
         this.ref.close(true);
@@ -93,12 +94,12 @@ export class DeleteAccountDialog {
     if (this.question.raisedBy(error, this.field)) {
       return;
     }
+    // The session ended with it: the app-wide prompt says so, and this dialog steps aside.
+    if (!this.auth.isAuthenticated()) {
+      this.ref.close();
+      return;
+    }
     if (error instanceof ApiError && error.status === 401) {
-      // The session ended with it: the app-wide prompt says so, and this dialog steps aside.
-      if (!this.auth.isAuthenticated()) {
-        this.ref.close();
-        return;
-      }
       this.wrong.set(true);
       this.field()?.nativeElement.focus();
       return;

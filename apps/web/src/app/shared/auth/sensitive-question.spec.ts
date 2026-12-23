@@ -34,10 +34,12 @@ class RemoveDialog {
 
   protected async submit(): Promise<void> {
     await this.steps.proof;
-    await this.question.act(async () => {
-      await this.steps.change();
-      this.ref.close(true);
-    });
+    await this.question
+      .act(async () => {
+        await this.steps.change();
+        this.ref.close(true);
+      })
+      .catch(() => undefined);
   }
 }
 
@@ -55,6 +57,7 @@ const ways: [string, () => Promise<void>][] = [
 ];
 
 describe('SensitiveQuestion', () => {
+  const refresh = vi.fn(() => Promise.resolve(null));
   let settle: () => void;
   let change: ReturnType<typeof vi.fn<() => Promise<void>>>;
   const later = (): Promise<void> =>
@@ -64,7 +67,7 @@ describe('SensitiveQuestion', () => {
 
   const open = async (proof: Promise<void>): Promise<ReturnType<typeof vi.fn>> => {
     TestBed.configureTestingModule({
-      providers: [...testProviders(), { provide: AuthStore, useValue: {} }],
+      providers: [...testProviders(), { provide: AuthStore, useValue: { refresh } }],
     });
     const closed = vi.fn();
     TestBed.inject(DialogService)
@@ -101,5 +104,26 @@ describe('SensitiveQuestion', () => {
     await waitFor(() => {
       expect(closed).toHaveBeenCalledWith(true);
     });
+  });
+
+  it('lets go of whoever waited long enough, once it knows whether the session survived', async () => {
+    const patience = new AbortController();
+    vi.spyOn(AbortSignal, 'timeout').mockReturnValue(patience.signal);
+    change = vi.fn(() => new Promise<void>(() => undefined));
+    const closed = await open(Promise.resolve());
+    const cancel = screen.getByRole('button', { name: 'Cancel' });
+    await waitFor(() => {
+      expect(cancel).toBeDisabled();
+    });
+    refresh.mockClear();
+
+    patience.abort(new DOMException('too long', 'TimeoutError'));
+    await waitFor(() => {
+      expect(cancel).toBeEnabled();
+    });
+    expect(refresh).toHaveBeenCalledOnce();
+    await userEvent.click(cancel);
+    expect(closed).toHaveBeenCalledWith(false);
+    vi.restoreAllMocks();
   });
 });

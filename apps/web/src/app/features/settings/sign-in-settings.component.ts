@@ -203,7 +203,7 @@ export class SignInSettingsComponent {
           confirmLabel: this.i18n.translate('settings.signIn.unlink'),
           failed: this.i18n.translate('settings.signIn.unlinkFailed', { provider }),
           hasPassword: this.hasPassword(),
-          change: () => this.removeLink(flow, link),
+          change: (limit) => this.removeLink(flow, link, limit),
         },
         ariaLabel: title,
       })
@@ -220,9 +220,13 @@ export class SignInSettingsComponent {
   }
 
   /** Resolves false when it turned out to be the last way in, which trying again does not change. */
-  private async removeLink(flow: OAuthProviderFlow, link: LinkedAccountDto): Promise<boolean> {
+  private async removeLink(
+    flow: OAuthProviderFlow,
+    link: LinkedAccountDto,
+    signal: AbortSignal,
+  ): Promise<boolean> {
     try {
-      unwrap(await linkedAccountsControllerUnlink({ path: { id: link.id } }));
+      unwrap(await linkedAccountsControllerUnlink({ path: { id: link.id }, signal }));
       return true;
     } catch (error) {
       if (error instanceof ApiError && error.code === 'LAST_SIGN_IN_METHOD') {

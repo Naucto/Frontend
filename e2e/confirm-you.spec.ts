@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 
-import { editorUrl, mockEditor } from './editor-mocks';
+import { editorUrl, mockEditor, projectRoute } from './editor-mocks';
 import { expect as expectSoon, test } from './fixtures';
 import { mockAccount } from './mocks/account';
 
@@ -200,7 +200,7 @@ for (const [name, start] of [
     }
 
     await expect(page).toHaveURL(/\/games$/);
-    expect(account.took).toEqual(['project deleted', 'session closed']);
+    await expect.poll(() => account.took).toEqual(['project deleted', 'session closed']);
   });
 }
 
@@ -233,6 +233,37 @@ test('a deletion the server refuses leaves the editor and its session as they we
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
   await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(page).toHaveURL(/\/games$/);
+});
+
+test('waits for a save under way before it deletes the game', async ({ page }) => {
+  await mockEditor(page);
+  const account = await mockAccount(page, { password: 'hunter2hunter', recent: true });
+  let land: () => void = () => undefined;
+  await page.route(projectRoute('content'), async (route) => {
+    if (route.request().method() === 'GET') {
+      return route.fallback();
+    }
+    account.took.push('save sent');
+    await new Promise<void>((resolve) => {
+      land = resolve;
+    });
+    account.took.push('save landed');
+    return route.fulfill({ status: 201, json: {} });
+  });
+  await page.goto(editorUrl('game'));
+  await page.getByRole('textbox', { name: 'Name' }).fill('Platformer II');
+  await expect.poll(() => account.took).toEqual(['save sent']);
+
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+  await expect(dialog.getByRole('button', { name: 'Close' })).toBeDisabled();
+  expect(account.took).toEqual(['save sent']);
+
+  land();
+  await expect(page).toHaveURL(/\/games$/);
+  expect(account.took).toEqual(['save sent', 'save landed', 'project deleted']);
 });
 
 test('leaving the question closes the window of the provider, and nothing is proven', async ({

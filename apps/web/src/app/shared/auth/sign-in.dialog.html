@@ -1,5 +1,6 @@
 <nc-dialog-shell
   *transloco="let t"
+  [held]="linking()"
   [title]="t(heading().title, { provider: outside() })"
   [lead]="heading().lead ? t(heading().lead!) : undefined">
   <nc-sign-in-form
@@ -9,6 +10,7 @@
     [titled]="false"
     [(mode)]="mode"
     [(link)]="link"
+    [(linking)]="linking"
     (succeeded)="ref.close(true)" />
   @if (!link()) {
     <button ncButton variant="ghost" footer (click)="ref.close(false)">

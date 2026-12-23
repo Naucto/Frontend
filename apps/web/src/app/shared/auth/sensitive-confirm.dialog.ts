@@ -32,7 +32,7 @@ export interface SensitiveConfirmDialogData {
   danger?: boolean;
   hasPassword: boolean;
   /** Resolves with what the dialog closes with: false when there is nothing left to try. */
-  change: () => Promise<boolean>;
+  change: (limit: AbortSignal) => Promise<boolean>;
 }
 
 /**
@@ -85,8 +85,8 @@ export class SensitiveConfirmDialog {
       if (this.question.asksPassword() && !(await this.prove())) {
         return;
       }
-      await this.question.act(async () => {
-        this.ref.close(await this.data.change());
+      await this.question.act(async (limit) => {
+        this.ref.close(await this.data.change(limit));
       });
     } catch (error) {
       if (!this.auth.isAuthenticated()) {

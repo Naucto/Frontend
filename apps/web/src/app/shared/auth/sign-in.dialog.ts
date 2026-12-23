@@ -1,5 +1,12 @@
 import { DialogRef } from '@angular/cdk/dialog';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
 import { TranslocoDirective } from '@jsverse/transloco';
 import { type AccountLinkRequiredDto } from '@naucto/api-client';
 import { ButtonDirective, DialogShellComponent } from '@naucto/ui';
@@ -30,10 +37,17 @@ export class SignInDialogComponent {
   protected readonly mode = signal<SignInMode>('login');
   protected readonly heading = computed(() => HEADINGS[this.mode()]);
   protected readonly link = signal<AccountLinkRequiredDto | null>(null);
+  protected readonly linking = signal(false);
   private readonly oauth = inject(OAuthService);
   /** The outside account being linked, which the title names once it is. */
   protected readonly outside = computed(() => {
     const link = this.link();
     return link ? this.oauth.provider(link.provider).label : '';
   });
+
+  constructor() {
+    effect(() => {
+      this.ref.disableClose = this.linking();
+    });
+  }
 }

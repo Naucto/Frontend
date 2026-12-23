@@ -4,6 +4,7 @@
       [request]="request"
       [done]="mode() === 'linked'"
       [titled]="titled()"
+      [(busy)]="linking"
       (linked)="mode.set('linked')"
       (finished)="succeeded.emit()"
       (passwordWanted)="choosePassword()"

@@ -96,4 +96,38 @@ describe('SessionSaveService, around a deletion', () => {
     await vi.advanceTimersByTimeAsync(QUIET_MS);
     expect(sent).toBe(1);
   });
+
+  it('gives up on a save that is never answered, and runs nothing', async () => {
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+      const limit = new AbortController();
+      setTimeout(() => {
+        limit.abort(new DOMException('too long', 'TimeoutError'));
+      }, ms);
+      return limit.signal;
+    });
+    const saves = service();
+    edit();
+    await vi.advanceTimersByTimeAsync(QUIET_MS);
+    const run = vi.fn(() => Promise.resolve());
+
+    const failed = expect(saves.withoutSaving(run)).rejects.toThrow('too long');
+    await vi.advanceTimersByTimeAsync(10_000);
+    await failed;
+    answer();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(run).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
+  });
+
+  it('still saves a page that goes away meanwhile', async () => {
+    const saves = service();
+    edit();
+    void saves.withoutSaving(() => new Promise(() => undefined));
+    await saves.save();
+    expect(sent).toBe(0);
+
+    void saves.save({ keepalive: true });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sent).toBe(1);
+  });
 });

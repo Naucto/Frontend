@@ -248,12 +248,17 @@ export const AuthStore = signalStore(
         return applyToken(session);
       },
       /** Links the outside account that waits under the token to the one the proof opens. */
-      async completePendingLink(pendingLink: string, proof: ProofDto): Promise<void> {
+      async completePendingLink(
+        pendingLink: string,
+        proof: ProofDto,
+        signal?: AbortSignal,
+      ): Promise<void> {
         await applyToken(
           unwrap(
             await authControllerCompletePendingLink({
               body: { pendingLink, proof },
               credentials: 'include',
+              signal,
             }),
           ),
         );
