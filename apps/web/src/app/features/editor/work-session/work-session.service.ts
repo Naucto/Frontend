@@ -341,7 +341,7 @@ export class WorkSessionService implements SavedSession {
    * lets in: leaving the old one is how each of them stops hearing the one who was removed.
    */
   private async askForPlace(): Promise<void> {
-    if (this.over() || !this.provider) {
+    if (this.over() || !this.provider || this.foreign()) {
       return;
     }
     try {

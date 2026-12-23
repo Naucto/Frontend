@@ -64,12 +64,14 @@ describe('WorkSessionService', () => {
   const calls: { key: string; req: Request }[] = [];
   const called = (key: string): Request[] =>
     calls.filter((call) => call.key === key).map((call) => call.req);
+  const userId = signal<string | null>(ME);
   let staff: boolean;
   let suspended: boolean;
   const report = vi.fn();
 
   beforeEach(() => {
     calls.length = 0;
+    userId.set(ME);
     staff = false;
     suspended = false;
     report.mockClear();
@@ -113,7 +115,7 @@ describe('WorkSessionService', () => {
         {
           provide: AuthStore,
           useValue: {
-            userId: () => ME,
+            userId,
             displayName: () => 'me',
             isStaff: () => staff,
             suspension: () =>
@@ -548,6 +550,32 @@ describe('WorkSessionService', () => {
 
         expect(called(`POST /work-sessions/join/${GAME}`)).toHaveLength(2);
         expect(service.status()).toBe('ready');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it.each([
+      ['takes its place again for the person who comes back', ME, 1],
+      ['asks for no place in the name of somebody else', uuidOf(2), 0],
+    ])('once signed out, %s', async (_name, reader, asked) => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        await openWithPeer();
+        answerJoinWith(() => json({ message: 'ended' }, 401));
+        userId.set(null);
+        SignalingSocket.latest().close();
+        await vi.advanceTimersByTimeAsync(1);
+        SignalingSocket.latest().onopen();
+        await vi.advanceTimersByTimeAsync(1);
+        expect(called(`POST /work-sessions/join/${GAME}`)).toHaveLength(1);
+
+        calls.length = 0;
+        answerJoinWith(() => placeIn(room));
+        userId.set(reader);
+        await vi.advanceTimersByTimeAsync(20_000);
+
+        expect(called(`POST /work-sessions/join/${GAME}`)).toHaveLength(asked);
       } finally {
         vi.useRealTimers();
       }
