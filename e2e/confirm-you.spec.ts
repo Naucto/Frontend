@@ -374,11 +374,11 @@ test('a second tab does not ask again within the time the first one won', async 
   await expect(other.getByLabel('Current password')).toHaveCount(0);
 });
 
-/** Thirty seconds without an answer, passed at once. */
+/** Thirty seconds without an answer, or the five of a second read, passed at once. */
 const hurryLimits = (page: Page): Promise<void> =>
   page.addInitScript(() => {
     const real = AbortSignal.timeout.bind(AbortSignal);
-    AbortSignal.timeout = (ms) => real(ms === 30_000 ? 1000 : ms);
+    AbortSignal.timeout = (ms) => real(ms === 30_000 ? 1000 : ms === 5000 ? 1500 : ms);
   });
 
 test('drops a deletion that is never answered, and takes the game for gone at the next try', async ({
@@ -453,3 +453,31 @@ for (const taken of [true, false]) {
     await expect(handle).toBeEnabled();
   });
 }
+
+test('holds the handle while it reads the profile again, and not for ever', async ({ page }) => {
+  await hurryLimits(page);
+  await mockAccount(page, { password: 'hunter2hunter', recent: true });
+  let silent = false;
+  let read = 0;
+  await page.route('**/users/profile', (route) => {
+    if (route.request().method() === 'PATCH') {
+      silent = true;
+      return Promise.resolve();
+    }
+    read += silent ? 1 : 0;
+    return silent ? Promise.resolve() : route.fallback();
+  });
+  await page.goto('/settings/account');
+  const handle = page.getByLabel('Handle');
+  await handle.fill('lena.makes');
+  await handle.press('Enter');
+
+  await expect.poll(() => read).toBe(1);
+  // Typed now, it would be written over by what the read answers.
+  await expect(handle).toBeDisabled();
+  await expect(page.getByText('Could not save that.')).toHaveCount(0);
+
+  await expect(page.getByText('Could not save that. Nothing changed.')).toBeVisible();
+  await expect(handle).toBeEnabled();
+  await expect(handle).toHaveValue('lena');
+});

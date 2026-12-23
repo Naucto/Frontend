@@ -3,13 +3,21 @@
   [title]="t('settings.deleteConfirmTitle')"
   [held]="question.acting()">
   <form class="contents" (submit)="$event.preventDefault(); submit()">
+    <!-- Named and described for a reader whose focus is put back here, which says neither by itself. -->
     <div
       #whatGoes
+      role="group"
       tabindex="-1"
-      class="max-w-[52ch] space-y-1 text-body leading-[1.65] text-ink-body outline-none">
-      @for (paragraph of t('settings.deleteConfirmHint').split('\n\n'); track $index) {
-        <p>{{ paragraph }}</p>
-      }
+      class="outline-none"
+      [attr.aria-label]="t('settings.deleteConfirmTitle')"
+      aria-describedby="delete-what-goes">
+      <div
+        id="delete-what-goes"
+        class="max-w-[52ch] space-y-1 text-body leading-[1.65] text-ink-body">
+        @for (paragraph of t('settings.deleteConfirmHint').split('\n\n'); track $index) {
+          <p>{{ paragraph }}</p>
+        }
+      </div>
     </div>
     @if (question.asksPassword()) {
       <nc-field
@@ -41,7 +49,7 @@
       <button
         ncButton
         #confirm
-        variant="danger"
+        variant="run"
         [disabled]="busy() || (question.asksPassword() && !password())"
         (click)="submit()">
         {{ t('settings.delete') }}

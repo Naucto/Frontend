@@ -137,7 +137,11 @@ describe('DeleteAccountDialog', () => {
     it('deletes nothing by itself, nor on a stray Enter', async () => {
       const close = await proven({ status: 204 });
       expect(screen.getByRole('button', { name: 'Delete' })).not.toHaveFocus();
-      expect(document.activeElement).toHaveTextContent('This cannot be undone.');
+      const focused = screen.getByRole('group', { name: 'Delete your account?' });
+      expect(focused).toHaveFocus();
+      expect(focused).toHaveAccessibleDescription(
+        /^This removes your account.*cannot be undone\.$/,
+      );
       await userEvent.keyboard('{Enter}');
 
       expect(sent).toEqual([DELETE]);

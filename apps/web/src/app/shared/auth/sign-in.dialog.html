@@ -4,8 +4,8 @@
   [title]="t(heading().title, { provider: outside() })"
   [lead]="heading().lead ? t(heading().lead!) : undefined">
   <nc-sign-in-form
-    [class.mt-2.5]="link()"
     class="block"
+    [class]="link() ? 'mt-3' : ''"
     [next]="here"
     [titled]="false"
     [(mode)]="mode"

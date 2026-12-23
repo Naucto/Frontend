@@ -167,7 +167,10 @@ export class AccountSettingsComponent {
             }),
           );
         } finally {
-          this.saving.set(false);
+          // Up again for the question the server may ask. Given up on, it stays down for what follows.
+          if (!signal.aborted) {
+            this.saving.set(false);
+          }
         }
       });
       if (!saved) {
@@ -175,12 +178,13 @@ export class AccountSettingsComponent {
       }
     } catch (error) {
       failure = error;
-      // Given up on, the request may still hold on to a renewal of the session.
-      this.saving.set(false);
     }
     if (failure === null || isUnanswered(failure)) {
-      // With the answer lost, the profile alone says whether the name was taken.
+      // With the answer lost, the profile alone says whether the name was taken. The field waits
+      // for it: what is typed meanwhile would be written over.
+      this.saving.set(true);
       await answeredWithin(REREAD_MS, () => this.auth.refreshProfile()).catch(() => undefined);
+      this.saving.set(false);
       if (failure === null || this.auth.user()?.[field] === value) {
         current.set(value);
         this.toasts.show(this.transloco.translate('settings.saved'), 'success');
