@@ -84,21 +84,23 @@ export class ChangePasswordDialog {
     this.currentError.set('');
     this.nextError.set('');
     try {
-      const session = unwrap(
-        await authControllerChangePassword({
-          body: {
-            ...(this.question.asksPassword() ? { currentPassword: this.current() } : {}),
-            newPassword: this.next(),
-          },
-          credentials: 'include',
-        }),
-      );
-      // A password change ends every session, this one with them, and opens the next. A backend from
-      // before that says nothing of it and leaves this one alone.
-      if (session.access_token) {
-        this.auth.takeSession(session);
-      }
-      this.ref.close(true);
+      await this.question.act(async () => {
+        const session = unwrap(
+          await authControllerChangePassword({
+            body: {
+              ...(this.question.asksPassword() ? { currentPassword: this.current() } : {}),
+              newPassword: this.next(),
+            },
+            credentials: 'include',
+          }),
+        );
+        // A password change ends every session, this one with them, and opens the next. A backend
+        // from before that says nothing of it and leaves this one alone.
+        if (session.access_token) {
+          this.auth.takeSession(session);
+        }
+        this.ref.close(true);
+      });
     } catch (error) {
       this.explain(error);
     } finally {

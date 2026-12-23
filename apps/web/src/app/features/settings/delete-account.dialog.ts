@@ -70,16 +70,18 @@ export class DeleteAccountDialog {
     this.busy.set(true);
     this.wrong.set(false);
     try {
-      unwrap(
-        await userControllerDeleteMe({
-          body: {
-            confirmation: 'DELETE',
-            removePublishedGames: false,
-            ...(this.question.asksPassword() ? { password: this.password() } : {}),
-          },
-        }),
-      );
-      this.ref.close(true);
+      await this.question.act(async () => {
+        unwrap(
+          await userControllerDeleteMe({
+            body: {
+              confirmation: 'DELETE',
+              removePublishedGames: false,
+              ...(this.question.asksPassword() ? { password: this.password() } : {}),
+            },
+          }),
+        );
+        this.ref.close(true);
+      });
     } catch (error) {
       this.explain(error);
     } finally {
