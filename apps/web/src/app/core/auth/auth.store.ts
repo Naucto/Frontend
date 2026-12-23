@@ -6,7 +6,6 @@ import {
   authControllerLogin,
   authControllerLogout,
   authControllerReauthenticate,
-  authControllerRefresh,
   authControllerRegister,
   authControllerResendVerification,
   authControllerResetPassword,
@@ -20,6 +19,7 @@ import { patchState, signalStore, withComputed, withMethods, withState } from '@
 import { QueryClient } from '@tanstack/angular-query-experimental';
 
 import { unwrap } from '../api/api-errors';
+import { forgetSession, noteSession, renewSession } from './session-renewal';
 
 export type AuthStatus = 'booting' | 'anonymous' | 'authenticated';
 
@@ -94,6 +94,7 @@ export const AuthStore = signalStore(
         clear();
         throw error;
       }
+      noteSession();
       startKeepAlive();
     };
 
@@ -114,7 +115,7 @@ export const AuthStore = signalStore(
     const renew = (): Promise<AccessTokenResponseDto | null> => {
       inFlight ??= (async () => {
         try {
-          const res = await authControllerRefresh({ credentials: 'include' });
+          const res = await renewSession();
           const session = res.data ? unwrap(res) : undefined;
           if (!session?.access_token) {
             if (res.response?.status === 401 && store.status() === 'authenticated') {
@@ -153,6 +154,7 @@ export const AuthStore = signalStore(
      * asked from is over, or no longer the recent one.
      */
     const takeSession = (session: AccessTokenResponseDto): void => {
+      noteSession();
       patchState(store, {
         accessToken: session.access_token,
         recentUntil: recentUntil(session),
@@ -274,8 +276,7 @@ export const AuthStore = signalStore(
           const res = await authControllerLogout({ credentials: 'include' });
           // Only the server can revoke the refresh cookie, and it does so behind a live bearer.
           if (res.response?.status === 401) {
-            const token = (await authControllerRefresh({ credentials: 'include' })).data
-              ?.access_token;
+            const token = (await renewSession()).data?.access_token;
             if (token) {
               await authControllerLogout({
                 credentials: 'include',
@@ -284,6 +285,7 @@ export const AuthStore = signalStore(
             }
           }
         } finally {
+          forgetSession();
           clear();
         }
       },
