@@ -85,12 +85,22 @@ describe('OAuthService', () => {
     const started = expect(service().start(viaPopup.id)).rejects.toThrow('popup_closed');
     await vi.advanceTimersByTimeAsync(0);
     popup.closed = true;
-    await vi.advanceTimersByTimeAsync(500);
+    await vi.advanceTimersByTimeAsync(1000);
 
     await started;
     postFromPopup({ type: 'naucto:oauth:success', token: 'late' });
     await vi.advanceTimersByTimeAsync(0);
     expect(completeOAuth).not.toHaveBeenCalled();
+  });
+
+  it('reads an answer that arrives after its window was seen closed', async () => {
+    const proof = service().prove(viaRedirect.id);
+    await vi.advanceTimersByTimeAsync(0);
+    popup.closed = true;
+    await vi.advanceTimersByTimeAsync(600);
+    postFromPopup({ type: 'naucto:oauth:proof', proof: { github: { code: 'c' } } });
+
+    await expect(proof).resolves.toEqual({ github: { code: 'c' } });
   });
 
   it('gives up after ten minutes and takes the popup down with it', async () => {
