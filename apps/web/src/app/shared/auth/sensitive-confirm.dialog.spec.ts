@@ -168,4 +168,17 @@ describe('SensitiveConfirmDialog', () => {
       expect(close).toHaveBeenCalledWith(true);
     });
   });
+
+  it('steps aside when the session ended while the password was checked', async () => {
+    reauthenticate.mockImplementation(() => {
+      signedIn = false;
+      return Promise.reject(new ApiError(401, 'over'));
+    });
+    const close = await mount(true);
+    await userEvent.type(await screen.findByLabelText('Password'), 'right{Enter}');
+
+    expect(close).toHaveBeenCalledWith(false);
+    expect(change).not.toHaveBeenCalled();
+    expect(show).not.toHaveBeenCalled();
+  });
 });

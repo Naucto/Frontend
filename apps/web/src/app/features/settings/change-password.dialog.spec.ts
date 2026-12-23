@@ -8,11 +8,19 @@ import userEvent from '@testing-library/user-event';
 
 import { AuthStore } from '../../core/auth/auth.store';
 import { OAuthService } from '../../core/auth/oauth/oauth.service';
+import { holdLimits, neverAnswer } from '../../testing/limits';
 import { testProviders } from '../../testing/providers';
 import { ChangePasswordDialog } from './change-password.dialog';
 
 const realFetch = globalThis.fetch;
 let sent: unknown[];
+/** What asking for the session again finds, after an answer that was lost. */
+let survives: boolean;
+const authenticated = signal(true);
+const refresh = vi.fn(() => {
+  authenticated.set(survives);
+  return Promise.resolve(null);
+});
 const reauthenticate = vi.fn(() => Promise.resolve());
 const takeSession = vi.fn();
 const outside = {
@@ -46,13 +54,15 @@ const mount = async (
   recent = false,
 ): Promise<{ close: ReturnType<typeof vi.fn> }> => {
   const close = vi.fn();
+  authenticated.set(signedIn);
   await render(ChangePasswordDialog, {
     providers: [
       ...testProviders(),
       {
         provide: AuthStore,
         useValue: {
-          isAuthenticated: signal(signedIn),
+          isAuthenticated: authenticated,
+          refresh,
           isRecent: () => recent,
           reauthenticate,
           takeSession,
@@ -251,5 +261,53 @@ describe('ChangePasswordDialog', () => {
     await vi.waitFor(() => {
       expect(close).toHaveBeenCalledWith(true);
     });
+  });
+
+  it.each([
+    [true, 'stays, to be tried again, when the change was not made'],
+    [false, 'steps aside for the sign-in prompt when the session went with the change'],
+  ])('with its answer lost and the session alive: %s, %s', async (alive) => {
+    survives = alive;
+    const { close } = await mount(true, true, true);
+    const show = vi.spyOn(TestBed.inject(ToastService), 'show');
+    globalThis.fetch = () => Promise.reject(new TypeError('Failed to fetch'));
+    await userEvent.type(await screen.findByLabelText('New password'), 'correcthorse42');
+    await userEvent.click(screen.getByRole('button', { name: 'Change password' }));
+
+    if (alive) {
+      await vi.waitFor(() => {
+        expect(show).toHaveBeenCalledWith(
+          'Could not change the password. Try again in a moment.',
+          'error',
+        );
+      });
+      expect(close).not.toHaveBeenCalled();
+      expect(screen.getByLabelText('New password')).toHaveValue('correcthorse42');
+    } else {
+      await vi.waitFor(() => {
+        expect(close).toHaveBeenCalledWith();
+      });
+      expect(show).not.toHaveBeenCalled();
+    }
+  });
+
+  it('drops the request once it waited long enough', async () => {
+    survives = true;
+    const runOut = holdLimits();
+    await mount(true, true, true);
+    const taken = neverAnswer();
+    await userEvent.type(await screen.findByLabelText('New password'), 'correcthorse42');
+    await userEvent.click(screen.getByRole('button', { name: 'Change password' }));
+    await vi.waitFor(() => {
+      expect(taken).toHaveLength(1);
+    });
+    expect(taken[0]?.signal.aborted).toBe(false);
+
+    runOut();
+    expect(taken[0]?.signal.aborted).toBe(true);
+    await vi.waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled();
+    });
+    vi.restoreAllMocks();
   });
 });

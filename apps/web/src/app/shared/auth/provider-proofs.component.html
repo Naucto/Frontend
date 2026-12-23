@@ -1,7 +1,8 @@
 <ng-container *transloco="let t">
-  @for (provider of providers(); track provider.id) {
+  @for (provider of providers(); track provider.id; let first = $first) {
     <button
       ncButton
+      [attr.cdkFocusInitial]="first ? '' : null"
       size="lg"
       type="button"
       class="w-full"

@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event';
 
 import { AuthStore } from '../../core/auth/auth.store';
 import { OAuthService } from '../../core/auth/oauth/oauth.service';
+import { holdLimits, neverAnswer } from '../../testing/limits';
 import { testProviders } from '../../testing/providers';
 import { SignInSettingsComponent } from './sign-in-settings.component';
 
@@ -49,6 +50,7 @@ const mount = async (
           suspension: () => suspension,
           isAuthenticated: () => true,
           isRecent: () => true,
+          refresh: () => Promise.resolve(null),
         },
       },
       {
@@ -168,5 +170,56 @@ describe('SignInSettingsComponent', () => {
     expect(signal.aborted).toBe(false);
     leave();
     expect(signal.aborted).toBe(true);
+  });
+
+  it('drops an unlink once it waited long enough, and says to try again', async () => {
+    const runOut = holdLimits();
+    await mount({ status: 204 });
+    await screen.findByRole('button', { name: 'Unlink Elsewhere, lena@elsewhere.test' });
+    const taken = neverAnswer();
+    await press('Unlink Elsewhere, lena@elsewhere.test');
+    await press('Unlink');
+    await vi.waitFor(() => {
+      expect(taken).toHaveLength(1);
+    });
+
+    runOut();
+    expect(taken[0]?.signal.aborted).toBe(true);
+    await vi.waitFor(() => {
+      expect(show).toHaveBeenCalledWith(
+        'Could not unlink Elsewhere. Try again in a moment.',
+        'error',
+      );
+    });
+    vi.restoreAllMocks();
+  });
+
+  it('gives up on a link in time, then shows whether it was made', async () => {
+    const runOut = holdLimits();
+    await mount({ status: 201 });
+    await screen.findByRole('button', { name: 'Link Somewhere' });
+    const taken = neverAnswer();
+    await press('Link Somewhere');
+    await vi.waitFor(() => {
+      expect(taken).toHaveLength(1);
+    });
+    expect(screen.getByRole('button', { name: 'Link Somewhere' })).toBeDisabled();
+
+    // The server took it, and only its answer was lost.
+    globalThis.fetch = () =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({
+            hasPassword: true,
+            canUnlink: true,
+            links: [link, { ...link, id: uuidOf(2), provider: 'github', label: 'lena' }],
+          }),
+          { headers: { 'content-type': 'application/json' } },
+        ),
+      );
+    runOut();
+    expect(await screen.findByRole('button', { name: /^Unlink .*, lena$/ })).toBeEnabled();
+    expect(show).toHaveBeenCalledWith('That sign-in did not complete.', 'error');
+    vi.restoreAllMocks();
   });
 });

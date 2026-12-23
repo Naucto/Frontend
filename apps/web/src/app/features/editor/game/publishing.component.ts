@@ -236,7 +236,7 @@ export class PublishingComponent {
           failed: this.transloco.translate('editor.game.deleteFailed'),
           danger: true,
           hasPassword: this.me.data()?.hasPassword ?? false,
-          change: () => this.deleteProject(),
+          change: (limit) => this.deleteProject(limit),
         },
         ariaLabel: title,
       })
@@ -253,17 +253,17 @@ export class PublishingComponent {
    * The deletion first, and the session closed only once the server took it: refused, unanswered
    * or cut off, the editor is still there with what was not saved. No save crosses it meanwhile.
    */
-  private async deleteProject(): Promise<boolean> {
+  private async deleteProject(signal: AbortSignal): Promise<boolean> {
     await this.saves.withoutSaving(async () => {
       try {
-        unwrap(await projectControllerRemove({ path: { id: this.session.id } }));
+        unwrap(await projectControllerRemove({ path: { id: this.session.id }, signal }));
       } catch (error) {
         // Deleted from elsewhere already, which is what was asked for.
         if (!(error instanceof ApiError && error.status === 404)) {
           throw error;
         }
       }
-      await this.session.close();
+      await this.session.close({ gone: true });
     });
     return true;
   }

@@ -101,6 +101,8 @@ export class SignInFormComponent implements OnInit {
   readonly mode = model<SignInMode>('login');
   /** What the server asks before an outside account opens the Naucto account with its address. */
   readonly link = model<AccountLinkRequiredDto | null>(null);
+  /** Two accounts are being linked, which leaving would not stop: a host holds its ways out. */
+  readonly linking = model(false);
   /** Whether the form only asks where to mail a link that sets a password. */
   protected readonly addressOnly = computed(
     () => this.mode() === 'forgot' || this.mode() === 'setPassword',

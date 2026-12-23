@@ -24,6 +24,7 @@ import {
 import { ButtonDirective, FieldComponent, InputDirective, NoticeComponent } from '@naucto/ui';
 import { injectMutation, injectQuery } from '@tanstack/angular-query-experimental';
 
+import { ANSWER_MS, answeredWithin } from '../../core/api/answered-within';
 import { ApiError, unwrap } from '../../core/api/api-errors';
 import { ConfirmYou } from '../../shared/auth/confirm-you.service';
 import { qk } from '../../shared/queries/query-keys';
@@ -115,11 +116,13 @@ export default class AssistantConnectPage implements OnInit {
     mutationFn: async (approve: boolean) => {
       const path = { code: this.looked() ?? '' };
       if (!approve) {
-        unwrap(await aiGrantsControllerDeny({ path }));
+        await answeredWithin(ANSWER_MS, async (signal) => {
+          unwrap(await aiGrantsControllerDeny({ path, signal }));
+        });
         return false;
       }
-      const connected = await this.confirmYou.send(async () => {
-        unwrap(await aiGrantsControllerApprove({ path }));
+      const connected = await this.confirmYou.send(async (signal) => {
+        unwrap(await aiGrantsControllerApprove({ path, signal }));
       });
       return connected ? true : null;
     },

@@ -116,7 +116,7 @@ in `.claude/skills/naucto-frontend-change/SKILL.md`.
     it, through the `SensitiveQuestion` the dialog provides: the password at once when
     `AuthStore.isRecent()` says so, what the server asks otherwise, and nothing twice once answered.
     Nobody goes through two dialogs in a row. Left, the dialog starts nothing any more; once its
-    change is on its way (`act`), it cannot be left until the answer. An account with a password is
+    change is on its way (`act`), it cannot be left until the answer, or thirty seconds without one. An account with a password is
     asked for it, one without for an outside account (`nc-provider-proofs`).
   - **Deleting a game from the editor.** The request goes first and the session closes once the
     server took it, so a refusal leaves the editor as it was. `SessionSaveService.withoutSaving`

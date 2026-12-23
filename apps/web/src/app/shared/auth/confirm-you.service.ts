@@ -3,6 +3,7 @@ import { TranslocoService } from '@jsverse/transloco';
 import { DialogService } from '@naucto/ui';
 import { firstValueFrom } from 'rxjs';
 
+import { ANSWER_MS, answeredWithin } from '../../core/api/answered-within';
 import { methodsAsked } from '../../core/auth/reauthentication';
 import type { ConfirmYouDialog, ConfirmYouDialogData } from './confirm-you.dialog';
 
@@ -16,10 +17,13 @@ export class ConfirmYou {
   private readonly dialogs = inject(DialogService);
   private readonly i18n = inject(TranslocoService);
 
-  /** Resolves `false` when the person backed out: nothing changed. Any other failure is thrown. */
-  async send(change: () => Promise<void>): Promise<boolean> {
+  /**
+   * Resolves `false` when the person backed out: nothing changed. Any other failure is thrown, a
+   * try that went unanswered for too long among them (`isUnanswered`).
+   */
+  async send(change: (limit: AbortSignal) => Promise<void>): Promise<boolean> {
     try {
-      await change();
+      await answeredWithin(ANSWER_MS, change);
       return true;
     } catch (error) {
       const methods = methodsAsked(error);
@@ -37,7 +41,7 @@ export class ConfirmYou {
       if (proven !== true) {
         return false;
       }
-      await change();
+      await answeredWithin(ANSWER_MS, change);
       return true;
     }
   }

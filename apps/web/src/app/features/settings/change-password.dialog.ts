@@ -84,7 +84,7 @@ export class ChangePasswordDialog {
     this.currentError.set('');
     this.nextError.set('');
     try {
-      await this.question.act(async () => {
+      await this.question.act(async (signal) => {
         const session = unwrap(
           await authControllerChangePassword({
             body: {
@@ -92,6 +92,7 @@ export class ChangePasswordDialog {
               newPassword: this.next(),
             },
             credentials: 'include',
+            signal,
           }),
         );
         // A password change ends every session, this one with them, and opens the next. A backend
@@ -118,17 +119,15 @@ export class ChangePasswordDialog {
     if (this.question.raisedBy(error, this.currentInput)) {
       return;
     }
-    if (error instanceof ApiError && error.status === 401) {
-      if (!this.auth.isAuthenticated()) {
-        this.ref.close();
-        return;
-      }
-      if (this.question.asksPassword()) {
-        this.currentError.set(this.i18n.translate('settings.passwordWrong'));
-        // The focus is where the error is, not on the field typed last.
-        this.currentInput()?.nativeElement.focus();
-        return;
-      }
+    if (!this.auth.isAuthenticated()) {
+      this.ref.close();
+      return;
+    }
+    if (error instanceof ApiError && error.status === 401 && this.question.asksPassword()) {
+      this.currentError.set(this.i18n.translate('settings.passwordWrong'));
+      // The focus is where the error is, not on the field typed last.
+      this.currentInput()?.nativeElement.focus();
+      return;
     }
     for (const violation of violationsOf(error)) {
       const key = `auth.errors.${violation.code}`;

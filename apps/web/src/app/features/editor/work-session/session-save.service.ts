@@ -18,6 +18,7 @@ import { KEYS } from '@naucto/engine';
 import { QueryClient } from '@tanstack/angular-query-experimental';
 import type * as Y from 'yjs';
 
+import { answeredWithin } from '../../../core/api/answered-within';
 import { unwrap } from '../../../core/api/api-errors';
 import { invalidateProjectHistory } from '../../../shared/queries/projects.queries';
 import { qk } from '../../../shared/queries/query-keys';
@@ -36,6 +37,8 @@ const QUIET_SAVE_MS = 3000;
  * hold them all; past the 60 seconds at which the proxy answers for the server.
  */
 const SAVE_ANSWER_MS = 90_000;
+/** How long a deletion waits for the save being sent, somebody being held in its dialog meanwhile. */
+const SAVE_WAIT_MS = 10_000;
 
 /** What `Y.applyUpdate` and the session's own seeding of the project's fields are written under. */
 export const LOAD_ORIGIN = 'remote-init';
@@ -289,15 +292,18 @@ export class SessionSaveService {
   /**
    * Runs what may take the project away, with no save across it. The server looks for the project
    * before it stores what it is sent, so a save on its way meanwhile could leave the document of a
-   * deleted game in the store. The one being sent is waited for, and the ones that fell due are
-   * made up for when `run` fails. Once it went through there is nothing to save to any more.
+   * deleted game in the store. The one being sent is waited for, though not for ever: past that,
+   * this fails without running anything. The ones that fell due are made up for when it fails.
+   * Once `run` went through there is nothing to save to any more.
    */
   async withoutSaving(run: () => Promise<void>): Promise<void> {
     this.held = true;
     try {
-      while (this.sending !== null) {
-        await this.sending.catch(() => undefined);
-      }
+      await answeredWithin(SAVE_WAIT_MS, async () => {
+        while (this.sending !== null) {
+          await this.sending.catch(() => undefined);
+        }
+      });
       await run();
     } catch (error) {
       this.held = false;

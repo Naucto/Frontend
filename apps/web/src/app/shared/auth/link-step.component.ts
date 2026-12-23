@@ -7,6 +7,7 @@ import {
   inject,
   Injector,
   input,
+  model,
   output,
   signal,
   viewChild,
@@ -24,6 +25,7 @@ import {
   ToastService,
 } from '@naucto/ui';
 
+import { ANSWER_MS, answeredWithin } from '../../core/api/answered-within';
 import { ApiError } from '../../core/api/api-errors';
 import { AuthStore } from '../../core/auth/auth.store';
 import { OAuthService } from '../../core/auth/oauth/oauth.service';
@@ -91,7 +93,8 @@ export class LinkStepComponent {
   protected readonly password = signal('');
   /** What the server refused in the password, under it until the next try. */
   protected readonly refusal = signal<string | null>(null);
-  protected readonly busy = signal(false);
+  /** The link is being made: nothing leaves the step, or the dialog it stands in, meanwhile. */
+  readonly busy = model(false);
 
   constructor() {
     this.focusStart();
@@ -102,11 +105,16 @@ export class LinkStepComponent {
     afterNextRender(() => this.start()?.nativeElement.focus(), { injector: this.injector });
   }
 
-  /** One proof at a time, and no way out meanwhile: once it is sent, the link may be made. */
+  /**
+   * One proof at a time. Given up on, the link may be made all the same: the next try is then told
+   * the step is over, and signing in with the outside account goes straight through.
+   */
   private async complete(proof: ProofDto): Promise<void> {
     this.busy.set(true);
     try {
-      await this.auth.completePendingLink(this.request().pendingLink, proof);
+      await answeredWithin(ANSWER_MS, (limit) =>
+        this.auth.completePendingLink(this.request().pendingLink, proof, limit),
+      );
     } catch (error) {
       switch (error instanceof ApiError ? error.code : undefined) {
         case 'PENDING_LINK_EXPIRED':

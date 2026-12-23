@@ -1,8 +1,9 @@
 import { client } from '@naucto/api-client';
 import { render, screen } from '@testing-library/angular';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { holdLimits, neverAnswer } from '../../testing/limits';
 import { testProviders } from '../../testing/providers';
 import AssistantConnectPage from './connect.page';
 
@@ -74,5 +75,25 @@ describe('AssistantConnectPage', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Connect' }));
     expect(await screen.findByText(/Connected: you can go back/)).toBeTruthy();
+  });
+
+  it.each(['Connect', 'Refuse'])('gives up on %s in time, and keeps the question', async (name) => {
+    const runOut = holdLimits();
+    await open();
+    const button = await screen.findByRole('button', { name });
+    const taken = neverAnswer();
+    await userEvent.click(button);
+    await vi.waitFor(() => {
+      expect(taken).toHaveLength(1);
+    });
+    await vi.waitFor(() => {
+      expect(button).toBeDisabled();
+    });
+
+    runOut();
+    expect(taken[0]?.signal.aborted).toBe(true);
+    expect(await screen.findByText(/Could not reach Naucto/)).toBeTruthy();
+    expect(screen.getByRole('button', { name })).toBeEnabled();
+    vi.restoreAllMocks();
   });
 });

@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { type SignInMethod } from '@naucto/api-client';
 
+import { ANSWER_MS, answeredWithin, isUnanswered } from '../../core/api/answered-within';
 import { AuthStore } from '../../core/auth/auth.store';
 import { methodsAsked } from '../../core/auth/reauthentication';
 
@@ -45,19 +46,28 @@ export class SensitiveQuestion {
   /**
    * Makes the change. Closed meanwhile, while a proof was being checked, the dialog starts nothing
    * any more; and once the change has left, closing would only hide that it goes through, so no way
-   * out works until it is answered.
+   * out works until it is answered, or until it has waited long enough.
+   *
+   * A change of password and the deletion of the account end the session as they go through. With
+   * their answer lost, the session is asked for before anything is said: over, the change was most
+   * likely made, and the dialog has only to step aside for the prompt to sign in again.
    */
-  async act(change: () => Promise<void>): Promise<void> {
+  async act(change: (limit: AbortSignal) => Promise<void>): Promise<void> {
     if (this.closed) {
       return;
     }
     this.acting.set(true);
     this.ref.disableClose = true;
     try {
-      await change();
-    } finally {
-      this.acting.set(false);
-      this.ref.disableClose = false;
+      await answeredWithin(ANSWER_MS, change).finally(() => {
+        this.acting.set(false);
+        this.ref.disableClose = false;
+      });
+    } catch (error) {
+      if (isUnanswered(error)) {
+        await this.auth.refresh();
+      }
+      throw error;
     }
   }
 
@@ -87,6 +97,10 @@ export class SensitiveQuestion {
 
   /** Gives the focus to what the dialog goes on with, when what held it has gone from the screen. */
   keepFocus(on: Focusable): void {
+    // Left while a lost answer was being made up for.
+    if (this.closed) {
+      return;
+    }
     afterNextRender(
       () => {
         if (this.document.activeElement === this.document.body) {

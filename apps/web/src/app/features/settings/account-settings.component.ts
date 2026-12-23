@@ -26,6 +26,7 @@ import {
 } from '@naucto/ui';
 import { injectMutation, QueryClient } from '@tanstack/angular-query-experimental';
 
+import { answeredWithin, isUnanswered } from '../../core/api/answered-within';
 import { ApiError, unwrap } from '../../core/api/api-errors';
 import { AuthStore } from '../../core/auth/auth.store';
 import { ThemeService } from '../../core/theme/theme.service';
@@ -34,6 +35,9 @@ import { qk } from '../../shared/queries/query-keys';
 import { injectMe } from '../../shared/queries/user.queries';
 import { DeleteAccountDialog, type DeleteAccountDialogData } from './delete-account.dialog';
 import { SignInSettingsComponent } from './sign-in-settings.component';
+
+/** How long the profile is waited for once a change to it is over, somebody waiting to be told. */
+const REREAD_MS = 5000;
 
 const POLICIES: SessionJoinPolicy[] = ['ANYONE', 'FRIENDS', 'CODE_ONLY'];
 
@@ -151,13 +155,15 @@ export class AccountSettingsComponent {
     if (!value || value === current() || this.saving()) {
       return true;
     }
+    let failure: unknown = null;
     try {
-      const saved = await this.confirmYou.send(async () => {
+      const saved = await this.confirmYou.send(async (signal) => {
         this.saving.set(true);
         try {
           unwrap(
             await userControllerUpdateMyProfile({
               body: field === 'nickname' ? { nickname: value } : { username: value },
+              signal,
             }),
           );
         } finally {
@@ -167,18 +173,27 @@ export class AccountSettingsComponent {
       if (!saved) {
         return false;
       }
-      await this.auth.refreshProfile();
-      current.set(value);
-      this.toasts.show(this.transloco.translate('settings.saved'), 'success');
     } catch (error) {
-      input.value = current();
-      this.toasts.show(
-        field === 'username' && error instanceof ApiError && error.status === 409
-          ? this.transloco.translate('settings.handleTaken')
-          : this.transloco.translate('settings.saveFailed'),
-        'error',
-      );
+      failure = error;
+      // Given up on, the request may still hold on to a renewal of the session.
+      this.saving.set(false);
     }
+    if (failure === null || isUnanswered(failure)) {
+      // With the answer lost, the profile alone says whether the name was taken.
+      await answeredWithin(REREAD_MS, () => this.auth.refreshProfile()).catch(() => undefined);
+      if (failure === null || this.auth.user()?.[field] === value) {
+        current.set(value);
+        this.toasts.show(this.transloco.translate('settings.saved'), 'success');
+        return true;
+      }
+    }
+    input.value = current();
+    this.toasts.show(
+      field === 'username' && failure instanceof ApiError && failure.status === 409
+        ? this.transloco.translate('settings.handleTaken')
+        : this.transloco.translate('settings.saveFailed'),
+      'error',
+    );
     return true;
   }
 
