@@ -23,7 +23,7 @@ export const google: OAuthProviderFlow = {
   },
   kind: 'redirect',
   configured: ({ google: cfg }) => cfg.clientId !== '' && cfg.redirectUri !== '',
-  async start({ config: { google: cfg }, state, pkceChallenge }) {
+  async address({ config: { google: cfg }, state, pkceChallenge, chooseAccount }) {
     const url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
     url.searchParams.set('client_id', cfg.clientId);
     url.searchParams.set('redirect_uri', cfg.redirectUri);
@@ -32,16 +32,18 @@ export const google: OAuthProviderFlow = {
     url.searchParams.set('code_challenge', await pkceChallenge());
     url.searchParams.set('code_challenge_method', 'S256');
     url.searchParams.set('state', state);
-    location.assign(url.toString());
-    return 'left-page';
+    if (chooseAccount) {
+      url.searchParams.set('prompt', 'select_account');
+    }
+    return url.toString();
   },
-  async finish({ code, verifier }) {
-    const res = unwrap(
+  prove: ({ code, verifier }) => Promise.resolve({ google: { code, codeVerifier: verifier() } }),
+  async signIn({ code, verifier }) {
+    return unwrap(
       await authControllerLoginWithGoogleCode({
         body: { code, codeVerifier: verifier() },
         credentials: 'include',
       }),
     );
-    return res.access_token;
   },
 };

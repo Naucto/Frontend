@@ -1,4 +1,5 @@
 import { inject, Injectable } from '@angular/core';
+import { type AccessTokenResponseDto } from '@naucto/api-client';
 
 import { AppConfigService } from '../../config/app-config';
 import { readJson, remove, STORAGE_KEYS, writeJson } from '../../storage/local-storage';
@@ -6,9 +7,10 @@ import { AuthStore } from '../auth.store';
 import { pkceChallenge, randomString } from '../pkce';
 import {
   OAuthError,
+  type OAuthFinishContext,
   type OAuthProviderFlow,
   type OAuthProviderId,
-  type OAuthStartContext,
+  type OutsideProof,
 } from './oauth-provider';
 import { OAUTH_PROVIDERS } from './providers';
 
@@ -16,45 +18,60 @@ interface PendingOAuth {
   provider: OAuthProviderId;
   state: string;
   next: string;
+  /** Set when the popup is to hand back what it proves rather than sign anybody in. */
+  proof?: true;
 }
 
 /** What a popup's callback page hands back to the page that opened it. */
-export type OAuthHandBack = { token: string } | { error: string };
+export type OAuthHandBack =
+  { session: AccessTokenResponseDto } | { proof: OutsideProof } | { error: string };
 
-type PopupMessage =
-  { type: 'naucto:oauth:success'; token: string } | { type: 'naucto:oauth:error'; error: string };
+/**
+ * `success` and `error` keep the fields they always had: a tab opened before a deployment still
+ * listens for them, while the popup it opens runs the new build.
+ */
+type PopupAnswer =
+  | { type: 'naucto:oauth:success'; token: string; recentFor: number }
+  | { type: 'naucto:oauth:proof'; proof: OutsideProof };
+/**
+ * `state` says which attempt the answer is for. The popup's callback has checked it against the one
+ * it was opened with, and the page checks it again: any other window of this origin may post here.
+ */
+type PopupMessage = (PopupAnswer | { type: 'naucto:oauth:error'; error: string }) & {
+  state: string;
+};
 
-const POPUP_TIMEOUT_MS = 2 * 60_000;
+/** Room for a password looked up and a second factor; what the popup proves is good for as long. */
+const POPUP_TIMEOUT_MS = 10 * 60_000;
 const POPUP_CLOSED_POLL_MS = 500;
 
 /**
- * Resolves with the token the popup's callback posts back — from this origin only.
+ * Resolves with what the popup's callback posts back, from this origin and for `state` only.
  *
  * A message is the only thing the popup can send, and two of its endings send none: a window
  * closed by hand, and the provider's own error page, where nothing of ours ever runs. Either
  * would leave the caller waiting for good, so the window is watched as well as listened to.
  */
-function awaitPopup(popup: Window): Promise<string> {
-  return new Promise<string>((resolve, reject) => {
+function awaitPopup(popup: Window, state: string): Promise<PopupAnswer> {
+  return new Promise<PopupAnswer>((resolve, reject) => {
     const settle = (outcome: () => void): void => {
       clearInterval(closedPoll);
       clearTimeout(timer);
       window.removeEventListener('message', onMessage);
       outcome();
     };
-    const onMessage = (event: MessageEvent<Partial<PopupMessage>>): void => {
-      if (event.origin !== location.origin) {
+    const onMessage = (event: MessageEvent<PopupMessage | null>): void => {
+      const answer = event.data;
+      if (event.origin !== location.origin || answer?.state !== state) {
         return;
       }
-      if (event.data.type === 'naucto:oauth:success' && event.data.token !== undefined) {
-        const { token } = event.data;
+      if (answer.type === 'naucto:oauth:error') {
         settle(() => {
-          resolve(token);
+          reject(new Error(answer.error));
         });
-      } else if (event.data.type === 'naucto:oauth:error') {
-        const reason = event.data.error ?? 'oauth_failed';
+      } else if (answer.type === 'naucto:oauth:success' || answer.type === 'naucto:oauth:proof') {
         settle(() => {
-          reject(new Error(reason));
+          resolve(answer);
         });
       }
     };
@@ -85,6 +102,7 @@ export class OAuthService {
   private readonly config = inject(AppConfigService);
   private readonly auth = inject(AuthStore);
   private readonly flows = inject(OAUTH_PROVIDERS);
+  private popup: Window | null = null;
 
   providers(): readonly OAuthProviderFlow[] {
     return this.flows;
@@ -102,11 +120,11 @@ export class OAuthService {
     return this.provider(id).configured(this.config.config());
   }
 
-  /**
-   * Resolves `'left-page'` when the browser is being redirected — the session will be completed
-   * by the callback page — and `'signed-in'` when a popup flow completed it here.
-   */
-  async start(id: OAuthProviderId, next = '/hub'): Promise<'left-page' | 'signed-in'> {
+  /** Stores what the callback needs and answers the provider's address. */
+  private async prepare(
+    id: OAuthProviderId,
+    pending: Pick<PendingOAuth, 'next' | 'proof'>,
+  ): Promise<{ url: string; state: string }> {
     const flow = this.provider(id);
     const config = this.config.config();
     if (!flow.configured(config)) {
@@ -115,10 +133,10 @@ export class OAuthService {
     const state = randomString(16);
     writeJson(
       STORAGE_KEYS.oauthState,
-      { provider: id, state, next } satisfies PendingOAuth,
+      { provider: id, state, ...pending } satisfies PendingOAuth,
       sessionStorage,
     );
-    const ctx: OAuthStartContext = {
+    const url = await flow.address({
       config,
       state,
       pkceChallenge: () => {
@@ -126,20 +144,52 @@ export class OAuthService {
         writeJson(STORAGE_KEYS.pkceVerifier, verifier, sessionStorage);
         return pkceChallenge(verifier);
       },
-      popup: (url) => {
-        const popup = window.open(url, 'naucto-oauth', 'width=520,height=640');
-        if (!popup) {
-          throw new OAuthError('popup_blocked');
-        }
-        return awaitPopup(popup);
-      },
-    };
-    const started = await flow.start(ctx);
-    if (started === 'left-page') {
+      chooseAccount: pending.proof === true,
+    });
+    return { url, state };
+  }
+
+  /**
+   * A window of its own each time: one left open keeps the state it was opened with, and would
+   * refuse the answer to this one.
+   */
+  private openPopup({ url, state }: { url: string; state: string }): Promise<PopupAnswer> {
+    this.popup?.close();
+    this.popup = window.open(url, '_blank', 'popup,width=520,height=640');
+    if (!this.popup) {
+      throw new OAuthError('popup_blocked');
+    }
+    return awaitPopup(this.popup, state);
+  }
+
+  /**
+   * Resolves `'left-page'` when the browser is being redirected — the session will be completed
+   * by the callback page — and `'signed-in'` when a popup flow completed it here.
+   */
+  async start(id: OAuthProviderId, next = '/hub'): Promise<'left-page' | 'signed-in'> {
+    const prepared = await this.prepare(id, { next });
+    if (this.provider(id).kind === 'redirect') {
+      location.assign(prepared.url);
       return 'left-page';
     }
-    await this.auth.completeOAuth(started.token);
+    const answer = await this.openPopup(prepared);
+    if (answer.type !== 'naucto:oauth:success') {
+      throw new OAuthError('oauth_state_mismatch');
+    }
+    await this.auth.completeOAuth({ access_token: answer.token, recent_for: answer.recentFor });
     return 'signed-in';
+  }
+
+  /**
+   * Which account the person holds with the provider, asked in a popup so the page they are on
+   * keeps what they typed. To be called on a press: a browser opens no window otherwise.
+   */
+  async prove(id: OAuthProviderId): Promise<OutsideProof> {
+    const answer = await this.openPopup(await this.prepare(id, { next: '/', proof: true }));
+    if (answer.type !== 'naucto:oauth:proof') {
+      throw new OAuthError('oauth_state_mismatch');
+    }
+    return answer.proof;
   }
 
   /** Forgets a flow that left and never came back, so no later callback can match its state. */
@@ -149,7 +199,7 @@ export class OAuthService {
   }
 
   /** Validates state and returns where to go next; throws on mismatch. */
-  consume(provider: OAuthProviderId, state: string | null): PendingOAuth {
+  consume(provider: OAuthProviderId, state: string): PendingOAuth {
     const pending = readJson<PendingOAuth | null>(STORAGE_KEYS.oauthState, null, sessionStorage);
     remove(STORAGE_KEYS.oauthState, sessionStorage);
     if (pending?.provider !== provider || pending.state !== state) {
@@ -167,21 +217,32 @@ export class OAuthService {
     return verifier;
   }
 
-  /** On the callback page: this app's access token for the code the provider sent back. */
-  finish(id: OAuthProviderId, code: string): Promise<string> {
-    return this.provider(id).finish({
-      config: this.config.config(),
-      code,
-      verifier: () => this.takeVerifier(),
-    });
+  /** On the callback page: signs in with the code the provider sent back. */
+  finishSignIn(id: OAuthProviderId, code: string): Promise<AccessTokenResponseDto> {
+    return this.provider(id).signIn(this.finishing(code));
   }
 
-  /** On a popup's callback page: gives the outcome to the page that opened it. */
-  handBack(result: OAuthHandBack): void {
-    const message: PopupMessage =
-      'token' in result
-        ? { type: 'naucto:oauth:success', token: result.token }
-        : { type: 'naucto:oauth:error', error: result.error };
+  /** On a popup's callback page: what that code proves, for the page that asked. */
+  finishProof(id: OAuthProviderId, code: string): Promise<OutsideProof> {
+    return this.provider(id).prove(this.finishing(code));
+  }
+
+  private finishing(code: string): OAuthFinishContext {
+    return { config: this.config.config(), code, verifier: () => this.takeVerifier() };
+  }
+
+  /** On a popup's callback page: gives the outcome to the page that opened it, and closes. */
+  handBack(state: string, result: OAuthHandBack): void {
+    let message: PopupMessage;
+    if ('session' in result) {
+      const { access_token: token, recent_for: recentFor } = result.session;
+      message = { type: 'naucto:oauth:success', state, token, recentFor };
+    } else if ('proof' in result) {
+      message = { type: 'naucto:oauth:proof', state, proof: result.proof };
+    } else {
+      message = { type: 'naucto:oauth:error', state, error: result.error };
+    }
     (window.opener as Window | null)?.postMessage(message, location.origin);
+    window.close();
   }
 }

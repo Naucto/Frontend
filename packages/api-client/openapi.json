@@ -9368,6 +9368,16 @@
           },
           "401": {
             "description": "Invalid Google code or code_verifier"
+          },
+          "403": {
+            "description": "Address of the account still to be confirmed (code EMAIL_NOT_VERIFIED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnconfirmedSignInDto"
+                }
+              }
+            }
           }
         },
         "summary": "Authenticate with Google authorization code + PKCE",
@@ -9407,6 +9417,16 @@
           },
           "401": {
             "description": "Invalid or expired GitHub code"
+          },
+          "403": {
+            "description": "Address of the account still to be confirmed (code EMAIL_NOT_VERIFIED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnconfirmedSignInDto"
+                }
+              }
+            }
           }
         },
         "summary": "Authenticate with GitHub OAuth authorization code",
@@ -9446,6 +9466,16 @@
           },
           "401": {
             "description": "Invalid Microsoft ID token"
+          },
+          "403": {
+            "description": "Address of the account still to be confirmed (code EMAIL_NOT_VERIFIED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnconfirmedSignInDto"
+                }
+              }
+            }
           }
         },
         "summary": "Authenticate with Microsoft ID token",
@@ -9487,8 +9517,61 @@
         ]
       }
     },
+    "/auth/reauthenticate": {
+      "post": {
+        "description": "Takes the password, or a sign-in through a provider this account is linked to. The access token it answers allows those changes for `recent_for` seconds.",
+        "operationId": "AuthController_reauthenticate",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReauthenticateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Proven",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessTokenResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Wrong password, or an outside account of somebody else (code PROOF_REFUSED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProofRefusedDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests"
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Prove that the account signed in to is yours, for a change that asks for it",
+        "tags": ["auth"]
+      }
+    },
     "/auth/password": {
       "patch": {
+        "description": "Asks for a recent authentication, or for the current password in its place. Ends every session, and opens the one it answers.",
         "operationId": "AuthController_changePassword",
         "parameters": [],
         "requestBody": {
@@ -9503,13 +9586,27 @@
         },
         "responses": {
           "200": {
-            "description": "Password updated successfully"
-          },
-          "400": {
-            "description": "Current password required for non-OAuth accounts"
+            "description": "Password changed; the access token it was asked with names a session that ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasswordChangedDto"
+                }
+              }
+            }
           },
           "401": {
             "description": "Current password incorrect\n\nAuthentication required"
+          },
+          "403": {
+            "description": "Last authentication too old (code REAUTHENTICATION_REQUIRED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReauthenticationRequiredDto"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -9517,7 +9614,7 @@
             "JWT-auth": []
           }
         ],
-        "summary": "Change password, OAuth users can set one without providing a current password",
+        "summary": "Change the password, or set one on an account that has none",
         "tags": ["auth"]
       }
     },
@@ -9703,6 +9800,16 @@
           },
           "401": {
             "description": "Authentication required\n\nUnauthorized or wrong password"
+          },
+          "403": {
+            "description": "Last authentication too old (code REAUTHENTICATION_REQUIRED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReauthenticationRequiredDto"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -18740,9 +18847,14 @@
           "access_token": {
             "type": "string",
             "example": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+          },
+          "recent_for": {
+            "type": "number",
+            "description": "Seconds during which a sensitive change does not ask who you are again; 0 when it does",
+            "example": 900
           }
         },
-        "required": ["access_token"]
+        "required": ["access_token", "recent_for"]
       },
       "PasswordPolicyDto": {
         "type": "object",
@@ -18884,6 +18996,33 @@
         },
         "required": ["code", "codeVerifier"]
       },
+      "UnconfirmedSignInDto": {
+        "type": "object",
+        "properties": {
+          "statusCode": {
+            "type": "number",
+            "example": 403
+          },
+          "message": {
+            "type": "string",
+            "example": "Confirm your email address before signing in"
+          },
+          "code": {
+            "type": "string",
+            "enum": ["EMAIL_NOT_VERIFIED"]
+          },
+          "email": {
+            "type": "string",
+            "description": "Address of the account",
+            "example": "user@example.com"
+          },
+          "mailed": {
+            "type": "boolean",
+            "description": "Whether a confirmation link was just mailed; at most one goes out a minute"
+          }
+        },
+        "required": ["statusCode", "message", "code", "email", "mailed"]
+      },
       "GithubLoginDto": {
         "type": "object",
         "properties": {
@@ -18906,12 +19045,57 @@
         },
         "required": ["token"]
       },
+      "ProofDto": {
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": "string",
+            "description": "Current password of the account"
+          },
+          "google": {
+            "$ref": "#/components/schemas/GoogleCodeDto"
+          },
+          "github": {
+            "$ref": "#/components/schemas/GithubLoginDto"
+          },
+          "microsoft": {
+            "$ref": "#/components/schemas/MicrosoftLoginDto"
+          }
+        }
+      },
+      "ReauthenticateDto": {
+        "type": "object",
+        "properties": {
+          "proof": {
+            "$ref": "#/components/schemas/ProofDto"
+          }
+        },
+        "required": ["proof"]
+      },
+      "ProofRefusedDto": {
+        "type": "object",
+        "properties": {
+          "statusCode": {
+            "type": "number",
+            "example": 403
+          },
+          "message": {
+            "type": "string",
+            "example": "This does not show that the account is yours"
+          },
+          "code": {
+            "type": "string",
+            "enum": ["PROOF_REFUSED"]
+          }
+        },
+        "required": ["statusCode", "message", "code"]
+      },
       "ChangePasswordDto": {
         "type": "object",
         "properties": {
           "currentPassword": {
             "type": "string",
-            "description": "Current password (not required for OAuth accounts)"
+            "description": "Current password, for a session that last authenticated too long ago; refused when wrong"
           },
           "newPassword": {
             "type": "string",
@@ -18920,6 +19104,56 @@
           }
         },
         "required": ["newPassword"]
+      },
+      "PasswordChangedDto": {
+        "type": "object",
+        "properties": {
+          "access_token": {
+            "type": "string",
+            "example": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+          },
+          "recent_for": {
+            "type": "number",
+            "description": "Seconds during which a sensitive change does not ask who you are again; 0 when it does",
+            "example": 900
+          },
+          "success": {
+            "type": "boolean",
+            "example": true
+          }
+        },
+        "required": ["access_token", "recent_for", "success"]
+      },
+      "SignInMethod": {
+        "type": "string",
+        "enum": ["password", "google", "github", "microsoft"],
+        "description": "What this account can prove itself with, through POST /auth/reauthenticate"
+      },
+      "ReauthenticationRequiredDto": {
+        "type": "object",
+        "properties": {
+          "statusCode": {
+            "type": "number",
+            "example": 403
+          },
+          "message": {
+            "type": "string",
+            "example": "Confirm it is you to go on"
+          },
+          "code": {
+            "type": "string",
+            "enum": ["REAUTHENTICATION_REQUIRED"]
+          },
+          "methods": {
+            "type": "array",
+            "description": "What this account can prove itself with, through POST /auth/reauthenticate",
+            "example": ["password", "google"],
+            "items": {
+              "$ref": "#/components/schemas/SignInMethod"
+            }
+          }
+        },
+        "required": ["statusCode", "message", "code", "methods"]
       },
       "UserResponseDto": {
         "type": "object",
@@ -19220,7 +19454,7 @@
           },
           "password": {
             "type": "string",
-            "description": "Current password; required on an account that has one"
+            "description": "Current password, for a session that last authenticated too long ago; refused when wrong"
           }
         },
         "required": ["confirmation"]

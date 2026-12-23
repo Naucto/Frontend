@@ -26,19 +26,19 @@ export const github: OAuthProviderFlow = {
   },
   kind: 'redirect',
   configured: ({ github: cfg }) => cfg.clientId !== '' && cfg.redirectUri !== '',
-  start({ config: { github: cfg }, state }) {
+  address({ config: { github: cfg }, state, chooseAccount }) {
     const url = new URL('https://github.com/login/oauth/authorize');
     url.searchParams.set('client_id', cfg.clientId);
     url.searchParams.set('redirect_uri', cfg.redirectUri);
     url.searchParams.set('scope', 'user:email');
     url.searchParams.set('state', state);
-    location.assign(url.toString());
-    return Promise.resolve('left-page');
+    if (chooseAccount) {
+      url.searchParams.set('prompt', 'select_account');
+    }
+    return Promise.resolve(url.toString());
   },
-  async finish({ code }) {
-    const res = unwrap(
-      await authControllerLoginWithGithub({ body: { code }, credentials: 'include' }),
-    );
-    return res.access_token;
+  prove: ({ code }) => Promise.resolve({ github: { code } }),
+  async signIn({ code }) {
+    return unwrap(await authControllerLoginWithGithub({ body: { code }, credentials: 'include' }));
   },
 };

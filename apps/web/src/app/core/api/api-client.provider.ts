@@ -12,15 +12,18 @@ import { FeaturesService } from '../config/features.service';
 
 const RETRIED = new WeakSet<Request>();
 
+/** The routes under `/auth/` that need a session, and so may meet an expired token like any other. */
+const NEEDS_SESSION = /\/auth\/(password|reauthenticate|links(\/[^/]+)?)$/;
+
 /**
  * The sign-in flow itself, whose 401 is an answer about credentials, not an expired token: refreshing
- * on it would loop on a dead session. Changing the password is under `/auth/` too but needs a
- * session, so it refreshes like any other call; its 401 then means a wrong current password, unless
+ * on it would loop on a dead session. A 401 from a route that needs a session is refreshed first,
+ * so one that still reaches the caller is about what was sent (a wrong current password), unless
  * the refresh failed and the session ended with it.
  */
 const isSignInFlow = (url: string): boolean => {
   const path = new URL(url).pathname;
-  return path.includes('/auth/') && !path.endsWith('/auth/password');
+  return path.includes('/auth/') && !NEEDS_SESSION.test(path);
 };
 
 /** The code the backend gives a write it refuses because the account is suspended. */

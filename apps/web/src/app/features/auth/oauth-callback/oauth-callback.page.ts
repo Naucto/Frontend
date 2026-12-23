@@ -44,28 +44,37 @@ export default class OAuthCallbackPage implements OnInit {
 
   private async run(): Promise<void> {
     const provider = this.route.snapshot.data.provider as OAuthProviderId;
-    const inPopup = this.oauth.provider(provider).kind === 'popup';
+    let inPopup = this.oauth.provider(provider).kind === 'popup';
+    const state = this.state() ?? '';
     let next: string | null = null;
     try {
-      next = this.oauth.consume(provider, this.state() ?? null).next;
+      const pending = this.oauth.consume(provider, state);
+      next = pending.next;
+      inPopup ||= pending.proof === true;
       const code = this.code();
       if (this.error() !== undefined || code === undefined) {
         throw new Error(this.error() ?? 'missing_code');
       }
-      const token = await this.oauth.finish(provider, code);
-      if (inPopup) {
-        this.oauth.handBack({ token });
-        this.status.set('auth.oauthDone');
-        window.close();
+      if (pending.proof) {
+        this.oauth.handBack(state, { proof: await this.oauth.finishProof(provider, code) });
+        this.status.set('auth.oauthProven');
         return;
       }
-      await this.auth.completeOAuth(token);
+      const session = await this.oauth.finishSignIn(provider, code);
+      if (inPopup) {
+        this.oauth.handBack(state, { session });
+        this.status.set('auth.oauthDone');
+        return;
+      }
+      await this.auth.completeOAuth(session);
       await this.router.navigateByUrl(next);
     } catch (error) {
       // The provider's own wording stays off the screen: it is theirs, and it may say anything.
       this.status.set('auth.oauthFailed');
       if (inPopup) {
-        this.oauth.handBack({ error: error instanceof Error ? error.message : 'oauth_failed' });
+        this.oauth.handBack(state, {
+          error: error instanceof Error ? error.message : 'oauth_failed',
+        });
         return;
       }
       setTimeout(() => {

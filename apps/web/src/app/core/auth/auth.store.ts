@@ -1,14 +1,17 @@
 import { computed, inject } from '@angular/core';
 import {
+  type AccessTokenResponseDto,
   authControllerForgotPassword,
   authControllerLogin,
   authControllerLogout,
+  authControllerReauthenticate,
   authControllerRefresh,
   authControllerRegister,
   authControllerResendVerification,
   authControllerResetPassword,
   authControllerVerifyEmail,
   type CreateUserDto,
+  type ProofDto,
   userControllerGetProfile,
   type UserProfileResponseDto,
 } from '@naucto/api-client';
@@ -25,7 +28,13 @@ interface AuthState {
   user: UserProfileResponseDto | null;
   status: AuthStatus;
   sessionExpired: boolean;
+  /** Until when the server takes a sensitive change without asking who this is, in epoch ms. */
+  recentUntil: number;
 }
+
+/** When the server's `recent_for` runs out, a little early: the change still has to travel. */
+const recentUntil = ({ recent_for: seconds }: AccessTokenResponseDto): number =>
+  Date.now() + (seconds - 15) * 1000;
 
 const KEEP_ALIVE_MS = 10 * 60 * 1000;
 
@@ -38,7 +47,13 @@ const STAFF_ROLES: readonly UserProfileResponseDto['role'][] = ['Moderator', 'Ad
  */
 export const AuthStore = signalStore(
   { providedIn: 'root' },
-  withState<AuthState>({ accessToken: null, user: null, status: 'booting', sessionExpired: false }),
+  withState<AuthState>({
+    accessToken: null,
+    user: null,
+    status: 'booting',
+    sessionExpired: false,
+    recentUntil: 0,
+  }),
   withComputed((state) => ({
     isAuthenticated: computed(() => state.status() === 'authenticated'),
     userId: computed(() => state.user()?.id ?? null),
@@ -56,11 +71,12 @@ export const AuthStore = signalStore(
     const queries = inject(QueryClient);
     // Bookkeeping for this instance only: a prop written through the store would land on the copy
     // the factory was handed, and every reader outside would keep the value it started with.
-    let inFlight: Promise<string | null> | null = null;
+    let inFlight: Promise<AccessTokenResponseDto | null> | null = null;
     let active = false;
     let keepAlive: ReturnType<typeof setInterval> | null = null;
 
-    const applyToken = async (token: string): Promise<void> => {
+    const applyToken = async (session: AccessTokenResponseDto): Promise<void> => {
+      const token = session.access_token;
       try {
         const profile = unwrap(
           await userControllerGetProfile({ headers: { Authorization: `Bearer ${token}` } }),
@@ -70,6 +86,7 @@ export const AuthStore = signalStore(
           user: profile,
           status: 'authenticated',
           sessionExpired: false,
+          recentUntil: recentUntil(session),
         });
       } catch (error: unknown) {
         // No caller may be left holding a live token behind a signed-out store.
@@ -88,22 +105,24 @@ export const AuthStore = signalStore(
         user: null,
         status: 'anonymous',
         sessionExpired: expired,
+        recentUntil: 0,
       });
     };
 
-    /** Single-flight refresh using the cookie; resolves the new token or null. */
-    const refresh = (): Promise<string | null> => {
+    /** Single-flight refresh using the cookie; resolves the renewed session or null. */
+    const renew = (): Promise<AccessTokenResponseDto | null> => {
       inFlight ??= (async () => {
         try {
           const res = await authControllerRefresh({ credentials: 'include' });
-          const token = res.data ? unwrap(res).access_token : undefined;
-          if (!token) {
+          const session = res.data ? unwrap(res) : undefined;
+          if (!session?.access_token) {
             if (res.response?.status === 401 && store.status() === 'authenticated') {
               clear(true);
             }
             return null;
           }
-          patchState(store, { accessToken: token });
+          const token = session.access_token;
+          patchState(store, { accessToken: token, recentUntil: recentUntil(session) });
           // The refresh cookie belongs to the origin, not to a tab: one that was signed into
           // elsewhere must not keep acting as the account it still shows.
           if (store.status() === 'authenticated') {
@@ -116,7 +135,7 @@ export const AuthStore = signalStore(
             }
             patchState(store, { user: me });
           }
-          return token;
+          return session;
         } catch {
           return null;
         } finally {
@@ -124,6 +143,19 @@ export const AuthStore = signalStore(
         }
       })();
       return inFlight;
+    };
+
+    const refresh = async (): Promise<string | null> => (await renew())?.access_token ?? null;
+
+    /**
+     * Goes on with the session an answer opened for the account already signed in: the one it was
+     * asked from is over, or no longer the recent one.
+     */
+    const takeSession = (session: AccessTokenResponseDto): void => {
+      patchState(store, {
+        accessToken: session.access_token,
+        recentUntil: recentUntil(session),
+      });
     };
 
     const markActive = (): void => {
@@ -159,15 +191,16 @@ export const AuthStore = signalStore(
 
     return {
       refresh,
+      takeSession,
       /** Called once at startup: silent refresh from the cookie, then profile. */
       async bootstrap(): Promise<void> {
-        const token = await refresh();
-        if (!token) {
+        const session = await renew();
+        if (!session) {
           patchState(store, { status: 'anonymous' });
           return;
         }
         try {
-          await applyToken(token);
+          await applyToken(session);
         } catch {
           clear();
         }
@@ -176,7 +209,7 @@ export const AuthStore = signalStore(
         const res = unwrap(
           await authControllerLogin({ body: { email, password }, credentials: 'include' }),
         );
-        await applyToken(res.access_token);
+        await applyToken(res);
       },
       /**
        * Creates the account, which stays signed out until the link mailed to it is followed.
@@ -205,11 +238,24 @@ export const AuthStore = signalStore(
             credentials: 'include',
           }),
         );
-        await applyToken(res.access_token);
+        await applyToken(res);
       },
-      /** Finishes an OAuth flow that already produced an access token. */
-      completeOAuth(token: string): Promise<void> {
-        return applyToken(token);
+      /** Finishes an OAuth flow that already produced a session. */
+      completeOAuth(session: AccessTokenResponseDto): Promise<void> {
+        return applyToken(session);
+      },
+      /**
+       * Whether a sensitive change would go through without asking who this is. It only spares a
+       * question: the server decides on the request, and `methodsAsked` reads its refusal.
+       */
+      isRecent(): boolean {
+        return Date.now() < store.recentUntil();
+      },
+      /** Proves again who is signed in; refused (`PROOF_REFUSED`), the session stays as it was. */
+      async reauthenticate(proof: ProofDto): Promise<void> {
+        takeSession(
+          unwrap(await authControllerReauthenticate({ body: { proof }, credentials: 'include' })),
+        );
       },
       async logout(): Promise<void> {
         try {

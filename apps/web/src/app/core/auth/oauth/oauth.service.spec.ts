@@ -14,18 +14,33 @@ const viaPopup: OAuthProviderFlow = {
   mark: { grid: [1, 1], rects: [] },
   kind: 'popup',
   configured: () => true,
-  start: async ({ popup }) => ({ token: await popup('https://example.test/authorize') }),
-  finish: () => Promise.resolve('never'),
+  address: ({ state, chooseAccount }) =>
+    Promise.resolve(
+      `https://example.test/authorize?state=${state}&choose=${String(chooseAccount)}`,
+    ),
+  prove: ({ code }) => Promise.resolve({ github: { code } }),
+  signIn: () => Promise.resolve({ access_token: 'never', recent_for: 0 }),
 };
 
 const unconfigured: OAuthProviderFlow = { ...viaPopup, id: 'github', configured: () => false };
+
+/** A sign-in with this one leaves the page; a proof must not. */
+const viaRedirect: OAuthProviderFlow = { ...viaPopup, id: 'google', kind: 'redirect' };
 
 function popupWindow(): { closed: boolean; close: ReturnType<typeof vi.fn> } {
   return { closed: false, close: vi.fn() };
 }
 
-function postFromPopup(data: unknown): void {
-  window.dispatchEvent(new MessageEvent('message', { data, origin: location.origin }));
+/** The state the last window was opened with, which its callback page answers for. */
+const stateSent = (): string | null => {
+  const opened = vi.mocked(window.open).mock.lastCall?.[0];
+  return new URL(String(opened)).searchParams.get('state');
+};
+
+function postFromPopup(data: object, state = stateSent()): void {
+  window.dispatchEvent(
+    new MessageEvent('message', { data: { state, ...data }, origin: location.origin }),
+  );
 }
 
 describe('OAuthService', () => {
@@ -41,7 +56,7 @@ describe('OAuthService', () => {
     vi.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
     TestBed.configureTestingModule({
       providers: [
-        { provide: OAUTH_PROVIDERS, useValue: [viaPopup, unconfigured] },
+        { provide: OAUTH_PROVIDERS, useValue: [viaPopup, unconfigured, viaRedirect] },
         { provide: AuthStore, useValue: { completeOAuth } },
       ],
     });
@@ -56,16 +71,18 @@ describe('OAuthService', () => {
 
   it('completes the session once, from the message the popup posts back', async () => {
     const started = service().start(viaPopup.id);
-    postFromPopup({ type: 'naucto:oauth:success', token: 'tok' });
-    postFromPopup({ type: 'naucto:oauth:success', token: 'tok' });
+    await vi.advanceTimersByTimeAsync(0);
+    postFromPopup({ type: 'naucto:oauth:success', token: 'tok', recentFor: 900 });
+    postFromPopup({ type: 'naucto:oauth:success', token: 'tok', recentFor: 900 });
 
     await expect(started).resolves.toBe('signed-in');
     expect(completeOAuth).toHaveBeenCalledTimes(1);
-    expect(completeOAuth).toHaveBeenCalledWith('tok');
+    expect(completeOAuth).toHaveBeenCalledWith({ access_token: 'tok', recent_for: 900 });
   });
 
   it('gives up when the popup is closed, and stops listening', async () => {
     const started = expect(service().start(viaPopup.id)).rejects.toThrow('popup_closed');
+    await vi.advanceTimersByTimeAsync(0);
     popup.closed = true;
     await vi.advanceTimersByTimeAsync(500);
 
@@ -75,9 +92,9 @@ describe('OAuthService', () => {
     expect(completeOAuth).not.toHaveBeenCalled();
   });
 
-  it('gives up after two minutes and takes the popup down with it', async () => {
+  it('gives up after ten minutes and takes the popup down with it', async () => {
     const started = expect(service().start(viaPopup.id)).rejects.toThrow('popup_timeout');
-    await vi.advanceTimersByTimeAsync(2 * 60_000);
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
 
     await started;
     expect(popup.close).toHaveBeenCalledTimes(1);
@@ -88,5 +105,49 @@ describe('OAuthService', () => {
 
     expect(setItem).not.toHaveBeenCalled();
     expect(window.open).not.toHaveBeenCalled();
+  });
+
+  it('proves an account in a popup, whatever the way its sign-in goes', async () => {
+    const proof = service().prove(viaRedirect.id);
+    await vi.advanceTimersByTimeAsync(0);
+    postFromPopup({ type: 'naucto:oauth:proof', proof: { github: { code: 'c' } } });
+
+    await expect(proof).resolves.toEqual({ github: { code: 'c' } });
+    expect(window.open).toHaveBeenCalledWith(
+      expect.stringContaining('choose=true'),
+      '_blank',
+      expect.any(String),
+    );
+    expect(completeOAuth).not.toHaveBeenCalled();
+  });
+
+  it('closes the window of an attempt left open before it opens another', async () => {
+    void service()
+      .prove(viaRedirect.id)
+      .catch(() => undefined);
+    await vi.advanceTimersByTimeAsync(0);
+    void service()
+      .prove(viaRedirect.id)
+      .catch(() => undefined);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(popup.close).toHaveBeenCalledTimes(1);
+    expect(window.open).toHaveBeenCalledTimes(2);
+  });
+
+  it('says so when the browser refuses the window', async () => {
+    vi.spyOn(window, 'open').mockReturnValue(null);
+
+    await expect(service().prove(viaRedirect.id)).rejects.toThrow('popup_blocked');
+  });
+
+  it('takes no answer but the one to the attempt it made', async () => {
+    const proof = service().prove(viaRedirect.id);
+    await vi.advanceTimersByTimeAsync(0);
+    postFromPopup({ type: 'naucto:oauth:proof', proof: { github: { code: 'planted' } } }, 'other');
+    postFromPopup({ type: 'naucto:oauth:error', error: 'planted' }, 'other');
+    postFromPopup({ type: 'naucto:oauth:proof', proof: { github: { code: 'mine' } } });
+
+    await expect(proof).resolves.toEqual({ github: { code: 'mine' } });
   });
 });

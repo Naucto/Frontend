@@ -11,14 +11,12 @@ import { Router } from '@angular/router';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import {
   type SessionJoinPolicy,
-  userControllerDeleteMe,
   userControllerGetMe,
   userControllerUpdateMe,
   userControllerUpdateMyProfile,
 } from '@naucto/api-client';
 import {
   ButtonDirective,
-  ConfirmDialogComponent,
   DialogService,
   InputDirective,
   SegmentedComponent,
@@ -34,7 +32,7 @@ import { AuthStore } from '../../core/auth/auth.store';
 import { ThemeService } from '../../core/theme/theme.service';
 import { qk } from '../../shared/queries/query-keys';
 import { ChangePasswordDialog, type ChangePasswordDialogData } from './change-password.dialog';
-import { DeleteAccountDialog } from './delete-account.dialog';
+import { DeleteAccountDialog, type DeleteAccountDialogData } from './delete-account.dialog';
 
 const POLICIES: SessionJoinPolicy[] = ['ANYONE', 'FRIENDS', 'CODE_ONLY'];
 
@@ -149,51 +147,16 @@ export class AccountSettingsComponent {
   }
 
   protected confirmDelete(): void {
-    if (this.me.data()?.hasPassword) {
-      this.dialogs
-        .open<DeleteAccountDialog, unknown, string>(DeleteAccountDialog)
-        .closed.subscribe((password) => {
-          if (password) {
-            void this.deleteAccount(password);
-          }
-        });
-      return;
-    }
     this.dialogs
-      .open(ConfirmDialogComponent, {
-        data: {
-          title: this.transloco.translate('settings.deleteConfirmTitle'),
-          message: this.transloco.translate('settings.deleteConfirmHint'),
-          confirmLabel: this.transloco.translate('settings.delete'),
-          danger: true,
-        },
+      .open<DeleteAccountDialog, DeleteAccountDialogData, boolean>(DeleteAccountDialog, {
+        data: { hasPassword: this.me.data()?.hasPassword ?? false },
+        ariaLabel: this.transloco.translate('settings.deleteConfirmTitle'),
       })
-      .closed.subscribe((ok) => {
-        if (ok) {
-          void this.deleteAccount();
+      .closed.subscribe((deleted) => {
+        if (deleted) {
+          void this.auth.logout().then(() => this.router.navigateByUrl('/hub'));
         }
       });
-  }
-
-  private async deleteAccount(password?: string): Promise<void> {
-    try {
-      unwrap(
-        await userControllerDeleteMe({
-          body: {
-            confirmation: 'DELETE',
-            removePublishedGames: false,
-            ...(password === undefined ? {} : { password }),
-          },
-        }),
-      );
-      await this.auth.logout();
-      await this.router.navigateByUrl('/hub');
-    } catch (error) {
-      this.toasts.show(
-        error instanceof Error ? error.message : this.transloco.translate('settings.saveFailed'),
-        'error',
-      );
-    }
   }
 
   /**

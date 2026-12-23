@@ -1,3 +1,4 @@
+import { type AccessTokenResponseDto, type ProofDto } from '@naucto/api-client';
 import { type PixelMark } from '@naucto/ui';
 
 import { type AppConfig } from '../../config/app-config';
@@ -21,18 +22,24 @@ export class OAuthError extends Error {
   }
 }
 
-/** What a flow gets to send the browser off with. */
+/** Which account someone holds with a provider, as the server's routes take it. Good for one use. */
+export type OutsideProof = Omit<ProofDto, 'password'>;
+
+/** What a flow gets to write the address the browser is sent to. */
 export interface OAuthStartContext {
   readonly config: AppConfig;
   /** Echoed back by the provider; `consume` refuses a callback that carries any other. */
   readonly state: string;
   /** Mints and stores a PKCE verifier, so `OAuthFinishContext.verifier` can hand it back later. */
   readonly pkceChallenge: () => Promise<string>;
-  /** Opens the provider in a popup and resolves with the access token its callback posts back. */
-  readonly popup: (url: string) => Promise<string>;
+  /**
+   * Asks which account to use even when the provider would go on with the one it has open, which
+   * may not be the one the person means to prove or to link.
+   */
+  readonly chooseAccount: boolean;
 }
 
-/** What a flow gets on the callback page, to turn the provider's code into a session. */
+/** What a flow gets on the callback page, to turn the provider's code into something of ours. */
 export interface OAuthFinishContext {
   readonly config: AppConfig;
   readonly code: string;
@@ -43,10 +50,12 @@ export interface OAuthFinishContext {
 /**
  * One way of signing in with someone else's account.
  *
- * A `redirect` flow replaces the page and comes back to the callback route with the whole app; a
- * `popup` flow keeps the page and gets its token posted back from the popup's callback. Everything
- * the provider's own protocol needs — URLs, scopes, which end exchanges the code — stays in the
- * flow; the service only stores state, opens windows and completes the session.
+ * `kind` is how a sign-in goes: a `redirect` replaces the page and comes back to the callback
+ * route with the whole app; a `popup` keeps the page and gets its session posted back from the
+ * popup's callback. A proof is always a popup, whatever the kind, since it is asked over something
+ * the person is in the middle of. Everything the provider's own protocol needs (addresses, scopes,
+ * which end exchanges the code) stays in the flow; the service only stores state, opens windows
+ * and completes the session.
  */
 export interface OAuthProviderFlow {
   readonly id: OAuthProviderId;
@@ -57,8 +66,10 @@ export interface OAuthProviderFlow {
   readonly kind: 'redirect' | 'popup';
   /** Whether the server this build runs on registered a client with the provider. */
   configured(config: AppConfig): boolean;
-  /** Resolves with `'left-page'` once the browser is on its way, or with the token a popup returned. */
-  start(ctx: OAuthStartContext): Promise<'left-page' | { token: string }>;
-  /** Resolves with this app's access token for the code the provider sent back. */
-  finish(ctx: OAuthFinishContext): Promise<string>;
+  /** The provider's page that asks the person to sign in. */
+  address(ctx: OAuthStartContext): Promise<string>;
+  /** What the code the provider sent back proves, for a route of ours that asks for it. */
+  prove(ctx: OAuthFinishContext): Promise<OutsideProof>;
+  /** Signs in with the code the provider sent back. */
+  signIn(ctx: OAuthFinishContext): Promise<AccessTokenResponseDto>;
 }

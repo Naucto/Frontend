@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { client } from '@naucto/api-client';
 import { uuidOf } from '@naucto/api-client/testing';
 import { QueryClient } from '@tanstack/angular-query-experimental';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthStore } from './auth.store';
 
@@ -80,6 +80,37 @@ describe('AuthStore', () => {
     );
     await store().refreshProfile();
     expect(store().suspension()).toBeNull();
+  });
+
+  it('spares the question for as long as the server said, and not past it', async () => {
+    vi.useFakeTimers();
+    try {
+      answered.set('/auth/login', () => json(201, { access_token: 'tok', recent_for: 900 }));
+      answered.set('/users/profile', () => json(200, { id: uuidOf(1), username: 'alice' }));
+      answered.set('/auth/reauthenticate', () =>
+        json(201, { access_token: 'proven', recent_for: 900 }),
+      );
+
+      await store().loginWithPassword('a@b.test', 'pw');
+      expect(store().isRecent()).toBe(true);
+      vi.advanceTimersByTime(900_000);
+      expect(store().isRecent()).toBe(false);
+
+      await store().reauthenticate({ password: 'pw' });
+      expect(store().isRecent()).toBe(true);
+      expect(store().accessToken()).toBe('proven');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('asks when the server does not say how long it stays recent', async () => {
+    answered.set('/auth/login', () => json(201, { access_token: 'tok' }));
+    answered.set('/users/profile', () => json(200, { id: uuidOf(1), username: 'alice' }));
+
+    await store().loginWithPassword('a@b.test', 'pw');
+
+    expect(store().isRecent()).toBe(false);
   });
 
   it('reads nobody as staff before anyone signs in', () => {

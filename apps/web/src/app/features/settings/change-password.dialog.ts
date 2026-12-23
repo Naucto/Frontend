@@ -9,7 +9,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
-import { authControllerChangePassword } from '@naucto/api-client';
+import { authControllerChangePassword, type SignInMethod } from '@naucto/api-client';
 import {
   ButtonDirective,
   DialogShellComponent,
@@ -20,15 +20,19 @@ import {
 
 import { ApiError, unwrap, violationsOf } from '../../core/api/api-errors';
 import { AuthStore } from '../../core/auth/auth.store';
+import { methodsAsked } from '../../core/auth/reauthentication';
+import { ProviderProofsComponent } from '../../shared/auth/provider-proofs.component';
 import { injectPasswordPolicy, passwordHint } from '../../shared/queries/user.queries';
 
 export interface ChangePasswordDialogData {
-  /** An account that signs in only through an outside provider has none to give first. */
+  /** An account that signs in only through an outside provider has none to change. */
   hasPassword: boolean;
 }
 
 /**
- * Change the account's password, or set one on an account that has none. The dialog stays open on
+ * Change the account's password, or set one on an account that has none. When the last sign-in is
+ * too old it asks who this is first: the current password, or the outside account that stands for
+ * it. The dialog stays open on
  * a refusal, with what was typed, and says under the field what the server refused; anything else
  * is a toast. It closes with `true` once the password is changed.
  */
@@ -40,6 +44,7 @@ export interface ChangePasswordDialogData {
     DialogShellComponent,
     FieldComponent,
     InputDirective,
+    ProviderProofsComponent,
   ],
   templateUrl: './change-password.dialog.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -52,6 +57,9 @@ export class ChangePasswordDialog {
   private readonly toasts = inject(ToastService);
   private readonly policy = injectPasswordPolicy(() => true);
 
+  protected readonly asksPassword = signal(this.data.hasPassword && !this.auth.isRecent());
+  /** The outside accounts to prove it with, once the server asked and there is no password. */
+  protected readonly outside = signal<readonly SignInMethod[]>([]);
   protected readonly current = signal('');
   protected readonly next = signal('');
   protected readonly busy = signal(false);
@@ -62,7 +70,7 @@ export class ChangePasswordDialog {
 
   protected readonly policyHint = computed(() => passwordHint(this.policy.data(), this.i18n));
   protected readonly canSubmit = computed(
-    () => !this.busy() && !!this.next() && (!this.data.hasPassword || !!this.current()),
+    () => !this.busy() && !!this.next() && (!this.asksPassword() || !!this.current()),
   );
 
   protected async submit(): Promise<void> {
@@ -73,15 +81,20 @@ export class ChangePasswordDialog {
     this.currentError.set('');
     this.nextError.set('');
     try {
-      unwrap(
+      const session = unwrap(
         await authControllerChangePassword({
           body: {
-            ...(this.data.hasPassword ? { currentPassword: this.current() } : {}),
+            ...(this.asksPassword() ? { currentPassword: this.current() } : {}),
             newPassword: this.next(),
           },
           credentials: 'include',
         }),
       );
+      // A password change ends every session, this one with them, and opens the next. A backend from
+      // before that says nothing of it and leaves this one alone.
+      if (session.access_token) {
+        this.auth.takeSession(session);
+      }
       this.ref.close(true);
     } catch (error) {
       this.explain(error);
@@ -97,12 +110,18 @@ export class ChangePasswordDialog {
    * again, and this dialog steps aside for it.
    */
   private explain(error: unknown): void {
+    const methods = methodsAsked(error);
+    if (methods) {
+      this.asksPassword.set(methods.includes('password'));
+      this.outside.set(this.asksPassword() ? [] : methods);
+      return;
+    }
     if (error instanceof ApiError && error.status === 401) {
       if (!this.auth.isAuthenticated()) {
         this.ref.close();
         return;
       }
-      if (this.data.hasPassword) {
+      if (this.asksPassword()) {
         this.currentError.set(this.i18n.translate('settings.passwordWrong'));
         // The focus is where the error is, not on the field typed last.
         this.currentInput()?.nativeElement.focus();

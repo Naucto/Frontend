@@ -1,0 +1,15 @@
+<ng-container *transloco="let t">
+  @for (provider of providers(); track provider.id) {
+    <button
+      ncButton
+      size="lg"
+      type="button"
+      class="w-full"
+      [disabled]="busy() || disabled()"
+      (click)="prove(provider)">
+      <!-- Three screen pixels to a cell of the mark, as the kit draws everything else. -->
+      <nc-brand-mark [mark]="provider.mark" [size]="provider.mark.grid[1] * 3" />
+      {{ t('auth.proof.continueWith', { provider: provider.label }) }}
+    </button>
+  }
+</ng-container>
