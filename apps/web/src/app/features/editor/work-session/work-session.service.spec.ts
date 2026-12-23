@@ -1389,6 +1389,25 @@ describe('WorkSessionService', () => {
       expect(await codeSent(1)).toContain('-- fourth\n-- third\n-- second\n-- first');
     });
 
+    it('sends the name the document had, not one typed since', async () => {
+      const name = service.doc.getText('projectName');
+      service.doc.transact(() => {
+        name.delete(0, name.length);
+        name.insert(0, 'Typed since');
+      });
+      answers[0]!(json({}));
+      await settle();
+      expect(called(`PUT /projects/${GAME}`)).toHaveLength(0);
+
+      await vi.advanceTimersByTimeAsync(3000);
+      answers[1]!(json({}));
+      await vi.waitFor(() => {
+        expect(called(`PUT /projects/${GAME}`)).toHaveLength(1);
+      });
+      const [renamed] = called(`PUT /projects/${GAME}`);
+      expect(await renamed!.clone().json()).toMatchObject({ name: 'Typed since' });
+    });
+
     it('sends what was written meanwhile when it fails', async () => {
       edit('second');
       await vi.advanceTimersByTimeAsync(4000);

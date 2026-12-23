@@ -285,6 +285,9 @@ export class SessionSaveService {
       // Merged with, the document holds what was written while it was read.
       edits = this.edits;
       const own = this.ownEdits;
+      // Of the same instant as the document: ahead of it, the name would be written into it once more
+      // by whoever opens the two.
+      const meta = this.meta();
       const { behind } = this;
       // The generated client resolves a refused request as a value, not a throw; a save the server
       // turned down must not go on to clear the dirty flag below.
@@ -300,7 +303,6 @@ export class SessionSaveService {
         this.levelAt = Date.now();
       }
       const details = session.project();
-      const meta = this.meta();
       // The API refuses an empty name, and the document's copy is empty while it is being retyped.
       const name = meta.name.trim() ? meta.name : (details?.name ?? '');
       const changed =
