@@ -98,6 +98,20 @@ describe('provideApiClient', () => {
     ]);
   });
 
+  it('keeps the caller’s signal on the request it sends again', async () => {
+    const limit = new AbortController();
+    const signals: AbortSignal[] = [];
+    globalThis.fetch = ((request: Request) => {
+      signals.push(request.signal);
+      return answer(request);
+    }) as unknown as typeof fetch;
+
+    await client.post({ url: '/friends/requests', body: {}, signal: limit.signal });
+    limit.abort();
+
+    expect(signals.map((signal) => signal.aborted)).toEqual([true, true]);
+  });
+
   it('leaves a 401 alone while there is no token in memory to refresh', async () => {
     inMemory = null;
 
