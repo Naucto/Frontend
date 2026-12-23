@@ -3,6 +3,7 @@ import { DialogService } from '@naucto/ui';
 import { of } from 'rxjs';
 
 import { ApiError } from '../../core/api/api-errors';
+import { holdLimits } from '../../testing/limits';
 import { testProviders } from '../../testing/providers';
 import { ConfirmYou } from './confirm-you.service';
 
@@ -50,5 +51,27 @@ describe('ConfirmYou', () => {
 
     await expect(confirmYou().send(() => Promise.reject(failure))).rejects.toBe(failure);
     expect(open).not.toHaveBeenCalled();
+  });
+
+  it('gives up on the second try as on the first, once the question was answered', async () => {
+    const runOut = holdLimits();
+    answers(true);
+    let limit: AbortSignal | undefined;
+    const change = vi
+      .fn((signal: AbortSignal) => {
+        limit = signal;
+        return new Promise<void>(() => undefined);
+      })
+      .mockRejectedValueOnce(tooOld);
+    const sent = expect(confirmYou().send(change)).rejects.toThrow('waited too long');
+    await vi.waitFor(() => {
+      expect(change).toHaveBeenCalledTimes(2);
+    });
+    expect(limit?.aborted).toBe(false);
+
+    runOut();
+    await sent;
+    expect(limit?.aborted).toBe(true);
+    vi.restoreAllMocks();
   });
 });
