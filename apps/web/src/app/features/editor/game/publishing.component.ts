@@ -44,7 +44,6 @@ import type { PersonHit } from '../../../shared/queries/search.queries';
 import { UserAvatarComponent } from '../../../shared/user-avatar.component';
 import { EditorRuntimeService } from '../state/editor-runtime.service';
 import { PANEL_WIDTH } from '../state/editor-ui.store';
-import { HostElectionService } from '../work-session/host-election.service';
 import { SessionPresenceService } from '../work-session/session-presence.service';
 import { SessionSaveService } from '../work-session/session-save.service';
 import { WorkSessionService } from '../work-session/work-session.service';
@@ -97,7 +96,6 @@ export class PublishingComponent {
   protected readonly features = inject(FeaturesService);
   protected readonly session = inject(WorkSessionService);
   protected readonly presence = inject(SessionPresenceService);
-  protected readonly election = inject(HostElectionService);
   protected readonly recorder = inject(ClipRecorder);
   private readonly saves = inject(SessionSaveService);
   private readonly editorRuntime = inject(EditorRuntimeService);
