@@ -179,6 +179,22 @@ test.describe('opening a project somebody blocked is in', () => {
     expect(room.sent).toEqual([]);
   });
 
+  test('asks again when the page is reloaded on the question', async ({ page }) => {
+    const room = await mockShared(page, []);
+    await page.goto('/hub');
+    await page.goto(editorUrl('code'));
+    await opened(page);
+    // Left by a full page load and come back to, which is another visit.
+    await page.goto('/privacy');
+    room.inside = [MOSS.id];
+    room.sent = [];
+    await page.goBack();
+    await expect(question(page)).toBeVisible();
+    await page.reload();
+    await expect(question(page)).toBeVisible();
+    expect(room.sent).toEqual([]);
+  });
+
   test('goes to the projects from Back when it was opened at its address', async ({ page }) => {
     const room = await mockShared(page, [MOSS.id]);
     await page.goto('/hub');

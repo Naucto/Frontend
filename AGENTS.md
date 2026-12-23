@@ -344,7 +344,8 @@ in `.claude/skills/naucto-frontend-change/SKILL.md`.
     crosses `blockedMembers` of the project with who is in its session, which joins nothing, and
     asks before the editor does. `blockedInsideGuard` asks over the page one comes from;
     `WorkSessionService.open` asks again of whoever has no pass from it, so no way in goes round.
-    When the server cannot say who is inside, it asks about everybody who may be. Once inside, a
+    When the server cannot say who is inside, it asks about everybody who may be. It does not list
+    somebody who closed one of their two tabs, whom the toast tells of instead. Once inside, a
     toast tells of each of them who comes in, once a visit; a reload goes on with the visit
     (`naucto.editor.visit`, in the session storage). A new way to be seen in a project comes after
     the question.

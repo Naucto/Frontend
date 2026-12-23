@@ -13,6 +13,7 @@ import { Router } from '@angular/router';
 import { TranslocoService } from '@jsverse/transloco';
 import {
   projectContentControllerFetchProjectContent,
+  projectContentControllerSaveProjectContent,
   projectControllerFindOne,
   type ProjectExResponseDto,
   type WebRtcOfferDto,
@@ -178,7 +179,7 @@ export class WorkSessionService implements SavedSession {
     });
     effect(() => {
       const blocked = this.project()?.blockedMembers;
-      if (!blocked?.length || !this.presence.awareness()) {
+      if (!blocked?.length || !this.presence.awareness() || !this.blocked.watched()) {
         return;
       }
       const here = new Set(this.presence.collaborators().map(({ userId }) => userId));
@@ -378,9 +379,6 @@ export class WorkSessionService implements SavedSession {
 
   /** Code and assets a docs page left for the new game; both go in once, in one transaction. */
   private applySeedCode(saved: boolean): void {
-    if (!this.election.isHost()) {
-      return;
-    }
     const key = `${SEED_KEY}.${this.projectId}`;
     const json = sessionStorage.getItem(key);
     if (!json) {
@@ -534,7 +532,9 @@ export class WorkSessionService implements SavedSession {
       },
       () => {
         this.game.seedDefaults();
-        this.applySeedCode(bytes !== null);
+        if (this.election.isHost()) {
+          this.applySeedCode(bytes !== null);
+        }
         this.seedMeta(details);
       },
       async () => {
@@ -597,6 +597,28 @@ export class WorkSessionService implements SavedSession {
   }
 
   /**
+   * Saves what a docs page left for a game made in a window too narrow to open it: the page sends
+   * its reader to a computer to go on with it. The game was just made, so nobody else is on it.
+   */
+  private async saveSeed(projectId: string, details: ProjectExResponseDto): Promise<void> {
+    if (
+      !sessionStorage.getItem(`${SEED_KEY}.${projectId}`) ||
+      (await this.ownContent(projectId)) ||
+      this.closing
+    ) {
+      return;
+    }
+    this.game.seedDefaults();
+    this.applySeedCode(false);
+    this.seedMeta(details);
+    // Not saved, it stays in the document, which is written out once the session is live.
+    await projectContentControllerSaveProjectContent({
+      path: { id: projectId },
+      body: { file: this.snapshot() },
+    });
+  }
+
+  /**
    * Opens a project the account is not suspended from, once `pass` says that nobody it blocked is
    * inside or that it goes in all the same. Without one the question is asked here.
    *
@@ -619,6 +641,9 @@ export class WorkSessionService implements SavedSession {
     }
     this.project.set(details);
     if (this.ui.tooNarrow()) {
+      this.blocked.leave();
+      // Refused, it is for the live opening to try again.
+      await this.saveSeed(projectId, details).catch(() => undefined);
       await firstValueFrom(
         toObservable(this.ui.tooNarrow, { injector: this.injector }).pipe(
           filter((tooNarrow) => !tooNarrow),

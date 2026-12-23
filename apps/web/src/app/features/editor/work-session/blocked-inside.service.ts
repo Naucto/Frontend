@@ -1,4 +1,5 @@
-import { inject, Injectable } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import { inject, Injectable, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { TranslocoService } from '@jsverse/transloco';
 import { type UserSummaryDto, workSessionControllerGetInfo } from '@naucto/api-client';
@@ -47,6 +48,7 @@ const reloaded = (): boolean =>
 export class BlockedInside {
   private readonly auth = inject(AuthStore);
   private readonly dialogs = inject(DialogService);
+  private readonly document = inject(DOCUMENT);
   private readonly router = inject(Router);
   private readonly toasts = inject(ToastService);
   private readonly transloco = inject(TranslocoService);
@@ -55,6 +57,15 @@ export class BlockedInside {
   private pass: (Pass & { projectId: string }) | null = null;
   private visit: Visit | null = null;
   private readonly shown: number[] = [];
+
+  /** Whether the tab is looked at: a toast in one that is not would be gone before it is read. */
+  readonly watched = signal(this.document.visibilityState !== 'hidden');
+
+  constructor() {
+    this.document.addEventListener('visibilitychange', () => {
+      this.watched.set(this.document.visibilityState !== 'hidden');
+    });
+  }
 
   /**
    * The people the viewer blocked who are in the project now. When the server cannot say, all who
@@ -108,6 +119,11 @@ export class BlockedInside {
     if (!wanted()) {
       return 'away';
     }
+    // A page reloaded on the question asks it again. Asked from inside another project, the visit
+    // there goes on, since the viewer may well stay.
+    if (!this.visit) {
+      remove(STORAGE_KEYS.editorVisit, sessionStorage);
+    }
     const key = !sure ? 'titleUnsure' : people.length > 1 ? 'titleMany' : 'title';
     const title = this.transloco.translate(`editor.blockedInside.${key}`, {
       names: listNames(people),
@@ -140,12 +156,16 @@ export class BlockedInside {
    */
   resume(projectId: string): Pass | null {
     const visit = readJson<Visit | null>(STORAGE_KEYS.editorVisit, null, sessionStorage);
-    return visit?.projectId === projectId &&
+    if (
+      visit?.projectId === projectId &&
       visit.leftAt !== null &&
       Date.now() - visit.leftAt < RELOAD_MS &&
       reloaded()
-      ? { project: null, told: visit.told }
-      : null;
+    ) {
+      return { project: null, told: visit.told };
+    }
+    this.leave();
+    return null;
   }
 
   leavePass(projectId: string, pass: Pass | null): void {
@@ -178,8 +198,14 @@ export class BlockedInside {
     }
   }
 
-  /** Says, once a visit for each, that these people the viewer blocked are in the project too. */
+  /**
+   * Says, once a visit for each, that these people the viewer blocked are in the project too. Keeps
+   * it for when the tab is looked at again, which `watched` tells the caller of.
+   */
   tell(people: readonly UserSummaryDto[]): void {
+    if (!this.watched()) {
+      return;
+    }
     for (const person of people) {
       if (!this.visit || this.visit.told.includes(person.id)) {
         continue;

@@ -861,6 +861,23 @@ describe('WorkSessionService', () => {
     expect(service.status()).toBe('closed');
   });
 
+  it('saves a tutorial’s seed from a window too narrow, and still joins nothing', async () => {
+    sessionStorage.setItem(
+      `naucto.seed.${GAME}`,
+      JSON.stringify({ name: 'Tutorial', code: 'print("tutorial")', assets: null }),
+    );
+    routes[`GET /projects/${GAME}/content`] = () => new Response(null, { status: 200 });
+    TestBed.inject(EditorUiStore).setViewportWidth(EDITOR_MIN_WIDTH - 1);
+    const service = TestBed.inject(WorkSessionService);
+    void service.open(GAME);
+    await vi.waitFor(() => {
+      expect(called(`PATCH /projects/${GAME}/content`)).toHaveLength(1);
+    });
+    expect(service.game.entryFile?.text.toString()).toBe('print("tutorial")');
+    expect(sessionStorage.getItem(`naucto.seed.${GAME}`)).toBeNull();
+    expect(called(`POST /work-sessions/join/${GAME}`)).toHaveLength(0);
+  });
+
   it('leaves a saved game alone when a tutorial seed is waiting', async () => {
     sessionStorage.setItem(
       `naucto.seed.${GAME}`,

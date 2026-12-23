@@ -167,19 +167,64 @@ describe('BlockedInside', () => {
 
     it('is over once left, by another address, by a crash and after a while', () => {
       loadedBy('reload');
-      service().enter(GAME, []);
+      const stay = (end: () => void): void => {
+        service().enter(GAME, []);
+        end();
+      };
+      stay(() => undefined);
       expect(service().resume(GAME)).toBeNull();
-      service().pause();
-      expect(service().resume(GAME)).not.toBeNull();
-      vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 61_000);
+
+      stay(() => {
+        service().pause();
+        service().leave();
+      });
       expect(service().resume(GAME)).toBeNull();
-      vi.mocked(Date.now).mockRestore();
+
+      stay(() => {
+        service().pause();
+      });
+      const later = Date.now() + 61_000;
+      const now = vi.spyOn(Date, 'now').mockReturnValue(later);
+      expect(service().resume(GAME)).toBeNull();
+      now.mockRestore();
+
+      stay(() => {
+        service().pause();
+      });
       loadedBy('navigate');
       expect(service().resume(GAME)).toBeNull();
-      loadedBy('reload');
-      service().leave();
-      expect(service().resume(GAME)).toBeNull();
     });
+  });
+
+  it('forgets a visit it does not go on with, so that a reload on the question asks again', async () => {
+    const loadedBy = vi.spyOn(performance, 'getEntriesByType');
+    const by = (type: string): void => {
+      loadedBy.mockReturnValue([{ type } as unknown as PerformanceEntry]);
+    };
+    by('back_forward');
+    service().enter(GAME, []);
+    service().pause();
+    expect(service().resume(GAME)).toBeNull();
+    by('reload');
+    expect(service().resume(GAME)).toBeNull();
+
+    // The page loaded again, its window too narrow at first, then asked.
+    service().enter(GAME, []);
+    service().pause();
+    const reloadedPage = TestBed.runInInjectionContext(() => new BlockedInside());
+    inside = [MOSS.id];
+    answer = undefined;
+    await reloadedPage.ask(project(), always);
+    expect(reloadedPage.resume(GAME)).toBeNull();
+  });
+
+  it('goes on with the visit of the project it is asked from about another', async () => {
+    service().enter(uuidOf(8), []);
+    inside = [MOSS.id];
+    answer = undefined;
+    await service().ask(project(), always);
+    service().tell([VEX]);
+    expect(TestBed.inject(ToastService).toasts()).toHaveLength(1);
   });
 
   it('gives a pass once, and to the project it was for', () => {
@@ -215,5 +260,19 @@ describe('BlockedInside', () => {
     expect(navigate).toHaveBeenCalledWith(['/games']);
     service().leave();
     expect(toasts.toasts()).toEqual([]);
+  });
+
+  it('tells nobody while the tab is not looked at, and has them told of once it is', () => {
+    const toasts = TestBed.inject(ToastService);
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    service().enter(GAME, []);
+    service().tell([MOSS]);
+    expect(toasts.toasts()).toEqual([]);
+
+    visibility.mockReturnValue('visible');
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(service().watched()).toBe(true);
+    service().tell([MOSS]);
+    expect(toasts.toasts()).toHaveLength(1);
   });
 });
