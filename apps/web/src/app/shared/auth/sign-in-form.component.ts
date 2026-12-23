@@ -166,7 +166,9 @@ export class SignInFormComponent {
     this.inboxReason.set(reason);
     this.sentTo.set(email);
     this.mode.set('inbox');
-    if (reason !== 'registered') {
+    // The one case where a confirmation has just left: a refused sign-in mails nothing, and a reset
+    // is another mail, which the server counts apart.
+    if (reason === 'registered') {
       this.startResendCooldown();
     }
   }
