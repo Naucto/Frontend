@@ -135,6 +135,7 @@ const RAIL: Omit<RailItem<EditorTab>, 'label'>[] = [
     ArtStore,
     ClipboardStore,
     DiffStore,
+    DocRequestService,
     MapStore,
     SoundStore,
   ],

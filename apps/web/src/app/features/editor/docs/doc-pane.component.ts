@@ -104,11 +104,16 @@ export class DocPaneComponent {
         }
       });
     });
+    // The box is built after the pane, so a request that opened the pane waits for it. Answered
+    // once: the next pane to open does not take the caret by itself.
     effect(() => {
-      this.requests.searchFocus();
-      untracked(() => {
-        this.search()?.focus();
-      });
+      const search = this.search();
+      if (search && this.requests.searchFocus()) {
+        untracked(() => {
+          search.focus();
+          this.requests.searchFocused();
+        });
+      }
     });
   }
 
