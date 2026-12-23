@@ -25,6 +25,7 @@ describe('SessionSaveService, around a deletion', () => {
       project: signal<SessionProject | null>(null),
       ready: signal(true),
       preview: signal<string | null>(null),
+      foreign: signal(false),
       snapshot: () => new Blob(['doc']),
     });
     return saves;

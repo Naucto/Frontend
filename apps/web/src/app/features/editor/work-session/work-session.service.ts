@@ -103,6 +103,11 @@ export class WorkSessionService implements SavedSession {
    * session was opened; whether an editor may write is the mode's to say.
    */
   readonly preview = signal<PreviewKind | null>(null);
+  private readonly opener = this.auth.userId();
+  readonly foreign = computed(() => {
+    const reader = this.auth.userId();
+    return reader !== null && reader !== this.opener;
+  });
 
   readonly doc = new Y.Doc();
   /**
@@ -195,6 +200,13 @@ export class WorkSessionService implements SavedSession {
   /** Closed, or ended by the server: nothing may be opened or revived any more. */
   private over(): boolean {
     return this.closing || this.status() === 'error';
+  }
+
+  /** Gives back the place in the session, unless it would be somebody else's that is given back. */
+  private async leave(keepalive = false): Promise<void> {
+    if (!this.foreign()) {
+      await workSessionControllerLeave({ path: { id: this.projectId }, keepalive });
+    }
   }
 
   get id(): string {
@@ -336,7 +348,7 @@ export class WorkSessionService implements SavedSession {
       const session = unwrap(await workSessionControllerJoin({ path: { id: this.projectId } }));
       if (this.closing) {
         // As in `openLive`: the leave `close` sent may have reached the server before this join.
-        await workSessionControllerLeave({ path: { id: this.projectId } }).catch(() => undefined);
+        await this.leave().catch(() => undefined);
         return;
       }
       this.election.follow(session.hostId);
@@ -465,7 +477,7 @@ export class WorkSessionService implements SavedSession {
     }
     // A tab that is gone for good must stop being the recorded host, or no one else is elected.
     if (!event.persisted && this.projectId && this.status() === 'ready') {
-      void workSessionControllerLeave({ path: { id: this.projectId }, keepalive: true });
+      void this.leave(true);
     }
   }
 
@@ -492,7 +504,7 @@ export class WorkSessionService implements SavedSession {
     if (this.closing) {
       // Closed while the join was in flight, so the leave `close` sent may have reached the
       // server before it.
-      await workSessionControllerLeave({ path: { id: projectId } }).catch(() => undefined);
+      await this.leave().catch(() => undefined);
       return;
     }
     this.election.start(projectId, session.hostId, () => {
@@ -727,7 +739,7 @@ export class WorkSessionService implements SavedSession {
     }
     try {
       if (!gone && this.joined) {
-        await workSessionControllerLeave({ path: { id: this.projectId } });
+        await this.leave();
       }
     } catch {
       /* session may already be gone */

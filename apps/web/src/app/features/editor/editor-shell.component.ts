@@ -318,15 +318,10 @@ export default class EditorShellComponent implements OnInit {
     });
     // Signed out from elsewhere and in again over the game: what waited is saved, and only for
     // whoever was making it.
-    const opener = this.auth.userId();
     effect(() => {
-      const reader = this.auth.userId();
-      if (reader === null) {
-        return;
-      }
-      if (reader !== opener) {
+      if (this.session.foreign()) {
         void this.router.navigateByUrl('/hub');
-      } else if (untracked(this.saves.dirty)) {
+      } else if (this.auth.userId() !== null && untracked(this.saves.dirty)) {
         void this.saves.save().catch(() => undefined);
       }
     });

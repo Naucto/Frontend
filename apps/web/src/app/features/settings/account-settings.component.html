@@ -61,6 +61,7 @@
           ncButton
           variant="danger"
           size="sm"
+          #signOutButton
           [disabled]="signOutOthers.isPending()"
           (click)="signOutOthers.mutate()">
           {{ t('settings.signOutOthers') }}

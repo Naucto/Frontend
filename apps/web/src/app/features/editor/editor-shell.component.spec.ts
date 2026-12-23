@@ -41,6 +41,7 @@ describe('EditorShellComponent', () => {
     project: signal(null),
     isCollaborator: signal(true),
     preview: signal<'staff' | 'own' | null>(null),
+    foreign: signal(false),
     open: vi.fn(() => Promise.resolve()),
     close: vi.fn(() => Promise.resolve()),
     setTab: vi.fn(),
@@ -55,6 +56,7 @@ describe('EditorShellComponent', () => {
     session.status.set('ready');
     session.preview.set(null);
     userId.set(uuidOf(1));
+    session.foreign.set(false);
     saves.dirty.set(false);
     saves.save.mockClear();
     announce.mockClear();
@@ -149,29 +151,30 @@ describe('EditorShellComponent', () => {
   });
 
   describe('signed out from elsewhere', () => {
-    const signInAs = async (id: string): Promise<() => void> => {
+    const signOut = async (): Promise<(foreign: boolean) => void> => {
       const harness = await RouterTestingHarness.create();
       await harness.navigateByUrl(`/edit/${uuidOf(7)}`, EditorShellComponent);
       saves.dirty.set(true);
       userId.set(null);
       harness.detectChanges();
       expect(saves.save).not.toHaveBeenCalled();
-      return () => {
-        userId.set(id);
+      return (foreign) => {
+        session.foreign.set(foreign);
+        userId.set(uuidOf(foreign ? 2 : 1));
         harness.detectChanges();
       };
     };
 
     it('saves what waited once the same person is back', async () => {
-      const signIn = await signInAs(uuidOf(1));
-      signIn();
+      const signIn = await signOut();
+      signIn(false);
       expect(saves.save).toHaveBeenCalledTimes(1);
     });
 
     it('leaves the game to nobody else, unsaved', async () => {
-      const signIn = await signInAs(uuidOf(2));
+      const signIn = await signOut();
       const go = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
-      signIn();
+      signIn(true);
       expect(go).toHaveBeenCalledWith('/hub');
       expect(saves.save).not.toHaveBeenCalled();
     });

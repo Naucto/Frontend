@@ -101,6 +101,20 @@ describe('ChangePasswordDialog', () => {
     expect(close).toHaveBeenCalledWith(true);
   });
 
+  it('keeps renewals waiting until the session of the new password is there', async () => {
+    const request = vi.fn((_name: string, _options: LockOptions, run: () => unknown) => run());
+    Object.defineProperty(navigator, 'locks', { value: { request }, configurable: true });
+    serve({ status: 200, body: { success: true } });
+    const { close } = await mount(true);
+    await userEvent.type(await screen.findByLabelText('Current password'), 'hunter2hunter');
+    await userEvent.type(screen.getByLabelText('New password'), 'correcthorse42');
+    await userEvent.click(screen.getByRole('button', { name: 'Change password' }));
+
+    expect(close).toHaveBeenCalledWith(true);
+    expect(request).toHaveBeenCalledOnce();
+    Reflect.deleteProperty(navigator, 'locks');
+  });
+
   it('says under the field that the current password is wrong, and stays open', async () => {
     serve({ status: 401, body: { statusCode: 401, message: 'Current password is incorrect' } });
     const { close } = await mount(true);

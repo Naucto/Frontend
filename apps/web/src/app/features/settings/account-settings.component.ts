@@ -1,10 +1,15 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
+  ElementRef,
   inject,
+  Injector,
   linkedSignal,
   signal,
+  viewChild,
   type WritableSignal,
 } from '@angular/core';
 import { Router } from '@angular/router';
@@ -69,6 +74,10 @@ export class AccountSettingsComponent {
   protected readonly theme = inject(ThemeService);
   private readonly transloco = inject(TranslocoService);
   private readonly confirmYou = inject(ConfirmYou);
+  private readonly injector = inject(Injector);
+  private readonly signOutButton = viewChild<unknown, ElementRef<HTMLElement>>('signOutButton', {
+    read: ElementRef,
+  });
   /**
    * Linked, not a plain signal: the profile arrives after the silent refresh at boot. Falls back to
    * the username, as every other surface does when no nickname is set.
@@ -125,6 +134,25 @@ export class AccountSettingsComponent {
       this.toasts.show(this.transloco.translate('settings.signOutOthersFailed'), 'error');
     },
   }));
+
+  constructor() {
+    // Down while its request was out, the button let go of the focus.
+    let wasOut = false;
+    effect(() => {
+      const isOut = this.signOutOthers.isPending();
+      if (wasOut && !isOut) {
+        afterNextRender(
+          () => {
+            if (document.activeElement === document.body) {
+              this.signOutButton()?.nativeElement.focus();
+            }
+          },
+          { injector: this.injector },
+        );
+      }
+      wasOut = isOut;
+    });
+  }
 
   protected setTheme(value: string | undefined): void {
     if (value === 'dark' || value === 'light' || value === 'system') {

@@ -21,6 +21,7 @@ const calls: Call[] = [];
 const answered = new Map<string, number>();
 const refresh = vi.fn(() => Promise.resolve('fresh'));
 let inMemory: string | null = 'stale';
+let userId = 'lena';
 
 const realFetch = globalThis.fetch;
 
@@ -55,7 +56,12 @@ describe('provideApiClient', () => {
         },
         {
           provide: AuthStore,
-          useValue: { accessToken: () => inMemory, refresh, bootstrap: () => Promise.resolve() },
+          useValue: {
+            accessToken: () => inMemory,
+            userId: () => userId,
+            refresh,
+            bootstrap: () => Promise.resolve(),
+          },
         },
         { provide: FeaturesService, useValue: { load: () => Promise.resolve() } },
       ],
@@ -73,6 +79,7 @@ describe('provideApiClient', () => {
     answered.clear();
     refresh.mockClear();
     inMemory = 'stale';
+    userId = 'lena';
     globalThis.fetch = answer as unknown as typeof fetch;
   });
 
@@ -191,6 +198,18 @@ describe('provideApiClient', () => {
     limit.abort();
 
     expect(signals.map((signal) => signal.aborted)).toEqual([true, true]);
+  });
+
+  it('never sends it again as somebody who signed in meanwhile', async () => {
+    refresh.mockImplementationOnce(() => {
+      userId = 'marc';
+      return Promise.resolve('fresh');
+    });
+
+    const res = await client.post({ url: '/friends/requests', body: { username: 'bob' } });
+
+    expect(res.response?.status).toBe(401);
+    expect(calls).toHaveLength(1);
   });
 
   it('sends it again the way the caller had it sent', async () => {

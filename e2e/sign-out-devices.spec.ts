@@ -1,9 +1,10 @@
-import type { Page } from '@playwright/test';
+import type { Page, Route } from '@playwright/test';
 
 import { uuidOf } from '../packages/api-client/testing';
 import { editorUrl, mockEditor, projectRoute } from './editor-mocks';
 import { expect, test } from './fixtures';
 import { mockAccount } from './mocks/account';
+import { hurryLimits } from './mocks/limits';
 import { answer } from './mocks/session';
 
 const button = (page: Page, name: string): ReturnType<Page['getByRole']> =>
@@ -21,11 +22,25 @@ test('signs the other devices out at once, and says when it could not', async ({
 
   await button(page, 'Sign out').click();
   await expect(page.getByText('Your other devices are not signed out. Try again.')).toBeVisible();
-  await button(page, 'Sign out').click();
+  await expect(button(page, 'Sign out')).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(page.getByText('Signed out everywhere else')).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page).toHaveURL(/\/settings\/account$/);
+  await expect(button(page, 'Sign out')).toBeFocused();
   expect(asked).toBe(2);
+});
+
+test('gives up on signing the other devices out when no answer comes', async ({ page }) => {
+  await hurryLimits(page);
+  await mockAccount(page, { password: 'hunter2hunter' });
+  await page.route('**/auth/logout/others', () => Promise.resolve());
+  await page.goto('/settings/account');
+
+  await button(page, 'Sign out').click();
+  await expect(button(page, 'Sign out')).toBeDisabled();
+  await expect(page.getByText('Your other devices are not signed out. Try again.')).toBeVisible();
+  await expect(button(page, 'Sign out')).toBeEnabled();
 });
 
 const assistant = (seed: number, clientName: string): Record<string, unknown> => ({
@@ -64,6 +79,25 @@ test('disconnects every assistant after asking, and offers it from two up', asyn
   expect(revoked).toBe(1);
 });
 
+test('reads the assistants again when disconnecting them all failed half-way', async ({ page }) => {
+  await mockAccount(page, { password: 'hunter2hunter' });
+  let grants = [assistant(1, 'Claude Code'), assistant(2, 'Codex')];
+  await page.route('**/ai/grants', (route) => {
+    if (route.request().method() === 'DELETE') {
+      grants = [assistant(2, 'Codex')];
+      return route.fulfill({ status: 502 });
+    }
+    return route.fulfill({ json: grants });
+  });
+  await page.goto('/settings/assistant');
+  await button(page, 'Disconnect all').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Disconnect all' }).click();
+
+  await expect(page.getByText('Not disconnected: try again')).toBeVisible();
+  await expect(button(page, 'Disconnect')).toHaveCount(1);
+  await expect(button(page, 'Disconnect all')).toHaveCount(0);
+});
+
 /** From now on the server knows no session of this browser, as once it is ended from elsewhere. */
 async function endSession(page: Page): Promise<void> {
   await page.route('**/auth/refresh', answer(401, { message: 'ended' }));
@@ -84,47 +118,86 @@ test('says so to a device signed out from elsewhere, at its next request', async
   await expect(page).toHaveURL(/\/sign-in\?next=%2Fsettings%2Faccount$/);
 });
 
-test('an editor signed out from elsewhere keeps its game, and saves it once signed in again', async ({
-  page,
-}) => {
-  let ended = false;
-  const saved: string[] = [];
+/**
+ * The editor on a game, its session ended from elsewhere at the first edit. `sent` holds what
+ * asked to write or to leave, by the token it came with; `signInAs` answers the question.
+ */
+async function endedInEditor(page: Page): Promise<{
+  sent: string[];
+  signInAs: (who: 'lena' | 'marc') => Promise<void>;
+}> {
+  let live: string | null = 'tok';
+  const sent: string[] = [];
   await mockEditor(page);
   await mockAccount(page, { password: 'hunter2hunter' });
   await page.route('**/auth/refresh', (route) =>
-    ended ? answer(401, { message: 'ended' })(route) : route.fallback(),
+    live === null ? answer(401, { message: 'ended' })(route) : route.fallback(),
   );
   await page.route('**/auth/login', (route) => {
-    ended = false;
-    return route.fulfill({ status: 201, json: { access_token: 'tok1', recent_for: 900 } });
+    live = route.request().postData()?.includes('marc') ? 'marc' : 'lena';
+    return route.fulfill({ status: 201, json: { access_token: live, recent_for: 900 } });
   });
-  await page.route(projectRoute('content'), (route) => {
-    if (route.request().method() !== 'PATCH') {
+  await page.route('**/users/profile', async (route) => {
+    if (route.request().headers().authorization !== 'Bearer marc') {
       return route.fallback();
     }
-    saved.push(ended ? 'refused' : 'saved');
-    return ended ? answer(401, { message: 'ended' })(route) : route.fallback();
+    return route.fulfill({
+      json: { id: uuidOf(99), username: 'marc', nickname: 'Marc', role: 'User', hasPassword: true },
+    });
   });
+  const record = (what: string) => (route: Route) => {
+    if (route.request().method() === 'GET') {
+      return route.fallback();
+    }
+    const token = route.request().headers().authorization?.replace('Bearer ', '') ?? 'nobody';
+    sent.push(`${what} by ${token}`);
+    return live === null ? answer(401, { message: 'ended' })(route) : route.fallback();
+  };
+  await page.route(projectRoute(), record('details'));
+  await page.route(projectRoute('content'), record('game'));
+  await page.route('**/work-sessions/leave/**', record('leave'));
+
   await page.goto(editorUrl('game'));
   const name = page.getByRole('textbox', { name: 'Name' });
   await expect(name).toHaveValue('Platformer');
-  ended = true;
+  live = null;
   await name.fill('Platformer II');
+  return {
+    sent,
+    signInAs: async (who) => {
+      const told = page.getByRole('dialog').filter({ hasText: 'You have been signed out' });
+      await told.getByRole('button', { name: 'Sign in' }).click();
+      // Over the game, which is still there.
+      const form = page.getByRole('dialog').filter({ hasText: 'This needs an account' });
+      await expect(form).toBeVisible();
+      await expect(page).toHaveURL(/\/edit\//);
+      sent.length = 0;
+      await form.getByLabel('Email').fill(`${who}@naucto.test`);
+      await form.getByLabel('Password').fill('hunter2hunter');
+      await form.getByRole('button', { name: 'Sign in' }).click();
+      await expect(form).toHaveCount(0);
+    },
+  };
+}
 
-  const told = page.getByRole('dialog').filter({ hasText: 'You have been signed out' });
-  await expect(told).toBeVisible();
-  expect(saved.at(-1)).toBe('refused');
-  await told.getByRole('button', { name: 'Sign in' }).click();
+test('an editor signed out from elsewhere keeps its game, and saves it once signed in again', async ({
+  page,
+}) => {
+  const { sent, signInAs } = await endedInEditor(page);
+  await signInAs('lena');
 
-  // Over the game, which is still there.
-  const form = page.getByRole('dialog').filter({ hasText: 'This needs an account' });
-  await expect(form).toBeVisible();
-  await expect(page).toHaveURL(/\/edit\//);
-  await form.getByLabel('Email').fill('lena@naucto.test');
-  await form.getByLabel('Password').fill('hunter2hunter');
-  await form.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Platformer II');
+  await expect.poll(() => sent).toEqual(['game by lena', 'details by lena']);
+});
 
-  await expect(form).toHaveCount(0);
-  await expect(name).toHaveValue('Platformer II');
-  await expect.poll(() => saved.at(-1)).toBe('saved');
+test('nothing of an editor leaves in the name of somebody else who signs in over it', async ({
+  page,
+}) => {
+  const { sent, signInAs } = await endedInEditor(page);
+  await signInAs('marc');
+
+  await expect(page).toHaveURL(/\/hub$/);
+  // Longer than an edit waits to be saved.
+  await page.waitForTimeout(4000);
+  expect(sent).toEqual([]);
 });
