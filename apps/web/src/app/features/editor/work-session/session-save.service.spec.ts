@@ -139,6 +139,9 @@ describe('SessionSaveService, around a deletion', () => {
 describe('SessionSaveService, once signed out', () => {
   const openDialogs: unknown[] = [];
   const expired = signal(false);
+  let signedIn: boolean;
+  let hosts: boolean;
+  let status: number;
   const repeatSessionExpired = vi.fn();
   let doc: Y.Doc;
   let saves: SessionSaveService;
@@ -156,23 +159,30 @@ describe('SessionSaveService, once signed out', () => {
     doc = new Y.Doc();
     openDialogs.length = 0;
     expired.set(false);
+    signedIn = false;
+    hosts = true;
+    status = 401;
     repeatSessionExpired.mockClear();
     TestBed.configureTestingModule({
       providers: [
         SessionSaveService,
         { provide: QueryClient, useValue: new QueryClient() },
-        { provide: HostElectionService, useValue: { isHost: () => true } },
+        { provide: HostElectionService, useValue: { isHost: () => hosts } },
         { provide: Dialog, useValue: { openDialogs } },
         {
           provide: AuthStore,
-          useValue: { isAuthenticated: () => false, sessionExpired: expired, repeatSessionExpired },
+          useValue: {
+            isAuthenticated: () => signedIn,
+            sessionExpired: expired,
+            repeatSessionExpired,
+          },
         },
       ],
     });
     client.setConfig({ baseUrl: 'https://api.test', throwOnError: false });
     globalThis.fetch = () =>
       Promise.resolve(
-        new Response('{}', { status: 401, headers: { 'content-type': 'application/json' } }),
+        new Response('{}', { status, headers: { 'content-type': 'application/json' } }),
       );
     saves = TestBed.inject(SessionSaveService);
     saves.attach({
@@ -225,6 +235,31 @@ describe('SessionSaveService, once signed out', () => {
 
     openDialogs.length = 0;
     await vi.advanceTimersByTimeAsync(5 * 60_000);
+    expect(repeatSessionExpired).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['refused for another reason', 502, false],
+    ['refused to somebody signed in', 401, true],
+  ])('asks nothing for a save %s', async (_name, answered, inside) => {
+    status = answered;
+    signedIn = inside;
+    await edit();
+
+    expect(saves.saveFailed()).toBe(true);
+    expect(repeatSessionExpired).not.toHaveBeenCalled();
+  });
+
+  it('asks a guest too, whose edits it sends nowhere, once for each pause', async () => {
+    hosts = false;
+    await edit();
+    expect(repeatSessionExpired).toHaveBeenCalledTimes(1);
+    expect(saves.saveFailed()).toBe(false);
+    await edit(new Y.Doc());
+    expect(repeatSessionExpired).toHaveBeenCalledTimes(1);
+
+    signedIn = true;
+    await edit();
     expect(repeatSessionExpired).toHaveBeenCalledTimes(1);
   });
 

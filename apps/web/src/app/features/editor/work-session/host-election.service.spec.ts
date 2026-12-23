@@ -1,3 +1,4 @@
+import { Injector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { client } from '@naucto/api-client';
 import { uuidOf } from '@naucto/api-client/testing';
@@ -138,6 +139,34 @@ describe('HostElectionService', () => {
     expect(kicked).toEqual([HOST, OTHER]);
     expect(election.isHost()).toBe(true);
     expect(promoted).toHaveBeenCalledTimes(1);
+  });
+
+  it('has one host when two guests come back to a session whose host is gone', async () => {
+    vi.useFakeTimers();
+    const guests = [ME, OTHER].map((id) => {
+      const guest = Injector.create({
+        providers: [
+          HostElectionService,
+          { provide: AuthStore, useValue: { userId: () => id } },
+          {
+            provide: SessionPresenceService,
+            useValue: { peerCount: () => 2, isPresent: (user: string) => user !== HOST },
+          },
+        ],
+      }).get(HostElectionService);
+      guest.start(GAME, HOST, promoted);
+      return guest;
+    });
+
+    for (const guest of guests) {
+      guest.follow(HOST);
+    }
+    await vi.advanceTimersByTimeAsync(20_000);
+
+    expect(guests.map((guest) => guest.isHost())).toEqual([true, false]);
+    expect(kicked).toContain(HOST);
+    expect(kicked).not.toContain(OTHER);
+    vi.useRealTimers();
   });
 
   it('says nothing in the name of somebody else who signed in since, and does again for its own', async () => {

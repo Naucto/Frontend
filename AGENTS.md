@@ -114,7 +114,8 @@ in `.claude/skills/naucto-frontend-change/SKILL.md`.
   request: the renewal is refused and `nc-session-expired-dialog` says so. From the editor it asks
   to sign in over the page, never by leaving it: the game holds what could no longer be saved, and
   is saved once the same person is back. Put off, the question comes back at a save refused for
-  what they changed since (`SessionSaveService`).
+  what they changed since, or left to a host by a guest (`SessionSaveService`). Whatever the session
+  sends by itself first checks that whoever opened it is still the one signed in (`foreign`).
 - **A request that replaces the session** it is asked from (`reauthenticate`, a change of password)
   is sent with `fetch: replaceSession`. The old session is refused at once, so a request already on
   its way asks for a renewal, which has to wait for the new cookie or it signs the account out.

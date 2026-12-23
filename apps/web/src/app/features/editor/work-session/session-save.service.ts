@@ -172,11 +172,12 @@ export class SessionSaveService {
 
   /**
    * Whoever put the question off goes on in an editor that looks as usual and saves nothing: a
-   * refused save asks again, once for what they changed since. Never over another dialog, which
-   * leaves it to the next one, nor for the last save of an editor being left.
+   * refused save asks again, once for what they changed since, and so does the pause at which a
+   * guest's edits are left to the host. Never over another dialog, which leaves it to the next one,
+   * nor for the last save of an editor being left.
    */
-  private repeatSignedOut(error: unknown): void {
-    if (!(error instanceof ApiError && error.status === 401) || this.auth.isAuthenticated()) {
+  private repeatSignedOut(): void {
+    if (this.auth.isAuthenticated()) {
       return;
     }
     if (this.auth.sessionExpired()) {
@@ -240,7 +241,9 @@ export class SessionSaveService {
       return changed;
     } catch (error) {
       this.saveFailed.set(true);
-      this.repeatSignedOut(error);
+      if (error instanceof ApiError && error.status === 401) {
+        this.repeatSignedOut();
+      }
       throw error;
     } finally {
       this.saving.set(false);
@@ -276,7 +279,11 @@ export class SessionSaveService {
     if (!session || session.preview() || session.foreign()) {
       return;
     }
-    if ((!this.election.isHost() && !opts.force) || !session.ready()) {
+    if (!session.ready()) {
+      return;
+    }
+    if (!this.election.isHost() && !opts.force) {
+      this.repeatSignedOut();
       return;
     }
     const sending = this.write(session, opts.keepalive ?? false).finally(() => {

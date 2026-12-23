@@ -8,7 +8,12 @@ import { EditableGame, GAME_SCHEMA_VERSION } from '@naucto/engine';
 import { ToastService } from '@naucto/ui';
 import { QueryClient } from '@tanstack/angular-query-experimental';
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
-import { applyAwarenessUpdate, Awareness, encodeAwarenessUpdate } from 'y-protocols/awareness';
+import {
+  applyAwarenessUpdate,
+  Awareness,
+  encodeAwarenessUpdate,
+  removeAwarenessStates,
+} from 'y-protocols/awareness';
 import * as Y from 'yjs';
 
 import { AuthStore } from '../../../core/auth/auth.store';
@@ -580,6 +585,51 @@ describe('WorkSessionService', () => {
         vi.useRealTimers();
       }
     });
+
+    it.each(['was never there', 'left meanwhile'])(
+      'takes over from a host who %s once signed in again, and saves what waited',
+      async (how) => {
+        const HOST = uuidOf(2);
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        try {
+          let hostId = how === 'was never there' ? uuidOf(3) : HOST;
+          answerJoinWith(() => placeIn(room, hostId));
+          routes[`POST /work-sessions/kick/${GAME}`] = () => {
+            hostId = ME;
+            return json({});
+          };
+          routes[`GET /work-sessions/info/${GAME}`] = () => json({ hostId, users: [ME, HOST] });
+          const service = await openWithPeer();
+          const election = TestBed.inject(HostElectionService);
+
+          const live = { ...routes };
+          for (const key of Object.keys(routes)) {
+            routes[key] = () => json({ message: 'ended' }, 401);
+          }
+          userId.set(null);
+          TestBed.tick();
+          const awareness = TestBed.inject(SessionPresenceService).awareness();
+          if (how === 'left meanwhile' && awareness) {
+            removeAwarenessStates(awareness, [PEER], 'gone');
+          }
+          service.game.entryFile?.text.insert(0, '-- waiting\n');
+          await vi.advanceTimersByTimeAsync(10_000);
+          expect(election.isHost()).toBe(false);
+          expect(called(`PATCH /projects/${GAME}/content`)).toHaveLength(0);
+
+          Object.assign(routes, live);
+          userId.set(ME);
+          TestBed.tick();
+          await vi.advanceTimersByTimeAsync(6000);
+
+          expect(election.isHost()).toBe(true);
+          expect(called(`PATCH /projects/${GAME}/content`)).toHaveLength(1);
+          expect(TestBed.inject(SessionSaveService).dirty()).toBe(false);
+        } finally {
+          vi.useRealTimers();
+        }
+      },
+    );
 
     // `patches/y-webrtc`: two peers entering one room at once must not both offer.
     it('leaves the offer to a peer whose id sorts after its own', async () => {

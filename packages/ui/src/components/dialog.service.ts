@@ -44,6 +44,11 @@ export interface DialogOptions<D> {
    */
   top?: string;
   ariaLabel?: string;
+  /**
+   * For a dialog that opens by itself, over somebody who may be typing: the focus goes to the dialog
+   * and not to its first control, which the next space would press unseen.
+   */
+  unprompted?: boolean;
   /** Neither Escape nor the backdrop closes it: only what the dialog itself offers does. */
   disableClose?: boolean;
 }
@@ -65,7 +70,7 @@ export class DialogService {
       ariaLabel: opts.ariaLabel,
       panelClass: ['nc-dialog-panel'],
       backdropClass: BACKDROP,
-      autoFocus: 'first-tabbable',
+      autoFocus: opts.unprompted ? 'dialog' : 'first-tabbable',
       disableClose: opts.disableClose ?? false,
       restoreFocus: true,
       ...(opts.top && {

@@ -37,6 +37,8 @@ export class SessionExpiredDialogComponent {
               confirmLabel: this.i18n.translate('auth.signIn'),
               cancelLabel: this.i18n.translate('auth.ok'),
             },
+            ariaLabel: this.i18n.translate('auth.sessionExpired'),
+            unprompted: true,
           })
           .closed.subscribe((signIn) => {
             this.auth.dismissSessionExpired();

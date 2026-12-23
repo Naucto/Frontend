@@ -195,6 +195,19 @@ export class WorkSessionService implements SavedSession {
         this.blocked.tell(blocked.filter(({ id }) => here.has(id)));
       });
     });
+    // What this client asked while signed out was refused, and the host may have left meanwhile: back
+    // in, it asks for its place again, and the answer has it look for whoever the server says hosts.
+    let away = false;
+    effect(() => {
+      if (this.auth.userId() === null) {
+        away = true;
+      } else if (away && !this.foreign()) {
+        away = false;
+        untracked(() => {
+          this.confirmPlace();
+        });
+      }
+    });
     inject(DestroyRef).onDestroy(() => {
       void this.close();
     });
@@ -515,6 +528,10 @@ export class WorkSessionService implements SavedSession {
         this.migrationWarnings.set(migrateGame(this.doc).warnings);
       }
       this.saves.startAutosave();
+      // What was written before had no one else to save it.
+      if (this.saves.dirty()) {
+        void this.saves.save().catch(() => undefined);
+      }
     });
 
     let bytes: Uint8Array | null = null;

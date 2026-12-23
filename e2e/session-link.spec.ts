@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 
 import { uuidOf } from '../packages/api-client/testing';
 import { expect, test } from './fixtures';
+import { mockProviders } from './mocks/account';
 import { PLAY, release, serveGame } from './mocks/game';
 import { JOINS_FROM_INIT, mockRoom, ROOM } from './mocks/netplay';
 import { answer, mockSignedIn } from './mocks/session';
@@ -154,6 +155,29 @@ test.describe('a game opened on a session', () => {
     expect(room.joins).toHaveLength(1);
     await expect(page).toHaveURL(new RegExp(`${PLAY}$`));
   });
+
+  for (const [provider, address] of [
+    ['Google', /^https:\/\/accounts\.google\.com\//],
+    ['GitHub', /^https:\/\/github\.com\/login\/oauth\//],
+  ] as const) {
+    test(`leaves the page to sign in with ${provider}, which only the editor stays under`, async ({
+      page,
+    }) => {
+      await serveGame(page, JOINS_FROM_INIT);
+      await mockProviders(page, { picks: null, waits: true });
+      await mockRoom(page);
+      let windows = 0;
+      page.on('popup', () => {
+        windows += 1;
+      });
+      await page.goto(link);
+      await strip(page).getByRole('button', { name: 'Sign in to join the session' }).click();
+      await page.getByRole('dialog').getByRole('button', { name: provider }).click();
+
+      await expect(page).toHaveURL(address);
+      expect(windows).toBe(0);
+    });
+  }
 
   test('starts without the session for a visitor who would rather play alone', async ({ page }) => {
     await serveGame(page, JOINS_FROM_INIT);

@@ -229,6 +229,10 @@ test('asks to sign in again at the next save refused, once put off', async ({ pa
   await name.fill('Platformer III');
   await expect(told(page)).toBeVisible();
   expect(sent).toHaveLength(refused + 1);
+  // It came by itself: what was being typed answers nothing.
+  await page.keyboard.press('Space');
+  await page.keyboard.press('Enter');
+  await expect(told(page)).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(told(page)).toHaveCount(0);
 
