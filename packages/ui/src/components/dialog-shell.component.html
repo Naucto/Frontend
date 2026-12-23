@@ -23,7 +23,11 @@
     <p class="mt-1 mb-2 max-w-[62ch] text-small leading-[1.55] text-ink-3">{{ lead }}</p>
   }
 </div>
-<div class="px-2 pb-2.5" [class]="scrollable() ? 'min-h-0 overflow-y-auto' : ''">
+<!-- The room under a title with no lead. A body that opens on a margin of its own keeps that one:
+     the two collapse into the larger, except over a body that scrolls, which sets its own. -->
+<div
+  class="px-2 pb-2.5"
+  [class]="scrollable() ? 'min-h-0 overflow-y-auto' : lead() ? '' : 'mt-[10px]'">
   <ng-content />
 </div>
 <!-- Over a body that scrolls, a rule says where the body stops and the footer stands still. -->

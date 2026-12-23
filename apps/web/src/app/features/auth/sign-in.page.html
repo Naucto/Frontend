@@ -10,7 +10,7 @@
     }
   }
 
-  <div [class.mt-2.5]="!linking()">
+  <div [class]="linking() ? '' : 'mt-2.5'">
     <nc-sign-in-form [next]="safeNext()" [(mode)]="mode" (succeeded)="go()" />
   </div>
 </section>

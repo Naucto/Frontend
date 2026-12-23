@@ -41,7 +41,7 @@
       <button
         ncButton
         #confirm
-        variant="danger"
+        variant="run"
         [disabled]="busy() || (question.asksPassword() && !password())"
         (click)="submit()">
         {{ t('settings.delete') }}

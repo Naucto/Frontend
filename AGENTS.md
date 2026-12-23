@@ -727,8 +727,8 @@ broken; an absence reads as not built.
   the engine test `luaApiTable.docs.test.ts` fails when a function is missing from `docs/api`.
 - `viewChild.required` inside `*transloco` throws NG0951 — use `viewChild` and guard, or query from
   the host (`ElementRef`).
-- Tailwind class bindings with brackets (`[class.grid-cols-[…]]`) do not bind; compute the class
-  string in a signal instead.
+- Tailwind class bindings with brackets (`[class.grid-cols-[…]]`) do not bind, and one with a dot
+  (`[class.mt-2.5]`) binds what stands before it (`mt-2`); compute the class string instead.
 - The `label` utility sets its own `color`, so a parent's state colour (`aria-checked:text-gold-ink`
   and friends) never reaches a `.label` _child_ — the selected oscillator card kept a dim word under
   a gold border for exactly this reason. On the stateful element itself it is fine; on a child,
