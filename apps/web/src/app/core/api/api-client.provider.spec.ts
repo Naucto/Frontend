@@ -1,3 +1,5 @@
+import { Blob as NodeBlob } from 'node:buffer';
+
 import { ApplicationInitStatus } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { client } from '@naucto/api-client';
@@ -96,6 +98,85 @@ describe('provideApiClient', () => {
         body: '{"username":"bob"}',
       },
     ]);
+  });
+
+  describe('sends again a body its headers describe', () => {
+    /** What `read` makes of the second request, as the server would, the first being turned away. */
+    const second = async <T>(
+      send: () => Promise<unknown>,
+      read: (request: Request) => Promise<T>,
+    ): Promise<T> => {
+      const taken: T[] = [];
+      let first = true;
+      globalThis.fetch = (async (request: Request) => {
+        if (first) {
+          first = false;
+          await request.arrayBuffer();
+          return new Response('{}', { status: 401 });
+        }
+        taken.push(await read(request));
+        return new Response('{}', { headers: { 'content-type': 'application/json' } });
+      }) as unknown as typeof fetch;
+      await send();
+      expect(taken).toHaveLength(1);
+      return taken[0] as T;
+    };
+
+    it('a file, with the boundary it is cut with this time', async () => {
+      // jsdom's form is not one the runner's own `Request` can write out.
+      const Form = (await new Response(new URLSearchParams()).formData())
+        .constructor as typeof FormData;
+      const send = (): Promise<unknown> =>
+        client.patch({
+          url: '/projects/some-id/content',
+          body: new Form(),
+          bodySerializer: () => {
+            const form = new Form();
+            form.append('file', new NodeBlob(['the game']) as Blob, 'game.ncto');
+            return form;
+          },
+          headers: { 'Content-Type': null },
+        });
+
+      const file = await second(send, async (request) => (await request.formData()).get('file'));
+
+      expect(await (file as File).text()).toBe('the game');
+      expect((file as File).name).toBe('game.ncto');
+    });
+
+    it('JSON, still called so', async () => {
+      const send = (): Promise<unknown> =>
+        client.post({ url: '/friends/requests', body: { username: 'bob' } });
+
+      const [type, body] = await second(
+        send,
+        async (request): Promise<[string | null, unknown]> => [
+          request.headers.get('content-type'),
+          await request.json(),
+        ],
+      );
+
+      expect(type).toBe('application/json');
+      expect(body).toEqual({ username: 'bob' });
+    });
+
+    it('bytes sent as they are, under the type the caller gave', async () => {
+      const send = (): Promise<unknown> =>
+        client.post({
+          url: '/somewhere',
+          body: 'raw',
+          bodySerializer: null,
+          headers: { 'Content-Type': 'text/plain' },
+        });
+
+      const [type, body] = await second(send, async (request): Promise<[string | null, string]> => [
+        request.headers.get('content-type'),
+        await request.text(),
+      ]);
+
+      expect(type).toBe('text/plain');
+      expect(body).toBe('raw');
+    });
   });
 
   it('keeps the caller’s signal on the request it sends again', async () => {
