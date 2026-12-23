@@ -45,6 +45,7 @@ describe('EditorShellComponent', () => {
     open: vi.fn(() => Promise.resolve()),
     close: vi.fn(() => Promise.resolve()),
     setTab: vi.fn(),
+    onReturn: vi.fn(),
   };
 
   const announce = vi.fn();

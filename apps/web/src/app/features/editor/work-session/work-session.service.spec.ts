@@ -22,6 +22,7 @@ import { CrashReporter } from '../../../core/reports/crash-reporter.service';
 import { EditorModeService } from '../../../shared/editing/editor-mode.service';
 import { PeopleReload } from '../../../shared/friends/people-reload.service';
 import { holdLimits } from '../../../testing/limits';
+import { installMemoryStorage } from '../../../testing/memory-storage';
 import { EDITOR_MIN_WIDTH, EditorUiStore } from '../state/editor-ui.store';
 import { BlockedInside, type Pass } from './blocked-inside.service';
 import { HostElectionService } from './host-election.service';
@@ -665,13 +666,37 @@ describe('WorkSessionService', () => {
         expect(codes[1]).toContain('-- back');
       });
 
-      it('saves nothing over what it could not read, says so, and tries again', async () => {
+      const bad = (): Response => json({ message: 'Bad gateway' }, 502);
+      const past = (ms: number): void => {
+        vi.setSystemTime(Date.now() + ms);
+      };
+      /** A read that is under way until `answer` is called. */
+      const heldRead = (service: WorkSessionService): { answer: () => void } => {
+        const stored = editedElsewhere(Y.encodeStateAsUpdate(service.doc));
+        const held = { answer: (): void => undefined };
+        routes[READ] = ({ signal: limit }) =>
+          new Promise<Response>((resolve, reject) => {
+            held.answer = () => {
+              resolve(new Response(stored as BlobPart));
+            };
+            limit.addEventListener('abort', () => {
+              reject(limit.reason as Error);
+            });
+          });
+        return held;
+      };
+      const readAsked = (times = 1): Promise<void> =>
+        vi.waitFor(() => {
+          expect(called(READ)).toHaveLength(times);
+        });
+
+      it('saves nothing over what it could not read, says so, and tries again by itself', async () => {
         const service = await openWithPeer();
         const saves = TestBed.inject(SessionSaveService);
         const codes = recordSaves(service);
         const stored = Y.encodeStateAsUpdate(service.doc);
-        routes[READ] = () => json({ message: 'Bad gateway' }, 502);
-        vi.setSystemTime(Date.now() + 61_000);
+        routes[READ] = bad;
+        past(61_000);
         write(service, 'mine');
         await vi.advanceTimersByTimeAsync(3000);
         expect(codes).toEqual([]);
@@ -679,11 +704,220 @@ describe('WorkSessionService', () => {
         expect(saves.dirty()).toBe(true);
 
         serve(editedElsewhere(stored));
-        write(service, 'more');
         await vi.advanceTimersByTimeAsync(3000);
         expect(codes).toHaveLength(1);
         expect(codes[0]).toContain('-- theirs');
         expect(saves.saveFailed()).toBe(false);
+      });
+
+      it('stores the work all the same when the stored game never comes back', async () => {
+        const service = await openWithPeer();
+        const codes = recordSaves(service);
+        routes[READ] = bad;
+        past(61_000);
+        write(service, 'mine');
+        await vi.advanceTimersByTimeAsync(10_000);
+
+        expect(called(READ)).toHaveLength(3);
+        expect(codes).toHaveLength(1);
+        expect(codes[0]).toContain('-- mine');
+      });
+
+      it('keeps a stored game that is no document as a version, then stores the work', async () => {
+        const KEEP = `POST /projects/${GAME}/checkpoints/editor.game.unreadableVersion`;
+        const service = await openWithPeer();
+        const codes = recordSaves(service);
+        routes[READ] = () => new Response(new Uint8Array([9, 9, 9, 9, 9]));
+        let before = -1;
+        routes[KEEP] = () => {
+          before = codes.length;
+          return json({});
+        };
+        past(61_000);
+        write(service, 'mine');
+        await vi.advanceTimersByTimeAsync(10_000);
+
+        expect(called(KEEP)).toHaveLength(1);
+        expect(before).toBe(0);
+        expect(codes).toHaveLength(1);
+      });
+
+      it('waits for a slow read as long as for a save', async () => {
+        const limits = vi.spyOn(AbortSignal, 'timeout');
+        const service = await openWithPeer();
+        expect(limits.mock.calls.map(([ms]) => ms)).toContain(30_000);
+        const codes = recordSaves(service);
+        const held = heldRead(service);
+        past(61_000);
+        limits.mockClear();
+        write(service, 'mine');
+        await readAsked();
+        expect(limits).toHaveBeenCalledWith(90_000);
+        await vi.advanceTimersByTimeAsync(45_000);
+        expect(codes).toEqual([]);
+        held.answer();
+        await vi.waitFor(() => {
+          expect(codes).toHaveLength(1);
+        });
+        limits.mockRestore();
+      });
+
+      it('stores a run of over a minute with no pause when the page closes on it', async () => {
+        const service = await openWithPeer();
+        const codes = recordSaves(service);
+        serve(Y.encodeStateAsUpdate(service.doc));
+        for (let second = 0; second < 100; second += 1) {
+          write(service, `line ${String(second)}`);
+          await vi.advanceTimersByTimeAsync(1000);
+        }
+        expect(codes).toEqual([]);
+        // Read on the way, once in a while.
+        expect(called(READ).length).toBeGreaterThan(1);
+        expect(called(READ).length).toBeLessThan(5);
+
+        service.onPageHide(new Event('pagehide') as PageTransitionEvent);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(codes).toHaveLength(1);
+        expect(codes[0]).toContain('-- line 99');
+      });
+
+      it('stores one edit after a long absence, and the name, though the page closes at once', async () => {
+        const service = await openWithPeer();
+        const codes = recordSaves(service);
+        heldRead(service);
+        past(10 * 60_000);
+        const name = service.doc.getText('projectName');
+        name.insert(name.length, ' II');
+        service.onPageHide(new Event('pagehide') as PageTransitionEvent);
+        await vi.advanceTimersByTimeAsync(1);
+
+        expect(codes).toHaveLength(1);
+        const [renamed] = called(`PUT /projects/${GAME}`);
+        expect(await renamed!.clone().json()).toMatchObject({ name: 'Ferry II' });
+        expect(called(PATCH)[0]!.keepalive).toBe(true);
+      });
+
+      it('reads when the person comes back to the page, before they type', async () => {
+        const service = await openWithPeer();
+        serve(editedElsewhere(Y.encodeStateAsUpdate(service.doc)));
+        service.onReturn();
+        await vi.advanceTimersByTimeAsync(1);
+        expect(called(READ)).toHaveLength(0);
+
+        past(61_000);
+        service.onReturn();
+        await vi.waitFor(() => {
+          expect(service.game.entryFile?.text.toString()).toContain('-- theirs');
+        });
+        expect(called(READ)).toHaveLength(1);
+      });
+
+      it('reads before a named version too, which the server stores as the game', async () => {
+        const NAMED = `POST /projects/${GAME}/checkpoints/v1`;
+        const service = await openWithPeer();
+        let code = '';
+        routes[NAMED] = () => {
+          code = service.game.entryFile?.text.toString() ?? '';
+          return json({});
+        };
+        serve(editedElsewhere(Y.encodeStateAsUpdate(service.doc)));
+        past(61_000);
+        await TestBed.inject(SessionSaveService).saveCheckpoint('v1');
+
+        expect(code).toContain('-- theirs');
+      });
+
+      it('reads once more when it was cut off during the read', async () => {
+        const service = await openWithPeer();
+        const codes = recordSaves(service);
+        const held = heldRead(service);
+        past(61_000);
+        write(service, 'mine');
+        await readAsked();
+        SignalingSocket.latest().close();
+        await vi.advanceTimersByTimeAsync(3000);
+        held.answer();
+        await readAsked(2);
+        expect(codes).toEqual([]);
+        held.answer();
+        await vi.waitFor(() => {
+          expect(codes).toHaveLength(1);
+        });
+      });
+
+      it('reads before the next save when it was cut off during one', async () => {
+        const service = await openWithPeer();
+        let stored: () => void = () => undefined;
+        routes[PATCH] = () =>
+          new Promise((resolve) => {
+            stored = () => {
+              resolve(json({}));
+            };
+          });
+        write(service, 'first');
+        await vi.advanceTimersByTimeAsync(3000);
+        expect(called(PATCH)).toHaveLength(1);
+        SignalingSocket.latest().close();
+        stored();
+        await vi.advanceTimersByTimeAsync(1);
+        expect(called(READ)).toHaveLength(0);
+
+        serve(Y.encodeStateAsUpdate(service.doc));
+        write(service, 'second');
+        await readAsked();
+      });
+
+      it('counts what is typed during the read as saved with the rest', async () => {
+        const service = await openWithPeer();
+        const saves = TestBed.inject(SessionSaveService);
+        const codes = recordSaves(service);
+        const held = heldRead(service);
+        past(61_000);
+        write(service, 'mine');
+        await vi.advanceTimersByTimeAsync(3000);
+        write(service, 'meanwhile');
+        held.answer();
+        await vi.waitFor(() => {
+          expect(codes).toHaveLength(1);
+        });
+        expect(codes[0]).toContain('-- meanwhile');
+        await vi.waitFor(() => {
+          expect(saves.saving()).toBe(false);
+        });
+        expect(saves.dirty()).toBe(false);
+      });
+
+      it('writes nothing in the name of somebody who signed in during the read', async () => {
+        const service = await openWithPeer();
+        const codes = recordSaves(service);
+        const held = heldRead(service);
+        past(61_000);
+        write(service, 'mine');
+        await vi.advanceTimersByTimeAsync(3000);
+        userId.set(uuidOf(2));
+        held.answer();
+        await vi.advanceTimersByTimeAsync(20_000);
+
+        expect(codes).toEqual([]);
+      });
+
+      it.each([
+        ['fails', bad],
+        ['never comes', () => new Promise<Response>(() => undefined)],
+      ])('stores the work when the editor closes and the read %s', async (_name, route) => {
+        const service = await openWithPeer();
+        const codes = recordSaves(service);
+        routes[READ] = route;
+        past(61_000);
+        write(service, 'mine');
+        const runOut = holdLimits();
+        const closed = service.close();
+        await vi.advanceTimersByTimeAsync(1);
+        runOut();
+        await closed;
+        vi.restoreAllMocks();
+
+        expect(codes).toHaveLength(1);
       });
 
       it('leaves alone a game that a newer app has written', async () => {
@@ -697,36 +931,11 @@ describe('WorkSessionService', () => {
         write(service, 'mine');
         await vi.advanceTimersByTimeAsync(3000);
 
+        TestBed.inject(SessionSaveService).saveGoingAway();
+        await vi.advanceTimersByTimeAsync(1);
         expect(codes).toEqual([]);
         expect(service.doc.getMap('game.meta').get('schemaVersion')).toBe(GAME_SCHEMA_VERSION);
         expect(TestBed.inject(SessionSaveService).saveFailed()).toBe(true);
-      });
-
-      it('has read by the time the page closes on a first edit, and otherwise writes nothing', async () => {
-        const service = await openWithPeer();
-        const saves = TestBed.inject(SessionSaveService);
-        const codes = recordSaves(service);
-        const stored = Y.encodeStateAsUpdate(service.doc);
-        let answerRead: () => void = () => undefined;
-        routes[READ] = () =>
-          new Promise((resolve) => {
-            answerRead = () => {
-              resolve(new Response(stored as BlobPart));
-            };
-          });
-        vi.setSystemTime(Date.now() + 61_000);
-        write(service, 'mine');
-        await saves.save({ keepalive: true });
-        expect(codes).toEqual([]);
-        await vi.waitFor(() => {
-          expect(called(READ)).toHaveLength(1);
-        });
-
-        answerRead();
-        await saves.catchUp();
-        await saves.save({ keepalive: true });
-        expect(codes).toHaveLength(1);
-        expect(called(READ)).toHaveLength(1);
       });
     });
 
@@ -780,28 +989,6 @@ describe('WorkSessionService', () => {
         expect(service.away()).toBe(false);
       });
 
-      it('saves nothing until it is back, and asks again when the server cannot say', async () => {
-        const service = await openWithPeer();
-        const saves = TestBed.inject(SessionSaveService);
-        await signedInAs(null);
-        service.game.entryFile?.text.insert(0, '-- mine\n');
-        answerJoinWith(() => json({ message: 'Bad gateway' }, 502));
-        calls.length = 0;
-        await signedInAs(ME);
-        await vi.advanceTimersByTimeAsync(4000);
-        await saves.save();
-        await expect(saves.save({ force: true })).rejects.toThrow('Not back in');
-        await saves.save({ keepalive: true });
-        expect(called(PATCH)).toHaveLength(0);
-        expect(called(JOIN)).toHaveLength(1);
-
-        answerJoinWith(() => placeIn(room));
-        await vi.advanceTimersByTimeAsync(5000);
-        await vi.waitFor(() => {
-          expect(called(PATCH)).toHaveLength(1);
-        });
-      });
-
       it('gives up on a save sent before, which would land over the one it is about to send', async () => {
         const service = await openWithPeer();
         const saves = TestBed.inject(SessionSaveService);
@@ -846,6 +1033,86 @@ describe('WorkSessionService', () => {
         });
       });
 
+      it('reads, then stores what somebody asked to, though it is not back yet', async () => {
+        const service = await openWithPeer();
+        const codes = recordSaves(service);
+        const shared = Y.encodeStateAsUpdate(service.doc);
+        await signedInAs(null);
+        write(service, 'mine');
+        serve(editedElsewhere(shared));
+        answerJoinWith(() => json({ message: 'Bad gateway' }, 502));
+        await signedInAs(ME);
+        await TestBed.inject(SessionSaveService).save({ force: true });
+
+        expect(service.away()).toBe(true);
+        expect(codes[0]).toContain('-- mine');
+        expect(codes[0]).toContain('-- theirs');
+      });
+
+      it('keeps here what it cannot send when the page closes on the way in, for the next opening', async () => {
+        installMemoryStorage();
+        const service = await openWithPeer();
+        const codes = recordSaves(service);
+        const theirs = editedElsewhere(Y.encodeStateAsUpdate(service.doc));
+        await signedInAs(null);
+        write(service, 'mine');
+        serve(theirs);
+        answerJoinWith(() => new Promise<Response>(() => undefined));
+        await signedInAs(ME);
+        service.onPageHide(new Event('pagehide') as PageTransitionEvent);
+        await vi.advanceTimersByTimeAsync(1);
+        // Written over, what the others did since would be lost.
+        expect(codes).toEqual([]);
+
+        const again = new Y.Doc();
+        Y.applyUpdate(again, theirs);
+        const kept = JSON.parse(localStorage.getItem('naucto.editor.unsent') ?? '') as {
+          update: number[];
+        };
+        Y.applyUpdate(again, new Uint8Array(kept.update));
+        const code = new EditableGame(again).entryFile?.text.toString();
+        expect(code).toContain('-- mine');
+        expect(code).toContain('-- theirs');
+      });
+
+      it('drops a read left from before, which would hold the return up', async () => {
+        const service = await openWithPeer();
+        const read = routes[READ]!;
+        routes[READ] = ({ signal: limit }) =>
+          new Promise<Response>((_, reject) => {
+            limit.addEventListener('abort', () => {
+              reject(limit.reason as Error);
+            });
+          });
+        const caught = TestBed.inject(SessionSaveService);
+        caught.fallBehind();
+        const left = caught.catchUp().catch((error: unknown) => error);
+        await vi.waitFor(() => {
+          expect(called(READ)).toHaveLength(1);
+        });
+        await signedInAs(null);
+        routes[READ] = read;
+        await signedInAs(ME);
+        await vi.waitFor(() => {
+          expect(service.away()).toBe(false);
+        });
+        await left;
+      });
+
+      it('knows that what it saved itself is not only here', async () => {
+        const service = TestBed.inject(WorkSessionService);
+        await service.open(GAME);
+        write(service, 'saved alone');
+        await TestBed.inject(SessionSaveService).save();
+        await signedInAs(null);
+        const event = new Event('beforeunload', { cancelable: true });
+        // Marked as changed by something that is not theirs: a peer's edit, or a merge.
+        TestBed.inject(SessionSaveService).dirty.set(true);
+        service.onBeforeUnload(event);
+
+        expect(event.defaultPrevented).toBe(false);
+      });
+
       it('gives up on a read that is never answered, and asks again', async () => {
         const service = await openWithPeer();
         await signedInAs(null);
@@ -867,29 +1134,6 @@ describe('WorkSessionService', () => {
         await vi.waitFor(() => {
           expect(service.away()).toBe(false);
         });
-      });
-
-      it('has a save somebody asked for wait until it is back', async () => {
-        const service = await openWithPeer();
-        const codes = recordSaves(service);
-        await signedInAs(null);
-        let admit: () => void = () => undefined;
-        answerJoinWith(
-          () =>
-            new Promise((resolve) => {
-              admit = () => {
-                resolve(placeIn(room));
-              };
-            }),
-        );
-        await signedInAs(ME);
-        const asked = TestBed.inject(SessionSaveService).save({ force: true });
-        await vi.advanceTimersByTimeAsync(1);
-        expect(codes).toEqual([]);
-
-        admit();
-        await asked;
-        expect(codes).toHaveLength(1);
       });
 
       it('warns at closing only for edits that are nowhere else', async () => {
@@ -1535,6 +1779,38 @@ describe('WorkSessionService', () => {
     await service.close();
     expect(called(`PATCH /projects/${GAME}/content`)).toHaveLength(0);
     expect(called(`POST /work-sessions/leave/${GAME}`)).toHaveLength(0);
+  });
+
+  it.each([
+    ['takes back what this browser kept of the game', ME, true],
+    ['leaves alone what it kept for somebody else', uuidOf(2), false],
+  ])('%s', async (_name, keeper, taken) => {
+    installMemoryStorage();
+    const kept = new Y.Doc();
+    const stored = new Uint8Array(
+      await (await routes[`GET /projects/${GAME}/content`]!({} as Request)).arrayBuffer(),
+    );
+    Y.applyUpdate(kept, stored);
+    const before = Y.encodeStateVector(kept);
+    new EditableGame(kept).entryFile?.text.insert(0, '-- kept\n');
+    localStorage.setItem(
+      'naucto.editor.unsent',
+      JSON.stringify({
+        projectId: GAME,
+        userId: keeper,
+        update: [...Y.encodeStateAsUpdate(kept, before)],
+      }),
+    );
+    let code = '';
+    const service = TestBed.inject(WorkSessionService);
+    routes[`PATCH /projects/${GAME}/content`] = () => {
+      code = service.game.entryFile?.text.toString() ?? '';
+      return json({});
+    };
+    await service.open(GAME);
+
+    expect(code.includes('-- kept')).toBe(taken);
+    expect(localStorage.getItem('naucto.editor.unsent') === null).toBe(taken);
   });
 
   it('builds nothing once closed while the join is in flight', async () => {

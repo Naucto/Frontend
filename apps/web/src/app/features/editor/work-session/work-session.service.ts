@@ -14,6 +14,7 @@ import { TranslocoService } from '@jsverse/transloco';
 import {
   type JoinWorkSessionDto,
   projectContentControllerFetchProjectContent,
+  projectContentControllerSaveCheckpoint,
   projectContentControllerSaveProjectContent,
   projectControllerFindOne,
   type ProjectExResponseDto,
@@ -42,6 +43,7 @@ import { ApiError, unwrap } from '../../../core/api/api-errors';
 import { AuthStore } from '../../../core/auth/auth.store';
 import { AppConfigService } from '../../../core/config/app-config';
 import { CrashReporter } from '../../../core/reports/crash-reporter.service';
+import { readJson, remove, STORAGE_KEYS, writeJson } from '../../../core/storage/local-storage';
 import { type GameSeed, SEED_KEY } from '../../../shared/docs/seed-new-game';
 import { EditorModeService } from '../../../shared/editing/editor-mode.service';
 import { PeopleReload } from '../../../shared/friends/people-reload.service';
@@ -52,12 +54,21 @@ import { HostElectionService } from './host-election.service';
 import { SessionPresenceService } from './session-presence.service';
 import {
   LOAD_ORIGIN,
+  NewerGame,
   type SavedSession,
   type SessionProject,
   SessionSaveService,
+  UnreadableGame,
 } from './session-save.service';
 
 export type SessionStatus = 'joining' | 'loading' | 'upgrading' | 'ready' | 'error' | 'closed';
+
+/** What `keepHere` leaves for the next opening. */
+interface Unsent {
+  projectId: string;
+  userId: string | null;
+  update: number[];
+}
 
 /** How long a session whose place could not be confirmed waits before it asks again. */
 const CONFIRM_RETRY_MS = 5000;
@@ -128,6 +139,9 @@ export class WorkSessionService implements SavedSession {
   /** Whether the server was asked for a place in the session, which closing then gives back. */
   private joined = false;
   private confirming: Promise<void> = Promise.resolve();
+  private dropping: Promise<void> = Promise.resolve();
+  /** What the document held when this client last left the session. */
+  private leftWith: Uint8Array | null = null;
   private confirmRetry: ReturnType<typeof setTimeout> | null = null;
   /** Set while a guest waits for the host's upgrade; settles that wait without it. */
   private stopWaitingForSchema: (() => void) | null = null;
@@ -208,6 +222,8 @@ export class WorkSessionService implements SavedSession {
         if (signedOut) {
           void this.stepOut();
         } else if (this.away()) {
+          // Sent before the sign-out and still on its way, it would land over what is saved from now on.
+          this.dropping = this.saves.dropSending();
           this.confirmPlace();
         }
       });
@@ -370,9 +386,8 @@ export class WorkSessionService implements SavedSession {
    */
   private async stepOut(): Promise<void> {
     this.away.set(true);
-    if (this.presence.peerCount() > 1) {
-      this.saves.handOver();
-    }
+    this.leftWith = Y.encodeStateVector(this.doc);
+    this.saves.stepOut(this.presence.peerCount() > 1);
     await this.withdraw(() => {
       this.leaveRoom();
     });
@@ -383,11 +398,14 @@ export class WorkSessionService implements SavedSession {
    * holds is on screen before anything is sent.
    */
   private async stepBackIn(): Promise<void> {
-    // Sent before the sign-out and still on its way, it would land over what is read below.
-    await this.saves.dropSending();
+    await this.dropping;
     const session = await this.join();
-    this.saves.fallBehind();
-    await this.saves.catchUp();
+    await this.saves.catchUp().catch((error: unknown) => {
+      // The next save has its own way out of it; the person is not kept out for that.
+      if (!this.saves.givenUpReading()) {
+        throw error;
+      }
+    });
     const awareness = this.presence.awareness();
     if (this.closing) {
       // As in `openLive`: the leave `close` sent may have reached the server before this join.
@@ -572,6 +590,13 @@ export class WorkSessionService implements SavedSession {
     }
   }
 
+  /** Back on the page after a while elsewhere: what was saved meanwhile is read before they type. */
+  onReturn(): void {
+    if (document.visibilityState === 'visible') {
+      this.saves.readAhead();
+    }
+  }
+
   onPageHide(event: PageTransitionEvent): void {
     if (this.preview()) {
       return;
@@ -580,7 +605,7 @@ export class WorkSessionService implements SavedSession {
       this.blocked.pause();
     }
     if (this.election.isHost() && this.saves.dirty()) {
-      void this.saves.save({ keepalive: true });
+      this.saves.saveGoingAway();
     }
     // A tab that is gone for good must stop being the recorded host, or no one else is elected.
     if (!event.persisted && this.projectId && this.status() === 'ready') {
@@ -600,23 +625,48 @@ export class WorkSessionService implements SavedSession {
     return blob && blob.size > 0 ? new Uint8Array(await blob.arrayBuffer()) : null;
   }
 
-  /** Settles once whatever is being asked of the server about this client's place is over. */
-  async settled(): Promise<void> {
-    await this.confirming;
-  }
-
   async mergeStored(limit: AbortSignal): Promise<void> {
     const stored = await this.ownContent(this.projectId, limit);
     if (!stored || this.status() === 'closed') {
       return;
     }
     const seen = new Y.Doc();
-    Y.applyUpdate(seen, stored);
-    // Written by a newer app since: this one could only write it back broken.
+    try {
+      Y.applyUpdate(seen, stored);
+    } catch {
+      throw new UnreadableGame(stored);
+    }
     if (isFromFutureSchema(seen)) {
-      throw new Error(this.i18n.translate('editor.tooNew'));
+      throw new NewerGame(this.i18n.translate('editor.tooNew'));
     }
     Y.applyUpdate(this.doc, stored, LOAD_ORIGIN);
+  }
+
+  keepHere(): void {
+    const update = Y.encodeStateAsUpdate(this.doc, this.leftWith ?? undefined);
+    writeJson(STORAGE_KEYS.editorUnsent, {
+      projectId: this.projectId,
+      userId: this.opener,
+      update: [...update],
+    } satisfies Unsent);
+  }
+
+  /** Puts back what this browser kept of the game for this person, as edits still to be saved. */
+  private takeBack(): void {
+    const kept = readJson<Unsent | null>(STORAGE_KEYS.editorUnsent, null);
+    if (kept?.projectId === this.projectId && kept.userId === this.opener) {
+      Y.applyUpdate(this.doc, new Uint8Array(kept.update));
+      remove(STORAGE_KEYS.editorUnsent);
+    }
+  }
+
+  async keepAside(bytes: Uint8Array): Promise<void> {
+    unwrap(
+      await projectContentControllerSaveCheckpoint({
+        path: { id: this.projectId, name: this.i18n.translate('editor.game.unreadableVersion') },
+        body: { file: new Blob([bytes as BlobPart], { type: 'application/octet-stream' }) },
+      }),
+    );
   }
 
   /**
@@ -681,6 +731,7 @@ export class WorkSessionService implements SavedSession {
           this.applySeedCode(bytes !== null);
         }
         this.seedMeta(details);
+        this.takeBack();
       },
       async () => {
         this.saves.dirty.set(false);
@@ -868,7 +919,7 @@ export class WorkSessionService implements SavedSession {
     this.leaveRoom();
     try {
       if (!gone && this.election.isHost() && this.saves.dirty()) {
-        await this.saves.save();
+        await this.saves.save({ last: true });
       }
     } catch {
       /* best effort */

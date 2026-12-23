@@ -19,7 +19,7 @@ import { KEYS } from '@naucto/engine';
 import { QueryClient } from '@tanstack/angular-query-experimental';
 import type * as Y from 'yjs';
 
-import { ANSWER_MS, answeredWithin } from '../../../core/api/answered-within';
+import { answeredWithin } from '../../../core/api/answered-within';
 import { ApiError, unwrap } from '../../../core/api/api-errors';
 import { AuthStore } from '../../../core/auth/auth.store';
 import { invalidateProjectHistory } from '../../../shared/queries/projects.queries';
@@ -47,6 +47,31 @@ const SAVE_WAIT_MS = 10_000;
  * saves more often than this.
  */
 const LEVEL_MS = 60_000;
+/**
+ * How many reads in a row may fail before a save goes on without. A stored game that never comes back
+ * would otherwise keep every later one from being stored.
+ */
+const READS = 3;
+/** How long the last save of an editor being closed waits for its read. */
+const LAST_READ_MS = 5000;
+
+/** The stored game is not a document any more; `bytes` is what it is. */
+export class UnreadableGame extends Error {
+  constructor(readonly bytes: Uint8Array) {
+    super('The stored game cannot be read');
+  }
+}
+
+/** The stored game was written by a newer app: this one could only write it back broken. */
+export class NewerGame extends Error {}
+
+/** A read or a save given up on purpose, which says nothing of the stored game. */
+class Dropped extends Error {}
+
+const signedOut = (error: unknown): boolean => error instanceof ApiError && error.status === 401;
+
+/** Who waits for a save: nobody, somebody who pressed a button, or an editor on its way out. */
+type SaveFor = 'timer' | 'click' | 'last';
 
 /** What `Y.applyUpdate` and the session's own seeding of the project's fields are written under. */
 export const LOAD_ORIGIN = 'remote-init';
@@ -75,10 +100,12 @@ export interface SavedSession {
    * did meanwhile: its document may be behind the one the server holds.
    */
   readonly away: Signal<boolean>;
-  /** Settles once whatever is being asked about this client's place is over, back in or not. */
-  settled(): Promise<void>;
-  /** Merges the game the server holds into the document. */
+  /** Merges the game the server holds into the document, or throws one of the errors above. */
   mergeStored(limit: AbortSignal): Promise<void>;
+  /** Keeps what the server holds, which could not be read, as a named version. */
+  keepAside(bytes: Uint8Array): Promise<void>;
+  /** Keeps what was written since this client left the session in this browser. */
+  keepHere(): void;
   /** The document as the server stores it. */
   snapshot(): Blob;
 }
@@ -115,8 +142,14 @@ export class SessionSaveService {
   private behind = 0;
   private reading: Promise<void> | null = null;
   private readCut: AbortController | null = null;
+  /** The reads that failed since the last one that did not. */
+  private failures = 0;
+  /** The last read found a game this app is too old to write. */
+  private newer = false;
   /** Where `ownEdits` stood when the server or a peer last had them all. */
   private heldElsewhere = 0;
+  /** Whether somebody was still in the session when this client last left it. */
+  private leftOthers = false;
   /** No save starts: see `withoutSaving`. */
   private held = false;
 
@@ -228,8 +261,7 @@ export class SessionSaveService {
 
   /**
    * Has the document hold all that the server does. A save replaces the whole stored game: written
-   * from a copy that missed something, it would take that away for good. When the read fails, so
-   * does the save, which is tried again as any other.
+   * from a copy that missed something, it would take that away for good.
    */
   async catchUp(): Promise<void> {
     while (!this.level()) {
@@ -244,44 +276,140 @@ export class SessionSaveService {
     const { behind } = this;
     const cut = new AbortController();
     this.readCut = cut;
-    const limit = AbortSignal.timeout(ANSWER_MS);
+    // As long as a save: whoever can send a game in that time can fetch it.
+    const limit = AbortSignal.timeout(SAVE_ANSWER_MS);
     limit.addEventListener('abort', () => {
       cut.abort(limit.reason);
     });
-    await this.session.mergeStored(cut.signal);
+    try {
+      await this.session.mergeStored(cut.signal);
+    } catch (error) {
+      if (cut.signal.reason instanceof Dropped) {
+        throw cut.signal.reason;
+      }
+      this.newer = error instanceof NewerGame;
+      if (!signedOut(error)) {
+        this.failures++;
+      }
+      throw error;
+    }
+    this.newer = false;
+    this.failures = 0;
     if (behind === this.behind) {
       this.levelAt = Date.now();
     }
   }
 
-  /** Reads at the first edit of a run, so that a page closed right after has what it needs to save. */
-  private readAhead(): void {
+  /** Whether the stored game failed to come back so often that nothing waits for it any more. */
+  givenUpReading(): boolean {
+    return this.failures >= READS;
+  }
+
+  /**
+   * Reads before a save is due: at the edits of a long run, and when the person comes back to the
+   * page. It leaves the one that saves, or closes the page, with nothing to wait for.
+   */
+  readAhead(): void {
     if (
-      this.quiet === null &&
+      this.failures === 0 &&
+      Date.now() - this.levelAt > LEVEL_MS / 2 &&
       this.election.isHost() &&
       this.session.ready() &&
-      !this.session.away() &&
-      !this.level()
+      !this.session.away()
     ) {
-      void this.catchUp().catch(() => undefined);
+      // Still allowed to write meanwhile: only the next read is due.
+      this.reading ??= this.read().finally(() => {
+        this.reading = null;
+      });
+      this.reading.catch(() => undefined);
+    }
+  }
+
+  /**
+   * What every write of the game waits for. A failed read is tried again before anything is written
+   * over what it could not see, but not for ever, or work would be lost for want of knowing whether
+   * some other is: after `READS` of them, and for the last save there will be, the save goes on.
+   */
+  private async beforeWriting(session: SavedSession, savedFor: SaveFor): Promise<void> {
+    // Refused, the save says that nothing is stored, and to whom: there is nothing to read for it.
+    while (this.auth.isAuthenticated()) {
+      try {
+        await (savedFor === 'last'
+          ? answeredWithin(LAST_READ_MS, () => this.catchUp())
+          : this.catchUp());
+        return;
+      } catch (error) {
+        if (error instanceof NewerGame || error instanceof Dropped || signedOut(error)) {
+          throw error;
+        }
+        if (this.givenUpReading() || savedFor === 'last') {
+          if (error instanceof UnreadableGame) {
+            await session.keepAside(error.bytes);
+          }
+          return;
+        }
+        if (savedFor === 'timer') {
+          throw error;
+        }
+      }
+    }
+  }
+
+  /** The project's fields the document holds, when the server does not have them so. */
+  private changed(
+    session: SavedSession,
+    meta: ReturnType<SessionSaveService['meta']>,
+  ): ReturnType<SessionSaveService['meta']> | null {
+    const details = session.project();
+    if (!details) {
+      return null;
+    }
+    // The API refuses an empty name, and the document's copy is empty while it is being retyped.
+    const name = meta.name.trim() ? meta.name : details.name;
+    return details.name !== name ||
+      (details.shortDesc ?? '') !== meta.shortDesc ||
+      (details.longDesc ?? '') !== meta.longDesc ||
+      JSON.stringify([...details.tags].sort()) !== JSON.stringify([...meta.tags].sort())
+      ? { ...meta, name }
+      : null;
+  }
+
+  /**
+   * The last save of a page going away: nothing runs after it, so it waits for no read, and the
+   * document and the project's fields leave together. What it has not read may have changed, but by
+   * nobody it knows of, and dropping a sure edit for a possible one is the wrong way round.
+   */
+  private writeGoingAway(session: SavedSession): void {
+    const path = { id: session.id };
+    void projectContentControllerSaveProjectContent({
+      path,
+      body: { file: session.snapshot() },
+      keepalive: true,
+    });
+    const body = this.changed(session, this.meta());
+    if (body) {
+      void projectControllerUpdate({ path, body, keepalive: true });
     }
   }
 
   /** Sends the document and any changed project metadata; true when the metadata had changed. */
-  private async write(session: SavedSession, keepalive: boolean): Promise<boolean> {
+  private async write(session: SavedSession, savedFor: SaveFor): Promise<boolean> {
     let edits = this.edits;
-    const cut = new AbortController();
-    const limit = AbortSignal.timeout(SAVE_ANSWER_MS);
-    limit.addEventListener('abort', () => {
-      cut.abort(limit.reason);
-    });
-    this.cut = cut;
-    const until = keepalive ? { keepalive: true } : { signal: cut.signal };
+    let read = false;
     this.saving.set(true);
     try {
-      if (!keepalive) {
-        await this.catchUp();
+      await this.beforeWriting(session, savedFor);
+      read = true;
+      if (session.foreign()) {
+        throw new Dropped();
       }
+      const cut = new AbortController();
+      const limit = AbortSignal.timeout(SAVE_ANSWER_MS);
+      limit.addEventListener('abort', () => {
+        cut.abort(limit.reason);
+      });
+      this.cut = cut;
+      const until = { signal: cut.signal };
       // Merged with, the document holds what was written while it was read.
       edits = this.edits;
       const own = this.ownEdits;
@@ -302,46 +430,32 @@ export class SessionSaveService {
       if (behind === this.behind) {
         this.levelAt = Date.now();
       }
-      const details = session.project();
-      // The API refuses an empty name, and the document's copy is empty while it is being retyped.
-      const name = meta.name.trim() ? meta.name : (details?.name ?? '');
-      const changed =
-        !session.foreign() &&
-        !!details &&
-        (details.name !== name ||
-          (details.shortDesc ?? '') !== meta.shortDesc ||
-          (details.longDesc ?? '') !== meta.longDesc ||
-          JSON.stringify([...details.tags].sort()) !== JSON.stringify([...meta.tags].sort()));
+      const changed = session.foreign() ? null : this.changed(session, meta);
       if (changed) {
         const updated = unwrap(
-          await projectControllerUpdate({
-            path: { id: session.id },
-            body: {
-              name,
-              shortDesc: meta.shortDesc,
-              longDesc: meta.longDesc,
-              tags: meta.tags,
-            },
-            ...until,
-          }),
+          await projectControllerUpdate({ path: { id: session.id }, body: changed, ...until }),
         );
-        session.project.set({ ...details, ...(updated as Partial<ProjectExResponseDto>) });
+        const details = session.project();
+        if (details) {
+          session.project.set({ ...details, ...(updated as Partial<ProjectExResponseDto>) });
+        }
       }
       if (this.edits === edits) {
         this.dirty.set(false);
       }
       this.saveFailed.set(false);
       this.lastSavedAt.set(new Date());
-      return changed;
+      return changed !== null;
     } catch (error) {
       this.saveFailed.set(true);
-      if (error instanceof ApiError && error.status === 401) {
+      if (signedOut(error)) {
         this.repeatSignedOut();
       }
       throw error;
     } finally {
       this.saving.set(false);
-      if (this.edits !== edits) {
+      // Not read, it is tried again without waiting for the next edit: it ends once reading is given up.
+      if (this.edits !== edits || (!read && this.failures > 0 && !this.givenUpReading())) {
         this.saveWhenQuiet();
       }
     }
@@ -351,15 +465,14 @@ export class SessionSaveService {
    * Persist the document and any changed project metadata, once the save being sent is through.
    *
    * One writer on the timer; anyone on a click. `force` is that click: a publish or a named
-   * version has to carry the state it names, whoever pressed the button. `keepalive` is a page
-   * going away, which has no time to wait for its turn.
+   * version has to carry the state it names, whoever pressed the button. `last` is an editor being
+   * closed, after which nothing tries again; a page going away has `saveGoingAway`.
    */
-  async save(opts: { keepalive?: boolean; force?: boolean } = {}): Promise<void> {
-    // A page going away saves all the same: its work would go with it if the project stays.
-    if (this.held && !opts.keepalive) {
+  async save(opts: { force?: boolean; last?: boolean } = {}): Promise<void> {
+    if (this.held) {
       return;
     }
-    if (this.sending !== null && !opts.keepalive) {
+    if (this.sending !== null) {
       while (this.sending !== null) {
         await this.sending.catch(() => undefined);
       }
@@ -376,25 +489,12 @@ export class SessionSaveService {
     if (!session.ready()) {
       return;
     }
-    // Signed out, it is sent all the same: refused, it says that nothing is saved, and to whom.
-    if (session.away() && this.auth.isAuthenticated()) {
-      if (!opts.force) {
-        return;
-      }
-      await session.settled();
-      if (session.away()) {
-        throw new Error('Not back in the session');
-      }
-    }
-    // A page going away has no time to read, and what it would write over may be somebody's work.
-    if (opts.keepalive && !this.level()) {
-      return;
-    }
     if (!this.election.isHost() && !opts.force) {
       this.repeatSignedOut();
       return;
     }
-    const sending = this.write(session, opts.keepalive ?? false).finally(() => {
+    const savedFor = opts.last ? 'last' : opts.force ? 'click' : 'timer';
+    const sending = this.write(session, savedFor).finally(() => {
       if (this.sending === sending) {
         this.sending = null;
       }
@@ -412,16 +512,44 @@ export class SessionSaveService {
     ]);
   }
 
+  /** Saves as the page goes away, whatever else holds saves back: its work would go with it. */
+  saveGoingAway(): void {
+    const session = this.attached;
+    if (
+      !session ||
+      session.preview() ||
+      session.foreign() ||
+      !session.ready() ||
+      !this.election.isHost()
+    ) {
+      return;
+    }
+    // Just signed in again and not back yet, with others there when it left: they have worked since,
+    // for sure, and this would be written over it. It waits here for the game to open again.
+    if (session.away() && this.auth.isAuthenticated() && this.leftOthers) {
+      session.keepHere();
+      return;
+    }
+    if (this.newer) {
+      return;
+    }
+    this.writeGoingAway(session);
+  }
+
   /** Gives up on the save being sent, for whoever is about to send what stands in its place. */
   async dropSending(): Promise<void> {
-    this.cut?.abort();
-    this.readCut?.abort();
+    this.cut?.abort(new Dropped());
+    this.readCut?.abort(new Dropped());
     await this.sending?.catch(() => undefined);
   }
 
-  /** The peers have every edit made here so far. */
-  handOver(): void {
-    this.heldElsewhere = this.ownEdits;
+  /** Out of the session from here on. Whoever is still in it has every edit made here so far. */
+  stepOut(others: boolean): void {
+    this.leftOthers = others;
+    if (others) {
+      this.heldElsewhere = this.ownEdits;
+    }
+    this.fallBehind();
   }
 
   /** Whether some edits made here are nowhere else. */
@@ -511,6 +639,8 @@ export class SessionSaveService {
     if (session.preview()) {
       return;
     }
+    // The server stores it as the game itself first, and names a copy.
+    await this.beforeWriting(session, 'click');
     unwrap(
       await projectContentControllerSaveCheckpoint({
         path: { id: session.id, name },

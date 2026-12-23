@@ -29,8 +29,9 @@ describe('SessionSaveService, around a deletion', () => {
       preview: signal<string | null>(null),
       foreign: signal(false),
       away: signal(false),
-      settled: () => Promise.resolve(),
       mergeStored: () => Promise.resolve(),
+      keepAside: () => Promise.resolve(),
+      keepHere: () => undefined,
       snapshot: () => new Blob(['doc']),
     });
     return saves;
@@ -48,7 +49,7 @@ describe('SessionSaveService, around a deletion', () => {
         SessionSaveService,
         { provide: QueryClient, useValue: new QueryClient() },
         { provide: HostElectionService, useValue: { isHost: () => true } },
-        { provide: AuthStore, useValue: {} },
+        { provide: AuthStore, useValue: { isAuthenticated: () => true } },
       ],
     });
     client.setConfig({ baseUrl: 'https://api.test', throwOnError: false });
@@ -133,7 +134,7 @@ describe('SessionSaveService, around a deletion', () => {
     await saves.save();
     expect(sent).toBe(0);
 
-    void saves.save({ keepalive: true });
+    saves.saveGoingAway();
     await vi.advanceTimersByTimeAsync(0);
     expect(sent).toBe(1);
   });
@@ -196,8 +197,9 @@ describe('SessionSaveService, once signed out', () => {
       preview: signal<string | null>(null),
       foreign: signal(false),
       away: signal(false),
-      settled: () => Promise.resolve(),
       mergeStored: () => Promise.resolve(),
+      keepAside: () => Promise.resolve(),
+      keepHere: () => undefined,
       snapshot: () => new Blob(['doc']),
     });
     saves.startAutosave();
@@ -319,7 +321,8 @@ describe('SessionSaveService, two hosting at once', () => {
         preview: signal<string | null>(null),
         foreign: signal(false),
         away: signal(false),
-        settled: () => Promise.resolve(),
+        keepAside: () => Promise.resolve(),
+        keepHere: () => undefined,
         mergeStored: () => {
           if (stored.length) {
             Y.applyUpdate(doc, stored, LOAD_ORIGIN);

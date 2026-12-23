@@ -1154,6 +1154,7 @@
       "unversioned": "draft",
       "versionPushesOut": "May make room by letting go of \"{{name}}\", the oldest named version.",
       "versionSaved": "Saved version \"{{name}}\"",
+      "unreadableVersion": "unreadable game",
       "versionSaveFailed": "Could not save that version. Nothing was lost — the game is still autosaving.",
       "versionDeleteFailed": "Could not delete that version.",
       "restored": "Restored {{name}}",

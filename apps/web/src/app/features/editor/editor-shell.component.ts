@@ -148,6 +148,8 @@ const RAIL: Omit<RailItem<EditorTab>, 'label'>[] = [
     '(document:keydown)': 'onShortcut($event)',
     '(window:beforeunload)': 'session.onBeforeUnload($event)',
     '(window:pagehide)': 'session.onPageHide($event)',
+    '(window:focus)': 'session.onReturn()',
+    '(document:visibilitychange)': 'session.onReturn()',
   },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

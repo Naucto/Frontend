@@ -8,6 +8,8 @@ export const STORAGE_KEYS = {
   editorViewerWidth: 'naucto.editor.viewer-width',
   editorPrefs: 'naucto.editor',
   editorVisit: 'naucto.editor.visit',
+  /** What a page closed with and could not send, for the next time its game opens here. */
+  editorUnsent: 'naucto.editor.unsent',
   docsCollapsed: 'naucto.docs.collapsed',
   padLayout: 'naucto.pad-layout',
   howToPlayOpen: 'naucto.how-to-play-open',
