@@ -104,6 +104,20 @@ describe('AuthStore', () => {
     }
   });
 
+  it('takes how long it stays recent from a renewal too', async () => {
+    let recentFor = 0;
+    answered.set('/auth/refresh', () =>
+      json(201, { access_token: 'renewed', recent_for: recentFor }),
+    );
+    answered.set('/users/profile', () => json(200, { id: uuidOf(1), username: 'alice' }));
+    await store().bootstrap();
+    expect(store().isRecent()).toBe(false);
+
+    recentFor = 900;
+    await store().refresh();
+    expect(store().isRecent()).toBe(true);
+  });
+
   it('asks when the server does not say how long it stays recent', async () => {
     answered.set('/auth/login', () => json(201, { access_token: 'tok' }));
     answered.set('/users/profile', () => json(200, { id: uuidOf(1), username: 'alice' }));

@@ -38,27 +38,27 @@ const stateSent = (): string | null => {
   return new URL(String(opened)).searchParams.get('state');
 };
 
-function postFromPopup(data: object, state = stateSent()): void {
-  window.dispatchEvent(
-    new MessageEvent('message', { data: { state, ...data }, origin: location.origin }),
-  );
+function postFromPopup(data: object, state = stateSent(), origin = location.origin): void {
+  window.dispatchEvent(new MessageEvent('message', { data: { state, ...data }, origin }));
 }
 
 describe('OAuthService', () => {
   const completeOAuth = vi.fn(() => Promise.resolve());
+  let signedIn: boolean;
   let setItem: ReturnType<typeof vi.spyOn>;
   let popup: ReturnType<typeof popupWindow>;
 
   beforeEach(() => {
     vi.useFakeTimers();
     completeOAuth.mockClear();
+    signedIn = false;
     setItem = vi.spyOn(installSessionStorage(), 'setItem');
     popup = popupWindow();
     vi.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
     TestBed.configureTestingModule({
       providers: [
         { provide: OAUTH_PROVIDERS, useValue: [viaPopup, unconfigured, viaRedirect] },
-        { provide: AuthStore, useValue: { completeOAuth } },
+        { provide: AuthStore, useValue: { completeOAuth, isAuthenticated: () => signedIn } },
       ],
     });
   });
@@ -147,6 +147,11 @@ describe('OAuthService', () => {
     await vi.advanceTimersByTimeAsync(0);
     postFromPopup({ type: 'naucto:oauth:proof', proof: { github: { code: 'planted' } } }, 'other');
     postFromPopup({ type: 'naucto:oauth:error', error: 'planted' }, 'other');
+    postFromPopup(
+      { type: 'naucto:oauth:proof', proof: { github: { code: 'planted' } } },
+      stateSent(),
+      'https://elsewhere.test',
+    );
     postFromPopup({ type: 'naucto:oauth:proof', proof: { github: { code: 'mine' } } });
 
     await expect(proof).resolves.toEqual({ github: { code: 'mine' } });
@@ -176,5 +181,44 @@ describe('OAuthService', () => {
     expect(service().takeRefusal()).toBe(refusal);
     expect(service().takeRefusal()).toBeNull();
     expect(setItem).not.toHaveBeenCalled();
+  });
+
+  it('keeps no refusal while somebody is signed in, whom the next form is not for', () => {
+    signedIn = true;
+
+    expect(service().keepForForm(new ApiError(409, 'no', 'ACCOUNT_LINK_REQUIRED'))).toBe(false);
+    signedIn = false;
+    expect(service().takeRefusal()).toBeNull();
+  });
+
+  it('closes the window and drops its answer once whoever asked is gone', async () => {
+    const gone = new AbortController();
+    const proof = expect(service().prove(viaRedirect.id, gone.signal)).rejects.toThrow(
+      'popup_closed',
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    gone.abort();
+
+    await proof;
+    expect(popup.close).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens no window for somebody already gone', async () => {
+    await expect(service().prove(viaRedirect.id, AbortSignal.abort())).rejects.toThrow(
+      'popup_closed',
+    );
+    expect(window.open).not.toHaveBeenCalled();
+  });
+
+  it('keeps nothing of an attempt once its window has its own copy', async () => {
+    void service()
+      .prove(viaRedirect.id)
+      .catch(() => undefined);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(setItem).toHaveBeenCalled();
+    expect(() => service().consume(viaRedirect.id, String(stateSent()))).toThrow(
+      'oauth_state_mismatch',
+    );
   });
 });
