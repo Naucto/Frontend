@@ -14,6 +14,8 @@ export const STORAGE_KEYS = {
   oauthState: 'naucto.oauth.state',
   pkceVerifier: 'naucto.oauth.verifier',
   webglAnnounced: 'naucto.webgl-announced',
+  /** Whether a session was open last time, and nothing of it: only spares visitors a request. */
+  hasSession: 'naucto.has-session',
   staleChunkReloadAt: 'naucto.stale-chunk-reload-at',
 } as const;
 
