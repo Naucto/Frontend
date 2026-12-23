@@ -8,6 +8,7 @@ import userEvent from '@testing-library/user-event';
 
 import { AuthStore } from '../../core/auth/auth.store';
 import { OAuthService } from '../../core/auth/oauth/oauth.service';
+import { holdLimits, neverAnswer } from '../../testing/limits';
 import { testProviders } from '../../testing/providers';
 import { ChangePasswordDialog } from './change-password.dialog';
 
@@ -288,5 +289,25 @@ describe('ChangePasswordDialog', () => {
       });
       expect(show).not.toHaveBeenCalled();
     }
+  });
+
+  it('drops the request once it waited long enough', async () => {
+    survives = true;
+    const runOut = holdLimits();
+    await mount(true, true, true);
+    const taken = neverAnswer();
+    await userEvent.type(await screen.findByLabelText('New password'), 'correcthorse42');
+    await userEvent.click(screen.getByRole('button', { name: 'Change password' }));
+    await vi.waitFor(() => {
+      expect(taken).toHaveLength(1);
+    });
+    expect(taken[0]?.signal.aborted).toBe(false);
+
+    runOut();
+    expect(taken[0]?.signal.aborted).toBe(true);
+    await vi.waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled();
+    });
+    vi.restoreAllMocks();
   });
 });

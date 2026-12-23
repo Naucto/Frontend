@@ -1,11 +1,12 @@
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { Component, inject } from '@angular/core';
+import { Component, type ElementRef, ErrorHandler, inject, viewChild } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DialogService, DialogShellComponent } from '@naucto/ui';
 import { fireEvent, screen, waitFor } from '@testing-library/angular';
 import userEvent from '@testing-library/user-event';
 
 import { AuthStore } from '../../core/auth/auth.store';
+import { holdLimits } from '../../testing/limits';
 import { testProviders } from '../../testing/providers';
 import { SensitiveQuestion } from './sensitive-question';
 
@@ -23,7 +24,7 @@ interface Steps {
       <button type="button" [disabled]="question.acting()" (click)="ref.close(false)">
         Cancel
       </button>
-      <button type="button" (click)="submit()">Remove</button>
+      <button #start type="button" (click)="submit()">Remove</button>
     </nc-dialog-shell>
   `,
 })
@@ -31,6 +32,7 @@ class RemoveDialog {
   protected readonly question = inject(SensitiveQuestion);
   protected readonly ref = inject<DialogRef<boolean>>(DialogRef);
   private readonly steps = inject<Steps>(DIALOG_DATA);
+  private readonly start = viewChild<ElementRef<HTMLElement>>('start');
 
   protected async submit(): Promise<void> {
     await this.steps.proof;
@@ -39,7 +41,9 @@ class RemoveDialog {
         await this.steps.change();
         this.ref.close(true);
       })
-      .catch(() => undefined);
+      .catch(() => {
+        this.question.keepFocus(this.start);
+      });
   }
 }
 
@@ -107,8 +111,7 @@ describe('SensitiveQuestion', () => {
   });
 
   it('lets go of whoever waited long enough, once it knows whether the session survived', async () => {
-    const patience = new AbortController();
-    vi.spyOn(AbortSignal, 'timeout').mockReturnValue(patience.signal);
+    const runOut = holdLimits();
     change = vi.fn(() => new Promise<void>(() => undefined));
     const closed = await open(Promise.resolve());
     const cancel = screen.getByRole('button', { name: 'Cancel' });
@@ -117,13 +120,44 @@ describe('SensitiveQuestion', () => {
     });
     refresh.mockClear();
 
-    patience.abort(new DOMException('too long', 'TimeoutError'));
+    runOut();
     await waitFor(() => {
       expect(cancel).toBeEnabled();
     });
     expect(refresh).toHaveBeenCalledOnce();
     await userEvent.click(cancel);
     expect(closed).toHaveBeenCalledWith(false);
+    vi.restoreAllMocks();
+  });
+
+  it('minds no focus once left while it asked whether the session survived', async () => {
+    const runOut = holdLimits();
+    let survived: () => void = () => undefined;
+    refresh.mockReturnValueOnce(
+      new Promise((resolve) => {
+        survived = () => {
+          resolve(null);
+        };
+      }),
+    );
+    const unhandled = vi.fn();
+    process.on('unhandledRejection', unhandled);
+    change = vi.fn(() => new Promise<void>(() => undefined));
+    const closed = await open(Promise.resolve());
+    const failed = vi.spyOn(TestBed.inject(ErrorHandler), 'handleError');
+    runOut();
+    const cancel = screen.getByRole('button', { name: 'Cancel' });
+    await waitFor(() => {
+      expect(cancel).toBeEnabled();
+    });
+    await userEvent.click(cancel);
+    expect(closed).toHaveBeenCalledWith(false);
+
+    survived();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    process.off('unhandledRejection', unhandled);
+    expect(unhandled).not.toHaveBeenCalled();
+    expect(failed).not.toHaveBeenCalled();
     vi.restoreAllMocks();
   });
 });

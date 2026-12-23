@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 
+import { uuidOf } from '../packages/api-client/testing';
 import { editorUrl, mockEditor, projectRoute } from './editor-mocks';
 import { expect as expectSoon, test } from './fixtures';
 import { mockAccount } from './mocks/account';
@@ -334,3 +335,83 @@ test('a second tab does not ask again within the time the first one won', async 
   await expect(other.getByLabel('New password')).toBeVisible();
   await expect(other.getByLabel('Current password')).toHaveCount(0);
 });
+
+/** Thirty seconds without an answer, passed at once. */
+const hurryLimits = (page: Page): Promise<void> =>
+  page.addInitScript(() => {
+    const real = AbortSignal.timeout.bind(AbortSignal);
+    AbortSignal.timeout = (ms) => real(ms === 30_000 ? 1000 : ms);
+  });
+
+test('drops a deletion that is never answered, and takes the game for gone at the next try', async ({
+  page,
+}) => {
+  await hurryLimits(page);
+  await mockEditor(page);
+  const account = await mockAccount(page, { password: 'hunter2hunter', recent: true });
+  let lost = true;
+  await page.route(projectRoute(), (route) => {
+    if (route.request().method() !== 'DELETE' || !lost) {
+      return route.fallback();
+    }
+    // Deleted, and the answer never comes back.
+    lost = false;
+    account.deletion = 404;
+    return Promise.resolve();
+  });
+  await page.goto(editorUrl('game'));
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  const dropped = page.waitForEvent('requestfailed', (request) => request.method() === 'DELETE');
+  await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+
+  await dropped;
+  await expect(page.getByText('Could not delete the game.')).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeEnabled();
+  await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(page).toHaveURL(/\/games$/);
+});
+
+for (const taken of [true, false]) {
+  test(`gives up on a handle in time, ${taken ? 'and finds it was taken' : 'to be tried again'}`, async ({
+    page,
+  }) => {
+    await hurryLimits(page);
+    await mockAccount(page, { password: 'hunter2hunter', recent: true });
+    let username = 'lena';
+    let lost = true;
+    await page.route('**/users/profile', async (route) => {
+      if (route.request().method() === 'PATCH') {
+        if (taken || !lost) {
+          ({ username } = route.request().postDataJSON() as { username: string });
+        }
+        if (lost) {
+          lost = false;
+          return;
+        }
+        return route.fulfill({ json: {} });
+      }
+      return route.fulfill({
+        json: { id: uuidOf(1), email: 'a@x', username, nickname: 'Lena', role: 'User' },
+      });
+    });
+    await page.goto('/settings/account');
+    const handle = page.getByLabel('Handle');
+    await handle.fill('lena.makes');
+    await handle.press('Enter');
+    await expect(handle).toBeDisabled();
+
+    if (taken) {
+      await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+    } else {
+      await expect(page.getByText('Could not save that. Nothing changed.')).toBeVisible();
+      await expect(handle).toHaveValue('lena');
+      await handle.fill('lena.makes');
+      await handle.press('Enter');
+      await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+    }
+    await expect(handle).toHaveValue('lena.makes');
+    await expect(handle).toBeEnabled();
+  });
+}

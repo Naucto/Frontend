@@ -5,12 +5,20 @@ import userEvent from '@testing-library/user-event';
 
 import { AuthStore } from '../../core/auth/auth.store';
 import { OAuthService } from '../../core/auth/oauth/oauth.service';
+import { holdLimits, neverAnswer } from '../../testing/limits';
 import { testProviders } from '../../testing/providers';
 import { DeleteAccountDialog } from './delete-account.dialog';
 
 const realFetch = globalThis.fetch;
 let sent: unknown[];
 const reauthenticate = vi.fn(() => Promise.resolve());
+/** What asking for the session again finds, after an answer that was lost. */
+let over: boolean;
+let survives: boolean;
+const refresh = vi.fn(() => {
+  over = !survives;
+  return Promise.resolve(null);
+});
 
 const mount = async (
   recent: boolean,
@@ -32,7 +40,8 @@ const mount = async (
       {
         provide: AuthStore,
         useValue: {
-          isAuthenticated: () => signedIn,
+          isAuthenticated: () => signedIn && !over,
+          refresh,
           isRecent: () => recent,
           reauthenticate,
         },
@@ -58,6 +67,7 @@ const DELETE = { confirmation: 'DELETE', removePublishedGames: false };
 describe('DeleteAccountDialog', () => {
   beforeEach(() => {
     sent = [];
+    over = false;
     reauthenticate.mockClear();
     client.setConfig({ baseUrl: 'https://api.test', throwOnError: false });
   });
@@ -153,4 +163,32 @@ describe('DeleteAccountDialog', () => {
       expect(close).toHaveBeenCalledWith(true);
     });
   });
+
+  it.each([true, false])(
+    'drops the request once it waited long enough, and stays only if the session did: %s',
+    async (alive) => {
+      survives = alive;
+      const runOut = holdLimits();
+      const close = await mount(true, []);
+      const taken = neverAnswer();
+      await userEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+      await vi.waitFor(() => {
+        expect(taken).toHaveLength(1);
+      });
+
+      runOut();
+      expect(taken[0]?.signal.aborted).toBe(true);
+      if (alive) {
+        await vi.waitFor(() => {
+          expect(screen.getByRole('button', { name: 'Delete' })).toBeEnabled();
+        });
+        expect(close).not.toHaveBeenCalled();
+      } else {
+        await vi.waitFor(() => {
+          expect(close).toHaveBeenCalledWith();
+        });
+      }
+      vi.restoreAllMocks();
+    },
+  );
 });

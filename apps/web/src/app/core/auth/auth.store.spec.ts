@@ -221,6 +221,22 @@ describe('AuthStore', () => {
     other.close();
   });
 
+  it('renews nothing on their word while signed out', async () => {
+    answered.set('/auth/refresh', () => {
+      refreshes += 1;
+      return json(401, { message: 'no session' });
+    });
+    await store().bootstrap();
+    expect(store().status()).toBe('anonymous');
+    const before = refreshes;
+
+    const other = new BroadcastChannel('naucto-session');
+    other.postMessage('renew');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(refreshes).toBe(before);
+    other.close();
+  });
+
   it('tells the other tabs once it proved who this is, and not of a mere renewal', async () => {
     const told = vi.fn();
     const other = new BroadcastChannel('naucto-session');

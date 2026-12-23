@@ -12,19 +12,9 @@ import {
 } from '@angular/core';
 import { type SignInMethod } from '@naucto/api-client';
 
-import { answeredWithin } from '../../core/api/answered-within';
-import { ApiError } from '../../core/api/api-errors';
+import { ANSWER_MS, answeredWithin, isUnanswered } from '../../core/api/answered-within';
 import { AuthStore } from '../../core/auth/auth.store';
 import { methodsAsked } from '../../core/auth/reauthentication';
-
-/** How long a change may go unanswered, which is how long its dialog holds whoever asked for it. */
-const ANSWER_MS = 30_000;
-
-/** Nothing came back, in time or at all: the server may have made the change or not. */
-const isUnanswered = (error: unknown): boolean =>
-  error instanceof ApiError
-    ? error.status === 0
-    : error instanceof DOMException && error.name === 'TimeoutError';
 
 type Focusable = Signal<ElementRef<HTMLElement> | undefined>;
 
@@ -107,6 +97,10 @@ export class SensitiveQuestion {
 
   /** Gives the focus to what the dialog goes on with, when what held it has gone from the screen. */
   keepFocus(on: Focusable): void {
+    // Left while a lost answer was being made up for.
+    if (this.closed) {
+      return;
+    }
     afterNextRender(
       () => {
         if (this.document.activeElement === this.document.body) {

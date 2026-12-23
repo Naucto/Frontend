@@ -25,7 +25,7 @@ import {
   ToastService,
 } from '@naucto/ui';
 
-import { answeredWithin } from '../../core/api/answered-within';
+import { ANSWER_MS, answeredWithin } from '../../core/api/answered-within';
 import { ApiError } from '../../core/api/api-errors';
 import { AuthStore } from '../../core/auth/auth.store';
 import { OAuthService } from '../../core/auth/oauth/oauth.service';
@@ -35,8 +35,6 @@ import { ProviderProofsComponent } from './provider-proofs.component';
 
 /** The room beside the Naucto mark: a logo takes the largest whole scale of its grid that fits. */
 const LOGO_HEIGHT = 66;
-/** How long making the link may go unanswered, which is how long the step holds the person. */
-const ANSWER_MS = 30_000;
 
 /**
  * The step between an outside account and the Naucto account that already has its address: the

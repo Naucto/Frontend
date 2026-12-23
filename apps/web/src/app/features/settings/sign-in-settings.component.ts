@@ -27,6 +27,7 @@ import {
 } from '@naucto/ui';
 import { injectQuery, QueryClient } from '@tanstack/angular-query-experimental';
 
+import { isUnanswered } from '../../core/api/answered-within';
 import { ApiError, unwrap } from '../../core/api/api-errors';
 import { AuthStore } from '../../core/auth/auth.store';
 import { OAuthService } from '../../core/auth/oauth/oauth.service';
@@ -160,8 +161,8 @@ export class SignInSettingsComponent {
     this.linking.set(true);
     try {
       const proof = await this.oauth.prove(flow.id, this.left.signal);
-      const linked = await this.confirmYou.send(async () => {
-        unwrap(await linkedAccountsControllerLink({ body: proof }));
+      const linked = await this.confirmYou.send(async (signal) => {
+        unwrap(await linkedAccountsControllerLink({ body: proof, signal }));
       });
       if (linked) {
         this.toasts.show(this.i18n.translate('settings.signIn.linked', { provider }), 'success');
@@ -186,6 +187,10 @@ export class SignInSettingsComponent {
           : outsideRefusal(error);
       if (said) {
         this.toasts.show(this.i18n.translate(said, { provider }), 'error');
+      }
+      if (isUnanswered(error)) {
+        // Linked or not: the rows say which.
+        this.reload();
       }
     } finally {
       this.linking.set(false);
