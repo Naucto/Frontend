@@ -1,0 +1,110 @@
+<div *transloco="let t" #start tabindex="-1" class="outline-none">
+  <div class="mb-3 flex items-start justify-center gap-3">
+    <div class="grid w-[90px] justify-items-center gap-1">
+      <span class="flex h-[63px] items-center">
+        <nc-brand-mark [mark]="logo()" [size]="logoSize()" />
+      </span>
+      <span class="text-small text-ink">{{ provider().label }}</span>
+    </div>
+    <span class="flex h-[63px] items-center">
+      @if (done()) {
+        <nc-icon name="check" [size]="24" class="text-jade-ink" />
+      } @else {
+        <nc-icon name="plus" [size]="24" class="text-ink-3" />
+      }
+    </span>
+    <div class="grid w-[90px] justify-items-center gap-1">
+      <span class="flex h-[63px] items-center">
+        <nc-logo [size]="69" />
+      </span>
+      <span class="text-small text-ink">Naucto</span>
+    </div>
+  </div>
+
+  @if (done()) {
+    @if (titled()) {
+      <h1 class="font-display text-display text-ink">
+        {{ t('auth.link.doneTitle', { provider: provider().label }) }}
+      </h1>
+    }
+    <p class="mt-1 mb-3 text-small text-ink-3">{{ t('auth.link.done') }}</p>
+    <button
+      ncButton
+      variant="primary"
+      size="lg"
+      type="button"
+      class="w-full"
+      (click)="finished.emit()">
+      {{ t('auth.link.continue') }}
+    </button>
+  } @else {
+    @if (titled()) {
+      <h1 class="font-display text-display text-ink">{{ t('auth.link.title') }}</h1>
+    }
+    <p class="mt-1 mb-2.5 text-small text-ink-3">
+      <span class="wrap-anywhere text-ink-body">{{ request().email }}</span>
+      {{ t('auth.link.lead', { provider: provider().label }) }}
+    </p>
+    <form class="grid gap-2" (submit)="$event.preventDefault(); submit()" novalidate>
+      @if (hasPassword()) {
+        <nc-field
+          [label]="t('auth.password')"
+          for="link-password"
+          [required]="t('auth.required')"
+          [error]="refusal() ? t(refusal()!) : ''">
+          <input
+            ncInput
+            #field
+            id="link-password"
+            type="password"
+            autocomplete="current-password"
+            required
+            [value]="password()"
+            (input)="password.set($any($event.target).value)" />
+        </nc-field>
+        <button
+          ncArrowLink
+          plain
+          type="button"
+          class="justify-self-end text-meta text-ink-3 hover:text-gold-ink"
+          (click)="passwordWanted.emit()">
+          {{ t('auth.forgot.link') }}
+        </button>
+        <button
+          ncButton
+          variant="primary"
+          size="lg"
+          type="submit"
+          class="mt-1 w-full"
+          [disabled]="busy()">
+          {{ t('auth.link.submit') }}
+        </button>
+      }
+      @if (hasOutside()) {
+        <nc-provider-proofs
+          [methods]="request().methods"
+          [disabled]="busy()"
+          [accept]="completeWith" />
+      }
+      @if (!hasPassword()) {
+        <button
+          ncArrowLink
+          plain
+          type="button"
+          class="justify-self-end text-meta text-ink-3 hover:text-gold-ink"
+          (click)="passwordWanted.emit()">
+          {{ t('auth.link.setPassword') }}
+        </button>
+      }
+      <button
+        ncButton
+        variant="ghost"
+        size="lg"
+        type="button"
+        class="-mb-1 w-full"
+        (click)="left.emit()">
+        {{ t('auth.backToSignIn') }}
+      </button>
+    </form>
+  }
+</div>

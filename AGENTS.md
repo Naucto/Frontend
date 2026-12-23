@@ -118,6 +118,13 @@ in `.claude/skills/naucto-frontend-change/SKILL.md`.
     keeps what was typed, and must be asked on a press: a browser opens no window otherwise. Only
     the first sign-in with a `redirect` provider leaves the page. What a proof is good for is one
     request, sent by the page that asked.
+  - **Linking at sign-in.** When the address of an outside account is already a Naucto account's, the
+    server answers 409 `ACCOUNT_LINK_REQUIRED` and `nc-link-step` takes the place of the sign-in
+    form, on the page and in the dialog: it offers the ways in the server named and no other. The
+    token of the step cannot be told from one planted on somebody, so it is taken from the answer
+    to the sign-in just made and from nothing else: memory only (`OAuthService.takeRefusal`),
+    never an address or a storage, and a popup's message counts only with the `state` of the
+    attempt. A password reset from the step does not link anything.
   - A new route under `/auth/` that needs a session goes in `NEEDS_SESSION`
     (`core/api/api-client.provider.ts`), or an expired token is read as a refusal.
 - **Ids**: every id the backend answers (an account, a game, a comment, a report, a notification,

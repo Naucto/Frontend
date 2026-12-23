@@ -9378,6 +9378,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "An account has this address, which the provider does not vouch for: prove it is yours to link the two (code ACCOUNT_LINK_REQUIRED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountLinkRequiredDto"
+                }
+              }
+            }
           }
         },
         "summary": "Authenticate with Google authorization code + PKCE",
@@ -9424,6 +9434,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UnconfirmedSignInDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "An account has this address, which the provider does not vouch for: prove it is yours to link the two (code ACCOUNT_LINK_REQUIRED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountLinkRequiredDto"
                 }
               }
             }
@@ -9476,9 +9496,86 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "An account has this address, which the provider does not vouch for: prove it is yours to link the two (code ACCOUNT_LINK_REQUIRED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountLinkRequiredDto"
+                }
+              }
+            }
           }
         },
         "summary": "Authenticate with Microsoft ID token",
+        "tags": ["auth"],
+        "security": [
+          {},
+          {
+            "JWT-auth": []
+          }
+        ]
+      }
+    },
+    "/auth/pending-link": {
+      "post": {
+        "description": "Takes what the sign-in answered with ACCOUNT_LINK_REQUIRED, and a proof that the Naucto account is yours. A refused proof can be tried again with the same `pendingLink`.",
+        "operationId": "AuthController_completePendingLink",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompletePendingLinkDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Linked, signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessTokenResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not a proof of that account (code PROOF_REFUSED), address still to be confirmed (code EMAIL_NOT_VERIFIED), or account suspended (code ACCOUNT_SUSPENDED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ProofRefusedDto"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UnconfirmedSignInDto"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Unknown, already used, replaced or too old (code PENDING_LINK_EXPIRED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PendingLinkExpiredDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests"
+          }
+        },
+        "summary": "Link the outside account a sign-in offered to link, and sign in",
         "tags": ["auth"],
         "security": [
           {},
@@ -18824,6 +18921,51 @@
         },
         "required": ["statusCode", "error", "message", "violations"]
       },
+      "ProofRefusedDto": {
+        "type": "object",
+        "properties": {
+          "statusCode": {
+            "type": "number",
+            "example": 403
+          },
+          "message": {
+            "type": "string",
+            "example": "This does not show that the account is yours"
+          },
+          "code": {
+            "type": "string",
+            "enum": ["PROOF_REFUSED"]
+          }
+        },
+        "required": ["statusCode", "message", "code"]
+      },
+      "UnconfirmedSignInDto": {
+        "type": "object",
+        "properties": {
+          "statusCode": {
+            "type": "number",
+            "example": 403
+          },
+          "message": {
+            "type": "string",
+            "example": "Confirm your email address before signing in"
+          },
+          "code": {
+            "type": "string",
+            "enum": ["EMAIL_NOT_VERIFIED"]
+          },
+          "email": {
+            "type": "string",
+            "description": "Address of the account",
+            "example": "user@example.com"
+          },
+          "mailed": {
+            "type": "boolean",
+            "description": "Whether a confirmation link was just mailed; at most one goes out a minute"
+          }
+        },
+        "required": ["statusCode", "message", "code", "email", "mailed"]
+      },
       "LoginDto": {
         "type": "object",
         "properties": {
@@ -18996,32 +19138,58 @@
         },
         "required": ["code", "codeVerifier"]
       },
-      "UnconfirmedSignInDto": {
+      "SignInProvider": {
+        "type": "string",
+        "enum": ["google", "github", "microsoft"],
+        "description": "Provider of the outside account that waits to be linked"
+      },
+      "SignInMethod": {
+        "type": "string",
+        "enum": ["password", "google", "github", "microsoft"],
+        "description": "What the Naucto account can be proven with"
+      },
+      "AccountLinkRequiredDto": {
         "type": "object",
         "properties": {
           "statusCode": {
             "type": "number",
-            "example": 403
+            "example": 409
           },
           "message": {
             "type": "string",
-            "example": "Confirm your email address before signing in"
+            "example": "An account already has this address"
           },
           "code": {
             "type": "string",
-            "enum": ["EMAIL_NOT_VERIFIED"]
+            "enum": ["ACCOUNT_LINK_REQUIRED"]
+          },
+          "provider": {
+            "description": "Provider of the outside account that waits to be linked",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SignInProvider"
+              }
+            ]
           },
           "email": {
             "type": "string",
-            "description": "Address of the account",
+            "description": "Address of the Naucto account",
             "example": "user@example.com"
           },
-          "mailed": {
-            "type": "boolean",
-            "description": "Whether a confirmation link was just mailed; at most one goes out a minute"
+          "methods": {
+            "type": "array",
+            "description": "What the Naucto account can be proven with",
+            "example": ["password", "google"],
+            "items": {
+              "$ref": "#/components/schemas/SignInMethod"
+            }
+          },
+          "pendingLink": {
+            "type": "string",
+            "description": "Given back to POST /auth/pending-link with a proof, once, within ten minutes"
           }
         },
-        "required": ["statusCode", "message", "code", "email", "mailed"]
+        "required": ["statusCode", "message", "code", "provider", "email", "methods", "pendingLink"]
       },
       "GithubLoginDto": {
         "type": "object",
@@ -19063,6 +19231,37 @@
           }
         }
       },
+      "CompletePendingLinkDto": {
+        "type": "object",
+        "properties": {
+          "proof": {
+            "$ref": "#/components/schemas/ProofDto"
+          },
+          "pendingLink": {
+            "type": "string",
+            "description": "What the sign-in through the provider answered"
+          }
+        },
+        "required": ["proof", "pendingLink"]
+      },
+      "PendingLinkExpiredDto": {
+        "type": "object",
+        "properties": {
+          "statusCode": {
+            "type": "number",
+            "example": 410
+          },
+          "message": {
+            "type": "string",
+            "example": "This took too long, sign in again"
+          },
+          "code": {
+            "type": "string",
+            "enum": ["PENDING_LINK_EXPIRED"]
+          }
+        },
+        "required": ["statusCode", "message", "code"]
+      },
       "ReauthenticateDto": {
         "type": "object",
         "properties": {
@@ -19071,24 +19270,6 @@
           }
         },
         "required": ["proof"]
-      },
-      "ProofRefusedDto": {
-        "type": "object",
-        "properties": {
-          "statusCode": {
-            "type": "number",
-            "example": 403
-          },
-          "message": {
-            "type": "string",
-            "example": "This does not show that the account is yours"
-          },
-          "code": {
-            "type": "string",
-            "enum": ["PROOF_REFUSED"]
-          }
-        },
-        "required": ["statusCode", "message", "code"]
       },
       "ChangePasswordDto": {
         "type": "object",
@@ -19123,11 +19304,6 @@
           }
         },
         "required": ["access_token", "recent_for", "success"]
-      },
-      "SignInMethod": {
-        "type": "string",
-        "enum": ["password", "google", "github", "microsoft"],
-        "description": "What this account can prove itself with, through POST /auth/reauthenticate"
       },
       "ReauthenticationRequiredDto": {
         "type": "object",

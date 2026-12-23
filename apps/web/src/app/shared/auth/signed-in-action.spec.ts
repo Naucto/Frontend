@@ -70,6 +70,15 @@ describe('SignedInAction', () => {
     expect(declined).toBe(0);
   });
 
+  it('runs when the dialog closes over the words that say two accounts are linked', async () => {
+    setUp(false).run(action, onDeclined);
+    await asked();
+    isAuthenticated.set(true);
+    closed.next(undefined);
+    expect(ran).toBe(1);
+    expect(declined).toBe(0);
+  });
+
   /**
    * Escape and the backdrop close with `undefined`, not `false`; both are a refusal, and a netplay
    * request left pending on one of them would hang the game that made it.

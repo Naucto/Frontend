@@ -169,6 +169,7 @@ async function renderWithOAuth(
     isConfigured: () => configured,
     start: vi.fn(start),
     abandon: vi.fn(),
+    takeRefusal: () => null,
   };
   await render(SignInFormComponent, {
     providers: [

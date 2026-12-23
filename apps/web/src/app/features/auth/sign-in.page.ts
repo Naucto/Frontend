@@ -20,6 +20,8 @@ export default class SignInPage {
   private readonly router = inject(Router);
   protected readonly mode = signal<SignInMode>('login');
   protected readonly heading = computed(() => HEADINGS[this.mode()]);
+  /** The step that links two accounts stands under their logos, which take the place of ours. */
+  protected readonly linking = computed(() => this.mode() === 'link' || this.mode() === 'linked');
 
   /** Only same-origin paths are accepted as a post-login target. */
   protected safeNext(): string {

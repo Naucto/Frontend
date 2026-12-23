@@ -15,6 +15,9 @@ export function signInHeadings(signIn: SignInHeading): Record<SignInMode, SignIn
     login: signIn,
     register: signIn,
     forgot: { title: 'auth.forgot.title', lead: 'auth.forgot.intro' },
+    setPassword: { title: 'auth.forgot.setTitle', lead: 'auth.forgot.setIntro' },
     inbox: { title: 'auth.inbox.title', lead: null },
+    link: { title: 'auth.link.title', lead: null },
+    linked: { title: 'auth.link.doneTitle', lead: null },
   };
 }
