@@ -69,17 +69,20 @@ export default class OAuthCallbackPage implements OnInit {
       await this.auth.completeOAuth(session);
       await this.router.navigateByUrl(next);
     } catch (error) {
+      const toForm = (): void => {
+        void this.router.navigate(['/sign-in'], { queryParams: next === null ? {} : { next } });
+      };
+      if (!inPopup && this.oauth.keepForForm(error)) {
+        toForm();
+        return;
+      }
       // The provider's own wording stays off the screen: it is theirs, and it may say anything.
       this.status.set('auth.oauthFailed');
       if (inPopup) {
-        this.oauth.handBack(state, {
-          error: error instanceof Error ? error.message : 'oauth_failed',
-        });
+        this.oauth.handBack(state, { error });
         return;
       }
-      setTimeout(() => {
-        void this.router.navigate(['/sign-in'], { queryParams: next === null ? {} : { next } });
-      }, 1500);
+      setTimeout(toForm, 1500);
     }
   }
 }

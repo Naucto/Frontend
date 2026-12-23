@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { type AccessTokenResponseDto } from '@naucto/api-client';
 
+import { ApiError } from '../../api/api-errors';
 import { AppConfigService } from '../../config/app-config';
 import { readJson, remove, STORAGE_KEYS, writeJson } from '../../storage/local-storage';
 import { AuthStore } from '../auth.store';
@@ -24,7 +25,10 @@ interface PendingOAuth {
 
 /** What a popup's callback page hands back to the page that opened it. */
 export type OAuthHandBack =
-  { session: AccessTokenResponseDto } | { proof: OutsideProof } | { error: string };
+  { session: AccessTokenResponseDto } | { proof: OutsideProof } | { error: unknown };
+
+/** What the server answers a sign-in it turns down for something the person can act on. */
+const ANSWERABLE: readonly unknown[] = ['ACCOUNT_LINK_REQUIRED', 'EMAIL_NOT_VERIFIED'];
 
 /**
  * `success` and `error` keep the fields they always had: a tab opened before a deployment still
@@ -37,9 +41,15 @@ type PopupAnswer =
  * `state` says which attempt the answer is for. The popup's callback has checked it against the one
  * it was opened with, and the page checks it again: any other window of this origin may post here.
  */
-type PopupMessage = (PopupAnswer | { type: 'naucto:oauth:error'; error: string }) & {
-  state: string;
-};
+type PopupMessage = { state: string } & (
+  | PopupAnswer
+  | {
+      type: 'naucto:oauth:error';
+      error: string;
+      /** The server's own refusal, when that is what stopped it. */
+      refusal?: { status: number; body: unknown };
+    }
+);
 
 /** Room for a password looked up and a second factor; what the popup proves is good for as long. */
 const POPUP_TIMEOUT_MS = 10 * 60_000;
@@ -68,7 +78,11 @@ function awaitPopup(popup: Window, state: string, signal?: AbortSignal): Promise
       }
       if (answer.type === 'naucto:oauth:error') {
         settle(() => {
-          reject(new Error(answer.error));
+          reject(
+            answer.refusal
+              ? ApiError.from(answer.refusal.status, answer.refusal.body)
+              : new Error(answer.error),
+          );
         });
       } else if (answer.type === 'naucto:oauth:success' || answer.type === 'naucto:oauth:proof') {
         settle(() => {
@@ -119,6 +133,13 @@ export class OAuthService {
   private readonly auth = inject(AuthStore);
   private readonly flows = inject(OAUTH_PROVIDERS);
   private popup: Window | null = null;
+  /**
+   * What stopped a sign-in that left the page, for the form it comes back to. The server only said
+   * it once the page was back, on the callback route, so it has one navigation inside the app to
+   * live through and memory is enough. It stays there alone: the token it may carry cannot be told
+   * from one planted on somebody, and an address or a storage could be made to hold that.
+   */
+  private refusal: ApiError | null = null;
 
   providers(): readonly OAuthProviderFlow[] {
     return this.flows;
@@ -256,6 +277,26 @@ export class OAuthService {
     return { config: this.config.config(), code, verifier: () => this.takeVerifier() };
   }
 
+  /**
+   * On the callback page: keeps the failure for the form when it can be answered there. Not while
+   * somebody is signed in, from another tab: no form opens, and the next one would be another
+   * person's.
+   */
+  keepForForm(error: unknown): boolean {
+    this.refusal =
+      !this.auth.isAuthenticated() && error instanceof ApiError && ANSWERABLE.includes(error.code)
+        ? error
+        : null;
+    return this.refusal !== null;
+  }
+
+  /** What the form has to answer first, once. */
+  takeRefusal(): ApiError | null {
+    const { refusal } = this;
+    this.refusal = null;
+    return refusal;
+  }
+
   /** On a popup's callback page: gives the outcome to the page that opened it, and closes. */
   handBack(state: string, result: OAuthHandBack): void {
     let message: PopupMessage;
@@ -265,7 +306,15 @@ export class OAuthService {
     } else if ('proof' in result) {
       message = { type: 'naucto:oauth:proof', state, proof: result.proof };
     } else {
-      message = { type: 'naucto:oauth:error', state, error: result.error };
+      const { error } = result;
+      message = {
+        type: 'naucto:oauth:error',
+        state,
+        error: error instanceof Error ? error.message : 'oauth_failed',
+        ...(error instanceof ApiError
+          ? { refusal: { status: error.status, body: error.body } }
+          : {}),
+      };
     }
     (window.opener as Window | null)?.postMessage(message, location.origin);
     window.close();

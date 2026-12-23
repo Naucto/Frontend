@@ -41,7 +41,8 @@ export class SignedInAction {
             width: '436px',
           })
           .closed.subscribe((signedIn) => {
-            if (signedIn === true) {
+            // Closed over "… is linked", the dialog was still a sign-in.
+            if (signedIn === true || this.auth.isAuthenticated()) {
               action();
             } else {
               onDeclined?.();

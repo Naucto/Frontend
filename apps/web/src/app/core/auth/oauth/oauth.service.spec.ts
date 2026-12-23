@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { installSessionStorage } from '../../../testing/memory-storage';
+import { ApiError } from '../../api/api-errors';
 import { AuthStore } from '../auth.store';
 import { OAuthService } from './oauth.service';
 import { type OAuthProviderFlow } from './oauth-provider';
@@ -43,19 +44,21 @@ function postFromPopup(data: object, state = stateSent(), origin = location.orig
 
 describe('OAuthService', () => {
   const completeOAuth = vi.fn(() => Promise.resolve());
+  let signedIn: boolean;
   let setItem: ReturnType<typeof vi.spyOn>;
   let popup: ReturnType<typeof popupWindow>;
 
   beforeEach(() => {
     vi.useFakeTimers();
     completeOAuth.mockClear();
+    signedIn = false;
     setItem = vi.spyOn(installSessionStorage(), 'setItem');
     popup = popupWindow();
     vi.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
     TestBed.configureTestingModule({
       providers: [
         { provide: OAUTH_PROVIDERS, useValue: [viaPopup, unconfigured, viaRedirect] },
-        { provide: AuthStore, useValue: { completeOAuth } },
+        { provide: AuthStore, useValue: { completeOAuth, isAuthenticated: () => signedIn } },
       ],
     });
   });
@@ -162,6 +165,40 @@ describe('OAuthService', () => {
     postFromPopup({ type: 'naucto:oauth:proof', proof: { github: { code: 'mine' } } });
 
     await expect(proof).resolves.toEqual({ github: { code: 'mine' } });
+  });
+
+  it('hands on the refusal of the server, for the attempt it made and no other', async () => {
+    const body = { code: 'ACCOUNT_LINK_REQUIRED', pendingLink: 'mine' };
+    const started = service()
+      .start(viaPopup.id)
+      .catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(0);
+    const refused = { type: 'naucto:oauth:error', error: 'no' };
+    postFromPopup(
+      { ...refused, refusal: { status: 409, body: { ...body, pendingLink: 'planted' } } },
+      'other',
+    );
+    postFromPopup({ ...refused, refusal: { status: 409, body } });
+
+    await expect(started).resolves.toMatchObject({ status: 409, code: body.code, body });
+  });
+
+  it('gives the form what stopped a sign-in that left the page, once', () => {
+    const refusal = new ApiError(409, 'no', 'ACCOUNT_LINK_REQUIRED');
+
+    expect(service().keepForForm(new ApiError(502, 'down'))).toBe(false);
+    expect(service().keepForForm(refusal)).toBe(true);
+    expect(service().takeRefusal()).toBe(refusal);
+    expect(service().takeRefusal()).toBeNull();
+    expect(setItem).not.toHaveBeenCalled();
+  });
+
+  it('keeps no refusal while somebody is signed in, whom the next form is not for', () => {
+    signedIn = true;
+
+    expect(service().keepForForm(new ApiError(409, 'no', 'ACCOUNT_LINK_REQUIRED'))).toBe(false);
+    signedIn = false;
+    expect(service().takeRefusal()).toBeNull();
   });
 
   it('closes the window and drops its answer once whoever asked is gone', async () => {

@@ -79,6 +79,8 @@
       "link": "Forgot your password?",
       "title": "Forgot your password?",
       "intro": "Give the address of your account and we mail you a link to choose a new password.",
+      "setTitle": "Set a password",
+      "setIntro": "Give the address of your account and we mail you a link to choose one.",
       "send": "Send the link",
       "failed": "Could not send the link. Try again in a minute."
     },
@@ -91,6 +93,16 @@
       "otherAccount": "That {{provider}} account does not open this Naucto account.",
       "blocked": "Your browser blocked the {{provider}} window. Allow pop-ups for Naucto and try again.",
       "failed": "Could not check that. Try again in a moment."
+    },
+    "link": {
+      "title": "Is this you?",
+      "lead": "is already on Naucto. Sign in once to link {{provider}}.",
+      "submit": "Sign in and link",
+      "setPassword": "Set a password instead",
+      "doneTitle": "{{provider}} is linked",
+      "done": "It signs you in from now on.",
+      "continue": "Continue",
+      "expired": "That took too long. Continue with {{provider}} again to link it."
     },
     "inbox": {
       "title": "Check your inbox",

@@ -63,6 +63,8 @@ export interface OAuthProviderFlow {
   readonly label: string;
   /** The brand's logo beside the caption, rect for rect from the design. */
   readonly mark: PixelMark;
+  /** The logo standing alone and large, when scaling `mark` would coarsen it. */
+  readonly largeMark?: PixelMark;
   readonly kind: 'redirect' | 'popup';
   /** Whether the server this build runs on registered a client with the provider. */
   configured(config: AppConfig): boolean;

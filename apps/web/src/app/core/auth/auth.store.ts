@@ -1,6 +1,7 @@
 import { computed, inject } from '@angular/core';
 import {
   type AccessTokenResponseDto,
+  authControllerCompletePendingLink,
   authControllerForgotPassword,
   authControllerLogin,
   authControllerLogout,
@@ -245,6 +246,17 @@ export const AuthStore = signalStore(
       /** Finishes an OAuth flow that already produced a session. */
       completeOAuth(session: AccessTokenResponseDto): Promise<void> {
         return applyToken(session);
+      },
+      /** Links the outside account that waits under the token to the one the proof opens. */
+      async completePendingLink(pendingLink: string, proof: ProofDto): Promise<void> {
+        await applyToken(
+          unwrap(
+            await authControllerCompletePendingLink({
+              body: { pendingLink, proof },
+              credentials: 'include',
+            }),
+          ),
+        );
       },
       /**
        * Whether a sensitive change would go through without asking who this is. It only spares a

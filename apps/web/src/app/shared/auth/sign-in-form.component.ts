@@ -1,16 +1,22 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
+  type ElementRef,
   inject,
+  Injector,
   input,
   model,
+  type OnInit,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
+import { type AccountLinkRequiredDto, type UnconfirmedSignInDto } from '@naucto/api-client';
 import {
   ArrowLinkDirective,
   BrandMarkComponent,
@@ -25,6 +31,7 @@ import { AuthStore } from '../../core/auth/auth.store';
 import { OAuthService } from '../../core/auth/oauth/oauth.service';
 import { type OAuthProviderFlow } from '../../core/auth/oauth/oauth-provider';
 import { injectPasswordPolicy, passwordHint } from '../queries/user.queries';
+import { LinkStepComponent } from './link-step.component';
 
 /**
  * How long the resend button stays down after a link is mailed. It mirrors the backend's
@@ -35,8 +42,12 @@ export const RESEND_COOLDOWN_SECONDS = 60;
 
 type InboxReason = 'registered' | 'unverified' | 'reset';
 
-/** What the form is doing; its host titles itself after it. */
-export type SignInMode = 'login' | 'register' | 'forgot' | 'inbox';
+/**
+ * What the form is doing; its host titles itself after it. `setPassword` is `forgot` for somebody
+ * who never had one to forget.
+ */
+export type SignInMode =
+  'login' | 'register' | 'forgot' | 'setPassword' | 'inbox' | 'link' | 'linked';
 
 /**
  * The credentials half of signing in, without an opinion about where you end up.
@@ -54,20 +65,26 @@ export type SignInMode = 'login' | 'register' | 'forgot' | 'inbox';
     ButtonDirective,
     FieldComponent,
     InputDirective,
+    LinkStepComponent,
   ],
   templateUrl: './sign-in-form.component.html',
   host: { '(window:pageshow)': 'onPageShow($event)' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class SignInFormComponent {
+export class SignInFormComponent implements OnInit {
   /** Where a provider that leaves the page should bring the reader back to. */
   readonly next = input<string>();
+  /** Off where the host titles every mode, as a dialog does: the step that links two accounts then
+   * leaves out the title it draws under their logos. */
+  readonly titled = input(true);
   readonly succeeded = output();
 
   private readonly auth = inject(AuthStore);
   private readonly oauthService = inject(OAuthService);
   private readonly i18n = inject(TranslocoService);
   private readonly toasts = inject(ToastService);
+  private readonly injector = inject(Injector);
+  private readonly emailInput = viewChild<ElementRef<HTMLInputElement>>('emailInput');
 
   constructor() {
     inject(DestroyRef).onDestroy(() => {
@@ -82,6 +99,12 @@ export class SignInFormComponent {
       .map((flow) => ({ flow, configured: this.oauthService.isConfigured(flow.id) })),
   );
   readonly mode = model<SignInMode>('login');
+  /** What the server asks before an outside account opens the Naucto account with its address. */
+  readonly link = model<AccountLinkRequiredDto | null>(null);
+  /** Whether the form only asks where to mail a link that sets a password. */
+  protected readonly addressOnly = computed(
+    () => this.mode() === 'forgot' || this.mode() === 'setPassword',
+  );
   /** Why the form now waits on a mailed link, which decides what it says and whether it resends. */
   protected readonly inboxReason = signal<InboxReason>('registered');
   /** The address the last link went to, kept apart from the field the reader may edit. */
@@ -94,6 +117,11 @@ export class SignInFormComponent {
   protected email = '';
   protected password = '';
   protected username = '';
+
+  /** A provider that left the page may have come back with something to answer. */
+  ngOnInit(): void {
+    this.answer(this.oauthService.takeRefusal());
+  }
 
   /** The rule as the API states it, so this form never keeps a second copy of the numbers. */
   protected passwordHint(): string {
@@ -125,6 +153,7 @@ export class SignInFormComponent {
           );
           return;
         case 'forgot':
+        case 'setPassword':
           await this.auth.forgotPassword(this.email);
           this.awaitLink('reset', this.email);
           return;
@@ -133,14 +162,32 @@ export class SignInFormComponent {
           this.succeeded.emit();
       }
     } catch (err) {
-      if (err instanceof ApiError && err.code === 'EMAIL_NOT_VERIFIED') {
-        this.awaitLink('unverified', this.email);
-        return;
+      if (!this.answer(err)) {
+        this.toasts.show(this.explain(err), 'error');
       }
-      this.toasts.show(this.explain(err), 'error');
     } finally {
       this.busy.set(false);
     }
+  }
+
+  /** Goes on with a refusal the person can answer; false for any other failure. */
+  protected answer(refusal: unknown): boolean {
+    if (!(refusal instanceof ApiError)) {
+      return false;
+    }
+    if (refusal.code === 'ACCOUNT_LINK_REQUIRED') {
+      this.link.set(refusal.body as AccountLinkRequiredDto);
+      this.mode.set('link');
+      return true;
+    }
+    if (refusal.code === 'EMAIL_NOT_VERIFIED') {
+      // A provider names the address, and says whether signing in just created the account.
+      const { email = this.email, mailed } = refusal.body as Partial<UnconfirmedSignInDto>;
+      this.link.set(null);
+      this.awaitLink(mailed ? 'registered' : 'unverified', email);
+      return true;
+    }
+    return false;
   }
 
   /** Mails the confirmation link again; the server sends at most one a minute. */
@@ -157,9 +204,25 @@ export class SignInFormComponent {
     }
   }
 
+  /** What was pressed went with what it stood in: the form is taken up from its address. */
+  private focusEmail(): void {
+    afterNextRender(() => this.emailInput()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  /** From the step, the address is known; the link it asked for is not carried over. */
+  protected choosePassword(): void {
+    const link = this.link();
+    this.email = link?.email ?? '';
+    this.mode.set(link?.methods.includes('password') ? 'forgot' : 'setPassword');
+    this.link.set(null);
+    this.focusEmail();
+  }
+
   protected backToSignIn(): void {
     this.password = '';
+    this.link.set(null);
     this.mode.set('login');
+    this.focusEmail();
   }
 
   private awaitLink(reason: InboxReason, email: string): void {
@@ -203,6 +266,7 @@ export class SignInFormComponent {
       case 'register':
         return this.i18n.translate('auth.registerFailed');
       case 'forgot':
+      case 'setPassword':
         return this.i18n.translate('auth.forgot.failed');
       default:
         return this.i18n.translate('auth.failed');
@@ -218,8 +282,10 @@ export class SignInFormComponent {
       if (!leftPage) {
         this.succeeded.emit();
       }
-    } catch {
-      this.toasts.show(this.i18n.translate('auth.oauthFailed'), 'error');
+    } catch (err) {
+      if (!this.answer(err)) {
+        this.toasts.show(this.i18n.translate('auth.oauthFailed'), 'error');
+      }
     } finally {
       // A page on its way out keeps its buttons down; every other ending gives them back.
       if (!leftPage) {

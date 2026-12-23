@@ -206,10 +206,12 @@ describe('AuthStore', () => {
   it('notes a session however it was opened', async () => {
     answered.set('/users/profile', () => json(200, { id: uuidOf(1), username: 'alice' }));
     answered.set('/auth/reauthenticate', () => json(201, { access_token: 't', recent_for: 900 }));
+    answered.set('/auth/pending-link', () => json(201, { access_token: 't', recent_for: 900 }));
     const session = { access_token: 't', recent_for: 900 };
     for (const open of [
       () => store().completeOAuth(session),
       () => store().reauthenticate({ password: 'pw' }),
+      () => store().completePendingLink('waiting', { password: 'pw' }),
       // What a change of password answers.
       () => {
         store().takeSession(session);

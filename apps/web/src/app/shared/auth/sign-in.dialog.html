@@ -1,9 +1,18 @@
 <nc-dialog-shell
   *transloco="let t"
-  [title]="t(heading().title)"
+  [title]="t(heading().title, { provider: outside() })"
   [lead]="heading().lead ? t(heading().lead!) : undefined">
-  <nc-sign-in-form [next]="here" [(mode)]="mode" (succeeded)="ref.close(true)" />
-  <button ncButton variant="ghost" footer (click)="ref.close(false)">
-    {{ t('net.cancel') }}
-  </button>
+  <nc-sign-in-form
+    [class.mt-2.5]="link()"
+    class="block"
+    [next]="here"
+    [titled]="false"
+    [(mode)]="mode"
+    [(link)]="link"
+    (succeeded)="ref.close(true)" />
+  @if (!link()) {
+    <button ncButton variant="ghost" footer (click)="ref.close(false)">
+      {{ t('net.cancel') }}
+    </button>
+  }
 </nc-dialog-shell>

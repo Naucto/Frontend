@@ -25,6 +25,12 @@ export interface MockAccount {
   recent: boolean;
   /** Which account the person picks in a provider's window; null closes the window instead. */
   picks: string | null;
+  /** What signing in with an account nobody linked meets: an address already here, or a new one. */
+  meets: 'account' | 'nobody';
+  /** The account behind the step, proven but not to be signed in to yet, or not to be linked. */
+  standing: 'good' | 'unconfirmed' | 'suspended';
+  /** The step was left open past the life of its token. */
+  expired: boolean;
   /** The provider's page waits for a press on its Continue instead of going straight back. */
   waits: boolean;
   /** Every change the server took, in order. */
@@ -106,17 +112,26 @@ export async function mockProviders(
   );
 }
 
-/** Somebody signed in, with the rules the server holds about proving who they are. */
+const ADDRESS = 'lena.marchand@gmail.com';
+
+/**
+ * One account and the rules the server holds about signing in to it and proving who one is, seen
+ * by its owner, signed in unless said otherwise.
+ */
 export async function mockAccount(
   page: Page,
-  start: Partial<Pick<MockAccount, 'password' | 'recent' | 'picks' | 'waits'>> & {
+  start: Partial<Omit<MockAccount, 'links' | 'took'>> & {
     links?: [Provider, string][];
+    signedIn?: boolean;
   } = {},
 ): Promise<MockAccount> {
   const state: MockAccount = {
     password: null,
     recent: false,
     picks: null,
+    meets: 'account',
+    standing: 'good',
+    expired: false,
     waits: false,
     ...start,
     links: (start.links ?? []).map(([provider, label], index) => ({
@@ -141,6 +156,10 @@ export async function mockAccount(
         )
       : state.password !== null && proof.password === state.password;
   };
+  const methods = (): string[] => {
+    const providers = [...new Set(state.links.map((link) => link.provider))];
+    return state.password === null ? providers : ['password', ...providers];
+  };
   /** Runs `take` for a session recent enough, and otherwise asks as the server does. */
   const sensitive = async (route: Route, take: () => Promise<void>): Promise<void> => {
     if (route.request().headers().authorization !== `Bearer ${session().access_token}`) {
@@ -149,11 +168,7 @@ export async function mockAccount(
     if (state.recent) {
       return take();
     }
-    const providers = [...new Set(state.links.map((link) => link.provider))];
-    return answer(403, {
-      code: 'REAUTHENTICATION_REQUIRED',
-      methods: state.password === null ? providers : ['password', ...providers],
-    })(route);
+    return answer(403, { code: 'REAUTHENTICATION_REQUIRED', methods: methods() })(route);
   };
   /** The two routes that take the password in the request in place of a recent session. */
   const withPassword = async (
@@ -175,7 +190,11 @@ export async function mockAccount(
 
   await mockProviders(page, state);
   await mockSignedIn(page, { username: 'lena' });
-  await page.route('**/auth/refresh', (route) => route.fulfill({ json: session() }));
+  await page.route('**/auth/refresh', (route) =>
+    start.signedIn === false
+      ? answer(401, { message: 'no session' })(route)
+      : route.fulfill({ json: session() }),
+  );
   await page.route('**/auth/logout', answer(200, { success: true }));
   await page.route(
     '**/auth/password-policy',
@@ -186,6 +205,52 @@ export async function mockAccount(
     if (!proves(proof)) {
       return answer(403, { code: 'PROOF_REFUSED' })(route);
     }
+    state.recent = true;
+    return route.fulfill({ status: 201, json: session() });
+  });
+  const signsIn = async (route: Route, outside: Proof): Promise<void> => {
+    if (proves(outside)) {
+      return route.fulfill({ status: 201, json: session() });
+    }
+    return state.meets === 'nobody'
+      ? answer(403, { code: 'EMAIL_NOT_VERIFIED', email: ADDRESS, mailed: true })(route)
+      : answer(409, {
+          code: 'ACCOUNT_LINK_REQUIRED',
+          provider: outsideOf(outside)?.provider,
+          email: ADDRESS,
+          methods: methods(),
+          pendingLink: JSON.stringify(outside),
+        })(route);
+  };
+  await routeEverywhere(page, '**/auth/google/code', (route) =>
+    signsIn(route, { google: route.request().postDataJSON() as { code: string } }),
+  );
+  await routeEverywhere(page, '**/auth/github', (route) =>
+    signsIn(route, { github: route.request().postDataJSON() as { code: string } }),
+  );
+  await routeEverywhere(page, '**/auth/microsoft', (route) =>
+    signsIn(route, { microsoft: route.request().postDataJSON() as { token: string } }),
+  );
+  await page.route('**/auth/pending-link', async (route) => {
+    const body = route.request().postDataJSON() as { pendingLink: string; proof: Proof };
+    if (state.expired) {
+      return answer(410, { code: 'PENDING_LINK_EXPIRED' })(route);
+    }
+    if (!proves(body.proof)) {
+      return answer(403, { code: 'PROOF_REFUSED' })(route);
+    }
+    if (state.standing === 'unconfirmed') {
+      return answer(403, { code: 'EMAIL_NOT_VERIFIED', email: ADDRESS, mailed: false })(route);
+    }
+    if (state.standing === 'suspended') {
+      return answer(403, { code: 'ACCOUNT_SUSPENDED', until: null })(route);
+    }
+    const outside = outsideOf(JSON.parse(body.pendingLink) as Proof);
+    if (!outside) {
+      return answer(410, { code: 'PENDING_LINK_EXPIRED' })(route);
+    }
+    state.links.push({ id: uuidOf(200), ...outside, createdAt: '2026-12-23T00:00:00.000Z' });
+    state.took.push(`linked ${outside.provider}`);
     state.recent = true;
     return route.fulfill({ status: 201, json: session() });
   });

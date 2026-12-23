@@ -49,6 +49,16 @@ export const microsoft: OAuthProviderFlow = {
       [4, 4, 3, 3, '#ffb900'],
     ],
   },
+  // On three screen pixels to a cell, with the thin gap the logo has at this size.
+  largeMark: {
+    grid: [21, 21],
+    rects: [
+      [0, 0, 10, 10, '#f25022'],
+      [11, 0, 10, 10, '#7fba00'],
+      [0, 11, 10, 10, '#00a4ef'],
+      [11, 11, 10, 10, '#ffb900'],
+    ],
+  },
   kind: 'popup',
   configured: ({ microsoft: cfg }) => cfg.clientId !== '' && cfg.redirectUri !== '',
   async address({ config: { microsoft: cfg }, state, pkceChallenge }) {
