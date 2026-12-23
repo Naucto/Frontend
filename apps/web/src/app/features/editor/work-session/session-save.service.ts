@@ -1,3 +1,4 @@
+import { Dialog } from '@angular/cdk/dialog';
 import {
   computed,
   inject,
@@ -19,7 +20,8 @@ import { QueryClient } from '@tanstack/angular-query-experimental';
 import type * as Y from 'yjs';
 
 import { answeredWithin } from '../../../core/api/answered-within';
-import { unwrap } from '../../../core/api/api-errors';
+import { ApiError, unwrap } from '../../../core/api/api-errors';
+import { AuthStore } from '../../../core/auth/auth.store';
 import { invalidateProjectHistory } from '../../../shared/queries/projects.queries';
 import { qk } from '../../../shared/queries/query-keys';
 import { parseTags } from '../../../shared/yjs/project-tags';
@@ -74,11 +76,18 @@ export interface SavedSession {
 export class SessionSaveService {
   private readonly queries = inject(QueryClient);
   private readonly election = inject(HostElectionService);
+  private readonly auth = inject(AuthStore);
+  private readonly dialog = inject(Dialog);
   private attached: SavedSession | null = null;
   private autosave: ReturnType<typeof setInterval> | null = null;
   private quiet: ReturnType<typeof setTimeout> | null = null;
   /** Bumped by every local or remote change, so a save knows whether it covered the latest one. */
   private edits = 0;
+  /** The changes made here, not by a peer. */
+  private ownEdits = 0;
+  /** Where `ownEdits` stood when the person was last told that their session is over. */
+  private toldAt = 0;
+  private stopped = false;
   /**
    * The save on its way to the server. Each carries the whole game: sent side by side they share
    * the line until none gets through, and an older one can land last, over a newer one.
@@ -161,6 +170,28 @@ export class SessionSaveService {
     }, QUIET_SAVE_MS);
   }
 
+  /**
+   * Whoever put the question off goes on in an editor that looks as usual and saves nothing: a
+   * refused save asks again, once for what they changed since, and so does the pause at which a
+   * guest's edits are left to the host. Never over another dialog, which leaves it to the next one,
+   * nor for the last save of an editor being left.
+   */
+  private repeatSignedOut(): void {
+    if (this.auth.isAuthenticated()) {
+      return;
+    }
+    if (this.auth.sessionExpired()) {
+      this.toldAt = this.ownEdits;
+    } else if (
+      this.ownEdits !== this.toldAt &&
+      !this.stopped &&
+      this.dialog.openDialogs.length === 0
+    ) {
+      this.toldAt = this.ownEdits;
+      this.auth.repeatSessionExpired();
+    }
+  }
+
   /** Sends the document and any changed project metadata; true when the metadata had changed. */
   private async write(session: SavedSession, keepalive: boolean): Promise<boolean> {
     const edits = this.edits;
@@ -210,6 +241,9 @@ export class SessionSaveService {
       return changed;
     } catch (error) {
       this.saveFailed.set(true);
+      if (error instanceof ApiError && error.status === 401) {
+        this.repeatSignedOut();
+      }
       throw error;
     } finally {
       this.saving.set(false);
@@ -245,7 +279,11 @@ export class SessionSaveService {
     if (!session || session.preview() || session.foreign()) {
       return;
     }
-    if ((!this.election.isHost() && !opts.force) || !session.ready()) {
+    if (!session.ready()) {
+      return;
+    }
+    if (!this.election.isHost() && !opts.force) {
+      this.repeatSignedOut();
       return;
     }
     const sending = this.write(session, opts.keepalive ?? false).finally(() => {
@@ -266,12 +304,18 @@ export class SessionSaveService {
     ]);
   }
 
-  private readonly onDocUpdate = (_update: Uint8Array, origin: unknown): void => {
+  private readonly onDocUpdate = (
+    _update: Uint8Array,
+    origin: unknown,
+    _doc: Y.Doc,
+    transaction: Y.Transaction,
+  ): void => {
     // In a game looked at a change is nobody's unsaved work: there is nothing to save it to.
     if (origin === LOAD_ORIGIN || this.attached?.preview()) {
       return;
     }
     this.edits++;
+    this.ownEdits += transaction.local ? 1 : 0;
     this.dirty.set(true);
     this.saveWhenQuiet();
   };
@@ -322,6 +366,7 @@ export class SessionSaveService {
 
   /** Stops every timed save and the edit count; an explicit `save` still goes through. */
   stop(): void {
+    this.stopped = true;
     if (this.autosave) {
       clearInterval(this.autosave);
     }

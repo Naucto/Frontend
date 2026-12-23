@@ -177,6 +177,8 @@ describe('EditorShellComponent', () => {
       signIn(true);
       expect(go).toHaveBeenCalledWith('/hub');
       expect(saves.save).not.toHaveBeenCalled();
+      // Nor is somebody else shown to their friends as the one building it.
+      expect(announce).toHaveBeenLastCalledWith({ kind: 'IDLE' });
     });
   });
 

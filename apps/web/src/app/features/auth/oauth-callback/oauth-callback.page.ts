@@ -50,7 +50,7 @@ export default class OAuthCallbackPage implements OnInit {
     try {
       const pending = this.oauth.consume(provider, state);
       next = pending.next;
-      inPopup ||= pending.proof === true;
+      inPopup ||= pending.proof === true || pending.popup === true;
       const code = this.code();
       if (this.error() !== undefined || code === undefined) {
         throw new Error(this.error() ?? 'missing_code');

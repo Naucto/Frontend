@@ -183,6 +183,9 @@ export class DiskBenchComponent {
 
   private async send(disk: DiskStyle | null, turn: number): Promise<void> {
     this.timer = undefined;
+    if (this.session.foreign()) {
+      return;
+    }
     try {
       unwrap(await projectControllerSetDisk({ path: { id: this.session.id }, body: { disk } }));
       await this.saves.refreshProject();

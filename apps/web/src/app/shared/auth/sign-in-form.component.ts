@@ -32,6 +32,7 @@ import { OAuthService } from '../../core/auth/oauth/oauth.service';
 import { type OAuthProviderFlow } from '../../core/auth/oauth/oauth-provider';
 import { injectPasswordPolicy, passwordHint } from '../queries/user.queries';
 import { LinkStepComponent } from './link-step.component';
+import { outsideRefusal } from './proof-failure';
 
 /**
  * How long the resend button stays down after a link is mailed. It mirrors the backend's
@@ -77,6 +78,8 @@ export class SignInFormComponent implements OnInit {
   /** Off where the host titles every mode, as a dialog does: the step that links two accounts then
    * leaves out the title it draws under their logos. */
   readonly titled = input(true);
+  /** Every provider in a window of its own: the page holds what leaving it would lose. */
+  readonly staying = input(false);
   readonly succeeded = output();
 
   private readonly auth = inject(AuthStore);
@@ -84,11 +87,13 @@ export class SignInFormComponent implements OnInit {
   private readonly i18n = inject(TranslocoService);
   private readonly toasts = inject(ToastService);
   private readonly injector = inject(Injector);
+  private readonly gone = new AbortController();
   private readonly emailInput = viewChild<ElementRef<HTMLInputElement>>('emailInput');
 
   constructor() {
     inject(DestroyRef).onDestroy(() => {
       clearInterval(this.resendTimer);
+      this.gone.abort();
     });
   }
 
@@ -280,13 +285,20 @@ export class SignInFormComponent implements OnInit {
     let leftPage = false;
     try {
       leftPage =
-        (await this.oauthService.start(provider.id, this.next() ?? '/hub')) === 'left-page';
+        (await this.oauthService.start(
+          provider.id,
+          this.next() ?? '/hub',
+          this.staying() ? this.gone.signal : undefined,
+        )) === 'left-page';
       if (!leftPage) {
         this.succeeded.emit();
       }
     } catch (err) {
       if (!this.answer(err)) {
-        this.toasts.show(this.i18n.translate('auth.oauthFailed'), 'error');
+        const said = this.staying() ? outsideRefusal(err) : 'auth.oauthFailed';
+        if (said) {
+          this.toasts.show(this.i18n.translate(said, { provider: provider.label }), 'error');
+        }
       }
     } finally {
       // A page on its way out keeps its buttons down; every other ending gives them back.

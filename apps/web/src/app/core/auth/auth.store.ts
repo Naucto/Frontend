@@ -317,6 +317,12 @@ export const AuthStore = signalStore(
         const profile = unwrap(await userControllerGetProfile());
         patchState(store, { user: profile });
       },
+      /** Says again that the session is over, to somebody who went on without one. */
+      repeatSessionExpired(): void {
+        if (store.status() === 'anonymous') {
+          patchState(store, { sessionExpired: true });
+        }
+      },
       dismissSessionExpired(): void {
         patchState(store, { sessionExpired: false });
       },

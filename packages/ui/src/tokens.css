@@ -762,7 +762,9 @@
     mask-size: 12px 12px;
     animation: nc-scrim-in 180ms step-end both;
   }
-  .nc-dialog-panel {
+  .nc-dialog-panel,
+  /* Focused as a whole it has nothing to press, so nothing to point at. */
+  .nc-dialog-panel > .cdk-dialog-container {
     outline: none;
   }
   .cdk-overlay-container,

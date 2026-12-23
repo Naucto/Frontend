@@ -1,9 +1,9 @@
-import type { Page, Route } from '@playwright/test';
+import type { Locator, Page, Route } from '@playwright/test';
 
 import { uuidOf } from '../packages/api-client/testing';
 import { editorUrl, mockEditor, projectRoute } from './editor-mocks';
 import { expect, test } from './fixtures';
-import { mockAccount } from './mocks/account';
+import { type MockAccount, mockAccount } from './mocks/account';
 import { hurryLimits } from './mocks/limits';
 import { answer } from './mocks/session';
 
@@ -118,18 +118,35 @@ test('says so to a device signed out from elsewhere, at its next request', async
   await expect(page).toHaveURL(/\/sign-in\?next=%2Fsettings%2Faccount$/);
 });
 
+const told = (page: Page): Locator =>
+  page.getByRole('dialog').filter({ hasText: 'You have been signed out' });
+
+/** The sign-in form over the game, which is still there. */
+async function openForm(page: Page): Promise<Locator> {
+  await told(page).getByRole('button', { name: 'Sign in' }).click();
+  const form = page.getByRole('dialog').filter({ hasText: 'This needs an account' });
+  await expect(form).toBeVisible();
+  return form;
+}
+
 /**
  * The editor on a game, its session ended from elsewhere at the first edit. `sent` holds what
  * asked to write or to leave, by the token it came with; `signInAs` answers the question.
  */
-async function endedInEditor(page: Page): Promise<{
+async function endedInEditor(
+  page: Page,
+  start: Parameters<typeof mockAccount>[1] = {},
+): Promise<{
+  account: MockAccount;
   sent: string[];
   signInAs: (who: 'lena' | 'marc') => Promise<void>;
+  /** A session is open again, by another way than a password. */
+  revive: () => void;
 }> {
   let live: string | null = 'tok';
   const sent: string[] = [];
   await mockEditor(page);
-  await mockAccount(page, { password: 'hunter2hunter' });
+  const account = await mockAccount(page, { password: 'hunter2hunter', ...start });
   await page.route('**/auth/refresh', (route) =>
     live === null ? answer(401, { message: 'ended' })(route) : route.fallback(),
   );
@@ -163,13 +180,13 @@ async function endedInEditor(page: Page): Promise<{
   live = null;
   await name.fill('Platformer II');
   return {
+    account,
     sent,
+    revive: () => {
+      live = 'tok1';
+    },
     signInAs: async (who) => {
-      const told = page.getByRole('dialog').filter({ hasText: 'You have been signed out' });
-      await told.getByRole('button', { name: 'Sign in' }).click();
-      // Over the game, which is still there.
-      const form = page.getByRole('dialog').filter({ hasText: 'This needs an account' });
-      await expect(form).toBeVisible();
+      const form = await openForm(page);
       await expect(page).toHaveURL(/\/edit\//);
       sent.length = 0;
       await form.getByLabel('Email').fill(`${who}@naucto.test`);
@@ -200,4 +217,93 @@ test('nothing of an editor leaves in the name of somebody else who signs in over
   // Longer than an edit waits to be saved.
   await page.waitForTimeout(4000);
   expect(sent).toEqual([]);
+});
+
+test('asks to sign in again at the next save refused, once put off', async ({ page }) => {
+  const { sent } = await endedInEditor(page);
+  await told(page).getByRole('button', { name: 'OK' }).click();
+  await expect(told(page)).toHaveCount(0);
+  const refused = sent.length;
+  const name = page.getByRole('textbox', { name: 'Name' });
+
+  await name.fill('Platformer III');
+  await expect(told(page)).toBeVisible();
+  expect(sent).toHaveLength(refused + 1);
+  // It came by itself: what was being typed answers nothing.
+  await page.keyboard.press('Space');
+  await page.keyboard.press('Enter');
+  await expect(told(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(told(page)).toHaveCount(0);
+
+  await name.fill('Platformer IV');
+  const form = await openForm(page);
+  await form.getByRole('button', { name: 'Cancel' }).click();
+  await expect(form).toHaveCount(0);
+
+  await name.fill('Platformer V');
+  await expect(told(page)).toHaveCount(1);
+  // Under a dialog nothing of the page can be found by its role.
+  await page.keyboard.press('Escape');
+  await expect(name).toHaveValue('Platformer V');
+});
+
+for (const provider of ['Google', 'GitHub'] as const) {
+  test(`signs in with ${provider} over the editor in a window, and saves what waited`, async ({
+    page,
+  }) => {
+    const id = provider === 'Google' ? 'google' : 'github';
+    const { account, sent, revive } = await endedInEditor(page, {
+      links: [[id, 'lena@home']],
+      picks: 'lena@home',
+      waits: true,
+    });
+    const form = await openForm(page);
+    const opened = page.waitForEvent('popup');
+    await form.getByRole('button', { name: provider }).click();
+    const window = await opened;
+    await expect(page).toHaveURL(/\/edit\//);
+    sent.length = 0;
+    revive();
+    await window.getByRole('link', { name: 'Continue' }).click();
+
+    await expect(form).toHaveCount(0, { timeout: 15_000 });
+    await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Platformer II');
+    await expect.poll(() => sent).toEqual(['game by tok1', 'details by tok1']);
+    expect(account.took).toEqual([]);
+  });
+}
+
+test('links an account over the editor, in the dialog that asked to sign in', async ({ page }) => {
+  const { account, sent, revive } = await endedInEditor(page, { picks: 'lena@gmail.com' });
+  const form = await openForm(page);
+  await form.getByRole('button', { name: 'Google' }).click();
+
+  const step = page.getByRole('dialog').filter({ hasText: 'Is this you?' });
+  await expect(step).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('dialog')).toHaveCount(1);
+  sent.length = 0;
+  revive();
+  await step.getByLabel('Password').fill('hunter2hunter');
+  await step.getByRole('button', { name: 'Sign in and link' }).click();
+  await expect(page.getByRole('heading', { name: 'Google is linked' })).toBeVisible();
+  expect(account.took).toEqual(['linked google']);
+  await expect.poll(() => sent).toEqual(['game by tok1', 'details by tok1']);
+  await page.getByRole('dialog').getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Platformer II');
+});
+
+test('closes the window of a sign-in over the editor with the form that opened it', async ({
+  page,
+}) => {
+  await endedInEditor(page, { picks: 'lena@gmail.com', waits: true });
+  const form = await openForm(page);
+  const opened = page.waitForEvent('popup');
+  await form.getByRole('button', { name: 'Google' }).click();
+  const window = await opened;
+  const closed = window.waitForEvent('close');
+  await form.getByRole('button', { name: 'Cancel' }).click();
+  await closed;
+  await expect(page.getByText('That sign-in did not complete.')).toHaveCount(0);
 });

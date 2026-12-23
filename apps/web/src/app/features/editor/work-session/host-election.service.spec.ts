@@ -1,3 +1,4 @@
+import { Injector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { client } from '@naucto/api-client';
 import { uuidOf } from '@naucto/api-client/testing';
@@ -19,6 +20,8 @@ describe('HostElectionService', () => {
   /** Who the server believes is in the session and hosts it, and how it elects when the host goes. */
   let server: { hostId: string; users: string[]; elect: (users: string[]) => string | undefined };
   let kicked: string[];
+  let asked: number;
+  let reader: string | null;
   let peers: number;
   let election: HostElectionService;
   const promoted = vi.fn();
@@ -26,10 +29,13 @@ describe('HostElectionService', () => {
   beforeEach(() => {
     server = { hostId: HOST, users: [ME, HOST, OTHER], elect: (users) => [...users].sort()[0] };
     kicked = [];
+    asked = 0;
+    reader = ME;
     peers = 3;
     promoted.mockClear();
     client.setConfig({ baseUrl: 'https://api.test', throwOnError: false });
     globalThis.fetch = async (input: RequestInfo | URL): Promise<Response> => {
+      asked += 1;
       const request = input instanceof Request ? input : new Request(input);
       const { pathname } = new URL(request.url);
       if (pathname === `/work-sessions/kick/${GAME}`) {
@@ -55,7 +61,7 @@ describe('HostElectionService', () => {
     TestBed.configureTestingModule({
       providers: [
         HostElectionService,
-        { provide: AuthStore, useValue: { userId: () => ME } },
+        { provide: AuthStore, useValue: { userId: () => reader } },
         {
           provide: SessionPresenceService,
           useValue: { peerCount: () => peers, isPresent: () => false },
@@ -133,6 +139,63 @@ describe('HostElectionService', () => {
     expect(kicked).toEqual([HOST, OTHER]);
     expect(election.isHost()).toBe(true);
     expect(promoted).toHaveBeenCalledTimes(1);
+  });
+
+  it('has one host when two guests come back to a session whose host is gone', async () => {
+    vi.useFakeTimers();
+    const guests = [ME, OTHER].map((id) => {
+      const guest = Injector.create({
+        providers: [
+          HostElectionService,
+          { provide: AuthStore, useValue: { userId: () => id } },
+          {
+            provide: SessionPresenceService,
+            useValue: { peerCount: () => 2, isPresent: (user: string) => user !== HOST },
+          },
+        ],
+      }).get(HostElectionService);
+      guest.start(GAME, HOST, promoted);
+      return guest;
+    });
+
+    for (const guest of guests) {
+      guest.follow(HOST);
+    }
+    await vi.advanceTimersByTimeAsync(20_000);
+
+    expect(guests.map((guest) => guest.isHost())).toEqual([true, false]);
+    expect(kicked).toContain(HOST);
+    expect(kicked).not.toContain(OTHER);
+    vi.useRealTimers();
+  });
+
+  it('says nothing in the name of somebody else who signed in since, and does again for its own', async () => {
+    election.start(GAME, HOST, promoted);
+    peers = 1;
+    reader = OTHER;
+    await election.onPeersLeft([{ userId: HOST, name: 'louis' }]);
+    expect(asked).toBe(0);
+    expect(election.isHost()).toBe(false);
+
+    reader = ME;
+    await election.onPeersLeft([{ userId: HOST, name: 'louis' }]);
+    expect(kicked).toContain(HOST);
+    expect(election.isHost()).toBe(true);
+  });
+
+  it('stops half-way when somebody else signs in while the server answers', async () => {
+    election.start(GAME, ME, promoted);
+    const server = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      const answer = await server(input, init);
+      reader = OTHER;
+      return answer;
+    };
+
+    await election.onPeersLeft([{ userId: HOST, name: 'louis' }]);
+
+    expect(asked).toBe(1);
+    expect(kicked).toEqual([]);
   });
 
   it('takes over when the server names it later on, and only once', () => {

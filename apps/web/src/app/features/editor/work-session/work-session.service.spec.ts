@@ -8,7 +8,12 @@ import { EditableGame, GAME_SCHEMA_VERSION } from '@naucto/engine';
 import { ToastService } from '@naucto/ui';
 import { QueryClient } from '@tanstack/angular-query-experimental';
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
-import { applyAwarenessUpdate, Awareness, encodeAwarenessUpdate } from 'y-protocols/awareness';
+import {
+  applyAwarenessUpdate,
+  Awareness,
+  encodeAwarenessUpdate,
+  removeAwarenessStates,
+} from 'y-protocols/awareness';
 import * as Y from 'yjs';
 
 import { AuthStore } from '../../../core/auth/auth.store';
@@ -64,12 +69,14 @@ describe('WorkSessionService', () => {
   const calls: { key: string; req: Request }[] = [];
   const called = (key: string): Request[] =>
     calls.filter((call) => call.key === key).map((call) => call.req);
+  const userId = signal<string | null>(ME);
   let staff: boolean;
   let suspended: boolean;
   const report = vi.fn();
 
   beforeEach(() => {
     calls.length = 0;
+    userId.set(ME);
     staff = false;
     suspended = false;
     report.mockClear();
@@ -113,7 +120,7 @@ describe('WorkSessionService', () => {
         {
           provide: AuthStore,
           useValue: {
-            userId: () => ME,
+            userId,
             displayName: () => 'me',
             isStaff: () => staff,
             suspension: () =>
@@ -553,6 +560,77 @@ describe('WorkSessionService', () => {
       }
     });
 
+    it.each([
+      ['takes its place again for the person who comes back', ME, 1],
+      ['asks for no place in the name of somebody else', uuidOf(2), 0],
+    ])('once signed out, %s', async (_name, reader, asked) => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        await openWithPeer();
+        answerJoinWith(() => json({ message: 'ended' }, 401));
+        userId.set(null);
+        SignalingSocket.latest().close();
+        await vi.advanceTimersByTimeAsync(1);
+        SignalingSocket.latest().onopen();
+        await vi.advanceTimersByTimeAsync(1);
+        expect(called(`POST /work-sessions/join/${GAME}`)).toHaveLength(1);
+
+        calls.length = 0;
+        answerJoinWith(() => placeIn(room));
+        userId.set(reader);
+        await vi.advanceTimersByTimeAsync(20_000);
+
+        expect(called(`POST /work-sessions/join/${GAME}`)).toHaveLength(asked);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it.each(['was never there', 'left meanwhile'])(
+      'takes over from a host who %s once signed in again, and saves what waited',
+      async (how) => {
+        const HOST = uuidOf(2);
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        try {
+          let hostId = how === 'was never there' ? uuidOf(3) : HOST;
+          answerJoinWith(() => placeIn(room, hostId));
+          routes[`POST /work-sessions/kick/${GAME}`] = () => {
+            hostId = ME;
+            return json({});
+          };
+          routes[`GET /work-sessions/info/${GAME}`] = () => json({ hostId, users: [ME, HOST] });
+          const service = await openWithPeer();
+          const election = TestBed.inject(HostElectionService);
+
+          const live = { ...routes };
+          for (const key of Object.keys(routes)) {
+            routes[key] = () => json({ message: 'ended' }, 401);
+          }
+          userId.set(null);
+          TestBed.tick();
+          const awareness = TestBed.inject(SessionPresenceService).awareness();
+          if (how === 'left meanwhile' && awareness) {
+            removeAwarenessStates(awareness, [PEER], 'gone');
+          }
+          service.game.entryFile?.text.insert(0, '-- waiting\n');
+          await vi.advanceTimersByTimeAsync(10_000);
+          expect(election.isHost()).toBe(false);
+          expect(called(`PATCH /projects/${GAME}/content`)).toHaveLength(0);
+
+          Object.assign(routes, live);
+          userId.set(ME);
+          TestBed.tick();
+          await vi.advanceTimersByTimeAsync(6000);
+
+          expect(election.isHost()).toBe(true);
+          expect(called(`PATCH /projects/${GAME}/content`)).toHaveLength(1);
+          expect(TestBed.inject(SessionSaveService).dirty()).toBe(false);
+        } finally {
+          vi.useRealTimers();
+        }
+      },
+    );
+
     // `patches/y-webrtc`: two peers entering one room at once must not both offer.
     it('leaves the offer to a peer whose id sorts after its own', async () => {
       await openWithPeer();
@@ -956,6 +1034,22 @@ describe('WorkSessionService', () => {
       await closing;
       expect(service.status()).toBe('closed');
     });
+  });
+
+  it('goes no further into a game that was opening once somebody else is signed in', async () => {
+    const content = routes[`GET /projects/${GAME}/content`]!;
+    routes[`GET /projects/${GAME}/content`] = (req) => {
+      userId.set(uuidOf(2));
+      return content(req);
+    };
+    const service = TestBed.inject(WorkSessionService);
+    await service.open(GAME);
+
+    expect(service.status()).toBe('loading');
+    expect(TestBed.inject(SessionPresenceService).awareness()).toBeNull();
+    await service.close();
+    expect(called(`PATCH /projects/${GAME}/content`)).toHaveLength(0);
+    expect(called(`POST /work-sessions/leave/${GAME}`)).toHaveLength(0);
   });
 
   it('builds nothing once closed while the join is in flight', async () => {

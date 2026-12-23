@@ -1,3 +1,4 @@
+import { Dialog } from '@angular/cdk/dialog';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { client } from '@naucto/api-client';
@@ -6,6 +7,7 @@ import { QueryClient } from '@tanstack/angular-query-experimental';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 
+import { AuthStore } from '../../../core/auth/auth.store';
 import { HostElectionService } from './host-election.service';
 import { type SessionProject, SessionSaveService } from './session-save.service';
 
@@ -43,6 +45,7 @@ describe('SessionSaveService, around a deletion', () => {
         SessionSaveService,
         { provide: QueryClient, useValue: new QueryClient() },
         { provide: HostElectionService, useValue: { isHost: () => true } },
+        { provide: AuthStore, useValue: {} },
       ],
     });
     client.setConfig({ baseUrl: 'https://api.test', throwOnError: false });
@@ -130,5 +133,141 @@ describe('SessionSaveService, around a deletion', () => {
     void saves.save({ keepalive: true });
     await vi.advanceTimersByTimeAsync(0);
     expect(sent).toBe(1);
+  });
+});
+
+describe('SessionSaveService, once signed out', () => {
+  const openDialogs: unknown[] = [];
+  const expired = signal(false);
+  let signedIn: boolean;
+  let hosts: boolean;
+  let status: number;
+  const repeatSessionExpired = vi.fn();
+  let doc: Y.Doc;
+  let saves: SessionSaveService;
+
+  const edit = async (from = doc): Promise<void> => {
+    from.getMap('game').set('score', Math.random());
+    if (from !== doc) {
+      Y.applyUpdate(doc, Y.encodeStateAsUpdate(from));
+    }
+    await vi.advanceTimersByTimeAsync(QUIET_MS);
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    doc = new Y.Doc();
+    openDialogs.length = 0;
+    expired.set(false);
+    signedIn = false;
+    hosts = true;
+    status = 401;
+    repeatSessionExpired.mockClear();
+    TestBed.configureTestingModule({
+      providers: [
+        SessionSaveService,
+        { provide: QueryClient, useValue: new QueryClient() },
+        { provide: HostElectionService, useValue: { isHost: () => hosts } },
+        { provide: Dialog, useValue: { openDialogs } },
+        {
+          provide: AuthStore,
+          useValue: {
+            isAuthenticated: () => signedIn,
+            sessionExpired: expired,
+            repeatSessionExpired,
+          },
+        },
+      ],
+    });
+    client.setConfig({ baseUrl: 'https://api.test', throwOnError: false });
+    globalThis.fetch = () =>
+      Promise.resolve(
+        new Response('{}', { status, headers: { 'content-type': 'application/json' } }),
+      );
+    saves = TestBed.inject(SessionSaveService);
+    saves.attach({
+      doc,
+      id: uuidOf(7),
+      project: signal<SessionProject | null>(null),
+      ready: signal(true),
+      preview: signal<string | null>(null),
+      foreign: signal(false),
+      snapshot: () => new Blob(['doc']),
+    });
+    saves.startAutosave();
+  });
+  afterEach(() => {
+    saves.stop();
+    globalThis.fetch = realFetch;
+    vi.useRealTimers();
+  });
+
+  it('asks again once for each save the person brings about, not for those of the timer', async () => {
+    await edit();
+    expect(repeatSessionExpired).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(20 * 60_000);
+    expect(repeatSessionExpired).toHaveBeenCalledTimes(1);
+
+    await edit();
+    expect(repeatSessionExpired).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not ask twice for the save that met the end of the session', async () => {
+    expired.set(true);
+    await edit();
+    expired.set(false);
+    await vi.advanceTimersByTimeAsync(20 * 60_000);
+
+    expect(repeatSessionExpired).not.toHaveBeenCalled();
+  });
+
+  it('asks nothing for what a peer changed', async () => {
+    await edit(new Y.Doc());
+
+    expect(saves.saveFailed()).toBe(true);
+    expect(repeatSessionExpired).not.toHaveBeenCalled();
+  });
+
+  it('waits for the next refused save while a dialog is open', async () => {
+    openDialogs.push({});
+    await edit();
+    expect(repeatSessionExpired).not.toHaveBeenCalled();
+
+    openDialogs.length = 0;
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    expect(repeatSessionExpired).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['refused for another reason', 502, false],
+    ['refused to somebody signed in', 401, true],
+  ])('asks nothing for a save %s', async (_name, answered, inside) => {
+    status = answered;
+    signedIn = inside;
+    await edit();
+
+    expect(saves.saveFailed()).toBe(true);
+    expect(repeatSessionExpired).not.toHaveBeenCalled();
+  });
+
+  it('asks a guest too, whose edits it sends nowhere, once for each pause', async () => {
+    hosts = false;
+    await edit();
+    expect(repeatSessionExpired).toHaveBeenCalledTimes(1);
+    expect(saves.saveFailed()).toBe(false);
+    await edit(new Y.Doc());
+    expect(repeatSessionExpired).toHaveBeenCalledTimes(1);
+
+    signedIn = true;
+    await edit();
+    expect(repeatSessionExpired).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks nothing for the last save of an editor being left', async () => {
+    doc.getMap('game').set('score', 1);
+    saves.stop();
+    await saves.save().catch(() => undefined);
+
+    expect(repeatSessionExpired).not.toHaveBeenCalled();
   });
 });

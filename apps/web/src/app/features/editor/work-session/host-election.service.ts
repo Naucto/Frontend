@@ -19,6 +19,8 @@ export class HostElectionService {
   private projectId = '';
   /** Who the server last said hosts — what a departure is compared against. */
   private hostId: string | null = null;
+  /** Who joined the session. Anybody signed in since has nothing to tell the server about it. */
+  private joinedAs: string | null = null;
   private hostCheck: ReturnType<typeof setTimeout> | null = null;
   private kicking = false;
   private promoted: () => void = () => undefined;
@@ -31,7 +33,9 @@ export class HostElectionService {
 
   /** Tells the server that an account is no longer in the room. It keeps its access to the game. */
   private async kick(userId: string): Promise<void> {
-    await workSessionControllerKick({ path: { id: this.projectId }, body: { userId } });
+    if (this.auth.userId() === this.joinedAs) {
+      await workSessionControllerKick({ path: { id: this.projectId }, body: { userId } });
+    }
   }
 
   private becomeHost(): void {
@@ -48,7 +52,7 @@ export class HostElectionService {
    * of them. Any collaborator may kick, which is what lets a room outlive its first host.
    */
   async onPeersLeft(gone: AwarenessState[]): Promise<void> {
-    if (this.kicking) {
+    if (this.kicking || this.auth.userId() !== this.joinedAs) {
       return;
     }
     this.kicking = true;
@@ -94,7 +98,8 @@ export class HostElectionService {
   start(projectId: string, hostId: string, onPromoted: () => void): void {
     this.projectId = projectId;
     this.hostId = hostId;
-    this.isHost.set(hostId === this.auth.userId());
+    this.joinedAs = this.auth.userId();
+    this.isHost.set(hostId === this.joinedAs);
     this.promoted = onPromoted;
   }
 

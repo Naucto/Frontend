@@ -306,7 +306,7 @@ export default class EditorShellComponent implements OnInit {
       const projectId = this.id();
       // Only a live session builds: until it is open it may still turn out to be a game looked
       // at, which tells no friend and claims no activity.
-      if (!this.live()) {
+      if (!this.live() || this.session.foreign()) {
         return;
       }
       this.presence.announce({ kind: 'BUILDING', projectId });

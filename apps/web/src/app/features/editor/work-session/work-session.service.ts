@@ -178,7 +178,10 @@ export class WorkSessionService implements SavedSession {
     // A refusal here closes nothing: whether the session goes on is never this read's to say.
     const runs = this.people.runs();
     effect(() => {
-      if (this.people.runs() !== runs && untracked(this.isCollaborator)) {
+      if (
+        this.people.runs() !== runs &&
+        untracked(() => this.isCollaborator() && !this.foreign())
+      ) {
         untracked(() => this.saves.refreshProject()).catch(() => undefined);
       }
     });
@@ -192,14 +195,27 @@ export class WorkSessionService implements SavedSession {
         this.blocked.tell(blocked.filter(({ id }) => here.has(id)));
       });
     });
+    // What this client asked while signed out was refused, and the host may have left meanwhile: back
+    // in, it asks for its place again, and the answer has it look for whoever the server says hosts.
+    let away = false;
+    effect(() => {
+      if (this.auth.userId() === null) {
+        away = true;
+      } else if (away && !this.foreign()) {
+        away = false;
+        untracked(() => {
+          this.confirmPlace();
+        });
+      }
+    });
     inject(DestroyRef).onDestroy(() => {
       void this.close();
     });
   }
 
-  /** Closed, or ended by the server: nothing may be opened or revived any more. */
+  /** Closed, ended by the server, or somebody else's now: nothing may be opened or revived any more. */
   private over(): boolean {
-    return this.closing || this.status() === 'error';
+    return this.closing || this.status() === 'error' || this.foreign();
   }
 
   /** Gives back the place in the session, unless it would be somebody else's that is given back. */
@@ -512,6 +528,10 @@ export class WorkSessionService implements SavedSession {
         this.migrationWarnings.set(migrateGame(this.doc).warnings);
       }
       this.saves.startAutosave();
+      // What was written before had no one else to save it.
+      if (this.saves.dirty()) {
+        void this.saves.save().catch(() => undefined);
+      }
     });
 
     let bytes: Uint8Array | null = null;
@@ -616,7 +636,7 @@ export class WorkSessionService implements SavedSession {
     if (
       !sessionStorage.getItem(`${SEED_KEY}.${projectId}`) ||
       (await this.ownContent(projectId)) ||
-      this.closing
+      this.over()
     ) {
       return;
     }
@@ -642,7 +662,7 @@ export class WorkSessionService implements SavedSession {
     let details = pass?.project;
     if (!details) {
       const asked = await projectControllerFindOne({ path: { id: projectId } });
-      if (this.closing) {
+      if (this.over()) {
         return;
       }
       if (asked.response?.status === 403 && this.auth.isStaff()) {
@@ -670,7 +690,7 @@ export class WorkSessionService implements SavedSession {
       return;
     }
     const answer = await this.blocked.ask(details, () => !this.closing);
-    if (this.closing || answer === 'away') {
+    if (this.over() || answer === 'away') {
       return;
     }
     if (answer === 'back') {
