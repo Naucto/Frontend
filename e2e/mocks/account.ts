@@ -25,6 +25,8 @@ export interface MockAccount {
   recent: boolean;
   /** Which account the person picks in a provider's window; null closes the window instead. */
   picks: string | null;
+  /** The provider's page waits for a press on its Continue instead of going straight back. */
+  waits: boolean;
   /** Every change the server took, in order. */
   took: string[];
 }
@@ -57,7 +59,10 @@ const PATHS: Record<Provider, string> = {
  * The three providers, configured, each a page that goes straight back to the callback as the
  * account `picks` names, in a popup or in the page itself.
  */
-export async function mockProviders(page: Page, state: Pick<MockAccount, 'picks'>): Promise<void> {
+export async function mockProviders(
+  page: Page,
+  state: Pick<MockAccount, 'picks' | 'waits'>,
+): Promise<void> {
   await page.route('**/config.json', (route) => {
     const { origin } = new URL(route.request().url());
     const client = (id: Provider): object => ({
@@ -79,6 +84,12 @@ export async function mockProviders(page: Page, state: Pick<MockAccount, 'picks'
     const back = new URL(asked.get('redirect_uri') ?? 'about:blank');
     back.searchParams.set('state', asked.get('state') ?? '');
     back.searchParams.set('code', state.picks ?? '');
+    if (state.waits) {
+      return route.fulfill({
+        contentType: 'text/html',
+        body: `<a href="${back.href.replaceAll('&', '&amp;')}">Continue</a>`,
+      });
+    }
     return route.fulfill({
       contentType: 'text/html',
       body: `<script>${state.picks === null ? 'close()' : `location.replace(${JSON.stringify(back.href)})`}</script>`,
@@ -98,7 +109,7 @@ export async function mockProviders(page: Page, state: Pick<MockAccount, 'picks'
 /** Somebody signed in, with the rules the server holds about proving who they are. */
 export async function mockAccount(
   page: Page,
-  start: Partial<Pick<MockAccount, 'password' | 'recent' | 'picks'>> & {
+  start: Partial<Pick<MockAccount, 'password' | 'recent' | 'picks' | 'waits'>> & {
     links?: [Provider, string][];
   } = {},
 ): Promise<MockAccount> {
@@ -106,6 +117,7 @@ export async function mockAccount(
     password: null,
     recent: false,
     picks: null,
+    waits: false,
     ...start,
     links: (start.links ?? []).map(([provider, label], index) => ({
       id: uuidOf(100 + index),

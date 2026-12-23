@@ -111,11 +111,14 @@ in `.claude/skills/naucto-frontend-change/SKILL.md`.
   about 15 minutes old (403 `REAUTHENTICATION_REQUIRED`, with the ways the account can prove itself).
   - **Which question.** A change with no dialog of its own is sent through `ConfirmYou.send`
     (`shared/auth`), which asks over the page and sends it again. One that has a dialog asks inside
-    it: `AuthStore.isRecent()` says whether to draw the password at once, and the refusal
-    (`methodsAsked`) draws it otherwise, so nobody goes through two dialogs in a row. An account with
+    it, through the `SensitiveQuestion` the dialog provides: the password at once when
+    `AuthStore.isRecent()` says so, what the server asks otherwise, and nothing twice once answered.
+    Nobody goes through two dialogs in a row. An account with
     a password is asked for it, one without for an outside account (`nc-provider-proofs`).
   - **Popups.** A provider asked for a proof (`OAuthService.prove`) opens in a popup, so the page
-    keeps what was typed, and must be asked on a press: a browser opens no window otherwise. Only
+    keeps what was typed, and must be asked on a press: a browser opens no window otherwise. Whoever
+    leaves what asked closes the window with it: a proof finished later would act for somebody who
+    backed out. Only
     the first sign-in with a `redirect` provider leaves the page. What a proof is good for is one
     request, sent by the page that asked.
   - A new route under `/auth/` that needs a session goes in `NEEDS_SESSION`

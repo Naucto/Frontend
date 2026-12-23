@@ -37,10 +37,8 @@ const stateSent = (): string | null => {
   return new URL(String(opened)).searchParams.get('state');
 };
 
-function postFromPopup(data: object, state = stateSent()): void {
-  window.dispatchEvent(
-    new MessageEvent('message', { data: { state, ...data }, origin: location.origin }),
-  );
+function postFromPopup(data: object, state = stateSent(), origin = location.origin): void {
+  window.dispatchEvent(new MessageEvent('message', { data: { state, ...data }, origin }));
 }
 
 describe('OAuthService', () => {
@@ -146,8 +144,44 @@ describe('OAuthService', () => {
     await vi.advanceTimersByTimeAsync(0);
     postFromPopup({ type: 'naucto:oauth:proof', proof: { github: { code: 'planted' } } }, 'other');
     postFromPopup({ type: 'naucto:oauth:error', error: 'planted' }, 'other');
+    postFromPopup(
+      { type: 'naucto:oauth:proof', proof: { github: { code: 'planted' } } },
+      stateSent(),
+      'https://elsewhere.test',
+    );
     postFromPopup({ type: 'naucto:oauth:proof', proof: { github: { code: 'mine' } } });
 
     await expect(proof).resolves.toEqual({ github: { code: 'mine' } });
+  });
+
+  it('closes the window and drops its answer once whoever asked is gone', async () => {
+    const gone = new AbortController();
+    const proof = expect(service().prove(viaRedirect.id, gone.signal)).rejects.toThrow(
+      'popup_closed',
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    gone.abort();
+
+    await proof;
+    expect(popup.close).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens no window for somebody already gone', async () => {
+    await expect(service().prove(viaRedirect.id, AbortSignal.abort())).rejects.toThrow(
+      'popup_closed',
+    );
+    expect(window.open).not.toHaveBeenCalled();
+  });
+
+  it('keeps nothing of an attempt once its window has its own copy', async () => {
+    void service()
+      .prove(viaRedirect.id)
+      .catch(() => undefined);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(setItem).toHaveBeenCalled();
+    expect(() => service().consume(viaRedirect.id, String(stateSent()))).toThrow(
+      'oauth_state_mismatch',
+    );
   });
 });
