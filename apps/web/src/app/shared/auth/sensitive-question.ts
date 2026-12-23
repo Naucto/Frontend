@@ -1,5 +1,7 @@
+import { DialogRef } from '@angular/cdk/dialog';
 import {
   afterNextRender,
+  DestroyRef,
   DOCUMENT,
   type ElementRef,
   inject,
@@ -24,10 +26,40 @@ export class SensitiveQuestion {
   private readonly auth = inject(AuthStore);
   private readonly injector = inject(Injector);
   private readonly document = inject(DOCUMENT);
+  private readonly ref = inject<DialogRef>(DialogRef);
+  private closed = false;
 
   readonly asksPassword = signal(false);
   /** The outside accounts to prove it with; none while there is a password, or nothing to prove. */
   readonly outside = signal<readonly SignInMethod[]>([]);
+
+  /** The change is on its way: nothing leaves the dialog until its answer. */
+  readonly acting = signal(false);
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => {
+      this.closed = true;
+    });
+  }
+
+  /**
+   * Makes the change. Closed meanwhile, while a proof was being checked, the dialog starts nothing
+   * any more; and once the change has left, closing would only hide that it goes through, so no way
+   * out works until it is answered.
+   */
+  async act(change: () => Promise<void>): Promise<void> {
+    if (this.closed) {
+      return;
+    }
+    this.acting.set(true);
+    this.ref.disableClose = true;
+    try {
+      await change();
+    } finally {
+      this.acting.set(false);
+      this.ref.disableClose = false;
+    }
+  }
 
   /** What to ask from the start: the server, on the change itself, may still ask otherwise. */
   begin(hasPassword: boolean): void {

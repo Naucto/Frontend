@@ -134,4 +134,23 @@ describe('DeleteAccountDialog', () => {
     });
     expect(screen.queryByText('Wrong password.')).toBeNull();
   });
+
+  it('cannot be left once the deletion is on its way', async () => {
+    const close = await mount(true, []);
+    let answer: () => void = () => undefined;
+    globalThis.fetch = () =>
+      new Promise((resolve) => {
+        answer = () => {
+          resolve(new Response(null, { status: 204 }));
+        };
+      });
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Close' })).toBeDisabled();
+    answer();
+    await vi.waitFor(() => {
+      expect(close).toHaveBeenCalledWith(true);
+    });
+  });
 });

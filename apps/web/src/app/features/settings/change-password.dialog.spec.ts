@@ -232,4 +232,24 @@ describe('ChangePasswordDialog', () => {
     });
     expect(close).not.toHaveBeenCalled();
   });
+
+  it('cannot be left once the change is on its way', async () => {
+    const { close } = await mount(true, true, true);
+    let answer: () => void = () => undefined;
+    globalThis.fetch = () =>
+      new Promise((resolve) => {
+        answer = () => {
+          resolve(new Response('{}', { headers: { 'content-type': 'application/json' } }));
+        };
+      });
+    await userEvent.type(await screen.findByLabelText('New password'), 'correcthorse42');
+    await userEvent.click(screen.getByRole('button', { name: 'Change password' }));
+
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Close' })).toBeDisabled();
+    answer();
+    await vi.waitFor(() => {
+      expect(close).toHaveBeenCalledWith(true);
+    });
+  });
 });

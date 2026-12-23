@@ -42,6 +42,11 @@ export class DialogShellComponent {
   /** False for a dialog that must be answered through its own buttons, which then has no cross. */
   readonly dismissible = input(true);
   /**
+   * While what the dialog started has no answer yet: the cross is down, so nobody leaves believing
+   * it was stopped. The caller holds the other ways out (`disableClose`, its own buttons).
+   */
+  readonly held = input(false, { transform: booleanAttribute });
+  /**
    * The dialog stands no taller than the window, its head, title and footer held, and its body
    * scrolls. Left off where something in the body floats out of it (a list of suggestions under a
    * field), which a scrolling body would cut.
