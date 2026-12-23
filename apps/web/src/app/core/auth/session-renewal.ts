@@ -10,7 +10,7 @@ const RETRY_AFTER_MS = 300;
 
 const ask = (): Promise<Renewal> => authControllerRefresh({ credentials: 'include' });
 
-/** With no lock to wait on, a refusal may only mean that another tab was first: it is asked once more. */
+/** Where another tab may ask at the same moment, a refusal can mean it was first: asked once more. */
 async function askTwice(): Promise<Renewal> {
   const answer = await ask();
   if (answer.response?.status !== 401) {
@@ -39,9 +39,16 @@ export async function renewSession(): Promise<Renewal> {
       ask,
     );
   } catch (error) {
-    if (error instanceof DOMException && error.name === 'TimeoutError') {
-      return askTwice();
+    switch (error instanceof DOMException ? error.name : '') {
+      // Its turn did not come: it takes it, which tells the tab that held it.
+      case 'TimeoutError':
+        return navigator.locks.request(LOCK, { steal: true }, askTwice);
+      // Another tab took this one's turn, so the cookie sent may be spent and its refusal says
+      // nothing: it asks again, after that tab.
+      case 'AbortError':
+        return renewSession();
+      default:
+        throw error;
     }
-    throw error;
   }
 }

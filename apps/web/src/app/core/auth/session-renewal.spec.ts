@@ -1,3 +1,6 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { client } from '@naucto/api-client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -10,9 +13,8 @@ let cookie: string | null;
 let current: string | null;
 let asked: number;
 
-const server = async (): Promise<Response> => {
+const server = async (sent = cookie): Promise<Response> => {
   asked += 1;
-  const sent = cookie;
   // Two requests under way have both left with the cookie of the moment.
   await new Promise((resolve) => setTimeout(resolve, 20));
   if (sent === null || sent !== current) {
@@ -26,16 +28,54 @@ const server = async (): Promise<Response> => {
   });
 };
 
-/** One lock for the whole browser, held until what runs under it settles. */
+/** The browser's one lock: a queue whose head may be waited for so long, or taken from its holder. */
 const locks = (): Pick<LockManager, 'request'> => {
-  let last: Promise<unknown> = Promise.resolve();
-  return {
-    request: ((_name: string, _options: LockOptions, run: () => Promise<unknown>) => {
-      const turn = last.then(run);
-      last = turn.catch(() => undefined);
-      return turn;
-    }) as LockManager['request'],
+  let holder: { reject: (reason: unknown) => void } | null = null;
+  const queue: (() => void)[] = [];
+  const hold = (
+    run: () => Promise<unknown>,
+    resolve: (value: unknown) => void,
+    reject: (reason: unknown) => void,
+  ): void => {
+    const mine = { reject };
+    holder = mine;
+    void run()
+      .then(resolve, reject)
+      .finally(() => {
+        if (holder === mine) {
+          holder = null;
+          queue.shift()?.();
+        }
+      });
   };
+  const request = (
+    _name: string,
+    { signal, steal }: LockOptions,
+    run: () => Promise<unknown>,
+  ): Promise<unknown> =>
+    new Promise((resolve, reject) => {
+      if (steal) {
+        holder?.reject(new DOMException('taken', 'AbortError'));
+        hold(run, resolve, reject);
+        return;
+      }
+      const start = (): void => {
+        hold(run, resolve, reject);
+      };
+      if (!holder) {
+        start();
+        return;
+      }
+      queue.push(start);
+      signal?.addEventListener('abort', () => {
+        const place = queue.indexOf(start);
+        if (place >= 0) {
+          queue.splice(place, 1);
+          reject(signal.reason as Error);
+        }
+      });
+    });
+  return { request: request as LockManager['request'] };
 };
 
 const withLocks = (value: unknown): void => {
@@ -53,12 +93,13 @@ describe('renewSession', () => {
     current = 'a';
     asked = 0;
     client.setConfig({ baseUrl: 'https://api.test', throwOnError: false });
-    globalThis.fetch = server;
+    globalThis.fetch = () => server();
   });
 
   afterEach(() => {
     globalThis.fetch = realFetch;
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   it('renews two tabs in turn, the second with the cookie the first was given', async () => {
@@ -87,12 +128,35 @@ describe('renewSession', () => {
     expect(asked).toBe(requests);
   });
 
-  it('goes ahead when its turn does not come', async () => {
-    withLocks({
-      request: () => Promise.reject(new DOMException('waited too long', 'TimeoutError')),
-    });
+  /** The first tab's request takes `held` ms to reach a server the second tab stops waiting for. */
+  const overtake = async (held: number): Promise<(number | undefined)[]> => {
+    withLocks(locks());
+    const patience = new AbortController();
+    vi.spyOn(AbortSignal, 'timeout')
+      .mockReturnValueOnce(new AbortController().signal)
+      .mockReturnValueOnce(patience.signal)
+      .mockReturnValue(new AbortController().signal);
+    let first = true;
+    globalThis.fetch = async () => {
+      const sent = cookie;
+      if (first) {
+        first = false;
+        await new Promise((resolve) => setTimeout(resolve, held));
+      }
+      return server(sent);
+    };
+    setTimeout(() => {
+      patience.abort(new DOMException('waited too long', 'TimeoutError'));
+    }, 50);
+    return statuses(2);
+  };
 
-    expect(await statuses(1)).toEqual([201]);
+  it('keeps both tabs in when the one that holds the turn is overtaken, and loses', async () => {
+    expect(await overtake(200)).toEqual([201, 201]);
+  });
+
+  it('keeps both tabs in when the one that holds the turn is overtaken, and wins', async () => {
+    expect(await overtake(45)).toEqual([201, 201]);
   });
 
   it('asks nothing more of a network that does not answer', async () => {
@@ -103,4 +167,17 @@ describe('renewSession', () => {
     await renewSession().catch(() => undefined);
     expect(fetchFails).toHaveBeenCalledOnce();
   });
+});
+
+/** The rule only holds while every renewal takes its turn, the one of a sign-out included. */
+it('leaves the refresh route to renewSession', () => {
+  const app = join(import.meta.dirname, '../..');
+  const callers = readdirSync(app, { recursive: true, encoding: 'utf8' }).filter(
+    (path) =>
+      path.endsWith('.ts') &&
+      !path.endsWith('.spec.ts') &&
+      readFileSync(join(app, path), 'utf8').includes('authControllerRefresh'),
+  );
+
+  expect(callers).toEqual([join('core', 'auth', 'session-renewal.ts')]);
 });
