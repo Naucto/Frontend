@@ -254,6 +254,18 @@ describe('AuthStore', () => {
     other.close();
   });
 
+  it('keeps renewals waiting while it proves who this is', async () => {
+    await signIn();
+    const request = vi.fn((_name: string, _options: LockOptions, run: () => unknown) => run());
+    vi.stubGlobal('navigator', { locks: { request } });
+    answered.set('/auth/reauthenticate', () => json(201, { access_token: 't', recent_for: 900 }));
+
+    await store().reauthenticate({ password: 'pw' });
+
+    expect(request).toHaveBeenCalledOnce();
+    vi.unstubAllGlobals();
+  });
+
   it('notes a session however it was opened', async () => {
     answered.set('/users/profile', () => json(200, { id: uuidOf(1), username: 'alice' }));
     answered.set('/auth/reauthenticate', () => json(201, { access_token: 't', recent_for: 900 }));

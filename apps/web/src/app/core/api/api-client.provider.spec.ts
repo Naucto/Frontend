@@ -112,6 +112,18 @@ describe('provideApiClient', () => {
     expect(signals.map((signal) => signal.aborted)).toEqual([true, true]);
   });
 
+  it('sends it again the way the caller had it sent', async () => {
+    const sent = vi.fn(answer);
+
+    await client.post({
+      url: '/auth/reauthenticate',
+      body: {},
+      fetch: sent as unknown as typeof fetch,
+    });
+
+    expect(sent).toHaveBeenCalledTimes(2);
+  });
+
   it('leaves a 401 alone while there is no token in memory to refresh', async () => {
     inMemory = null;
 
@@ -122,16 +134,19 @@ describe('provideApiClient', () => {
     expect(calls).toHaveLength(1);
   });
 
-  it.each(['/auth/password', '/auth/reauthenticate', '/auth/links', '/auth/links/some-id'])(
-    'refreshes an expired token on %s, which needs a session',
-    async (url) => {
-      const res = await client.post({ url, body: {} });
+  it.each([
+    '/auth/password',
+    '/auth/reauthenticate',
+    '/auth/links',
+    '/auth/links/some-id',
+    '/auth/logout/others',
+  ])('refreshes an expired token on %s, which needs a session', async (url) => {
+    const res = await client.post({ url, body: {} });
 
-      expect(res.response?.status).toBe(200);
-      expect(refresh).toHaveBeenCalledOnce();
-      expect(calls.map((call) => call.authorization)).toEqual(['Bearer stale', 'Bearer fresh']);
-    },
-  );
+    expect(res.response?.status).toBe(200);
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(calls.map((call) => call.authorization)).toEqual(['Bearer stale', 'Bearer fresh']);
+  });
 
   it.each(['/auth/login', '/auth/pending-link'])(
     'leaves a 401 from %s alone, so a dead refresh cannot loop',

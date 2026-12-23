@@ -23,6 +23,21 @@
           </a>
         </nc-setting-row>
       }
+      @if (grants.data().length > 1) {
+        <nc-setting-row
+          icon="logout"
+          [title]="t('settings.ai.all')"
+          [hint]="t('settings.ai.allHint')">
+          <button
+            ncButton
+            variant="danger"
+            size="sm"
+            [disabled]="revokingAll.isPending()"
+            (click)="revokeAll()">
+            {{ t('settings.ai.revokeAll') }}
+          </button>
+        </nc-setting-row>
+      }
     }
   </nc-settings-group>
 

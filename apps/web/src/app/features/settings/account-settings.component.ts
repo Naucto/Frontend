@@ -10,6 +10,7 @@ import {
 import { Router } from '@angular/router';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import {
+  authControllerLogoutOthers,
   type SessionJoinPolicy,
   userControllerUpdateMe,
   userControllerUpdateMyProfile,
@@ -26,7 +27,7 @@ import {
 } from '@naucto/ui';
 import { injectMutation, QueryClient } from '@tanstack/angular-query-experimental';
 
-import { answeredWithin, isUnanswered } from '../../core/api/answered-within';
+import { ANSWER_MS, answeredWithin, isUnanswered } from '../../core/api/answered-within';
 import { ApiError, unwrap } from '../../core/api/api-errors';
 import { AuthStore } from '../../core/auth/auth.store';
 import { ThemeService } from '../../core/theme/theme.service';
@@ -108,6 +109,20 @@ export class AccountSettingsComponent {
       this.emailNotifications.set(this.me.data()?.emailNotifications ?? false);
       this.policy.set(this.me.data()?.sessionJoinPolicy ?? 'ANYONE');
       this.toasts.show(this.transloco.translate('settings.saveFailed'), 'error');
+    },
+  }));
+
+  /** Every device but this one, whose session goes on. */
+  protected readonly signOutOthers = injectMutation(() => ({
+    mutationFn: () =>
+      answeredWithin(ANSWER_MS, async (signal) => {
+        unwrap(await authControllerLogoutOthers({ signal }));
+      }),
+    onSuccess: () => {
+      this.toasts.show(this.transloco.translate('settings.signedOutOthers'), 'success');
+    },
+    onError: () => {
+      this.toasts.show(this.transloco.translate('settings.signOutOthersFailed'), 'error');
     },
   }));
 

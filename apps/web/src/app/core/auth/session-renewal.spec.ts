@@ -5,7 +5,7 @@ import { client } from '@naucto/api-client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { installMemoryStorage } from '../../testing/memory-storage';
-import { noteSession, renewSession } from './session-renewal';
+import { noteSession, renewSession, replaceSession } from './session-renewal';
 
 const realFetch = globalThis.fetch;
 
@@ -99,35 +99,38 @@ const tabs = async (count: number, ms: number): Promise<(number | undefined)[]> 
   return statuses;
 };
 
-describe('renewSession', () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-    installMemoryStorage();
-    noteSession();
-    cookie = 'a';
-    current = 'a';
-    asked = 0;
-    delays = [20];
-    returns = [0];
-    client.setConfig({ baseUrl: 'https://api.test', throwOnError: false });
-    globalThis.fetch = (request) => server((request as Request).signal);
-    vi.stubGlobal('navigator', { locks: locks() });
-    // The real one keeps its own time, which fake timers do not move.
-    vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
-      const patience = new AbortController();
-      setTimeout(() => {
-        patience.abort(new DOMException('waited too long', 'TimeoutError'));
-      }, ms);
-      return patience.signal;
-    });
+const startServer = (): void => {
+  vi.useFakeTimers();
+  installMemoryStorage();
+  noteSession();
+  cookie = 'a';
+  current = 'a';
+  asked = 0;
+  delays = [20];
+  returns = [0];
+  client.setConfig({ baseUrl: 'https://api.test', throwOnError: false });
+  globalThis.fetch = (request) => server((request as Request).signal);
+  vi.stubGlobal('navigator', { locks: locks() });
+  // The real one keeps its own time, which fake timers do not move.
+  vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+    const patience = new AbortController();
+    setTimeout(() => {
+      patience.abort(new DOMException('waited too long', 'TimeoutError'));
+    }, ms);
+    return patience.signal;
   });
+};
 
-  afterEach(() => {
-    globalThis.fetch = realFetch;
-    vi.unstubAllGlobals();
-    vi.restoreAllMocks();
-    vi.useRealTimers();
-  });
+const stopServer = (): void => {
+  globalThis.fetch = realFetch;
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+};
+
+describe('renewSession', () => {
+  beforeEach(startServer);
+  afterEach(stopServer);
 
   it('renews the tabs in turn, each with the cookie the one before was given', async () => {
     expect(await tabs(3, 1000)).toEqual([201, 201, 201]);
@@ -214,4 +217,56 @@ it('leaves the refresh route to renewSession', () => {
   );
 
   expect(callers).toEqual([join('core', 'auth', 'session-renewal.ts')]);
+});
+
+describe('replaceSession', () => {
+  /** Ends the session at once, and brings the cookie of the next one back after `ms`. */
+  const replacing = (ms: number): Promise<Response> => {
+    const renewals = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      if (input !== 'https://api.test/auth/reauthenticate') {
+        return renewals(input, init);
+      }
+      current = 'b';
+      await new Promise((resolve) => setTimeout(resolve, ms));
+      cookie = 'b';
+      return new Response(null, { status: 201 });
+    };
+    return replaceSession('https://api.test/auth/reauthenticate');
+  };
+
+  beforeEach(startServer);
+  afterEach(stopServer);
+
+  it('keeps a renewal asked for meanwhile waiting for the new cookie', async () => {
+    const replaced = replacing(3000);
+
+    expect(await tabs(2, 2000)).toEqual([undefined, undefined]);
+    expect(asked).toBe(0);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect((await replaced).status).toBe(201);
+    // The cookie the renewals sent was the new one, and none was refused.
+    expect(asked).toBe(2);
+    expect(cookie).toBe('b++');
+  });
+
+  it('holds nobody up past twenty seconds, and still brings its answer', async () => {
+    const replaced = replacing(30_000);
+
+    await tabs(1, 19_000);
+    expect(asked).toBe(0);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(asked).toBeGreaterThan(0);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect((await replaced).status).toBe(201);
+  });
+
+  it('hands on a request that failed, and its turn with it', async () => {
+    const renewals = globalThis.fetch;
+    globalThis.fetch = () => Promise.reject(new TypeError('offline'));
+    await expect(replaceSession('https://api.test/auth/reauthenticate')).rejects.toThrow('offline');
+    globalThis.fetch = renewals;
+
+    expect(await tabs(1, 1000)).toEqual([201]);
+  });
 });

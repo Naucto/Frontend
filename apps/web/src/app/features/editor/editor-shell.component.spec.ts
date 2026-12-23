@@ -1,6 +1,11 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, RouteReuseStrategy, withComponentInputBinding } from '@angular/router';
+import {
+  provideRouter,
+  Router,
+  RouteReuseStrategy,
+  withComponentInputBinding,
+} from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { uuidOf } from '@naucto/api-client/testing';
 import { DialogService, ToastService } from '@naucto/ui';
@@ -8,6 +13,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 
 import { ProjectRouteReuseStrategy } from '../../app.config';
+import { AuthStore } from '../../core/auth/auth.store';
 import { PresenceStore } from '../../core/presence/presence.store';
 import { EditorModeService } from '../../shared/editing/editor-mode.service';
 import type { RuntimeHostService } from '../../shared/game-screen/runtime-host.service';
@@ -41,11 +47,16 @@ describe('EditorShellComponent', () => {
   };
 
   const announce = vi.fn();
+  const userId = signal<string | null>(null);
+  const saves = { dirty: signal(false), save: vi.fn(() => Promise.resolve()) };
 
   beforeEach(() => {
     installMemoryStorage();
     session.status.set('ready');
     session.preview.set(null);
+    userId.set(uuidOf(1));
+    saves.dirty.set(false);
+    saves.save.mockClear();
     announce.mockClear();
     session.open.mockClear();
     session.close.mockClear();
@@ -73,7 +84,8 @@ describe('EditorShellComponent', () => {
         EditorRuntimeService,
         EditorUiStore,
         { provide: WorkSessionService, useValue: session },
-        { provide: SessionSaveService, useValue: {} },
+        { provide: SessionSaveService, useValue: saves },
+        { provide: AuthStore, useValue: { userId } },
         {
           provide: SessionPresenceService,
           useValue: {
@@ -134,6 +146,35 @@ describe('EditorShellComponent', () => {
     harness.detectChanges();
 
     expect(announce).toHaveBeenCalledWith({ kind: 'BUILDING', projectId: uuidOf(7) });
+  });
+
+  describe('signed out from elsewhere', () => {
+    const signInAs = async (id: string): Promise<() => void> => {
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl(`/edit/${uuidOf(7)}`, EditorShellComponent);
+      saves.dirty.set(true);
+      userId.set(null);
+      harness.detectChanges();
+      expect(saves.save).not.toHaveBeenCalled();
+      return () => {
+        userId.set(id);
+        harness.detectChanges();
+      };
+    };
+
+    it('saves what waited once the same person is back', async () => {
+      const signIn = await signInAs(uuidOf(1));
+      signIn();
+      expect(saves.save).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves the game to nobody else, unsaved', async () => {
+      const signIn = await signInAs(uuidOf(2));
+      const go = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      signIn();
+      expect(go).toHaveBeenCalledWith('/hub');
+      expect(saves.save).not.toHaveBeenCalled();
+    });
   });
 
   describe('F1', () => {

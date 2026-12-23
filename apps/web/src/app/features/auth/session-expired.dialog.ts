@@ -4,8 +4,13 @@ import { TranslocoService } from '@jsverse/transloco';
 import { ConfirmDialogComponent, DialogService } from '@naucto/ui';
 
 import { AuthStore } from '../../core/auth/auth.store';
+import { GoodStandingAction } from '../../shared/moderation/good-standing-action';
 
-/** Opens a blocking dialog whenever the session lapses; mounted once in the root. */
+/**
+ * Opens a blocking dialog whenever the session lapses or was ended from elsewhere; mounted once in
+ * the root. The sign-in page is where it leads, except from the editor: going there would close the
+ * game with what it could no longer save, so signing in is asked over it.
+ */
 @Component({
   selector: 'nc-session-expired-dialog',
   template: '',
@@ -16,6 +21,7 @@ export class SessionExpiredDialogComponent {
   private readonly dialogs = inject(DialogService);
   private readonly router = inject(Router);
   private readonly i18n = inject(TranslocoService);
+  private readonly standing = inject(GoodStandingAction);
 
   constructor() {
     effect(() => {
@@ -34,7 +40,12 @@ export class SessionExpiredDialogComponent {
           })
           .closed.subscribe((signIn) => {
             this.auth.dismissSessionExpired();
-            if (signIn) {
+            if (!signIn) {
+              return;
+            }
+            if (this.router.url.startsWith('/edit/')) {
+              this.standing.run(() => undefined);
+            } else {
               void this.router.navigate(['/sign-in'], { queryParams: { next: this.router.url } });
             }
           });

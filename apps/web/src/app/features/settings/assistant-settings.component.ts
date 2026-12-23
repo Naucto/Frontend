@@ -6,6 +6,7 @@ import {
   type AiGrantDto,
   aiGrantsControllerGrants,
   aiGrantsControllerRevoke,
+  aiGrantsControllerRevokeAll,
 } from '@naucto/api-client';
 import {
   ButtonDirective,
@@ -91,6 +92,15 @@ export class AssistantSettingsComponent {
     },
   }));
 
+  protected readonly revokingAll = injectMutation(() => ({
+    mutationFn: async () => unwrap(await aiGrantsControllerRevokeAll()),
+    // Refused too, some may have gone: the list says which are left.
+    onSettled: () => this.qc.invalidateQueries({ queryKey: qk.aiGrants() }),
+    onError: () => {
+      this.toasts.show(this.transloco.translate('settings.ai.revokeFailed'), 'error');
+    },
+  }));
+
   protected copy(text: string, key: string): void {
     void navigator.clipboard.writeText(text).then(
       () => {
@@ -117,5 +127,16 @@ export class AssistantSettingsComponent {
       return;
     }
     this.revoking.mutate(grant.id);
+  }
+
+  protected async revokeAll(): Promise<void> {
+    const confirmed = await this.dialogs.confirmDanger({
+      title: this.transloco.translate('settings.ai.revokeAllTitle'),
+      message: this.transloco.translate('settings.ai.revokeAllMessage'),
+      confirmLabel: this.transloco.translate('settings.ai.revokeAll'),
+    });
+    if (confirmed) {
+      this.revokingAll.mutate();
+    }
   }
 }

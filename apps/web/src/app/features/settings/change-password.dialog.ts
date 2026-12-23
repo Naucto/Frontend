@@ -20,6 +20,7 @@ import {
 
 import { ApiError, unwrap, violationsOf } from '../../core/api/api-errors';
 import { AuthStore } from '../../core/auth/auth.store';
+import { replaceSession } from '../../core/auth/session-renewal';
 import { ProviderProofsComponent } from '../../shared/auth/provider-proofs.component';
 import { SensitiveQuestion } from '../../shared/auth/sensitive-question';
 import { injectPasswordPolicy, passwordHint } from '../../shared/queries/user.queries';
@@ -92,6 +93,7 @@ export class ChangePasswordDialog {
               newPassword: this.next(),
             },
             credentials: 'include',
+            fetch: replaceSession,
             signal,
           }),
         );
