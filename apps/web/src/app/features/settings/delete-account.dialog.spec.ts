@@ -114,24 +114,85 @@ describe('DeleteAccountDialog', () => {
     expect(close).not.toHaveBeenCalled();
   });
 
-  it('proves an outside account once, however many tries the deletion takes', async () => {
-    const close = await mount(true, [
-      { status: 403, body: { code: 'REAUTHENTICATION_REQUIRED', methods: ['google'] } },
-      { status: 502, body: {} },
-      { status: 204 },
-    ]);
-    await userEvent.click(await screen.findByRole('button', { name: 'Delete' }));
-    const outside = await screen.findByRole('button', { name: 'Continue with Elsewhere' });
-    expect(outside).toHaveFocus();
-    await userEvent.click(outside);
+  describe('after an outside account said who this is', () => {
+    const tooOld = {
+      status: 403,
+      body: { code: 'REAUTHENTICATION_REQUIRED', methods: ['google'] },
+    };
+    /** The dialog of an account that has no password, up to the proof taken. */
+    const proven = async (
+      ...answers: Parameters<typeof mount>[1]
+    ): Promise<ReturnType<typeof vi.fn>> => {
+      const close = await mount(true, [tooOld, ...answers]);
+      await userEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+      const outside = await screen.findByRole('button', { name: 'Continue with Elsewhere' });
+      expect(outside).toHaveFocus();
+      expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+      await userEvent.click(outside);
+      expect(await screen.findByRole('button', { name: 'Delete' })).toBeEnabled();
+      expect(screen.queryByRole('button', { name: 'Continue with Elsewhere' })).toBeNull();
+      return close;
+    };
 
-    const again = await screen.findByRole('button', { name: 'Delete' });
-    expect(screen.queryByRole('button', { name: 'Continue with Elsewhere' })).toBeNull();
-    await userEvent.click(again);
-    await vi.waitFor(() => {
-      expect(close).toHaveBeenCalledWith(true);
+    it('deletes nothing by itself, nor on a stray Enter', async () => {
+      const close = await proven({ status: 204 });
+      expect(screen.getByRole('button', { name: 'Delete' })).not.toHaveFocus();
+      expect(document.activeElement).toHaveTextContent('This cannot be undone.');
+      await userEvent.keyboard('{Enter}');
+
+      expect(sent).toEqual([DELETE]);
+      expect(close).not.toHaveBeenCalled();
     });
-    expect(reauthenticate).toHaveBeenCalledOnce();
+
+    it('deletes once, on Delete', async () => {
+      const close = await proven();
+      let asked = 0;
+      let answer: () => void = () => undefined;
+      globalThis.fetch = () => {
+        asked += 1;
+        return new Promise((resolve) => {
+          answer = () => {
+            resolve(new Response(null, { status: 204 }));
+          };
+        });
+      };
+      await userEvent.dblClick(screen.getByRole('button', { name: 'Delete' }));
+      expect(asked).toBe(1);
+
+      answer();
+      await vi.waitFor(() => {
+        expect(close).toHaveBeenCalledWith(true);
+      });
+    });
+
+    it('is asked once, however many tries the deletion takes', async () => {
+      const close = await proven({ status: 502, body: {} }, { status: 204 });
+      await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+      await vi.waitFor(() => {
+        expect(sent).toHaveLength(2);
+      });
+      await userEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+
+      await vi.waitFor(() => {
+        expect(close).toHaveBeenCalledWith(true);
+      });
+      expect(reauthenticate).toHaveBeenCalledOnce();
+    });
+
+    it('is asked again when the proof has grown old', async () => {
+      const close = await proven(tooOld, { status: 204 });
+      await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+      await userEvent.click(await screen.findByRole('button', { name: 'Continue with Elsewhere' }));
+      const again = await screen.findByRole('button', { name: 'Delete' });
+      expect(sent).toHaveLength(2);
+      expect(reauthenticate).toHaveBeenCalledTimes(2);
+
+      await userEvent.click(again);
+      await vi.waitFor(() => {
+        expect(close).toHaveBeenCalledWith(true);
+      });
+      expect(sent).toHaveLength(3);
+    });
   });
 
   it('steps aside when the session ended meanwhile', async () => {
