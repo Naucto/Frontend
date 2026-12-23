@@ -89,6 +89,7 @@ export function provideApiClient(): EnvironmentProviders {
           credentials: request.credentials,
           headers: new Headers(request.headers),
           body: options.serializedBody,
+          signal: request.signal,
         });
         retry.headers.set('Authorization', `Bearer ${token}`);
         RETRIED.add(retry);

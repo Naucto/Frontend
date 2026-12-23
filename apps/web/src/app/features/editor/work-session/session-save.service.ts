@@ -31,6 +31,11 @@ const AUTOSAVE_MS = 5 * 60 * 1000;
  * saves that follow each other closely, so a pause costs no extra history.
  */
 const QUIET_SAVE_MS = 3000;
+/**
+ * How long a save may go unanswered. The next ones wait for it, so a line that died in silence would
+ * hold them all; past the 60 seconds at which the proxy answers for the server.
+ */
+const SAVE_ANSWER_MS = 90_000;
 
 /** What `Y.applyUpdate` and the session's own seeding of the project's fields are written under. */
 export const LOAD_ORIGIN = 'remote-init';
@@ -66,6 +71,11 @@ export class SessionSaveService {
   private quiet: ReturnType<typeof setTimeout> | null = null;
   /** Bumped by every local or remote change, so a save knows whether it covered the latest one. */
   private edits = 0;
+  /**
+   * The save on its way to the server. Each carries the whole game: sent side by side they share
+   * the line until none gets through, and an older one can land last, over a newer one.
+   */
+  private sending: Promise<boolean> | null = null;
 
   readonly dirty = signal(false);
   readonly lastSavedAt = signal<Date | null>(null);
@@ -133,51 +143,40 @@ export class SessionSaveService {
     this.quiet = setTimeout(() => {
       this.quiet = null;
       // Swallowed for the same reason the interval swallows it: `save` has recorded the failure,
-      // and a timer has nobody to rethrow to.
-      if (this.dirty()) {
+      // and a timer has nobody to rethrow to. The save being sent comes back here by itself for
+      // what it missed.
+      if (this.dirty() && this.sending === null) {
         void this.save().catch(() => undefined);
       }
     }, QUIET_SAVE_MS);
   }
 
-  /**
-   * Persist the document and any changed project metadata.
-   *
-   * One writer on the timer; anyone on a click. `force` is that click: a publish or a named
-   * version has to carry the state it names, whoever pressed the button.
-   */
-  async save(opts: { keepalive?: boolean; force?: boolean } = {}): Promise<void> {
-    const session = this.attached;
-    // Before anything else, and whatever `force` says: a game looked at has no save at all.
-    if (!session || session.preview()) {
-      return;
-    }
-    if ((!this.election.isHost() && !opts.force) || !session.ready()) {
-      return;
-    }
+  /** Sends the document and any changed project metadata; true when the metadata had changed. */
+  private async write(session: SavedSession, keepalive: boolean): Promise<boolean> {
+    const edits = this.edits;
+    const until = keepalive ? { keepalive: true } : { signal: AbortSignal.timeout(SAVE_ANSWER_MS) };
     this.saving.set(true);
     try {
-      const edits = this.edits;
       // The generated client resolves a refused request as a value, not a throw; a save the server
       // turned down must not go on to clear the dirty flag below.
       unwrap(
         await projectContentControllerSaveProjectContent({
           path: { id: session.id },
           body: { file: session.snapshot() },
-          ...(opts.keepalive ? { keepalive: true } : {}),
+          ...until,
         }),
       );
       const details = session.project();
       const meta = this.meta();
       // The API refuses an empty name, and the document's copy is empty while it is being retyped.
       const name = meta.name.trim() ? meta.name : (details?.name ?? '');
-      if (
-        details &&
+      const changed =
+        !!details &&
         (details.name !== name ||
           (details.shortDesc ?? '') !== meta.shortDesc ||
           (details.longDesc ?? '') !== meta.longDesc ||
-          JSON.stringify([...details.tags].sort()) !== JSON.stringify([...meta.tags].sort()))
-      ) {
+          JSON.stringify([...details.tags].sort()) !== JSON.stringify([...meta.tags].sort()));
+      if (changed) {
         const updated = unwrap(
           await projectControllerUpdate({
             path: { id: session.id },
@@ -187,31 +186,69 @@ export class SessionSaveService {
               longDesc: meta.longDesc,
               tags: meta.tags,
             },
+            ...until,
           }),
         );
         session.project.set({ ...details, ...(updated as Partial<ProjectExResponseDto>) });
-        await this.invalidateProjectEverywhere();
       }
       if (this.edits === edits) {
         this.dirty.set(false);
-      } else {
-        this.saveWhenQuiet();
       }
       this.saveFailed.set(false);
       this.lastSavedAt.set(new Date());
-      // Every save is a new autosave on the server, and the panel listing them would otherwise
-      // hold the list as it stood when the editor opened. Making room for it under the one cap may
-      // have let a named version go too.
-      await Promise.all([
-        invalidateProjectHistory(this.queries, session.id, 'versions'),
-        invalidateProjectHistory(this.queries, session.id, 'checkpoints'),
-      ]);
+      return changed;
     } catch (error) {
       this.saveFailed.set(true);
       throw error;
     } finally {
       this.saving.set(false);
+      if (this.edits !== edits) {
+        this.saveWhenQuiet();
+      }
     }
+  }
+
+  /**
+   * Persist the document and any changed project metadata, once the save being sent is through.
+   *
+   * One writer on the timer; anyone on a click. `force` is that click: a publish or a named
+   * version has to carry the state it names, whoever pressed the button. `keepalive` is a page
+   * going away, which has no time to wait for its turn.
+   */
+  async save(opts: { keepalive?: boolean; force?: boolean } = {}): Promise<void> {
+    if (this.sending !== null && !opts.keepalive) {
+      while (this.sending !== null) {
+        await this.sending.catch(() => undefined);
+      }
+      // What was being sent already carried the latest edit, and landed.
+      if (!this.dirty() && !this.saveFailed()) {
+        return;
+      }
+    }
+    const session = this.attached;
+    // Before anything else, and whatever `force` says: a game looked at has no save at all.
+    if (!session || session.preview()) {
+      return;
+    }
+    if ((!this.election.isHost() && !opts.force) || !session.ready()) {
+      return;
+    }
+    const sending = this.write(session, opts.keepalive ?? false).finally(() => {
+      if (this.sending === sending) {
+        this.sending = null;
+      }
+    });
+    this.sending = sending;
+    if (await sending) {
+      await this.invalidateProjectEverywhere();
+    }
+    // Every save is a new autosave on the server, and the panel listing them would otherwise hold
+    // the list as it stood when the editor opened. Making room for it under the one cap may have
+    // let a named version go too.
+    await Promise.all([
+      invalidateProjectHistory(this.queries, session.id, 'versions'),
+      invalidateProjectHistory(this.queries, session.id, 'checkpoints'),
+    ]);
   }
 
   private readonly onDocUpdate = (_update: Uint8Array, origin: unknown): void => {
@@ -237,7 +274,7 @@ export class SessionSaveService {
     this.autosave = setInterval(() => {
       // Swallowed here because `save` has already recorded it; rethrowing would only reach a
       // timer, which has nobody to tell.
-      if (this.dirty()) {
+      if (this.dirty() && this.sending === null) {
         void this.save().catch(() => undefined);
       }
     }, AUTOSAVE_MS);
