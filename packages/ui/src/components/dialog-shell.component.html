@@ -9,6 +9,7 @@
         size="lg"
         iconOnly
         class="-mr-1"
+        [disabled]="held()"
         [attr.aria-label]="closeLabel()"
         (click)="close()">
         <nc-icon name="close" [size]="24" />
