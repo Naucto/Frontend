@@ -4,6 +4,8 @@ import { uuidOf } from '@naucto/api-client/testing';
 import { QueryClient } from '@tanstack/angular-query-experimental';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { installMemoryStorage } from '../../testing/memory-storage';
+import { readJson, STORAGE_KEYS } from '../storage/local-storage';
 import { AuthStore } from './auth.store';
 
 const answered = new Map<string, (bearer: string | null) => Response>();
@@ -199,6 +201,36 @@ describe('AuthStore', () => {
 
     expect(logouts).toEqual([null, 'Bearer t2']);
     expect(store().status()).toBe('anonymous');
+  });
+
+  it('notes a session however it was opened', async () => {
+    answered.set('/users/profile', () => json(200, { id: uuidOf(1), username: 'alice' }));
+    answered.set('/auth/reauthenticate', () => json(201, { access_token: 't', recent_for: 900 }));
+    const session = { access_token: 't', recent_for: 900 };
+    for (const open of [
+      () => store().completeOAuth(session),
+      () => store().reauthenticate({ password: 'pw' }),
+      // What a change of password answers.
+      () => {
+        store().takeSession(session);
+        return Promise.resolve();
+      },
+    ]) {
+      installMemoryStorage();
+      await open();
+      expect(readJson(STORAGE_KEYS.hasSession, false)).toBe(true);
+    }
+  });
+
+  it('leaves no trace of a session once signed out', async () => {
+    installMemoryStorage();
+    await signIn();
+    expect(readJson(STORAGE_KEYS.hasSession, false)).toBe(true);
+    answered.set('/auth/logout', () => json(200, {}));
+
+    await store().logout();
+
+    expect(readJson(STORAGE_KEYS.hasSession, false)).toBe(false);
   });
 
   it("drops the previous account's cached server state when the session ends", async () => {
