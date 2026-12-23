@@ -90,8 +90,16 @@ function awaitPopup(popup: Window, state: string, signal?: AbortSignal): Promise
         });
       }
     };
+    let seenClosed = false;
     const closedPoll = setInterval(() => {
-      if (popup.closed) {
+      if (!popup.closed) {
+        return;
+      }
+      // The callback posts its answer, then closes the window, and a busy page may see the second
+      // first: an answer already on its way has until the next look.
+      if (!seenClosed) {
+        seenClosed = true;
+      } else {
         settle(() => {
           reject(new OAuthError('popup_closed'));
         });
