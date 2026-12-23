@@ -23,6 +23,8 @@ describe('HostElectionService', () => {
   let asked: number;
   let reader: string | null;
   let peers: number;
+  /** Who is still in the room, from some device. */
+  let here: string[];
   let election: HostElectionService;
   const promoted = vi.fn();
 
@@ -32,6 +34,7 @@ describe('HostElectionService', () => {
     asked = 0;
     reader = ME;
     peers = 3;
+    here = [];
     promoted.mockClear();
     client.setConfig({ baseUrl: 'https://api.test', throwOnError: false });
     globalThis.fetch = async (input: RequestInfo | URL): Promise<Response> => {
@@ -64,7 +67,7 @@ describe('HostElectionService', () => {
         { provide: AuthStore, useValue: { userId: () => reader } },
         {
           provide: SessionPresenceService,
-          useValue: { peerCount: () => peers, isPresent: () => false },
+          useValue: { peerCount: () => peers, isPresent: (user: string) => here.includes(user) },
         },
       ],
     });
@@ -140,6 +143,20 @@ describe('HostElectionService', () => {
     expect(election.isHost()).toBe(true);
     expect(promoted).toHaveBeenCalledTimes(1);
   });
+
+  it.each([ME, HOST])(
+    'takes out nobody who is still here from another device (host %s)',
+    async (hostId) => {
+      server.hostId = hostId;
+      election.start(GAME, hostId, promoted);
+      here = [HOST];
+
+      await election.onPeersLeft([{ userId: HOST, name: 'louis' }]);
+
+      expect(kicked).toEqual([]);
+      expect(election.isHost()).toBe(hostId === ME);
+    },
+  );
 
   it('has one host when two guests come back to a session whose host is gone', async () => {
     vi.useFakeTimers();

@@ -108,6 +108,7 @@ export class WorkSessionService implements SavedSession {
     const reader = this.auth.userId();
     return reader !== null && reader !== this.opener;
   });
+  readonly away = signal(false);
 
   readonly doc = new Y.Doc();
   /**
@@ -125,6 +126,7 @@ export class WorkSessionService implements SavedSession {
   /** Whether the server was asked for a place in the session, which closing then gives back. */
   private joined = false;
   private confirming: Promise<void> = Promise.resolve();
+  private leaving: Promise<void> = Promise.resolve();
   private confirmRetry: ReturnType<typeof setTimeout> | null = null;
   /** Set while a guest waits for the host's upgrade; settles that wait without it. */
   private stopWaitingForSchema: (() => void) | null = null;
@@ -195,18 +197,19 @@ export class WorkSessionService implements SavedSession {
         this.blocked.tell(blocked.filter(({ id }) => here.has(id)));
       });
     });
-    // What this client asked while signed out was refused, and the host may have left meanwhile: back
-    // in, it asks for its place again, and the answer has it look for whoever the server says hosts.
-    let away = false;
+    // Known to be signed out, and not merely renewing: the account is forgotten only once refused.
     effect(() => {
-      if (this.auth.userId() === null) {
-        away = true;
-      } else if (away && !this.foreign()) {
-        away = false;
-        untracked(() => {
-          this.confirmPlace();
-        });
+      const signedOut = this.auth.userId() === null;
+      if (!this.ready() || this.preview()) {
+        return;
       }
+      untracked(() => {
+        if (signedOut) {
+          void this.stepOut();
+        } else if (this.away()) {
+          this.confirmPlace();
+        }
+      });
     });
     inject(DestroyRef).onDestroy(() => {
       void this.close();
@@ -311,31 +314,88 @@ export class WorkSessionService implements SavedSession {
   }
 
   /**
-   * Goes on in the room the server moved the session to, with the peers it let in.
+   * Leaves the room by `go` and stays in the editor, alone.
    *
    * The awareness is kept, because the code editor is built on it: a new one would cost the reader
-   * their caret and their undo. Whoever was in the old room is forgotten, and comes back by
-   * joining the new one.
+   * their caret and their undo. Whoever was in the room is forgotten, and comes back by joining the
+   * next one.
    */
-  private async changeRoom(roomId: string, offer: WebRtcOfferDto): Promise<void> {
+  private async withdraw(go: () => void): Promise<Awareness | null> {
     const left = this.provider;
     if (!left) {
-      return;
+      return null;
     }
     const { awareness } = left;
     const mine = awareness.getLocalState();
-    this.slipOut();
+    go();
     // y-webrtc closes the room, and clears this client's own state, once the key has resolved.
     await left.key;
-    if (this.over()) {
-      return;
+    if (this.closing || this.status() === 'error') {
+      return null;
     }
     const others = [...awareness.getStates().keys()].filter((id) => id !== awareness.clientID);
-    removeAwarenessStates(awareness, others, 'room changed');
+    removeAwarenessStates(awareness, others, 'room left');
+    // It remembers how far it had heard each of them, and would take one met again for old news.
+    for (const id of others) {
+      awareness.meta.delete(id);
+    }
     awareness.setLocalState(mine);
     this.presence.refresh(others);
-    this.enterRoom(roomId, offer, awareness);
+    return awareness;
+  }
+
+  /** Goes on in the room the server moved the session to, with the peers it let in. */
+  private async changeRoom(roomId: string, offer: WebRtcOfferDto): Promise<void> {
+    const awareness = await this.withdraw(() => {
+      this.slipOut();
+    });
+    if (awareness && !this.over() && !this.away()) {
+      this.enterRoom(roomId, offer, awareness);
+      awareness.on('change', this.onAwarenessChange);
+    }
+  }
+
+  /**
+   * Signed out, this client leaves the room as one that closes its tab does, goodbye included: the
+   * others see one person leave, and one of them takes the hosting over. What was not saved stays
+   * here, and nothing more comes in or goes out until `stepBackIn`.
+   */
+  private async stepOut(): Promise<void> {
+    this.away.set(true);
+    this.leaving = this.withdraw(() => {
+      this.leaveRoom();
+    }).then(() => undefined);
+    await this.leaving;
+  }
+
+  /**
+   * Back in as the same person. Others may have worked, saved and left meanwhile: what the server
+   * holds is merged before anything is sent, or this copy would be written over theirs.
+   */
+  private async stepBackIn(): Promise<void> {
+    await this.leaving;
+    // Sent before the sign-out and still on its way, it would land over what is read below.
+    await this.saves.dropSending();
+    const session = unwrap(await workSessionControllerJoin({ path: { id: this.projectId } }));
+    const saved = await this.ownContent(this.projectId);
+    const awareness = this.presence.awareness();
+    if (this.closing) {
+      // As in `openLive`: the leave `close` sent may have reached the server before this join.
+      await this.leave().catch(() => undefined);
+    }
+    if (this.over() || this.auth.userId() === null || !awareness) {
+      return;
+    }
+    if (saved) {
+      Y.applyUpdate(this.doc, saved, LOAD_ORIGIN);
+    }
+    this.enterRoom(session.roomId, session.webrtcOffer, awareness);
     awareness.on('change', this.onAwarenessChange);
+    this.away.set(false);
+    this.election.follow(session.hostId);
+    if (this.saves.dirty()) {
+      void this.saves.save().catch(() => undefined);
+    }
   }
 
   /** Ends the live session of an account the server no longer lets in. */
@@ -357,18 +417,26 @@ export class WorkSessionService implements SavedSession {
    * lets in: leaving the old one is how each of them stops hearing the one who was removed.
    */
   private async askForPlace(): Promise<void> {
-    if (this.over() || !this.provider) {
+    if (this.over() || (this.away() ? this.auth.userId() === null : !this.provider)) {
       return;
     }
     try {
+      if (this.away()) {
+        await this.stepBackIn();
+        return;
+      }
       const session = unwrap(await workSessionControllerJoin({ path: { id: this.projectId } }));
       if (this.closing) {
         // As in `openLive`: the leave `close` sent may have reached the server before this join.
         await this.leave().catch(() => undefined);
         return;
       }
+      // Signed out while it was asked.
+      if (this.away()) {
+        return;
+      }
       this.election.follow(session.hostId);
-      if (session.roomId !== this.provider.roomName) {
+      if (session.roomId !== this.provider?.roomName) {
         await this.changeRoom(session.roomId, session.webrtcOffer);
       }
     } catch (error) {
@@ -474,9 +542,12 @@ export class WorkSessionService implements SavedSession {
     });
   }
 
-  /** Asks the browser to confirm leaving while the host holds edits the server has not seen. */
+  /**
+   * Asks the browser to confirm leaving while the host holds edits the server has not seen, or
+   * anybody out of the session some that no one else has.
+   */
   onBeforeUnload(event: BeforeUnloadEvent): void {
-    if (!this.preview() && this.election.isHost() && this.saves.dirty()) {
+    if (!this.preview() && (this.election.isHost() || this.away()) && this.saves.dirty()) {
       event.preventDefault();
     }
   }

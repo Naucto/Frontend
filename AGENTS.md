@@ -116,6 +116,9 @@ in `.claude/skills/naucto-frontend-change/SKILL.md`.
   is saved once the same person is back. Put off, the question comes back at a save refused for
   what they changed since, or left to a host by a guest (`SessionSaveService`). Whatever the session
   sends by itself first checks that whoever opened it is still the one signed in (`foreign`).
+- **Signed out in a shared session.** The editor leaves the room as a closed tab does, so the others
+  elect a host who saves; the work stays in the tab (`WorkSessionService.away`). Back in as the same
+  person, it merges what the server holds before it sends anything: its copy may be behind theirs.
 - **A request that replaces the session** it is asked from (`reauthenticate`, a change of password)
   is sent with `fetch: replaceSession`. The old session is refused at once, so a request already on
   its way asks for a renewal, which has to wait for the new cookie or it signs the account out.

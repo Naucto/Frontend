@@ -28,6 +28,7 @@ describe('SessionSaveService, around a deletion', () => {
       ready: signal(true),
       preview: signal<string | null>(null),
       foreign: signal(false),
+      away: signal(false),
       snapshot: () => new Blob(['doc']),
     });
     return saves;
@@ -192,6 +193,7 @@ describe('SessionSaveService, once signed out', () => {
       ready: signal(true),
       preview: signal<string | null>(null),
       foreign: signal(false),
+      away: signal(false),
       snapshot: () => new Blob(['doc']),
     });
     saves.startAutosave();

@@ -51,7 +51,11 @@ export class HostElectionService {
    * its tab told nobody — so the ones still here kick it, and the answer that follows may name one
    * of them. Any collaborator may kick, which is what lets a room outlive its first host.
    */
-  async onPeersLeft(gone: AwarenessState[]): Promise<void> {
+  async onPeersLeft(clients: AwarenessState[]): Promise<void> {
+    // The place is the account's: gone from one device, it keeps it while it is here from another.
+    const gone = clients.filter(
+      ({ userId }) => userId === undefined || !this.presence.isPresent(userId),
+    );
     if (this.kicking || this.auth.userId() !== this.joinedAs) {
       return;
     }

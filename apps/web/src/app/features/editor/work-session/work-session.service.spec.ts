@@ -121,6 +121,7 @@ describe('WorkSessionService', () => {
           provide: AuthStore,
           useValue: {
             userId,
+            isAuthenticated: () => userId() !== null,
             displayName: () => 'me',
             isStaff: () => staff,
             suspension: () =>
@@ -560,30 +561,156 @@ describe('WorkSessionService', () => {
       }
     });
 
-    it.each([
-      ['takes its place again for the person who comes back', ME, 1],
-      ['asks for no place in the name of somebody else', uuidOf(2), 0],
-    ])('once signed out, %s', async (_name, reader, asked) => {
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-      try {
-        await openWithPeer();
-        answerJoinWith(() => json({ message: 'ended' }, 401));
-        userId.set(null);
-        SignalingSocket.latest().close();
-        await vi.advanceTimersByTimeAsync(1);
-        SignalingSocket.latest().onopen();
-        await vi.advanceTimersByTimeAsync(1);
-        expect(called(`POST /work-sessions/join/${GAME}`)).toHaveLength(1);
-
-        calls.length = 0;
-        answerJoinWith(() => placeIn(room));
+    describe('once signed out', () => {
+      const JOIN = `POST /work-sessions/join/${GAME}`;
+      const PATCH = `PATCH /projects/${GAME}/content`;
+      const signedInAs = async (reader: string | null): Promise<void> => {
         userId.set(reader);
+        TestBed.tick();
+        await vi.advanceTimersByTimeAsync(1);
+      };
+      /** Somebody else opens what the server holds, writes, saves and leaves. */
+      const editedElsewhere = (from: Uint8Array): Uint8Array => {
+        const doc = new Y.Doc();
+        Y.applyUpdate(doc, from);
+        new EditableGame(doc).entryFile?.text.insert(0, '-- theirs\n');
+        return Y.encodeStateAsUpdate(doc);
+      };
+      const serve = (bytes: Uint8Array): void => {
+        routes[`GET /projects/${GAME}/content`] = () => new Response(bytes as BlobPart);
+      };
+
+      beforeEach(() => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      });
+      afterEach(() => {
+        vi.useRealTimers();
+      });
+
+      it('leaves the room and forgets who was in it, but not what is written', async () => {
+        const service = await openWithPeer();
+        const presence = TestBed.inject(SessionPresenceService);
+        await signedInAs(null);
+        const sockets = SignalingSocket.opened.length;
+        service.game.entryFile?.text.insert(0, '-- mine\n');
         await vi.advanceTimersByTimeAsync(20_000);
 
-        expect(called(`POST /work-sessions/join/${GAME}`)).toHaveLength(asked);
-      } finally {
-        vi.useRealTimers();
-      }
+        expect(presence.collaborators().map(({ userId: id }) => id)).toEqual([ME]);
+        expect(service.status()).toBe('ready');
+        expect(service.game.entryFile?.text.toString()).toContain('-- mine');
+        expect(called(JOIN)).toHaveLength(0);
+        expect(SignalingSocket.opened).toHaveLength(sockets);
+      });
+
+      it('merges what the server holds before it saves, for the person who comes back', async () => {
+        const service = await openWithPeer();
+        const shared = Y.encodeStateAsUpdate(service.doc);
+        await signedInAs(null);
+        service.game.entryFile?.text.insert(0, '-- mine\n');
+        serve(editedElsewhere(shared));
+        let code = '';
+        routes[PATCH] = () => {
+          code = service.game.entryFile?.text.toString() ?? '';
+          return json({});
+        };
+        calls.length = 0;
+        await signedInAs(ME);
+        await vi.waitFor(() => {
+          expect(called(PATCH)).toHaveLength(1);
+        });
+
+        expect(code).toContain('-- mine');
+        expect(code).toContain('-- theirs');
+        expect(service.away()).toBe(false);
+      });
+
+      it('saves nothing until it is back, and asks again when the server cannot say', async () => {
+        const service = await openWithPeer();
+        const saves = TestBed.inject(SessionSaveService);
+        await signedInAs(null);
+        service.game.entryFile?.text.insert(0, '-- mine\n');
+        answerJoinWith(() => json({ message: 'Bad gateway' }, 502));
+        calls.length = 0;
+        await signedInAs(ME);
+        await vi.advanceTimersByTimeAsync(4000);
+        await saves.save();
+        await expect(saves.save({ force: true })).rejects.toThrow('not joined again');
+        await saves.save({ keepalive: true });
+        expect(called(PATCH)).toHaveLength(0);
+        expect(called(JOIN)).toHaveLength(1);
+
+        answerJoinWith(() => placeIn(room));
+        await vi.advanceTimersByTimeAsync(5000);
+        await vi.waitFor(() => {
+          expect(called(PATCH)).toHaveLength(1);
+        });
+      });
+
+      it('gives up on a save sent before, which would land over the one it is about to send', async () => {
+        const service = await openWithPeer();
+        const saves = TestBed.inject(SessionSaveService);
+        routes[PATCH] = ({ signal: limit }) =>
+          new Promise<Response>((_, reject) => {
+            limit.addEventListener('abort', () => {
+              reject(limit.reason as Error);
+            });
+          });
+        service.game.entryFile?.text.insert(0, '-- mine\n');
+        const stale = saves.save().catch((error: unknown) => error);
+        await vi.advanceTimersByTimeAsync(1);
+        await signedInAs(null);
+        const [sent] = called(PATCH);
+        expect(sent?.signal.aborted).toBe(false);
+
+        routes[PATCH] = () => json({});
+        await signedInAs(ME);
+        await vi.waitFor(() => {
+          expect(called(PATCH)).toHaveLength(2);
+        });
+        expect(sent?.signal.aborted).toBe(true);
+        await stale;
+      });
+
+      it('asks for no place in the name of somebody else', async () => {
+        await openWithPeer();
+        await signedInAs(null);
+        await signedInAs(uuidOf(2));
+        await vi.advanceTimersByTimeAsync(20_000);
+
+        expect(called(JOIN)).toHaveLength(0);
+      });
+
+      it('ends when the person who comes back lost their access meanwhile', async () => {
+        const service = await openWithPeer();
+        await signedInAs(null);
+        answerJoinWith(() => json({ message: 'No access to this project' }, 403));
+        await signedInAs(ME);
+        await vi.waitFor(() => {
+          expect(service.status()).toBe('error');
+        });
+      });
+
+      it('goes back out when the session ends again on the way in', async () => {
+        const service = await openWithPeer();
+        await signedInAs(null);
+        let admit: () => void = () => undefined;
+        answerJoinWith(
+          () =>
+            new Promise((resolve) => {
+              admit = () => {
+                resolve(placeIn(room));
+              };
+            }),
+        );
+        await signedInAs(ME);
+        const sockets = SignalingSocket.opened.length;
+        await signedInAs(null);
+        admit();
+        await vi.advanceTimersByTimeAsync(20_000);
+
+        expect(service.away()).toBe(true);
+        expect(SignalingSocket.opened).toHaveLength(sockets);
+      });
     });
 
     it.each(['was never there', 'left meanwhile'])(

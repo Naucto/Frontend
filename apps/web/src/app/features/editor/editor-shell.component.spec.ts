@@ -165,12 +165,6 @@ describe('EditorShellComponent', () => {
       };
     };
 
-    it('saves what waited once the same person is back', async () => {
-      const signIn = await signOut();
-      signIn(false);
-      expect(saves.save).toHaveBeenCalledTimes(1);
-    });
-
     it('leaves the game to nobody else, unsaved', async () => {
       const signIn = await signOut();
       const go = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);

@@ -64,6 +64,11 @@ export interface SavedSession {
    * send would reach the server in their name.
    */
   readonly foreign: Signal<boolean>;
+  /**
+   * Out of the session since this account was signed out, and until it is back with what the others
+   * did meanwhile: its document may be behind the one the server holds.
+   */
+  readonly away: Signal<boolean>;
   /** The document as the server stores it. */
   snapshot(): Blob;
 }
@@ -93,6 +98,7 @@ export class SessionSaveService {
    * the line until none gets through, and an older one can land last, over a newer one.
    */
   private sending: Promise<boolean> | null = null;
+  private cut: AbortController | null = null;
   /** No save starts: see `withoutSaving`. */
   private held = false;
 
@@ -195,7 +201,13 @@ export class SessionSaveService {
   /** Sends the document and any changed project metadata; true when the metadata had changed. */
   private async write(session: SavedSession, keepalive: boolean): Promise<boolean> {
     const edits = this.edits;
-    const until = keepalive ? { keepalive: true } : { signal: AbortSignal.timeout(SAVE_ANSWER_MS) };
+    const cut = new AbortController();
+    const limit = AbortSignal.timeout(SAVE_ANSWER_MS);
+    limit.addEventListener('abort', () => {
+      cut.abort(limit.reason);
+    });
+    this.cut = cut;
+    const until = keepalive ? { keepalive: true } : { signal: cut.signal };
     this.saving.set(true);
     try {
       // The generated client resolves a refused request as a value, not a throw; a save the server
@@ -282,6 +294,13 @@ export class SessionSaveService {
     if (!session.ready()) {
       return;
     }
+    // Signed out, it is sent all the same: refused, it says that nothing is saved, and to whom.
+    if (session.away() && this.auth.isAuthenticated()) {
+      if (opts.force) {
+        throw new Error('The session is not joined again yet');
+      }
+      return;
+    }
     if (!this.election.isHost() && !opts.force) {
       this.repeatSignedOut();
       return;
@@ -302,6 +321,12 @@ export class SessionSaveService {
       invalidateProjectHistory(this.queries, session.id, 'versions'),
       invalidateProjectHistory(this.queries, session.id, 'checkpoints'),
     ]);
+  }
+
+  /** Gives up on the save being sent, for whoever is about to send what stands in its place. */
+  async dropSending(): Promise<void> {
+    this.cut?.abort();
+    await this.sending?.catch(() => undefined);
   }
 
   private readonly onDocUpdate = (
