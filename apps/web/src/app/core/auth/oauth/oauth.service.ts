@@ -21,6 +21,8 @@ interface PendingOAuth {
   next: string;
   /** Set when the popup is to hand back what it proves rather than sign anybody in. */
   proof?: true;
+  /** Set when a sign-in that would leave the page was opened in a popup instead. */
+  popup?: true;
 }
 
 /** What a popup's callback page hands back to the page that opened it. */
@@ -160,7 +162,7 @@ export class OAuthService {
   /** Stores what the callback needs and answers the provider's address. */
   private async prepare(
     id: OAuthProviderId,
-    pending: Pick<PendingOAuth, 'next' | 'proof'>,
+    pending: Omit<PendingOAuth, 'provider' | 'state'>,
   ): Promise<{ url: string; state: string }> {
     const flow = this.provider(id);
     const config = this.config.config();
@@ -209,15 +211,21 @@ export class OAuthService {
 
   /**
    * Resolves `'left-page'` when the browser is being redirected — the session will be completed
-   * by the callback page — and `'signed-in'` when a popup flow completed it here.
+   * by the callback page — and `'signed-in'` when a popup flow completed it here. `staying` keeps
+   * the page whatever the provider's way: it holds what leaving would lose. Aborted, it closes the
+   * window and drops its answer, as in `prove`.
    */
-  async start(id: OAuthProviderId, next = '/hub'): Promise<'left-page' | 'signed-in'> {
-    const prepared = await this.prepare(id, { next });
-    if (this.provider(id).kind === 'redirect') {
+  async start(
+    id: OAuthProviderId,
+    next = '/hub',
+    staying?: AbortSignal,
+  ): Promise<'left-page' | 'signed-in'> {
+    const prepared = await this.prepare(id, { next, ...(staying && { popup: true }) });
+    if (this.provider(id).kind === 'redirect' && !staying) {
       location.assign(prepared.url);
       return 'left-page';
     }
-    const answer = await this.openPopup(prepared);
+    const answer = await this.openPopup(prepared, staying);
     if (answer.type !== 'naucto:oauth:success') {
       throw new OAuthError('oauth_state_mismatch');
     }

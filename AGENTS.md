@@ -113,7 +113,8 @@ in `.claude/skills/naucto-frontend-change/SKILL.md`.
   change of password all of them. A device signed out from elsewhere learns of it at its next
   request: the renewal is refused and `nc-session-expired-dialog` says so. From the editor it asks
   to sign in over the page, never by leaving it: the game holds what could no longer be saved, and
-  is saved once the same person is back.
+  is saved once the same person is back. Put off, the question comes back at a save refused for
+  what they changed since (`SessionSaveService`).
 - **A request that replaces the session** it is asked from (`reauthenticate`, a change of password)
   is sent with `fetch: replaceSession`. The old session is refused at once, so a request already on
   its way asks for a renewal, which has to wait for the new cookie or it signs the account out.
@@ -135,7 +136,7 @@ in `.claude/skills/naucto-frontend-change/SKILL.md`.
   - **Popups.** A provider asked for a proof (`OAuthService.prove`) opens in a popup, so the page
     keeps what was typed, and must be asked on a press: a browser opens no window otherwise. Whoever
     leaves what asked closes the window with it: a proof finished later would act for somebody who
-    backed out. Only the first sign-in with a `redirect` provider leaves the page. What a proof is
+    backed out. Only a sign-in with a `redirect` provider leaves the page, and not over the editor. What a proof is
     good for is one request, sent by the page that asked.
   - **Linking at sign-in.** When the address of an outside account is already a Naucto account's, the
     server answers 409 `ACCOUNT_LINK_REQUIRED` and `nc-link-step` takes the place of the sign-in

@@ -53,9 +53,9 @@ export interface OAuthFinishContext {
  * `kind` is how a sign-in goes: a `redirect` replaces the page and comes back to the callback
  * route with the whole app; a `popup` keeps the page and gets its session posted back from the
  * popup's callback. A proof is always a popup, whatever the kind, since it is asked over something
- * the person is in the middle of. Everything the provider's own protocol needs (addresses, scopes,
- * which end exchanges the code) stays in the flow; the service only stores state, opens windows
- * and completes the session.
+ * the person is in the middle of, and so is a sign-in asked over the editor. Everything the
+ * provider's own protocol needs (addresses, scopes, which end exchanges the code) stays in the
+ * flow; the service only stores state, opens windows and completes the session.
  */
 export interface OAuthProviderFlow {
   readonly id: OAuthProviderId;

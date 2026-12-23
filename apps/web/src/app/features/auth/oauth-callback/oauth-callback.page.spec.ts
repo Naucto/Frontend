@@ -30,7 +30,7 @@ const flow: OAuthProviderFlow = {
 let navigated: ReturnType<typeof vi.spyOn>;
 
 const comeBack = async (
-  pending: { state: string; proof?: true },
+  pending: { state: string; proof?: true; popup?: true },
   query: { state: string; code?: string; error?: string },
 ): Promise<void> => {
   installSessionStorage().setItem(
@@ -68,6 +68,20 @@ describe('OAuthCallbackPage', () => {
     expect(await screen.findByText('That sign-in did not complete.')).toBeInTheDocument();
     expect(signIn).not.toHaveBeenCalled();
     expect(prove).not.toHaveBeenCalled();
+    expect(completeOAuth).not.toHaveBeenCalled();
+  });
+
+  it('hands back the session of a sign-in that was asked over the editor', async () => {
+    await comeBack({ state: 'mine', popup: true }, { state: 'mine', code: 'c' });
+
+    await vi.waitFor(() => {
+      expect(postMessage).toHaveBeenCalledWith(
+        { type: 'naucto:oauth:success', state: 'mine', token: 'tok', recentFor: 900 },
+        location.origin,
+      );
+    });
+    expect(window.close).toHaveBeenCalled();
+    expect(navigated).not.toHaveBeenCalled();
     expect(completeOAuth).not.toHaveBeenCalled();
   });
 

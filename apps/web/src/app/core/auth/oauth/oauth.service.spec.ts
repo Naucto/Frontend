@@ -81,6 +81,26 @@ describe('OAuthService', () => {
     expect(completeOAuth).toHaveBeenCalledWith({ access_token: 'tok', recent_for: 900 });
   });
 
+  it('signs in from a popup where the page has to stay, and closes it with what asked', async () => {
+    const started = service().start(viaRedirect.id, '/edit/1', new AbortController().signal);
+    await vi.advanceTimersByTimeAsync(0);
+    postFromPopup({ type: 'naucto:oauth:success', token: 'tok', recentFor: 900 });
+    await expect(started).resolves.toBe('signed-in');
+
+    const asked = new AbortController();
+    const left = expect(service().start(viaRedirect.id, '/edit/1', asked.signal)).rejects.toThrow(
+      'popup_closed',
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    popup.close.mockClear();
+    asked.abort();
+    await left;
+    expect(popup.close).toHaveBeenCalledOnce();
+    postFromPopup({ type: 'naucto:oauth:success', token: 'late', recentFor: 900 });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(completeOAuth).toHaveBeenCalledOnce();
+  });
+
   it('gives up when the popup is closed, and stops listening', async () => {
     const started = expect(service().start(viaPopup.id)).rejects.toThrow('popup_closed');
     await vi.advanceTimersByTimeAsync(0);

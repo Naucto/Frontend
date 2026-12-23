@@ -13,7 +13,7 @@ export function passwordRefusal(error: unknown): string | null {
 }
 
 /**
- * What to say when an outside account did not serve as a proof, as a key that takes the
+ * What to say when an outside account opened in a window did not serve, as a key that takes the
  * `provider`. Null for a window the person closed: they know.
  */
 export function outsideRefusal(error: unknown): string | null {

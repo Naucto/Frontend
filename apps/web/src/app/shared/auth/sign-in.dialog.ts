@@ -34,6 +34,7 @@ export class SignInDialogComponent {
   readonly ref = inject<DialogRef<boolean>>(DialogRef);
   /** Where a redirecting provider comes back to, which is the page the reader is standing on. */
   protected readonly here = location.pathname + location.search;
+  protected readonly overEditor = location.pathname.startsWith('/edit/');
   protected readonly mode = signal<SignInMode>('login');
   protected readonly heading = computed(() => HEADINGS[this.mode()]);
   protected readonly link = signal<AccountLinkRequiredDto | null>(null);
