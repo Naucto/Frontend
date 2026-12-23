@@ -1,9 +1,11 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
 import { TranslocoService } from '@jsverse/transloco';
 import { client } from '@naucto/api-client';
 import { uuidOf } from '@naucto/api-client/testing';
 import { EditableGame, GAME_SCHEMA_VERSION } from '@naucto/engine';
+import { ToastService } from '@naucto/ui';
 import { QueryClient } from '@tanstack/angular-query-experimental';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyAwarenessUpdate, Awareness, encodeAwarenessUpdate } from 'y-protocols/awareness';
@@ -14,6 +16,8 @@ import { AppConfigService } from '../../../core/config/app-config';
 import { CrashReporter } from '../../../core/reports/crash-reporter.service';
 import { EditorModeService } from '../../../shared/editing/editor-mode.service';
 import { PeopleReload } from '../../../shared/friends/people-reload.service';
+import { EDITOR_MIN_WIDTH, EditorUiStore } from '../state/editor-ui.store';
+import { BlockedInside, type Pass } from './blocked-inside.service';
 import { HostElectionService } from './host-election.service';
 import { SessionPresenceService } from './session-presence.service';
 import { SessionSaveService } from './session-save.service';
@@ -36,6 +40,7 @@ const details = {
   tags: [],
   creator: { id: ME },
   collaborators: [],
+  blockedMembers: [],
 };
 
 function savedGame(code: string): Uint8Array {
@@ -98,6 +103,8 @@ describe('WorkSessionService', () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
+        provideRouter([]),
+        EditorUiStore,
         EditorModeService,
         WorkSessionService,
         SessionSaveService,
@@ -567,6 +574,151 @@ describe('WorkSessionService', () => {
     });
   });
 
+  describe('with somebody the account blocked on the project', () => {
+    const MOSS = { id: uuidOf(21), username: 'moss', nickname: 'Moss' };
+    const JOIN = `POST /work-sessions/join/${GAME}`;
+    const LEAVE = `POST /work-sessions/leave/${GAME}`;
+    let answer: (answer: Pass | 'back' | 'away') => void;
+    let asked: string[][];
+
+    beforeEach(() => {
+      asked = [];
+      routes[`GET /projects/${GAME}`] = () => json({ ...details, blockedMembers: [MOSS] });
+      vi.spyOn(TestBed.inject(BlockedInside), 'ask').mockImplementation((project) => {
+        asked.push((project.blockedMembers ?? []).map(({ id }) => id));
+        return new Promise((resolve) => {
+          answer = resolve;
+        });
+      });
+    });
+
+    const untilAsked = (times = 1): Promise<void> =>
+      vi.waitFor(() => {
+        expect(asked).toHaveLength(times);
+      });
+
+    it('joins nothing until it was told to go in', async () => {
+      const service = TestBed.inject(WorkSessionService);
+      const opening = service.open(GAME);
+      await untilAsked();
+      expect(calls.map((call) => call.key)).toEqual([`GET /projects/${GAME}`]);
+      expect(TestBed.inject(SessionPresenceService).awareness()).toBeNull();
+
+      answer({ project: null, told: [MOSS.id] });
+      await opening;
+      expect(asked).toEqual([[MOSS.id]]);
+      expect(called(JOIN)).toHaveLength(1);
+      expect(service.status()).toBe('ready');
+    });
+
+    it('goes to the projects, leaving a session it never joined alone, when told not to', async () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const service = TestBed.inject(WorkSessionService);
+      const opening = service.open(GAME);
+      await untilAsked();
+      answer('back');
+      await opening;
+      expect(navigate).toHaveBeenCalledExactlyOnceWith(['/games'], { replaceUrl: true });
+
+      await service.close();
+      expect(called(JOIN)).toHaveLength(0);
+      expect(called(LEAVE)).toHaveLength(0);
+    });
+
+    it('goes nowhere by itself when a profile is on its way', async () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const service = TestBed.inject(WorkSessionService);
+      const opening = service.open(GAME);
+      await untilAsked();
+      answer('away');
+      await opening;
+      expect(navigate).not.toHaveBeenCalled();
+      expect(called(JOIN)).toHaveLength(0);
+    });
+
+    it('goes straight in with the pass its navigation was given, on the project read for it', async () => {
+      TestBed.inject(BlockedInside).leavePass(GAME, {
+        project: { ...details, name: 'Read on the way' } as never,
+        told: [],
+      });
+      const service = TestBed.inject(WorkSessionService);
+      await service.open(GAME);
+      expect(asked).toEqual([]);
+      expect(service.project()?.name).toBe('Read on the way');
+      expect(called(`GET /projects/${GAME}`)).toHaveLength(0);
+      expect(called(JOIN)).toHaveLength(1);
+    });
+
+    it('joins nothing while the window is too narrow, pass or not, and asks once it is not', async () => {
+      const inside = TestBed.inject(BlockedInside);
+      const ui = TestBed.inject(EditorUiStore);
+      inside.leavePass(GAME, { project: null, told: [] });
+      ui.setViewportWidth(EDITOR_MIN_WIDTH - 1);
+      const service = TestBed.inject(WorkSessionService);
+      const opening = service.open(GAME);
+      await vi.waitFor(() => {
+        expect(service.project()?.name).toBe('Ferry');
+      });
+      TestBed.tick();
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(calls.map((call) => call.key)).toEqual([`GET /projects/${GAME}`]);
+      expect(asked).toEqual([]);
+
+      ui.setViewportWidth(EDITOR_MIN_WIDTH);
+      TestBed.tick();
+      await untilAsked();
+      expect(called(JOIN)).toHaveLength(0);
+      answer({ project: null, told: [MOSS.id] });
+      await opening;
+      expect(called(JOIN)).toHaveLength(1);
+    });
+
+    it('forgets the wait for a wider window when it closes', async () => {
+      TestBed.inject(EditorUiStore).setViewportWidth(EDITOR_MIN_WIDTH - 1);
+      const service = TestBed.inject(WorkSessionService);
+      void service.open(GAME);
+      await vi.waitFor(() => {
+        expect(service.project()?.name).toBe('Ferry');
+      });
+      await service.close();
+      expect(service.status()).toBe('closed');
+      expect(called(LEAVE)).toHaveLength(0);
+    });
+
+    it('says once that they came in after it, whoever else does and however often they return', async () => {
+      const toasts = TestBed.inject(ToastService);
+      const service = TestBed.inject(WorkSessionService);
+      TestBed.inject(BlockedInside).leavePass(GAME, { project: null, told: [] });
+      await service.open(GAME);
+      const awareness = TestBed.inject(SessionPresenceService).awareness();
+      if (!awareness) {
+        throw new Error('the session is not connected');
+      }
+      const enter = (userId: string, clientID: number): Awareness => {
+        const peer = new Awareness(Object.assign(new Y.Doc(), { clientID }));
+        peer.setLocalState({ userId, name: 'peer' });
+        applyAwarenessUpdate(awareness, encodeAwarenessUpdate(peer, [clientID]), 'a peer');
+        TestBed.tick();
+        return peer;
+      };
+      enter(uuidOf(2), 11).destroy();
+      expect(toasts.toasts()).toEqual([]);
+
+      const moss = enter(MOSS.id, 12);
+      expect(toasts.toasts().map(({ title, tone }) => [title, tone])).toEqual([
+        ['editor.blockedInside.hereTooTitle', 'warning'],
+      ]);
+      moss.setLocalState(null);
+      applyAwarenessUpdate(awareness, encodeAwarenessUpdate(moss, [12]), 'a peer');
+      moss.destroy();
+      enter(MOSS.id, 13).destroy();
+      expect(toasts.toasts()).toHaveLength(1);
+
+      await service.close();
+      expect(toasts.toasts()).toEqual([]);
+    });
+  });
+
   it('reads the project again once somebody was blocked in another tab, and stays open', async () => {
     const runs = signal(0);
     TestBed.overrideProvider(PeopleReload, { useValue: { runs } });
@@ -707,6 +859,23 @@ describe('WorkSessionService', () => {
     });
     await Promise.all([opening, service.close()]);
     expect(service.status()).toBe('closed');
+  });
+
+  it('saves a tutorial’s seed from a window too narrow, and still joins nothing', async () => {
+    sessionStorage.setItem(
+      `naucto.seed.${GAME}`,
+      JSON.stringify({ name: 'Tutorial', code: 'print("tutorial")', assets: null }),
+    );
+    routes[`GET /projects/${GAME}/content`] = () => new Response(null, { status: 200 });
+    TestBed.inject(EditorUiStore).setViewportWidth(EDITOR_MIN_WIDTH - 1);
+    const service = TestBed.inject(WorkSessionService);
+    void service.open(GAME);
+    await vi.waitFor(() => {
+      expect(called(`PATCH /projects/${GAME}/content`)).toHaveLength(1);
+    });
+    expect(service.game.entryFile?.text.toString()).toBe('print("tutorial")');
+    expect(sessionStorage.getItem(`naucto.seed.${GAME}`)).toBeNull();
+    expect(called(`POST /work-sessions/join/${GAME}`)).toHaveLength(0);
   });
 
   it('leaves a saved game alone when a tutorial seed is waiting', async () => {

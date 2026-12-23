@@ -3,6 +3,7 @@ import { type Routes } from '@angular/router';
 import { authGuard, guestGuard, signedOutMatch } from './core/auth/auth.guard';
 import { gameAddressGuard } from './core/ids/game-address.guard';
 import { SITE_DESCRIPTION } from './core/seo/seo.service';
+import { blockedInsideGuard } from './features/editor/work-session/blocked-inside.guard';
 
 /**
  * The literal `false` in a production build, where the builder substitutes it; undefined or an
@@ -45,7 +46,7 @@ export const routes: Routes = [
   {
     path: 'edit/:id',
     canMatch: [gameAddressGuard],
-    canActivate: [authGuard],
+    canActivate: [authGuard, blockedInsideGuard],
     loadChildren: () => import('./features/editor/editor.routes'),
     title: 'Editor — Naucto',
   },

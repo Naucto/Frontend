@@ -7,6 +7,7 @@ import {
   type WritableSignal,
 } from '@angular/core';
 import {
+  type OpenedProjectResponseDto,
   projectContentControllerSaveCheckpoint,
   projectContentControllerSaveProjectContent,
   projectControllerFindOne,
@@ -34,12 +35,16 @@ const QUIET_SAVE_MS = 3000;
 /** What `Y.applyUpdate` and the session's own seeding of the project's fields are written under. */
 export const LOAD_ORIGIN = 'remote-init';
 
+/** The project as the session holds it: whom the viewer blocked is told to a collaborator alone. */
+export type SessionProject = ProjectExResponseDto &
+  Partial<Pick<OpenedProjectResponseDto, 'blockedMembers'>>;
+
 /** What a save reads of the session it writes out. */
 export interface SavedSession {
   readonly doc: Y.Doc;
   readonly id: string;
   /** The project as the server last described it; a save that changes its metadata updates it. */
-  readonly project: WritableSignal<ProjectExResponseDto | null>;
+  readonly project: WritableSignal<SessionProject | null>;
   /** Open for writing: false while the session loads, and again once it has failed or closed. */
   readonly ready: Signal<boolean>;
   /** Set for a game loaded once to be looked at: nothing of it is ever written to the server. */

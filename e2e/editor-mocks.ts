@@ -153,8 +153,10 @@ export async function mockEditor(
   await page.route(projectRoute(), (route) => {
     if (route.request().method() === 'PUT') {
       Object.assign(stored, route.request().postDataJSON());
+      return route.fulfill({ json: stored });
     }
-    return route.fulfill({ json: stored });
+    // Only this read says whom the reader blocked among those who work on it.
+    return route.fulfill({ json: { ...stored, blockedMembers: [] } });
   });
   if (staff) {
     // Routed last, so they answer before the routes above: the server lets a moderator read any

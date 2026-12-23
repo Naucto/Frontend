@@ -319,6 +319,8 @@ in `.claude/skills/naucto-frontend-change/SKILL.md`.
     (`nc-read-only-band`) says why, and tells a staff member what the game is, hidden by
     moderation, not published or published, and who made it. Anyone else is told the game
     cannot be opened. `staff/edit/:id` and `staff/play/:id` are redirects to it.
+    A window under `EDITOR_MIN_WIDTH`, which is only told to find a bigger one, joins no session
+    either: `open` waits until it is widened.
 - **Blocking** (`shared/friends`): the backend decides who sees whom (`src/visibility` there), and
   three rules hold for every screen that shows or names people.
   - **A screen takes people as they are answered.** It never filters somebody out, never works out
@@ -337,6 +339,16 @@ in `.claude/skills/naucto-frontend-change/SKILL.md`.
     no screen supposes that a block took anybody off a project, and no editor closes for one.
     Presence is taken back by the server over the socket. The lines already in the bell stay,
     names included: the server holds no author it could leave them out by, and still answers them.
+  - **Whoever blocked is warned before the other sees them in a project.** A project two people
+    share is the one place a block hides nobody. `BlockedInside` (`features/editor/work-session`)
+    crosses `blockedMembers` of the project with who is in its session, which joins nothing, and
+    asks before the editor does. `blockedInsideGuard` asks over the page one comes from;
+    `WorkSessionService.open` asks again of whoever has no pass from it, so no way in goes round.
+    When the server cannot say who is inside, it asks about everybody who may be. It does not list
+    somebody who closed one of their two tabs, whom the toast tells of instead. Once inside, a
+    toast tells of each of them who comes in, once a visit; a reload goes on with the visit
+    (`naucto.editor.visit`, in the session storage). A new way to be seen in a project comes after
+    the question.
   - **Where one blocks.** `nc-person-menu`, the dots beside a name: bare on a card, framed on a
     comment, the other half of an action's frame with `ncJoined` on a profile. One unblocks from
     the Blocked tab of Friends and from the profile, at once.

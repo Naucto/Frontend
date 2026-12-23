@@ -904,6 +904,19 @@
     "perfCpu": "CPU",
     "perfFrame": "Frame",
     "consoleTabs": "Console panes",
+    "blockedInside": {
+      "title": "{{names}} is in {{game}} right now",
+      "titleMany": "{{names}} are in {{game}} right now",
+      "titleUnsure": "{{names}} may be in {{game}} right now",
+      "blocked": "You blocked",
+      "seen": "If you go in, they will see that you are here and what you work on.",
+      "removeHint": "Told if you remove them",
+      "back": "Back",
+      "open": "Open anyway",
+      "hereTooTitle": "{{name}} is here too",
+      "hereToo": "You blocked them. They see that you are here and what you work on.",
+      "leave": "Leave"
+    },
     "status": {
       "joining": "joining work session…",
       "loading": "loading the game…",

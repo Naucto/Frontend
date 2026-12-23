@@ -1,0 +1,48 @@
+<nc-dialog-shell *transloco="let t" [title]="data.title">
+  <p class="mt-[10px] max-w-[52ch] text-small leading-[1.6] text-ink-body">
+    {{ t('editor.blockedInside.blocked') }}
+    @for (part of sentence(); track $index) {
+      @if (part.person; as person) {
+        <a
+          ncArrowLink
+          plain
+          class="text-gold-ink"
+          [routerLink]="['/u', person.username]"
+          (click)="follow($event)">
+          {{ part.text }}
+        </a>
+      } @else {
+        <ng-container>{{ part.text }}</ng-container>
+      }
+    }
+    <ng-container>.</ng-container>
+    {{ t('editor.blockedInside.seen') }}
+  </p>
+  @if (data.mine) {
+    <div class="mt-2 flat-sm bevel-edge-line-strong bevel-fill-panel">
+      @for (person of inside(); track person.id) {
+        <nc-setting-row lead [title]="nameOf(person)" [hint]="t('editor.blockedInside.removeHint')">
+          <nc-user-avatar lead [userId]="person.id" [name]="nameOf(person)" [size]="30" />
+          <button
+            #removeButton
+            ncButton
+            variant="ghost"
+            size="sm"
+            type="button"
+            [attr.aria-label]="t('share.removeWho', { name: nameOf(person) })"
+            (click)="remove(person)">
+            {{ t('share.remove') }}
+          </button>
+        </nc-setting-row>
+      }
+    </div>
+  }
+  <ng-container footer>
+    <button ncButton variant="ghost" size="lg" type="button" (click)="ref.close()">
+      {{ t('editor.blockedInside.back') }}
+    </button>
+    <button ncButton variant="primary" size="lg" type="button" (click)="ref.close('open')">
+      {{ t('editor.blockedInside.open') }}
+    </button>
+  </ng-container>
+</nc-dialog-shell>
