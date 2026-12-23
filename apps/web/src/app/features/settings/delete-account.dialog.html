@@ -3,7 +3,10 @@
   [title]="t('settings.deleteConfirmTitle')"
   [held]="question.acting()">
   <form class="contents" (submit)="$event.preventDefault(); submit()">
-    <div class="max-w-[52ch] space-y-1 text-body leading-[1.65] text-ink-body">
+    <div
+      #whatGoes
+      tabindex="-1"
+      class="max-w-[52ch] space-y-1 text-body leading-[1.65] text-ink-body outline-none">
       @for (paragraph of t('settings.deleteConfirmHint').split('\n\n'); track $index) {
         <p>{{ paragraph }}</p>
       }
@@ -28,10 +31,7 @@
     }
   </form>
   @if (question.outside().length > 0) {
-    <nc-provider-proofs
-      class="mt-2"
-      [methods]="question.outside()"
-      (accepted)="question.answered(); submit()" />
+    <nc-provider-proofs class="mt-2" [methods]="question.outside()" (accepted)="proven()" />
   }
   <ng-container footer>
     <button ncButton variant="ghost" [disabled]="question.acting()" (click)="ref.close()">

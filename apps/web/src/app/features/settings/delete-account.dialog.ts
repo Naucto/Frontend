@@ -28,7 +28,8 @@ export interface DeleteAccountDialogData {
 
 /**
  * Deletes the account, and asks who this is first when the last sign-in is too old: the password,
- * or the outside account that stands for it. Closes with `true` once the account is gone.
+ * or the outside account that stands for it. A proof deletes nothing by itself: only the Delete
+ * button does. Closes with `true` once the account is gone.
  */
 @Component({
   selector: 'nc-delete-account-dialog',
@@ -50,6 +51,7 @@ export class DeleteAccountDialog {
   private readonly toasts = inject(ToastService);
   protected readonly ref = inject<DialogRef<boolean>>(DialogRef);
   private readonly field = viewChild<ElementRef<HTMLInputElement>>('field');
+  private readonly whatGoes = viewChild<ElementRef<HTMLElement>>('whatGoes');
   private readonly confirm = viewChild<unknown, ElementRef<HTMLElement>>('confirm', {
     read: ElementRef,
   });
@@ -61,6 +63,12 @@ export class DeleteAccountDialog {
 
   constructor() {
     this.question.begin(inject<DeleteAccountDialogData>(DIALOG_DATA).hasPassword);
+  }
+
+  /** The focus goes back to what is about to go, and not to Delete, which a stray Enter would press. */
+  protected proven(): void {
+    this.question.answered();
+    this.question.keepFocus(this.whatGoes);
   }
 
   protected async submit(): Promise<void> {

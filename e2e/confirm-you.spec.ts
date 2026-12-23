@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import { uuidOf } from '../packages/api-client/testing';
 import { editorUrl, mockEditor, projectRoute } from './editor-mocks';
 import { expect as expectSoon, test } from './fixtures';
-import { mockAccount } from './mocks/account';
+import { type MockAccount, mockAccount } from './mocks/account';
 
 /** A provider's window loads the whole app to come back to, which a busy machine takes its time for. */
 const expect = expectSoon.configure({ timeout: 15_000 });
@@ -90,10 +90,15 @@ test('sets a first password after Google said who this is, in a window over the 
   expect(account.password).toBe('correcthorse42');
 });
 
-test('deletes an account that has only GitHub in the one dialog, once GitHub said who this is', async ({
-  page,
-}) => {
+/** The deletion dialog of an account that has only GitHub, once GitHub said who this is. */
+async function provenToDelete(
+  page: Page,
+): Promise<{ account: MockAccount; dialog: ReturnType<Page['getByRole']>; asked: () => number }> {
   const account = await mockAccount(page, { links: [['github', 'lena']] });
+  let asked = 0;
+  page.on('request', (request) => {
+    asked += request.method() === 'DELETE' ? 1 : 0;
+  });
   await page.goto('/settings/account');
   await button(page, 'Delete').click();
   const dialog = page.getByRole('dialog');
@@ -102,13 +107,46 @@ test('deletes an account that has only GitHub in the one dialog, once GitHub sai
   // The window closed by hand leaves the question where it was.
   await button(page, 'Continue with GitHub').click();
   await expect(button(page, 'Continue with GitHub')).toBeEnabled();
-  expect(account.took).toEqual([]);
 
   account.picks = 'lena';
   await button(page, 'Continue with GitHub').click();
+  await expect(dialog.getByRole('button', { name: 'Delete', exact: true })).toBeEnabled();
+  await expect(button(page, 'Continue with GitHub')).toHaveCount(0);
+  // The one the server answered with the question.
+  expect(asked).toBe(1);
+  return { account, dialog, asked: () => asked };
+}
+
+test('deletes an account that has only GitHub on Delete, and not on the proof', async ({
+  page,
+}) => {
+  const { account, dialog, asked } = await provenToDelete(page);
+  await page.keyboard.press('Enter');
+  await expect(dialog).toBeVisible();
+  expect(asked()).toBe(1);
+  expect(account.took).toEqual([]);
+
+  await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(page).toHaveURL(/\/hub/);
+  expect(asked()).toBe(2);
   expect(account.took).toEqual(['account deleted']);
 });
+
+for (const [way, leave] of [
+  ['Cancel', (page: Page) => button(page, 'Cancel').click()],
+  ['the cross', (page: Page) => button(page, 'Close').click()],
+  ['Escape', (page: Page) => page.keyboard.press('Escape')],
+] as const) {
+  test(`deletes nothing when the dialog is left by ${way} after the proof`, async ({ page }) => {
+    const { account, dialog, asked } = await provenToDelete(page);
+    await leave(page);
+
+    await expect(dialog).toHaveCount(0);
+    await expect(page).toHaveURL(/\/settings\/account$/);
+    expect(asked()).toBe(1);
+    expect(account.took).toEqual([]);
+  });
+}
 
 test('keeps the handle as typed when the question is left, and saves it from there', async ({
   page,
