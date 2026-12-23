@@ -21,6 +21,7 @@ import { AppConfigService } from '../../../core/config/app-config';
 import { CrashReporter } from '../../../core/reports/crash-reporter.service';
 import { EditorModeService } from '../../../shared/editing/editor-mode.service';
 import { PeopleReload } from '../../../shared/friends/people-reload.service';
+import { holdLimits } from '../../../testing/limits';
 import { EDITOR_MIN_WIDTH, EditorUiStore } from '../state/editor-ui.store';
 import { BlockedInside, type Pass } from './blocked-inside.service';
 import { HostElectionService } from './host-election.service';
@@ -81,6 +82,8 @@ describe('WorkSessionService', () => {
     suspended = false;
     report.mockClear();
     sessionStorage.clear();
+    // One document, read as often as it takes: another would be another game under the same name.
+    const stored = savedGame('print(1)');
     routes = {
       [`POST /work-sessions/join/${GAME}`]: () =>
         json({
@@ -91,7 +94,7 @@ describe('WorkSessionService', () => {
         }),
       [`POST /work-sessions/leave/${GAME}`]: () => json({}),
       [`GET /projects/${GAME}/content`]: () =>
-        new Response(savedGame('print(1)') as BlobPart, {
+        new Response(stored as BlobPart, {
           status: 200,
           headers: { 'content-type': 'application/octet-stream' },
         }),
@@ -561,25 +564,178 @@ describe('WorkSessionService', () => {
       }
     });
 
+    const JOIN = `POST /work-sessions/join/${GAME}`;
+    const READ = `GET /projects/${GAME}/content`;
+    const PATCH = `PATCH /projects/${GAME}/content`;
+    /** Somebody else opens what the server holds, writes, saves and leaves. */
+    const editedElsewhere = (from: Uint8Array): Uint8Array => {
+      const doc = new Y.Doc();
+      Y.applyUpdate(doc, from);
+      new EditableGame(doc).entryFile?.text.insert(0, '-- theirs\n');
+      return Y.encodeStateAsUpdate(doc);
+    };
+    const serve = (bytes: Uint8Array): void => {
+      routes[`GET /projects/${GAME}/content`] = () => new Response(bytes as BlobPart);
+    };
+    /** The code each save wrote, as it stood when it was sent. */
+    const recordSaves = (service: WorkSessionService): string[] => {
+      const codes: string[] = [];
+      routes[PATCH] = () => {
+        codes.push(service.game.entryFile?.text.toString() ?? '');
+        return json({});
+      };
+      return codes;
+    };
+    const write = (service: WorkSessionService, line: string): void => {
+      service.game.entryFile?.text.insert(0, `-- ${line}\n`);
+    };
+
+    describe('before it writes over the stored game', () => {
+      beforeEach(() => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+      });
+      afterEach(() => {
+        vi.useRealTimers();
+      });
+
+      it('reads it again once it is open, for what was saved in between', async () => {
+        const service = TestBed.inject(WorkSessionService);
+        const codes = recordSaves(service);
+        const load = routes[READ]!;
+        routes[READ] = async (req) => {
+          const answer = await load(req);
+          serve(editedElsewhere(new Uint8Array(await answer.clone().arrayBuffer())));
+          return answer;
+        };
+        await service.open(GAME);
+
+        expect(codes).toHaveLength(1);
+        expect(codes[0]).toContain('-- theirs');
+      });
+
+      it('reads what the host before saved, when it takes over', async () => {
+        const HOST = uuidOf(2);
+        let hostId = HOST;
+        answerJoinWith(() => placeIn(room, hostId));
+        routes[`POST /work-sessions/kick/${GAME}`] = () => {
+          hostId = ME;
+          return json({});
+        };
+        routes[`GET /work-sessions/info/${GAME}`] = () => json({ hostId, users: [ME] });
+        const service = await openWithPeer();
+        const codes = recordSaves(service);
+        // Up to date a moment ago, as after a publication, which says nothing of the host's last save.
+        await TestBed.inject(SessionSaveService).save({ force: true });
+        codes.length = 0;
+        write(service, 'mine');
+        serve(editedElsewhere(Y.encodeStateAsUpdate(service.doc)));
+        const awareness = TestBed.inject(SessionPresenceService).awareness()!;
+        removeAwarenessStates(awareness, [PEER], 'gone');
+        await vi.waitFor(() => {
+          expect(codes).toHaveLength(1);
+        });
+
+        expect(codes[0]).toContain('-- mine');
+        expect(codes[0]).toContain('-- theirs');
+      });
+
+      it.each([
+        ['a long absence', () => vi.setSystemTime(Date.now() + 61_000)],
+        [
+          'being cut off',
+          () => {
+            SignalingSocket.latest().close();
+          },
+        ],
+      ])('reads it after %s, and not while it goes on', async (_name, leave) => {
+        const service = await openWithPeer();
+        const codes = recordSaves(service);
+        write(service, 'going on');
+        await vi.advanceTimersByTimeAsync(3000);
+        expect(codes).toHaveLength(1);
+        expect(called(READ)).toHaveLength(0);
+
+        serve(editedElsewhere(Y.encodeStateAsUpdate(service.doc)));
+        leave();
+        write(service, 'back');
+        await vi.advanceTimersByTimeAsync(3000);
+
+        expect(called(READ)).toHaveLength(1);
+        expect(codes[1]).toContain('-- theirs');
+        expect(codes[1]).toContain('-- back');
+      });
+
+      it('saves nothing over what it could not read, says so, and tries again', async () => {
+        const service = await openWithPeer();
+        const saves = TestBed.inject(SessionSaveService);
+        const codes = recordSaves(service);
+        const stored = Y.encodeStateAsUpdate(service.doc);
+        routes[READ] = () => json({ message: 'Bad gateway' }, 502);
+        vi.setSystemTime(Date.now() + 61_000);
+        write(service, 'mine');
+        await vi.advanceTimersByTimeAsync(3000);
+        expect(codes).toEqual([]);
+        expect(saves.saveFailed()).toBe(true);
+        expect(saves.dirty()).toBe(true);
+
+        serve(editedElsewhere(stored));
+        write(service, 'more');
+        await vi.advanceTimersByTimeAsync(3000);
+        expect(codes).toHaveLength(1);
+        expect(codes[0]).toContain('-- theirs');
+        expect(saves.saveFailed()).toBe(false);
+      });
+
+      it('leaves alone a game that a newer app has written', async () => {
+        const service = await openWithPeer();
+        const codes = recordSaves(service);
+        const newer = new Y.Doc();
+        Y.applyUpdate(newer, Y.encodeStateAsUpdate(service.doc));
+        newer.getMap('game.meta').set('schemaVersion', GAME_SCHEMA_VERSION + 1);
+        serve(Y.encodeStateAsUpdate(newer));
+        vi.setSystemTime(Date.now() + 61_000);
+        write(service, 'mine');
+        await vi.advanceTimersByTimeAsync(3000);
+
+        expect(codes).toEqual([]);
+        expect(service.doc.getMap('game.meta').get('schemaVersion')).toBe(GAME_SCHEMA_VERSION);
+        expect(TestBed.inject(SessionSaveService).saveFailed()).toBe(true);
+      });
+
+      it('has read by the time the page closes on a first edit, and otherwise writes nothing', async () => {
+        const service = await openWithPeer();
+        const saves = TestBed.inject(SessionSaveService);
+        const codes = recordSaves(service);
+        const stored = Y.encodeStateAsUpdate(service.doc);
+        let answerRead: () => void = () => undefined;
+        routes[READ] = () =>
+          new Promise((resolve) => {
+            answerRead = () => {
+              resolve(new Response(stored as BlobPart));
+            };
+          });
+        vi.setSystemTime(Date.now() + 61_000);
+        write(service, 'mine');
+        await saves.save({ keepalive: true });
+        expect(codes).toEqual([]);
+        await vi.waitFor(() => {
+          expect(called(READ)).toHaveLength(1);
+        });
+
+        answerRead();
+        await saves.catchUp();
+        await saves.save({ keepalive: true });
+        expect(codes).toHaveLength(1);
+        expect(called(READ)).toHaveLength(1);
+      });
+    });
+
     describe('once signed out', () => {
-      const JOIN = `POST /work-sessions/join/${GAME}`;
-      const PATCH = `PATCH /projects/${GAME}/content`;
       const signedInAs = async (reader: string | null): Promise<void> => {
         userId.set(reader);
         TestBed.tick();
         await vi.advanceTimersByTimeAsync(1);
       };
-      /** Somebody else opens what the server holds, writes, saves and leaves. */
-      const editedElsewhere = (from: Uint8Array): Uint8Array => {
-        const doc = new Y.Doc();
-        Y.applyUpdate(doc, from);
-        new EditableGame(doc).entryFile?.text.insert(0, '-- theirs\n');
-        return Y.encodeStateAsUpdate(doc);
-      };
-      const serve = (bytes: Uint8Array): void => {
-        routes[`GET /projects/${GAME}/content`] = () => new Response(bytes as BlobPart);
-      };
-
       beforeEach(() => {
         vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
       });
@@ -634,7 +790,7 @@ describe('WorkSessionService', () => {
         await signedInAs(ME);
         await vi.advanceTimersByTimeAsync(4000);
         await saves.save();
-        await expect(saves.save({ force: true })).rejects.toThrow('not joined again');
+        await expect(saves.save({ force: true })).rejects.toThrow('Not back in');
         await saves.save({ keepalive: true });
         expect(called(PATCH)).toHaveLength(0);
         expect(called(JOIN)).toHaveLength(1);
@@ -688,6 +844,160 @@ describe('WorkSessionService', () => {
         await vi.waitFor(() => {
           expect(service.status()).toBe('error');
         });
+      });
+
+      it('gives up on a read that is never answered, and asks again', async () => {
+        const service = await openWithPeer();
+        await signedInAs(null);
+        const runOut = holdLimits();
+        const read = routes[READ]!;
+        routes[READ] = ({ signal: limit }) =>
+          new Promise<Response>((_, reject) => {
+            limit.addEventListener('abort', () => {
+              reject(limit.reason as Error);
+            });
+          });
+        await signedInAs(ME);
+        expect(service.away()).toBe(true);
+        routes[READ] = read;
+        runOut();
+        vi.restoreAllMocks();
+        await vi.advanceTimersByTimeAsync(5001);
+
+        await vi.waitFor(() => {
+          expect(service.away()).toBe(false);
+        });
+      });
+
+      it('has a save somebody asked for wait until it is back', async () => {
+        const service = await openWithPeer();
+        const codes = recordSaves(service);
+        await signedInAs(null);
+        let admit: () => void = () => undefined;
+        answerJoinWith(
+          () =>
+            new Promise((resolve) => {
+              admit = () => {
+                resolve(placeIn(room));
+              };
+            }),
+        );
+        await signedInAs(ME);
+        const asked = TestBed.inject(SessionSaveService).save({ force: true });
+        await vi.advanceTimersByTimeAsync(1);
+        expect(codes).toEqual([]);
+
+        admit();
+        await asked;
+        expect(codes).toHaveLength(1);
+      });
+
+      it('warns at closing only for edits that are nowhere else', async () => {
+        const service = await openWithPeer();
+        const warned = (): boolean => {
+          const event = new Event('beforeunload', { cancelable: true });
+          service.onBeforeUnload(event);
+          return event.defaultPrevented;
+        };
+        write(service, 'heard by the other');
+        expect(warned()).toBe(true);
+        await signedInAs(null);
+        expect(warned()).toBe(false);
+        write(service, 'heard by nobody');
+        expect(warned()).toBe(true);
+      });
+
+      it('leaves before it comes back, signed in again at once', async () => {
+        const service = await openWithPeer();
+        userId.set(null);
+        TestBed.tick();
+        await signedInAs(ME);
+        await vi.waitFor(() => {
+          expect(service.away()).toBe(false);
+        });
+        expect(service.status()).toBe('ready');
+        expect(called(JOIN).length).toBeGreaterThan(0);
+      });
+
+      it('sees who stayed in the room though they have done nothing since', async () => {
+        const service = await openWithPeer();
+        const presence = TestBed.inject(SessionPresenceService);
+        const awareness = presence.awareness()!;
+        const still = encodeAwarenessUpdate(awareness, [PEER]);
+        await signedInAs(null);
+        expect(presence.collaborators()).toHaveLength(1);
+        await signedInAs(ME);
+        await vi.waitFor(() => {
+          expect(service.away()).toBe(false);
+        });
+
+        applyAwarenessUpdate(awareness, still, 'a peer');
+        expect(presence.collaborators()).toHaveLength(2);
+      });
+
+      it('follows the host the server names on the way back', async () => {
+        const service = await openWithPeer();
+        const election = TestBed.inject(HostElectionService);
+        expect(election.isHost()).toBe(true);
+        await signedInAs(null);
+        // Asked once more by the new room, the server takes its time: the first answer is enough.
+        answerJoinWith(() => {
+          answerJoinWith(() => new Promise<Response>(() => undefined));
+          return placeIn(room, uuidOf(2));
+        });
+        await signedInAs(ME);
+        await vi.waitFor(() => {
+          expect(service.away()).toBe(false);
+        });
+
+        expect(election.isHost()).toBe(false);
+      });
+
+      it('gives its place back when the editor closes on the way in', async () => {
+        const service = await openWithPeer();
+        await signedInAs(null);
+        let admit: () => void = () => undefined;
+        answerJoinWith(
+          () =>
+            new Promise((resolve) => {
+              admit = () => {
+                resolve(placeIn(room));
+              };
+            }),
+        );
+        await signedInAs(ME);
+        await service.close();
+        const LEAVE = `POST /work-sessions/leave/${GAME}`;
+        const left = called(LEAVE).length;
+        admit();
+
+        await vi.waitFor(() => {
+          expect(called(LEAVE)).toHaveLength(left + 1);
+        });
+      });
+
+      it('takes no answer that comes once it is out, nor the room it names', async () => {
+        await openWithPeer();
+        const election = TestBed.inject(HostElectionService);
+        let answerPlace: () => void = () => undefined;
+        answerJoinWith(
+          () =>
+            new Promise((resolve) => {
+              answerPlace = () => {
+                resolve(placeIn(`${room}-moved`, uuidOf(2)));
+              };
+            }),
+        );
+        SignalingSocket.latest().onopen();
+        await vi.advanceTimersByTimeAsync(1);
+        expect(called(JOIN)).toHaveLength(1);
+        await signedInAs(null);
+        const sockets = SignalingSocket.opened.length;
+        answerPlace();
+        await vi.advanceTimersByTimeAsync(20_000);
+
+        expect(election.isHost()).toBe(true);
+        expect(SignalingSocket.opened).toHaveLength(sockets);
       });
 
       it('goes back out when the session ends again on the way in', async () => {
@@ -957,6 +1267,35 @@ describe('WorkSessionService', () => {
     expect(service.status()).toBe('error');
     expect(called(`PATCH /projects/${GAME}/content`)).toHaveLength(0);
   });
+
+  it.each(['GET', 'PATCH'])(
+    'opens a game whose first save fails on its %s, and tries again',
+    async (method) => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      const key = `${method} /projects/${GAME}/content`;
+      const good = routes[key]!;
+      let times = 0;
+      routes[key] = (req) => {
+        times += 1;
+        // The game is read once to be opened, then again before it is written.
+        return times === (method === 'GET' ? 2 : 1)
+          ? json({ message: 'Bad gateway' }, 502)
+          : good(req);
+      };
+      const service = TestBed.inject(WorkSessionService);
+      const saves = TestBed.inject(SessionSaveService);
+      await service.open(GAME);
+      expect(service.status()).toBe('ready');
+      expect(saves.saveFailed()).toBe(true);
+
+      vi.advanceTimersByTime(5 * 60_000);
+      vi.useRealTimers();
+      await vi.waitFor(() => {
+        expect(saves.dirty()).toBe(false);
+      });
+      expect(saves.saveFailed()).toBe(false);
+    },
+  );
 
   it('uploads the document while the name is empty, without sending the empty name', async () => {
     routes[`PUT /projects/${GAME}`] = () => json({ message: ['name should not be empty'] }, 400);

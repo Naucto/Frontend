@@ -178,6 +178,9 @@ class Editor {
   }
 }
 
+/** Two editors load, and each step waits for a pause to be saved: near the usual limit on a busy machine. */
+test.slow();
+
 async function together(page: Page): Promise<{ server: Server; host: Editor; guest: Editor }> {
   const server = new Server();
   const host = await new Editor(page, server, LENA).open();

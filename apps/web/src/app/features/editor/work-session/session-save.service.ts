@@ -19,7 +19,7 @@ import { KEYS } from '@naucto/engine';
 import { QueryClient } from '@tanstack/angular-query-experimental';
 import type * as Y from 'yjs';
 
-import { answeredWithin } from '../../../core/api/answered-within';
+import { ANSWER_MS, answeredWithin } from '../../../core/api/answered-within';
 import { ApiError, unwrap } from '../../../core/api/api-errors';
 import { AuthStore } from '../../../core/auth/auth.store';
 import { invalidateProjectHistory } from '../../../shared/queries/projects.queries';
@@ -41,6 +41,12 @@ const QUIET_SAVE_MS = 3000;
 const SAVE_ANSWER_MS = 90_000;
 /** How long a deletion waits for the save being sent, somebody being held in its dialog meanwhile. */
 const SAVE_WAIT_MS = 10_000;
+/**
+ * How long after a save or a read this client may still write without reading again. A computer that
+ * slept hears of nothing, and may write before it notices it was cut off; whoever goes on working
+ * saves more often than this.
+ */
+const LEVEL_MS = 60_000;
 
 /** What `Y.applyUpdate` and the session's own seeding of the project's fields are written under. */
 export const LOAD_ORIGIN = 'remote-init';
@@ -69,6 +75,10 @@ export interface SavedSession {
    * did meanwhile: its document may be behind the one the server holds.
    */
   readonly away: Signal<boolean>;
+  /** Settles once whatever is being asked about this client's place is over, back in or not. */
+  settled(): Promise<void>;
+  /** Merges the game the server holds into the document. */
+  mergeStored(limit: AbortSignal): Promise<void>;
   /** The document as the server stores it. */
   snapshot(): Blob;
 }
@@ -99,6 +109,14 @@ export class SessionSaveService {
    */
   private sending: Promise<boolean> | null = null;
   private cut: AbortController | null = null;
+  /** When the document last held all that the server did, after a read or a save. */
+  private levelAt = 0;
+  /** Bumped by whatever may have let the server get ahead, a read under way included. */
+  private behind = 0;
+  private reading: Promise<void> | null = null;
+  private readCut: AbortController | null = null;
+  /** Where `ownEdits` stood when the server or a peer last had them all. */
+  private heldElsewhere = 0;
   /** No save starts: see `withoutSaving`. */
   private held = false;
 
@@ -198,9 +216,60 @@ export class SessionSaveService {
     }
   }
 
+  private level(): boolean {
+    return Date.now() - this.levelAt < LEVEL_MS;
+  }
+
+  /** The server may hold more than the document: the next save reads it first. */
+  fallBehind(): void {
+    this.behind++;
+    this.levelAt = 0;
+  }
+
+  /**
+   * Has the document hold all that the server does. A save replaces the whole stored game: written
+   * from a copy that missed something, it would take that away for good. When the read fails, so
+   * does the save, which is tried again as any other.
+   */
+  async catchUp(): Promise<void> {
+    while (!this.level()) {
+      this.reading ??= this.read().finally(() => {
+        this.reading = null;
+      });
+      await this.reading;
+    }
+  }
+
+  private async read(): Promise<void> {
+    const { behind } = this;
+    const cut = new AbortController();
+    this.readCut = cut;
+    const limit = AbortSignal.timeout(ANSWER_MS);
+    limit.addEventListener('abort', () => {
+      cut.abort(limit.reason);
+    });
+    await this.session.mergeStored(cut.signal);
+    if (behind === this.behind) {
+      this.levelAt = Date.now();
+    }
+  }
+
+  /** Reads at the first edit of a run, so that a page closed right after has what it needs to save. */
+  private readAhead(): void {
+    if (
+      this.quiet === null &&
+      this.election.isHost() &&
+      this.session.ready() &&
+      !this.session.away() &&
+      !this.level()
+    ) {
+      void this.catchUp().catch(() => undefined);
+    }
+  }
+
   /** Sends the document and any changed project metadata; true when the metadata had changed. */
   private async write(session: SavedSession, keepalive: boolean): Promise<boolean> {
-    const edits = this.edits;
+    let edits = this.edits;
     const cut = new AbortController();
     const limit = AbortSignal.timeout(SAVE_ANSWER_MS);
     limit.addEventListener('abort', () => {
@@ -210,6 +279,13 @@ export class SessionSaveService {
     const until = keepalive ? { keepalive: true } : { signal: cut.signal };
     this.saving.set(true);
     try {
+      if (!keepalive) {
+        await this.catchUp();
+      }
+      // Merged with, the document holds what was written while it was read.
+      edits = this.edits;
+      const own = this.ownEdits;
+      const { behind } = this;
       // The generated client resolves a refused request as a value, not a throw; a save the server
       // turned down must not go on to clear the dirty flag below.
       unwrap(
@@ -219,6 +295,10 @@ export class SessionSaveService {
           ...until,
         }),
       );
+      this.heldElsewhere = own;
+      if (behind === this.behind) {
+        this.levelAt = Date.now();
+      }
       const details = session.project();
       const meta = this.meta();
       // The API refuses an empty name, and the document's copy is empty while it is being retyped.
@@ -296,9 +376,16 @@ export class SessionSaveService {
     }
     // Signed out, it is sent all the same: refused, it says that nothing is saved, and to whom.
     if (session.away() && this.auth.isAuthenticated()) {
-      if (opts.force) {
-        throw new Error('The session is not joined again yet');
+      if (!opts.force) {
+        return;
       }
+      await session.settled();
+      if (session.away()) {
+        throw new Error('Not back in the session');
+      }
+    }
+    // A page going away has no time to read, and what it would write over may be somebody's work.
+    if (opts.keepalive && !this.level()) {
       return;
     }
     if (!this.election.isHost() && !opts.force) {
@@ -326,7 +413,18 @@ export class SessionSaveService {
   /** Gives up on the save being sent, for whoever is about to send what stands in its place. */
   async dropSending(): Promise<void> {
     this.cut?.abort();
+    this.readCut?.abort();
     await this.sending?.catch(() => undefined);
+  }
+
+  /** The peers have every edit made here so far. */
+  handOver(): void {
+    this.heldElsewhere = this.ownEdits;
+  }
+
+  /** Whether some edits made here are nowhere else. */
+  holdsAlone(): boolean {
+    return this.ownEdits !== this.heldElsewhere;
   }
 
   private readonly onDocUpdate = (
@@ -340,7 +438,10 @@ export class SessionSaveService {
       return;
     }
     this.edits++;
-    this.ownEdits += transaction.local ? 1 : 0;
+    if (transaction.local) {
+      this.ownEdits++;
+      this.readAhead();
+    }
     this.dirty.set(true);
     this.saveWhenQuiet();
   };

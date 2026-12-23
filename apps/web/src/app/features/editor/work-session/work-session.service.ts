@@ -12,6 +12,7 @@ import { toObservable } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { TranslocoService } from '@jsverse/transloco';
 import {
+  type JoinWorkSessionDto,
   projectContentControllerFetchProjectContent,
   projectContentControllerSaveProjectContent,
   projectControllerFindOne,
@@ -36,6 +37,7 @@ import { type Awareness, removeAwarenessStates } from 'y-protocols/awareness';
 import { type SignalingConn, WebrtcProvider } from 'y-webrtc';
 import * as Y from 'yjs';
 
+import { ANSWER_MS } from '../../../core/api/answered-within';
 import { ApiError, unwrap } from '../../../core/api/api-errors';
 import { AuthStore } from '../../../core/auth/auth.store';
 import { AppConfigService } from '../../../core/config/app-config';
@@ -126,7 +128,6 @@ export class WorkSessionService implements SavedSession {
   /** Whether the server was asked for a place in the session, which closing then gives back. */
   private joined = false;
   private confirming: Promise<void> = Promise.resolve();
-  private leaving: Promise<void> = Promise.resolve();
   private confirmRetry: ReturnType<typeof setTimeout> | null = null;
   /** Set while a guest waits for the host's upgrade; settles that wait without it. */
   private stopWaitingForSchema: (() => void) | null = null;
@@ -267,6 +268,11 @@ export class WorkSessionService implements SavedSession {
     this.confirmPlace();
   };
 
+  /** Cut off, this client no longer hears of whoever comes, saves and leaves. */
+  private readonly onSignalingLost = (): void => {
+    this.saves.fallBehind();
+  };
+
   /** Joins a room's peers, over the awareness given or a new one, and returns that awareness. */
   private enterRoom(roomId: string, offer: WebRtcOfferDto, awareness?: Awareness): Awareness {
     const provider = new WebrtcProvider(roomId, this.doc, {
@@ -278,6 +284,7 @@ export class WorkSessionService implements SavedSession {
     this.provider = provider;
     for (const conn of provider.signalingConns as SignalingConn[]) {
       conn.on('connect', this.onSignalingConnect);
+      conn.on('disconnect', this.onSignalingLost);
     }
     // The room may have been closed between the join that named it and now. A connection still to
     // be made asks once it is; one that y-webrtc kept from an earlier room will not say anything.
@@ -297,6 +304,7 @@ export class WorkSessionService implements SavedSession {
     provider.awareness.off('change', this.onAwarenessChange);
     for (const conn of provider.signalingConns as SignalingConn[]) {
       conn.off('connect', this.onSignalingConnect);
+      conn.off('disconnect', this.onSignalingLost);
     }
     provider.destroy();
   }
@@ -349,7 +357,7 @@ export class WorkSessionService implements SavedSession {
     const awareness = await this.withdraw(() => {
       this.slipOut();
     });
-    if (awareness && !this.over() && !this.away()) {
+    if (awareness && !this.over()) {
       this.enterRoom(roomId, offer, awareness);
       awareness.on('change', this.onAwarenessChange);
     }
@@ -362,22 +370,24 @@ export class WorkSessionService implements SavedSession {
    */
   private async stepOut(): Promise<void> {
     this.away.set(true);
-    this.leaving = this.withdraw(() => {
+    if (this.presence.peerCount() > 1) {
+      this.saves.handOver();
+    }
+    await this.withdraw(() => {
       this.leaveRoom();
-    }).then(() => undefined);
-    await this.leaving;
+    });
   }
 
   /**
    * Back in as the same person. Others may have worked, saved and left meanwhile: what the server
-   * holds is merged before anything is sent, or this copy would be written over theirs.
+   * holds is on screen before anything is sent.
    */
   private async stepBackIn(): Promise<void> {
-    await this.leaving;
     // Sent before the sign-out and still on its way, it would land over what is read below.
     await this.saves.dropSending();
-    const session = unwrap(await workSessionControllerJoin({ path: { id: this.projectId } }));
-    const saved = await this.ownContent(this.projectId);
+    const session = await this.join();
+    this.saves.fallBehind();
+    await this.saves.catchUp();
     const awareness = this.presence.awareness();
     if (this.closing) {
       // As in `openLive`: the leave `close` sent may have reached the server before this join.
@@ -385,9 +395,6 @@ export class WorkSessionService implements SavedSession {
     }
     if (this.over() || this.auth.userId() === null || !awareness) {
       return;
-    }
-    if (saved) {
-      Y.applyUpdate(this.doc, saved, LOAD_ORIGIN);
     }
     this.enterRoom(session.roomId, session.webrtcOffer, awareness);
     awareness.on('change', this.onAwarenessChange);
@@ -409,6 +416,16 @@ export class WorkSessionService implements SavedSession {
     this.status.set('error');
   }
 
+  /** Asks for the place in the session, never for so long that nothing asks again. */
+  private async join(): Promise<JoinWorkSessionDto> {
+    return unwrap(
+      await workSessionControllerJoin({
+        path: { id: this.projectId },
+        signal: AbortSignal.timeout(ANSWER_MS),
+      }),
+    );
+  }
+
   /**
    * Asks the server whether this account still has its place, and in which room.
    *
@@ -425,7 +442,7 @@ export class WorkSessionService implements SavedSession {
         await this.stepBackIn();
         return;
       }
-      const session = unwrap(await workSessionControllerJoin({ path: { id: this.projectId } }));
+      const session = await this.join();
       if (this.closing) {
         // As in `openLive`: the leave `close` sent may have reached the server before this join.
         await this.leave().catch(() => undefined);
@@ -547,7 +564,10 @@ export class WorkSessionService implements SavedSession {
    * anybody out of the session some that no one else has.
    */
   onBeforeUnload(event: BeforeUnloadEvent): void {
-    if (!this.preview() && (this.election.isHost() || this.away()) && this.saves.dirty()) {
+    const atRisk = this.away()
+      ? this.saves.holdsAlone()
+      : this.election.isHost() && this.saves.dirty();
+    if (!this.preview() && atRisk) {
       event.preventDefault();
     }
   }
@@ -569,14 +589,34 @@ export class WorkSessionService implements SavedSession {
   }
 
   /** The game file as its collaborators read it, or null when nothing was saved yet. */
-  private async ownContent(projectId: string): Promise<Uint8Array | null> {
+  private async ownContent(projectId: string, signal?: AbortSignal): Promise<Uint8Array | null> {
     const blob = unwrap(
       await projectContentControllerFetchProjectContent({
         path: { id: projectId },
         parseAs: 'blob',
+        signal,
       }),
     ) as Blob | undefined;
     return blob && blob.size > 0 ? new Uint8Array(await blob.arrayBuffer()) : null;
+  }
+
+  /** Settles once whatever is being asked of the server about this client's place is over. */
+  async settled(): Promise<void> {
+    await this.confirming;
+  }
+
+  async mergeStored(limit: AbortSignal): Promise<void> {
+    const stored = await this.ownContent(this.projectId, limit);
+    if (!stored || this.status() === 'closed') {
+      return;
+    }
+    const seen = new Y.Doc();
+    Y.applyUpdate(seen, stored);
+    // Written by a newer app since: this one could only write it back broken.
+    if (isFromFutureSchema(seen)) {
+      throw new Error(this.i18n.translate('editor.tooNew'));
+    }
+    Y.applyUpdate(this.doc, stored, LOAD_ORIGIN);
   }
 
   /**
@@ -587,7 +627,7 @@ export class WorkSessionService implements SavedSession {
    */
   private async openLive(projectId: string, details: ProjectExResponseDto): Promise<void> {
     this.joined = true;
-    const session = unwrap(await workSessionControllerJoin({ path: { id: projectId } }));
+    const session = await this.join();
     if (this.closing) {
       // Closed while the join was in flight, so the leave `close` sent may have reached the
       // server before it.
@@ -599,6 +639,8 @@ export class WorkSessionService implements SavedSession {
         this.migrationWarnings.set(migrateGame(this.doc).warnings);
       }
       this.saves.startAutosave();
+      // The host before may have saved what never reached this client.
+      this.saves.fallBehind();
       // What was written before had no one else to save it.
       if (this.saves.dirty()) {
         void this.saves.save().catch(() => undefined);
@@ -644,7 +686,10 @@ export class WorkSessionService implements SavedSession {
         this.saves.dirty.set(false);
         this.status.set('ready');
         if (this.election.isHost()) {
-          await this.saves.save();
+          // Refused, the game is open all the same: it is marked unsaved, and sent again.
+          await this.saves.save().catch(() => {
+            this.saves.dirty.set(true);
+          });
         }
       },
       () => {

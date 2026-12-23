@@ -118,7 +118,10 @@ in `.claude/skills/naucto-frontend-change/SKILL.md`.
   sends by itself first checks that whoever opened it is still the one signed in (`foreign`).
 - **Signed out in a shared session.** The editor leaves the room as a closed tab does, so the others
   elect a host who saves; the work stays in the tab (`WorkSessionService.away`). Back in as the same
-  person, it merges what the server holds before it sends anything: its copy may be behind theirs.
+  person, it comes back with what the server holds.
+- **A save replaces the whole stored game**, so it first reads it and merges it in whenever somebody
+  else may have saved since: on becoming host, once cut off, or after a minute without a save or a
+  read (`SessionSaveService.catchUp`). What could not be read is not written over.
 - **A request that replaces the session** it is asked from (`reauthenticate`, a change of password)
   is sent with `fetch: replaceSession`. The old session is refused at once, so a request already on
   its way asks for a renewal, which has to wait for the new cookie or it signs the account out.

@@ -116,7 +116,7 @@ export class PublishDialogComponent {
         return;
       }
       this.error.set(
-        error instanceof Error
+        error instanceof ApiError
           ? error.message
           : this.transloco.translate('editor.publishDialog.failed'),
       );

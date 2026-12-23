@@ -1,5 +1,5 @@
 import { Dialog } from '@angular/cdk/dialog';
-import { signal } from '@angular/core';
+import { Injector, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { client } from '@naucto/api-client';
 import { uuidOf } from '@naucto/api-client/testing';
@@ -9,7 +9,7 @@ import * as Y from 'yjs';
 
 import { AuthStore } from '../../../core/auth/auth.store';
 import { HostElectionService } from './host-election.service';
-import { type SessionProject, SessionSaveService } from './session-save.service';
+import { LOAD_ORIGIN, type SessionProject, SessionSaveService } from './session-save.service';
 
 const realFetch = globalThis.fetch;
 const QUIET_MS = 3000;
@@ -29,6 +29,8 @@ describe('SessionSaveService, around a deletion', () => {
       preview: signal<string | null>(null),
       foreign: signal(false),
       away: signal(false),
+      settled: () => Promise.resolve(),
+      mergeStored: () => Promise.resolve(),
       snapshot: () => new Blob(['doc']),
     });
     return saves;
@@ -194,6 +196,8 @@ describe('SessionSaveService, once signed out', () => {
       preview: signal<string | null>(null),
       foreign: signal(false),
       away: signal(false),
+      settled: () => Promise.resolve(),
+      mergeStored: () => Promise.resolve(),
       snapshot: () => new Blob(['doc']),
     });
     saves.startAutosave();
@@ -271,5 +275,78 @@ describe('SessionSaveService, once signed out', () => {
     await saves.save().catch(() => undefined);
 
     expect(repeatSessionExpired).not.toHaveBeenCalled();
+  });
+});
+
+/** One account on two computers: the server names it host, and so it hosts from both. */
+describe('SessionSaveService, two hosting at once', () => {
+  const PEER = 'the other computer';
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    client.setConfig({ baseUrl: 'https://api.test', throwOnError: false });
+  });
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+    vi.useRealTimers();
+  });
+
+  it('ends with the work of both in the stored game', async () => {
+    let stored = new Uint8Array();
+    const docs = [new Y.Doc(), new Y.Doc()];
+    let sender: Y.Doc | undefined;
+    globalThis.fetch = () => {
+      stored = Y.encodeStateAsUpdate(sender!) as Uint8Array<ArrayBuffer>;
+      return Promise.resolve(
+        new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } }),
+      );
+    };
+    docs.forEach((doc, index) => {
+      const saves = Injector.create({
+        providers: [
+          SessionSaveService,
+          { provide: QueryClient, useValue: new QueryClient() },
+          { provide: HostElectionService, useValue: { isHost: () => true } },
+          { provide: AuthStore, useValue: { isAuthenticated: () => true } },
+          { provide: Dialog, useValue: { openDialogs: [] } },
+        ],
+      }).get(SessionSaveService);
+      saves.attach({
+        doc,
+        id: uuidOf(7),
+        project: signal<SessionProject | null>(null),
+        ready: signal(true),
+        preview: signal<string | null>(null),
+        foreign: signal(false),
+        away: signal(false),
+        settled: () => Promise.resolve(),
+        mergeStored: () => {
+          if (stored.length) {
+            Y.applyUpdate(doc, stored, LOAD_ORIGIN);
+          }
+          return Promise.resolve();
+        },
+        snapshot: () => {
+          sender = doc;
+          return new Blob(['doc']);
+        },
+      });
+      // Half a second apart, by whatever way they reach each other.
+      doc.on('update', (update: Uint8Array, origin: unknown) => {
+        if (origin !== PEER) {
+          setTimeout(() => {
+            Y.applyUpdate(docs[1 - index]!, update, PEER);
+          }, 500);
+        }
+      });
+    });
+
+    docs[0]!.getMap('game').set('left', 1);
+    docs[1]!.getMap('game').set('right', 1);
+    await vi.advanceTimersByTimeAsync(20_000);
+
+    const seen = new Y.Doc();
+    Y.applyUpdate(seen, stored);
+    expect(seen.getMap('game').toJSON()).toEqual({ left: 1, right: 1 });
   });
 });
