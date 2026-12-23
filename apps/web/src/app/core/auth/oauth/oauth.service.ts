@@ -62,12 +62,13 @@ const POPUP_CLOSED_POLL_MS = 500;
  * closed by hand, and the provider's own error page, where nothing of ours ever runs. Either
  * would leave the caller waiting for good, so the window is watched as well as listened to.
  */
-function awaitPopup(popup: Window, state: string): Promise<PopupAnswer> {
+function awaitPopup(popup: Window, state: string, signal?: AbortSignal): Promise<PopupAnswer> {
   return new Promise<PopupAnswer>((resolve, reject) => {
     const settle = (outcome: () => void): void => {
       clearInterval(closedPoll);
       clearTimeout(timer);
       window.removeEventListener('message', onMessage);
+      signal?.removeEventListener('abort', onAbort);
       outcome();
     };
     const onMessage = (event: MessageEvent<PopupMessage | null>): void => {
@@ -102,7 +103,14 @@ function awaitPopup(popup: Window, state: string): Promise<PopupAnswer> {
         reject(new OAuthError('popup_timeout'));
       });
     }, POPUP_TIMEOUT_MS);
+    const onAbort = (): void => {
+      popup.close();
+      settle(() => {
+        reject(new OAuthError('popup_closed'));
+      });
+    };
     window.addEventListener('message', onMessage);
+    signal?.addEventListener('abort', onAbort);
   });
 }
 
@@ -174,13 +182,21 @@ export class OAuthService {
    * A window of its own each time: one left open keeps the state it was opened with, and would
    * refuse the answer to this one.
    */
-  private openPopup({ url, state }: { url: string; state: string }): Promise<PopupAnswer> {
+  private openPopup(
+    { url, state }: { url: string; state: string },
+    signal?: AbortSignal,
+  ): Promise<PopupAnswer> {
+    if (signal?.aborted) {
+      throw new OAuthError('popup_closed');
+    }
     this.popup?.close();
     this.popup = window.open(url, '_blank', 'popup,width=520,height=640');
+    // The window took its own copy as it opened; one left here would answer a later callback.
+    this.abandon();
     if (!this.popup) {
       throw new OAuthError('popup_blocked');
     }
-    return awaitPopup(this.popup, state);
+    return awaitPopup(this.popup, state, signal);
   }
 
   /**
@@ -203,10 +219,11 @@ export class OAuthService {
 
   /**
    * Which account the person holds with the provider, asked in a popup so the page they are on
-   * keeps what they typed. To be called on a press: a browser opens no window otherwise.
+   * keeps what they typed. To be called on a press: a browser opens no window otherwise. `signal`
+   * closes the window and drops its answer: whoever left what asked no longer wants it.
    */
-  async prove(id: OAuthProviderId): Promise<OutsideProof> {
-    const answer = await this.openPopup(await this.prepare(id, { next: '/', proof: true }));
+  async prove(id: OAuthProviderId, signal?: AbortSignal): Promise<OutsideProof> {
+    const answer = await this.openPopup(await this.prepare(id, { next: '/', proof: true }), signal);
     if (answer.type !== 'naucto:oauth:proof') {
       throw new OAuthError('oauth_state_mismatch');
     }
@@ -252,9 +269,16 @@ export class OAuthService {
     return { config: this.config.config(), code, verifier: () => this.takeVerifier() };
   }
 
-  /** On the callback page: keeps the failure for the form when it can be answered there. */
+  /**
+   * On the callback page: keeps the failure for the form when it can be answered there. Not while
+   * somebody is signed in, from another tab: no form opens, and the next one would be another
+   * person's.
+   */
   keepForForm(error: unknown): boolean {
-    this.refusal = error instanceof ApiError && ANSWERABLE.includes(error.code) ? error : null;
+    this.refusal =
+      !this.auth.isAuthenticated() && error instanceof ApiError && ANSWERABLE.includes(error.code)
+        ? error
+        : null;
     return this.refusal !== null;
   }
 

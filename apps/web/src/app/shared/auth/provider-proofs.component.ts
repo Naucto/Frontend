@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   ElementRef,
   inject,
   input,
@@ -21,7 +22,8 @@ import { outsideRefusal } from './proof-failure';
 /**
  * "Continue with …", once per outside account that can say who this is. The provider opens in a
  * window of its own, so what is being typed under it stays, and what it answers goes to `accept`:
- * proving who is signed in again, unless the host has another use for it.
+ * proving who is signed in again, unless the host has another use for it. Taken off the screen, or
+ * down because the host found another way meanwhile, it closes that window and wants no answer.
  */
 @Component({
   selector: 'nc-provider-proofs',
@@ -48,7 +50,13 @@ export class ProviderProofsComponent {
     this.oauth.providers().filter((flow) => this.methods().includes(flow.id)),
   );
 
+  /** Aborted once these buttons are gone. */
+  private readonly gone = new AbortController();
+
   constructor() {
+    inject(DestroyRef).onDestroy(() => {
+      this.gone.abort();
+    });
     const host = inject<ElementRef<HTMLElement>>(ElementRef);
     // Put up in place of the button that was pressed, which took the focus with it.
     afterNextRender(() => {
@@ -62,8 +70,14 @@ export class ProviderProofsComponent {
   protected async prove(flow: OAuthProviderFlow): Promise<void> {
     this.busy.set(true);
     try {
-      await this.accept()(await this.oauth.prove(flow.id));
-      this.accepted.emit();
+      const proof = await this.oauth.prove(flow.id, this.gone.signal);
+      if (this.disabled() || this.gone.signal.aborted) {
+        return;
+      }
+      await this.accept()(proof);
+      if (!this.gone.signal.aborted) {
+        this.accepted.emit();
+      }
     } catch (error) {
       const said = outsideRefusal(error);
       if (said) {

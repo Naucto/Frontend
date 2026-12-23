@@ -33,6 +33,8 @@ export interface MockAccount {
   expired: boolean;
   /** Outside accounts that open another Naucto account. */
   elsewhere: string[];
+  /** The provider's page waits for a press on its Continue instead of going straight back. */
+  waits: boolean;
   /** Every change the server took, in order. */
   took: string[];
 }
@@ -65,7 +67,10 @@ const PATHS: Record<Provider, string> = {
  * The three providers, configured, each a page that goes straight back to the callback as the
  * account `picks` names, in a popup or in the page itself.
  */
-export async function mockProviders(page: Page, state: Pick<MockAccount, 'picks'>): Promise<void> {
+export async function mockProviders(
+  page: Page,
+  state: Pick<MockAccount, 'picks' | 'waits'>,
+): Promise<void> {
   await page.route('**/config.json', (route) => {
     const { origin } = new URL(route.request().url());
     const client = (id: Provider): object => ({
@@ -87,6 +92,12 @@ export async function mockProviders(page: Page, state: Pick<MockAccount, 'picks'
     const back = new URL(asked.get('redirect_uri') ?? 'about:blank');
     back.searchParams.set('state', asked.get('state') ?? '');
     back.searchParams.set('code', state.picks ?? '');
+    if (state.waits) {
+      return route.fulfill({
+        contentType: 'text/html',
+        body: `<a href="${back.href.replaceAll('&', '&amp;')}">Continue</a>`,
+      });
+    }
     return route.fulfill({
       contentType: 'text/html',
       body: `<script>${state.picks === null ? 'close()' : `location.replace(${JSON.stringify(back.href)})`}</script>`,
@@ -111,12 +122,7 @@ const ADDRESS = 'lena.marchand@gmail.com';
  */
 export async function mockAccount(
   page: Page,
-  start: Partial<
-    Pick<
-      MockAccount,
-      'password' | 'recent' | 'picks' | 'meets' | 'standing' | 'expired' | 'elsewhere'
-    >
-  > & {
+  start: Partial<Omit<MockAccount, 'links' | 'took'>> & {
     links?: [Provider, string][];
     signedIn?: boolean;
   } = {},
@@ -129,6 +135,7 @@ export async function mockAccount(
     standing: 'good',
     expired: false,
     elsewhere: [],
+    waits: false,
     ...start,
     links: (start.links ?? []).map(([provider, label], index) => ({
       id: uuidOf(100 + index),
