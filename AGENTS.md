@@ -106,7 +106,9 @@ in `.claude/skills/naucto-frontend-change/SKILL.md`.
   refused. A code the page needs and the contract lacks is added to the backend's response
   schema first.
 - **Auth**: access token in memory only + httpOnly refresh cookie (silent refresh at boot). Never put
-  tokens in `localStorage`.
+  tokens in `localStorage`. The cookie works once and every tab sends the same one, so
+  the tabs of a browser renew in turn: nothing calls the refresh route but `renewSession`
+  (`core/auth/session-renewal.ts`).
 - **Ids**: every id the backend answers (an account, a game, a comment, a report, a notification,
   a collection) is a lower-case UUID string. It is opaque: compared for equality, never ordered
   to mean older or newer, never computed on, never shown to a person. Where every client has to

@@ -3,7 +3,6 @@ import {
   authControllerForgotPassword,
   authControllerLogin,
   authControllerLogout,
-  authControllerRefresh,
   authControllerRegister,
   authControllerResendVerification,
   authControllerResetPassword,
@@ -16,6 +15,7 @@ import { patchState, signalStore, withComputed, withMethods, withState } from '@
 import { QueryClient } from '@tanstack/angular-query-experimental';
 
 import { unwrap } from '../api/api-errors';
+import { renewSession } from './session-renewal';
 
 export type AuthStatus = 'booting' | 'anonymous' | 'authenticated';
 
@@ -95,7 +95,7 @@ export const AuthStore = signalStore(
     const refresh = (): Promise<string | null> => {
       inFlight ??= (async () => {
         try {
-          const res = await authControllerRefresh({ credentials: 'include' });
+          const res = await renewSession();
           const token = res.data ? unwrap(res).access_token : undefined;
           if (!token) {
             if (res.response?.status === 401 && store.status() === 'authenticated') {
@@ -216,8 +216,7 @@ export const AuthStore = signalStore(
           const res = await authControllerLogout({ credentials: 'include' });
           // Only the server can revoke the refresh cookie, and it does so behind a live bearer.
           if (res.response?.status === 401) {
-            const token = (await authControllerRefresh({ credentials: 'include' })).data
-              ?.access_token;
+            const token = (await renewSession()).data?.access_token;
             if (token) {
               await authControllerLogout({
                 credentials: 'include',
