@@ -24,7 +24,8 @@
           ncButton
           size="sm"
           type="button"
-          [disabled]="linking()"
+          [disabled]="linking() || !row.configured"
+          [attr.title]="row.configured ? null : t('auth.notConfigured')"
           [attr.aria-label]="
             t(row.link ? 'settings.signIn.linkAnotherOf' : 'settings.signIn.linkOne', {
               provider: row.flow.label,
@@ -49,6 +50,17 @@
         </button>
       }
     </nc-setting-row>
+  }
+  @if (links.isPending()) {
+    @for (flow of providers; track flow.id) {
+      <nc-setting-row lead [title]="flow.label">
+        <span lead class="flex w-[18px] justify-center text-ink-2">
+          <nc-brand-mark class="shrink-0" [mark]="flow.mark" [size]="flow.mark.grid[1] * 3" />
+        </span>
+        <!-- As tall as the button it stands for, so nothing below moves when the rows come. -->
+        <nc-skeleton height="30px" width="60px" />
+      </nc-setting-row>
+    }
   }
   @if (links.isError()) {
     <nc-error-state
