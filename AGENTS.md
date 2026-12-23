@@ -115,9 +115,10 @@ in `.claude/skills/naucto-frontend-change/SKILL.md`.
     `AuthStore.isRecent()` says so, what the server asks otherwise, and nothing twice once answered.
     Nobody goes through two dialogs in a row. An account with
     a password is asked for it, one without for an outside account (`nc-provider-proofs`).
-  - **Before what cannot be undone.** Deleting a game from the editor closes its session, so it asks
-    first: `deleteProject` (`publishing.component.ts`) closes only once the server would not ask.
-    A handle left at the question stays as typed, marked not saved.
+  - **Deleting a game from the editor.** The request goes first and the session closes once the
+    server took it, so a refusal leaves the editor as it was. `SessionSaveService.withoutSaving`
+    keeps any save from crossing it: one that lands after would leave the document of a deleted game
+    in the store. A handle left at the question stays as typed, marked not saved.
   - **Popups.** A provider asked for a proof (`OAuthService.prove`) opens in a popup, so the page
     keeps what was typed, and must be asked on a press: a browser opens no window otherwise. Whoever
     leaves what asked closes the window with it: a proof finished later would act for somebody who

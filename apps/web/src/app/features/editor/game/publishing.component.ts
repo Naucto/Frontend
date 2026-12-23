@@ -35,8 +35,7 @@ import {
 } from '@naucto/ui';
 import { QueryClient } from '@tanstack/angular-query-experimental';
 
-import { unwrap } from '../../../core/api/api-errors';
-import { AuthStore } from '../../../core/auth/auth.store';
+import { ApiError, unwrap } from '../../../core/api/api-errors';
 import { FeaturesService } from '../../../core/config/features.service';
 import {
   SensitiveConfirmDialog,
@@ -110,7 +109,6 @@ export class PublishingComponent {
   private readonly dialogs = inject(DialogService);
   private readonly transloco = inject(TranslocoService);
   private readonly router = inject(Router);
-  private readonly auth = inject(AuthStore);
   private readonly me = injectMe();
   private readonly screenSlot = viewChild<ElementRef<HTMLElement>>('screenSlot');
 
@@ -252,20 +250,22 @@ export class PublishingComponent {
   }
 
   /**
-   * The session closes before the request, not after: the autosave interval is still running
-   * against a project that is about to stop existing, and a save landing after the delete is a 404
-   * in the console at best. Closing cannot be undone, so while the server would still ask who this
-   * is, it is asked first, with the session open: the request is refused and says how to prove it.
+   * The deletion first, and the session closed only once the server took it: refused, unanswered
+   * or cut off, the editor is still there with what was not saved. No save crosses it meanwhile.
    */
-  private async deleteProject(): Promise<void> {
-    const recent = this.auth.isRecent();
-    if (recent) {
+  private async deleteProject(): Promise<boolean> {
+    await this.saves.withoutSaving(async () => {
+      try {
+        unwrap(await projectControllerRemove({ path: { id: this.session.id } }));
+      } catch (error) {
+        // Deleted from elsewhere already, which is what was asked for.
+        if (!(error instanceof ApiError && error.status === 404)) {
+          throw error;
+        }
+      }
       await this.session.close();
-    }
-    unwrap(await projectControllerRemove({ path: { id: this.session.id } }));
-    if (!recent) {
-      await this.session.close();
-    }
+    });
+    return true;
   }
 
   /**

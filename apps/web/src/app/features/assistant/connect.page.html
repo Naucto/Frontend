@@ -34,7 +34,12 @@
         <nc-notice tone="danger">{{ t('assistant.connect.' + failure) }}</nc-notice>
       }
       <div class="flex gap-1">
-        <button ncButton variant="jade" [disabled]="busy()" (click)="answer.mutate(true)">
+        <button
+          ncButton
+          #connectButton
+          variant="jade"
+          [disabled]="busy()"
+          (click)="answer.mutate(true)">
           {{ t('assistant.connect.approve') }}
         </button>
         <button ncButton variant="secondary" [disabled]="busy()" (click)="answer.mutate(false)">

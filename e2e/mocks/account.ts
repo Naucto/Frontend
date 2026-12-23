@@ -35,6 +35,8 @@ export interface MockAccount {
   elsewhere: string[];
   /** The provider's page waits for a press on its Continue instead of going straight back. */
   waits: boolean;
+  /** What the server answers a deletion of the project it would otherwise take. */
+  deletion: number;
   /** Every change the server took, in order. */
   took: string[];
 }
@@ -135,6 +137,7 @@ export async function mockAccount(
     standing: 'good',
     expired: false,
     elsewhere: [],
+    deletion: 204,
     waits: false,
     ...start,
     links: (start.links ?? []).map(([provider, label], index) => ({
@@ -332,8 +335,10 @@ export async function mockAccount(
   await page.route('**/projects/*', (route) =>
     route.request().method() === 'DELETE'
       ? sensitive(route, () => {
-          state.took.push('project deleted');
-          return route.fulfill({ status: 204 });
+          if (state.deletion === 204) {
+            state.took.push('project deleted');
+          }
+          return route.fulfill({ status: state.deletion });
         })
       : route.fallback(),
   );

@@ -1,13 +1,18 @@
 import { DOCUMENT } from '@angular/common';
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
+  ElementRef,
   inject,
+  Injector,
   input,
   linkedSignal,
   type OnInit,
   signal,
+  viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslocoDirective } from '@jsverse/transloco';
@@ -85,6 +90,10 @@ const returnOf = (raw: string | null | undefined): URL | null => {
 export default class AssistantConnectPage implements OnInit {
   private readonly window = inject(DOCUMENT).defaultView;
   private readonly confirmYou = inject(ConfirmYou);
+  private readonly injector = inject(Injector);
+  private readonly connectButton = viewChild<unknown, ElementRef<HTMLElement>>('connectButton', {
+    read: ElementRef,
+  });
   /** The code from the address an assistant gave, `?code=ACDE-FGHJ`. */
   readonly code = input<string>();
   protected readonly typed = linkedSignal(() => normalise(this.code() ?? ''));
@@ -142,6 +151,17 @@ export default class AssistantConnectPage implements OnInit {
   protected readonly asking = computed(() => this.describe.data() ?? null);
   /** The host the browser goes back to after the answer, when the assistant named one. */
   protected readonly returnHost = computed(() => returnOf(this.asking()?.returnUrl)?.host ?? null);
+
+  constructor() {
+    // Down while the question was open, the button could not take the focus back by itself.
+    effect(() => {
+      if (this.answer.isSuccess() && this.answer.data() === null) {
+        afterNextRender(() => this.connectButton()?.nativeElement.focus(), {
+          injector: this.injector,
+        });
+      }
+    });
+  }
 
   ngOnInit(): void {
     if (this.complete()) {

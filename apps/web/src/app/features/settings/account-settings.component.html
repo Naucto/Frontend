@@ -20,7 +20,8 @@
     <nc-setting-row
       icon="label"
       [title]="t('settings.handle')"
-      [hint]="t(handleUnsaved() ? 'settings.handleNotSaved' : 'settings.handleHint')">
+      [hint]="t(handleUnsaved() ? 'settings.handleNotSaved' : 'settings.handleHint')"
+      hintId="handle-hint">
       <span class="flex w-[224px] max-w-full items-center gap-1">
         <span class="font-mono text-ui text-ink-4">&#64;</span>
         <input
@@ -32,6 +33,7 @@
           spellcheck="false"
           autocomplete="off"
           [attr.aria-label]="t('settings.handle')"
+          aria-describedby="handle-hint"
           [disabled]="saving()"
           (change)="saveHandle(handleInput)" />
       </span>

@@ -123,6 +123,8 @@ test('keeps the handle as typed when the question is left, and saves it from the
 
   await expect(page.getByText('Not saved')).toBeVisible();
   await expect(handle).toHaveValue('lena.makes');
+  await expect(handle).toBeFocused();
+  await expect(handle).toHaveAccessibleDescription('Not saved');
   expect(account.took).toEqual([]);
 
   await button(page, 'Save').click();
@@ -154,6 +156,7 @@ test('keeps the code of an assistant while it asks who this is', async ({ page }
   await button(page, 'Connect').click();
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
   await expect(page.getByText('Codex asks to work on your games.')).toBeVisible();
+  await expect(button(page, 'Connect')).toBeFocused();
   expect(account.took).toEqual([]);
 
   await button(page, 'Connect').click();
@@ -197,9 +200,40 @@ for (const [name, start] of [
     }
 
     await expect(page).toHaveURL(/\/games$/);
-    expect(account.took).toEqual(['session closed', 'project deleted']);
+    expect(account.took).toEqual(['project deleted', 'session closed']);
   });
 }
+
+test('a deletion the server refuses leaves the editor and its session as they were', async ({
+  page,
+}) => {
+  await mockEditor(page);
+  const account = await mockAccount(page, {
+    password: 'hunter2hunter',
+    recent: true,
+    deletion: 500,
+  });
+  let left = 0;
+  page.on('request', (request) => {
+    left += request.url().includes('/work-sessions/leave/') ? 1 : 0;
+  });
+  await page.goto(editorUrl('game'));
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(page.getByText('Could not delete the game.')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+
+  await expect(page.getByRole('button', { name: 'Delete', exact: true })).toBeEnabled();
+  await expect(page).toHaveURL(/\/edit\//);
+  expect(left).toBe(0);
+
+  // Deleted from elsewhere meanwhile: done, then.
+  account.deletion = 404;
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(page).toHaveURL(/\/games$/);
+});
 
 test('leaving the question closes the window of the provider, and nothing is proven', async ({
   page,

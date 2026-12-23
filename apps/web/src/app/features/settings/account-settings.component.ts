@@ -187,8 +187,13 @@ export class AccountSettingsComponent {
   }
 
   protected async saveHandle(input: HTMLInputElement): Promise<void> {
-    if (!this.saving()) {
-      this.handleUnsaved.set(!(await this.saveField(input, 'username', this.handle)));
+    if (this.saving()) {
+      return;
+    }
+    this.handleUnsaved.set(!(await this.saveField(input, 'username', this.handle)));
+    if (this.handleUnsaved()) {
+      // The field was down while its first try was out, so the question had nowhere to return to.
+      input.focus();
     }
   }
 }
