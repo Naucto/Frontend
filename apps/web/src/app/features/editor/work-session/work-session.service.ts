@@ -693,7 +693,8 @@ export class WorkSessionService implements SavedSession {
     }
   }
 
-  async close(): Promise<void> {
+  /** `gone`: the project was deleted, so there is nothing left to save to or to leave. */
+  async close({ gone = false } = {}): Promise<void> {
     if (this.closing) {
       return;
     }
@@ -718,14 +719,14 @@ export class WorkSessionService implements SavedSession {
     this.presence.disconnect();
     this.leaveRoom();
     try {
-      if (this.election.isHost() && this.saves.dirty()) {
+      if (!gone && this.election.isHost() && this.saves.dirty()) {
         await this.saves.save();
       }
     } catch {
       /* best effort */
     }
     try {
-      if (this.joined) {
+      if (!gone && this.joined) {
         await workSessionControllerLeave({ path: { id: this.projectId } });
       }
     } catch {

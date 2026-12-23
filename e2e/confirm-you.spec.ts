@@ -175,7 +175,7 @@ for (const [name, start] of [
     const account = await mockAccount(page, start);
     page.on('request', (request) => {
       if (request.url().includes('/work-sessions/leave/')) {
-        account.took.push('session closed');
+        account.took.push('session left');
       }
     });
     await page.goto(editorUrl('game'));
@@ -200,7 +200,8 @@ for (const [name, start] of [
     }
 
     await expect(page).toHaveURL(/\/games$/);
-    await expect.poll(() => account.took).toEqual(['project deleted', 'session closed']);
+    // The session went with the game: there is none to leave, and the server would answer 404.
+    expect(account.took).toEqual(['project deleted']);
   });
 }
 
@@ -288,4 +289,48 @@ test('leaving the question closes the window of the provider, and nothing is pro
   await closed;
   expect(account.recent).toBe(false);
   expect(account.took).toEqual([]);
+});
+
+test('puts the focus on the first way to answer, so that Enter does not cancel', async ({
+  page,
+}) => {
+  const account = await mockAccount(page, {
+    links: [['google', 'lena@gmail.com']],
+    picks: 'lena@gmail.com',
+  });
+  await page.goto('/settings/account');
+  await page.getByLabel('Handle').fill('lena.makes');
+  await page.keyboard.press('Enter');
+  await expect(button(page, 'Continue with Google')).toBeFocused();
+
+  await page.keyboard.press('Enter');
+  await expect.poll(() => account.took).toEqual(['profile lena.makes']);
+});
+
+test('a second tab does not ask again within the time the first one won', async ({
+  page,
+  context,
+}) => {
+  const account = await mockAccount(page, { password: 'hunter2hunter' });
+  await page.goto('/settings/account');
+  await expect(button(page, 'Change')).toBeVisible();
+  const other = await context.newPage();
+  // The same server: what the first tab proves, the cookie of both tells it.
+  await mockAccount(other, { password: 'hunter2hunter' });
+  await other.route('**/auth/refresh', (route) =>
+    route.fulfill({ json: { access_token: 'tok1', recent_for: account.recent ? 900 : 0 } }),
+  );
+  await other.goto('/settings/account');
+  await expect(button(other, 'Change')).toBeVisible();
+
+  await page.getByLabel('Handle').fill('lena.makes');
+  await page.keyboard.press('Enter');
+  await page.getByRole('dialog').getByLabel('Password').fill('hunter2hunter');
+  const renewed = other.waitForResponse('**/auth/refresh');
+  await button(page, 'Continue').click();
+  await renewed;
+
+  await button(other, 'Change').click();
+  await expect(other.getByLabel('New password')).toBeVisible();
+  await expect(other.getByLabel('Current password')).toHaveCount(0);
 });

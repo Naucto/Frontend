@@ -1,4 +1,4 @@
-import { computed, inject } from '@angular/core';
+import { computed, DestroyRef, inject } from '@angular/core';
 import {
   type AccessTokenResponseDto,
   authControllerCompletePendingLink,
@@ -75,6 +75,11 @@ export const AuthStore = signalStore(
     let inFlight: Promise<AccessTokenResponseDto | null> | null = null;
     let active = false;
     let keepAlive: ReturnType<typeof setInterval> | null = null;
+    const otherTabs =
+      typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('naucto-session');
+    inject(DestroyRef).onDestroy(() => {
+      otherTabs?.close();
+    });
 
     const applyToken = async (session: AccessTokenResponseDto): Promise<void> => {
       const token = session.access_token;
@@ -151,7 +156,8 @@ export const AuthStore = signalStore(
 
     /**
      * Goes on with the session an answer opened for the account already signed in: the one it was
-     * asked from is over, or no longer the recent one.
+     * asked from is over, or no longer the recent one. The cookie of the browser moved on with it,
+     * so its other tabs are told to renew, or each would ask again who this is.
      */
     const takeSession = (session: AccessTokenResponseDto): void => {
       noteSession();
@@ -159,7 +165,14 @@ export const AuthStore = signalStore(
         accessToken: session.access_token,
         recentUntil: recentUntil(session),
       });
+      otherTabs?.postMessage('renew');
     };
+
+    otherTabs?.addEventListener('message', () => {
+      if (store.status() === 'authenticated') {
+        void refresh();
+      }
+    });
 
     const markActive = (): void => {
       active = true;

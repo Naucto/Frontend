@@ -203,6 +203,41 @@ describe('AuthStore', () => {
     expect(store().status()).toBe('anonymous');
   });
 
+  it('renews when another tab proved who this is, so that this one does not ask again', async () => {
+    let recentFor = 0;
+    answered.set('/auth/refresh', () =>
+      json(201, { access_token: 'renewed', recent_for: recentFor }),
+    );
+    answered.set('/users/profile', () => json(200, { id: uuidOf(1), username: 'alice' }));
+    await store().bootstrap();
+    expect(store().isRecent()).toBe(false);
+
+    recentFor = 900;
+    const other = new BroadcastChannel('naucto-session');
+    other.postMessage('renew');
+    await vi.waitFor(() => {
+      expect(store().isRecent()).toBe(true);
+    });
+    other.close();
+  });
+
+  it('tells the other tabs once it proved who this is, and not of a mere renewal', async () => {
+    const told = vi.fn();
+    const other = new BroadcastChannel('naucto-session');
+    other.addEventListener('message', told);
+    await signIn();
+    await store().refresh();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(told).not.toHaveBeenCalled();
+
+    answered.set('/auth/reauthenticate', () => json(201, { access_token: 't', recent_for: 900 }));
+    await store().reauthenticate({ password: 'pw' });
+    await vi.waitFor(() => {
+      expect(told).toHaveBeenCalledOnce();
+    });
+    other.close();
+  });
+
   it('notes a session however it was opened', async () => {
     answered.set('/users/profile', () => json(200, { id: uuidOf(1), username: 'alice' }));
     answered.set('/auth/reauthenticate', () => json(201, { access_token: 't', recent_for: 900 }));

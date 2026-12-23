@@ -263,8 +263,7 @@ export class PublishingComponent {
           throw error;
         }
       }
-      // Not waited for: the game is gone, and what closing still tells the server may go unanswered.
-      void this.session.close();
+      await this.session.close({ gone: true });
     });
     return true;
   }
