@@ -67,6 +67,7 @@
           plain
           type="button"
           class="justify-self-end text-meta text-ink-3 hover:text-gold-ink"
+          [disabled]="busy()"
           (click)="passwordWanted.emit()">
           {{ t('auth.forgot.link') }}
         </button>
@@ -92,6 +93,7 @@
           plain
           type="button"
           class="justify-self-end text-meta text-ink-3 hover:text-gold-ink"
+          [disabled]="busy()"
           (click)="passwordWanted.emit()">
           {{ t('auth.link.setPassword') }}
         </button>
@@ -102,6 +104,7 @@
         size="lg"
         type="button"
         class="-mb-1 w-full"
+        [disabled]="busy()"
         (click)="left.emit()">
         {{ t('auth.backToSignIn') }}
       </button>

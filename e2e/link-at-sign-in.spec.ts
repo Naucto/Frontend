@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { expect as expectSoon, test } from './fixtures';
-import { mockAccount } from './mocks/account';
+import { type MockAccount, mockAccount } from './mocks/account';
 
 /** A provider's window loads the whole app to come back to, which a busy machine takes its time for. */
 const expect = expectSoon.configure({ timeout: 15_000 });
@@ -74,6 +74,7 @@ test('sends somebody who never had a password to set one, with their address', a
 
   await expect(page.getByRole('heading', { name: 'Set a password' })).toBeVisible();
   await expect(page.getByLabel('Email')).toHaveValue('lena.marchand@gmail.com');
+  await expect(page.getByLabel('Email')).toBeFocused();
 });
 
 test('goes back to signing in when the step was open too long', async ({ page }) => {
@@ -204,3 +205,65 @@ for (const [name, provider] of [
     await expect(page.getByRole('button', { name: /send again in/i })).toBeDisabled();
   });
 }
+
+/** The step with Google's window open over it, which waits for a press on its Continue. */
+async function googleOpenOverTheStep(
+  page: Page,
+  address: string,
+  openForm: () => Promise<void> = () => Promise.resolve(),
+): Promise<{ account: MockAccount; provider: Page; closed: Promise<unknown> }> {
+  const account = await mockAccount(page, {
+    signedIn: false,
+    password: 'hunter2hunter',
+    links: [['google', 'lena@gmail.com']],
+    picks: 'lena@outlook.com',
+  });
+  await page.goto(address);
+  await openForm();
+  await button(page, 'Microsoft').click();
+  await expect(page.getByRole('heading', { name: 'Is this you?' })).toBeVisible();
+  account.picks = 'lena@gmail.com';
+  account.waits = true;
+  const opened = page.waitForEvent('popup');
+  await button(page, 'Continue with Google').click();
+  const provider = await opened;
+  await expect(provider.getByRole('link', { name: 'Continue' })).toBeVisible();
+  return { account, provider, closed: provider.waitForEvent('close') };
+}
+
+for (const [way, out] of [
+  ['Back to sign in', 'Back to sign in'],
+  ['Forgot your password', 'Forgot your password?'],
+] as const) {
+  test(`${way} closes the provider's window and links nothing`, async ({ page }) => {
+    const { account, closed } = await googleOpenOverTheStep(page, '/sign-in');
+    await button(page, out).click();
+
+    await closed;
+    await expect(page.getByLabel('Email')).toBeFocused();
+    expect(account.took).toEqual([]);
+  });
+}
+
+test("closing the dialog closes the provider's window and links nothing", async ({ page }) => {
+  const { account, closed } = await googleOpenOverTheStep(page, '/hub', async () => {
+    await page.getByRole('button', { name: 'Report a problem' }).last().click();
+  });
+  await page.keyboard.press('Escape');
+
+  await closed;
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(account.took).toEqual([]);
+});
+
+test("a password typed meanwhile links once, and closes the provider's window", async ({
+  page,
+}) => {
+  const { account, closed } = await googleOpenOverTheStep(page, '/sign-in');
+  await page.getByLabel('Password').fill('hunter2hunter');
+  await button(page, 'Sign in and link').click();
+
+  await closed;
+  await expect(page.getByRole('heading', { name: 'Microsoft is linked' })).toBeVisible();
+  expect(account.took).toEqual(['linked microsoft']);
+});

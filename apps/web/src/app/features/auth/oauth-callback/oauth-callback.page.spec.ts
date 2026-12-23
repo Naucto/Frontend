@@ -43,7 +43,7 @@ const comeBack = async (
       ...testProviders(),
       { provide: ActivatedRoute, useValue: { snapshot: { data: { provider: 'google' } } } },
       { provide: OAUTH_PROVIDERS, useValue: [flow] },
-      { provide: AuthStore, useValue: { completeOAuth } },
+      { provide: AuthStore, useValue: { completeOAuth, isAuthenticated: () => false } },
     ],
     configureTestBed: (bed) => {
       navigated = vi.spyOn(bed.inject(Router), 'navigateByUrl').mockResolvedValue(true);

@@ -269,9 +269,16 @@ export class OAuthService {
     return { config: this.config.config(), code, verifier: () => this.takeVerifier() };
   }
 
-  /** On the callback page: keeps the failure for the form when it can be answered there. */
+  /**
+   * On the callback page: keeps the failure for the form when it can be answered there. Not while
+   * somebody is signed in, from another tab: no form opens, and the next one would be another
+   * person's.
+   */
   keepForForm(error: unknown): boolean {
-    this.refusal = error instanceof ApiError && ANSWERABLE.includes(error.code) ? error : null;
+    this.refusal =
+      !this.auth.isAuthenticated() && error instanceof ApiError && ANSWERABLE.includes(error.code)
+        ? error
+        : null;
     return this.refusal !== null;
   }
 
