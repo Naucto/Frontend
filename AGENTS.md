@@ -109,6 +109,14 @@ in `.claude/skills/naucto-frontend-change/SKILL.md`.
   tokens in `localStorage`. The cookie works once and every tab sends the same one, so the tabs of
   a browser renew in turn, and a refusal is asked about once more before the session is called
   over: nothing calls the refresh route but `renewSession` (`core/auth/session-renewal.ts`).
+- **Signing out.** "Sign out" ends this device alone; Settings › Account ends every other one, and a
+  change of password all of them. A device signed out from elsewhere learns of it at its next
+  request: the renewal is refused and `nc-session-expired-dialog` says so. From the editor it asks
+  to sign in over the page, never by leaving it: the game holds what could no longer be saved, and
+  is saved once the same person is back.
+- **A request that replaces the session** it is asked from (`reauthenticate`, a change of password)
+  is sent with `fetch: replaceSession`. The old session is refused at once, so a request already on
+  its way asks for a renewal, which has to wait for the new cookie or it signs the account out.
 - **Asking who you are again.** The server refuses a sensitive change once the last sign-in is over
   about 15 minutes old (403 `REAUTHENTICATION_REQUIRED`, with the ways the account can prove itself).
   - **Which question.** A change with no dialog of its own is sent through `ConfirmYou.send`

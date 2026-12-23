@@ -8599,6 +8599,26 @@
         ],
         "summary": "The assistants connected to the account",
         "tags": ["ai"]
+      },
+      "delete": {
+        "description": "Those approved that have not picked up their tokens yet are refused as well.",
+        "operationId": "AiGrantsController_revokeAll",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "Disconnected, or there was none"
+          },
+          "401": {
+            "description": "Authentication required"
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Disconnect every assistant everywhere, at once",
+        "tags": ["ai"]
       }
     },
     "/ai/grants/{grantId}": {
@@ -9737,6 +9757,7 @@
     },
     "/auth/logout": {
       "post": {
+        "description": "The other devices stay signed in.",
         "operationId": "AuthController_logout",
         "parameters": [],
         "responses": {
@@ -9761,7 +9782,29 @@
             "JWT-auth": []
           }
         ],
-        "summary": "End the session and clear the refresh token cookie",
+        "summary": "Sign out this device and clear the refresh token cookie",
+        "tags": ["auth"]
+      }
+    },
+    "/auth/logout/others": {
+      "post": {
+        "description": "This one stays signed in. Connected assistants are not devices, and stay connected. An access token from before sessions were named answers 401: renew it, and ask again.",
+        "operationId": "AuthController_logoutOthers",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "Signed out, or there was no other"
+          },
+          "401": {
+            "description": "Authentication required"
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Sign out every other device, at once",
         "tags": ["auth"]
       }
     },

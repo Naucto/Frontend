@@ -57,6 +57,11 @@ export interface SavedSession {
   readonly ready: Signal<boolean>;
   /** Set for a game loaded once to be looked at: nothing of it is ever written to the server. */
   readonly preview: Signal<string | null>;
+  /**
+   * Somebody else signed in over the editor since the session opened: whatever it still held to
+   * send would reach the server in their name.
+   */
+  readonly foreign: Signal<boolean>;
   /** The document as the server stores it. */
   snapshot(): Blob;
 }
@@ -176,6 +181,7 @@ export class SessionSaveService {
       // The API refuses an empty name, and the document's copy is empty while it is being retyped.
       const name = meta.name.trim() ? meta.name : (details?.name ?? '');
       const changed =
+        !session.foreign() &&
         !!details &&
         (details.name !== name ||
           (details.shortDesc ?? '') !== meta.shortDesc ||
@@ -236,7 +242,7 @@ export class SessionSaveService {
     }
     const session = this.attached;
     // Before anything else, and whatever `force` says: a game looked at has no save at all.
-    if (!session || session.preview()) {
+    if (!session || session.preview() || session.foreign()) {
       return;
     }
     if ((!this.election.isHost() && !opts.force) || !session.ready()) {

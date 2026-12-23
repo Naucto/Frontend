@@ -19,7 +19,7 @@ import { patchState, signalStore, withComputed, withMethods, withState } from '@
 import { QueryClient } from '@tanstack/angular-query-experimental';
 
 import { unwrap } from '../api/api-errors';
-import { forgetSession, noteSession, renewSession } from './session-renewal';
+import { forgetSession, noteSession, renewSession, replaceSession } from './session-renewal';
 
 export type AuthStatus = 'booting' | 'anonymous' | 'authenticated';
 
@@ -286,7 +286,13 @@ export const AuthStore = signalStore(
       /** Proves again who is signed in; refused (`PROOF_REFUSED`), the session stays as it was. */
       async reauthenticate(proof: ProofDto): Promise<void> {
         takeSession(
-          unwrap(await authControllerReauthenticate({ body: { proof }, credentials: 'include' })),
+          unwrap(
+            await authControllerReauthenticate({
+              body: { proof },
+              credentials: 'include',
+              fetch: replaceSession,
+            }),
+          ),
         );
       },
       async logout(): Promise<void> {

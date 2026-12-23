@@ -10,6 +10,7 @@ import {
   linkedSignal,
   type OnInit,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -35,6 +36,7 @@ import {
 import { filter } from 'rxjs';
 
 import { ActivityService } from '../../core/analytics/activity.service';
+import { AuthStore } from '../../core/auth/auth.store';
 import { PresenceStore } from '../../core/presence/presence.store';
 import { injectPageTitle } from '../../core/seo/page-title';
 import { DocsService } from '../../shared/docs/docs.service';
@@ -166,6 +168,7 @@ export default class EditorShellComponent implements OnInit {
   protected readonly ui = inject(EditorUiStore);
   protected readonly diff = inject(DiffStore);
   private readonly router = inject(Router);
+  private readonly auth = inject(AuthStore);
   private readonly dialogs = inject(DialogService);
   private readonly toasts = inject(ToastService);
   private readonly transloco = inject(TranslocoService);
@@ -312,6 +315,15 @@ export default class EditorShellComponent implements OnInit {
         this.presence.announce({ kind: 'IDLE' });
         release();
       });
+    });
+    // Signed out from elsewhere and in again over the game: what waited is saved, and only for
+    // whoever was making it.
+    effect(() => {
+      if (this.session.foreign()) {
+        void this.router.navigateByUrl('/hub');
+      } else if (this.auth.userId() !== null && untracked(this.saves.dirty)) {
+        void this.saves.save().catch(() => undefined);
+      }
     });
     // The room is told which player this editor's game is at the table, for as long as it is.
     effect(() => {

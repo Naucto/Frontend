@@ -4,6 +4,7 @@ import { uuidOf } from '../packages/api-client/testing';
 import { editorUrl, mockEditor, projectRoute } from './editor-mocks';
 import { expect as expectSoon, test } from './fixtures';
 import { type MockAccount, mockAccount } from './mocks/account';
+import { hurryLimits } from './mocks/limits';
 
 /** A provider's window loads the whole app to come back to, which a busy machine takes its time for. */
 const expect = expectSoon.configure({ timeout: 15_000 });
@@ -373,13 +374,6 @@ test('a second tab does not ask again within the time the first one won', async 
   await expect(other.getByLabel('New password')).toBeVisible();
   await expect(other.getByLabel('Current password')).toHaveCount(0);
 });
-
-/** Thirty seconds without an answer, or the five of a second read, passed at once. */
-const hurryLimits = (page: Page): Promise<void> =>
-  page.addInitScript(() => {
-    const real = AbortSignal.timeout.bind(AbortSignal);
-    AbortSignal.timeout = (ms) => real(ms === 30_000 ? 1000 : ms === 5000 ? 1500 : ms);
-  });
 
 test('drops a deletion that is never answered, and takes the game for gone at the next try', async ({
   page,

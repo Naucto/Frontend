@@ -1,15 +1,21 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
+  ElementRef,
   inject,
+  Injector,
   linkedSignal,
   signal,
+  viewChild,
   type WritableSignal,
 } from '@angular/core';
 import { Router } from '@angular/router';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import {
+  authControllerLogoutOthers,
   type SessionJoinPolicy,
   userControllerUpdateMe,
   userControllerUpdateMyProfile,
@@ -26,7 +32,7 @@ import {
 } from '@naucto/ui';
 import { injectMutation, QueryClient } from '@tanstack/angular-query-experimental';
 
-import { answeredWithin, isUnanswered } from '../../core/api/answered-within';
+import { ANSWER_MS, answeredWithin, isUnanswered } from '../../core/api/answered-within';
 import { ApiError, unwrap } from '../../core/api/api-errors';
 import { AuthStore } from '../../core/auth/auth.store';
 import { ThemeService } from '../../core/theme/theme.service';
@@ -68,6 +74,10 @@ export class AccountSettingsComponent {
   protected readonly theme = inject(ThemeService);
   private readonly transloco = inject(TranslocoService);
   private readonly confirmYou = inject(ConfirmYou);
+  private readonly injector = inject(Injector);
+  private readonly signOutButton = viewChild<unknown, ElementRef<HTMLElement>>('signOutButton', {
+    read: ElementRef,
+  });
   /**
    * Linked, not a plain signal: the profile arrives after the silent refresh at boot. Falls back to
    * the username, as every other surface does when no nickname is set.
@@ -110,6 +120,39 @@ export class AccountSettingsComponent {
       this.toasts.show(this.transloco.translate('settings.saveFailed'), 'error');
     },
   }));
+
+  /** Every device but this one, whose session goes on. */
+  protected readonly signOutOthers = injectMutation(() => ({
+    mutationFn: () =>
+      answeredWithin(ANSWER_MS, async (signal) => {
+        unwrap(await authControllerLogoutOthers({ signal }));
+      }),
+    onSuccess: () => {
+      this.toasts.show(this.transloco.translate('settings.signedOutOthers'), 'success');
+    },
+    onError: () => {
+      this.toasts.show(this.transloco.translate('settings.signOutOthersFailed'), 'error');
+    },
+  }));
+
+  constructor() {
+    // Down while its request was out, the button let go of the focus.
+    let wasOut = false;
+    effect(() => {
+      const isOut = this.signOutOthers.isPending();
+      if (wasOut && !isOut) {
+        afterNextRender(
+          () => {
+            if (document.activeElement === document.body) {
+              this.signOutButton()?.nativeElement.focus();
+            }
+          },
+          { injector: this.injector },
+        );
+      }
+      wasOut = isOut;
+    });
+  }
 
   protected setTheme(value: string | undefined): void {
     if (value === 'dark' || value === 'light' || value === 'system') {

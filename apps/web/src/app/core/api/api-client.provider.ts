@@ -11,9 +11,11 @@ import { AppConfigService } from '../config/app-config';
 import { FeaturesService } from '../config/features.service';
 
 const RETRIED = new WeakSet<Request>();
+/** Who was signed in when each request left. */
+const SENT_BY = new WeakMap<Request, string | null>();
 
 /** The routes under `/auth/` that need a session, and so may meet an expired token like any other. */
-const NEEDS_SESSION = /\/auth\/(password|reauthenticate|links(\/[^/]+)?)$/;
+const NEEDS_SESSION = /\/auth\/(password|reauthenticate|links(\/[^/]+)?|logout\/others)$/;
 
 /**
  * The sign-in flow itself, whose 401 is an answer about credentials, not an expired token: refreshing
@@ -50,6 +52,7 @@ export function provideApiClient(): EnvironmentProviders {
       });
 
       client.interceptors.request.use((request: Request) => {
+        SENT_BY.set(request, auth.userId());
         const token = auth.accessToken();
         if (token && !request.headers.has('Authorization')) {
           request.headers.set('Authorization', `Bearer ${token}`);
@@ -81,7 +84,8 @@ export function provideApiClient(): EnvironmentProviders {
           return response;
         }
         const token = await auth.refresh();
-        if (!token) {
+        // Refused late, after somebody else signed in over the page, it must not go again as them.
+        if (!token || SENT_BY.get(request) !== auth.userId()) {
           return response;
         }
         // Fetch has spent the request's body by the time a response exists, so the retry is built
@@ -98,7 +102,8 @@ export function provideApiClient(): EnvironmentProviders {
         });
         retry.headers.set('Authorization', `Bearer ${token}`);
         RETRIED.add(retry);
-        return fetch(retry);
+        // Sent the way the first try was: one that replaces the session holds the renewals back.
+        return (options.fetch ?? fetch)(retry);
       });
 
       await auth.bootstrap();

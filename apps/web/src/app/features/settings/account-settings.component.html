@@ -52,6 +52,22 @@
   </nc-settings-group>
   @if (me.data(); as account) {
     <nc-sign-in-settings [hasPassword]="account.hasPassword" />
+    <nc-settings-group [title]="t('settings.groups.devices')">
+      <nc-setting-row
+        icon="device-laptop"
+        [title]="t('settings.otherDevices')"
+        [hint]="t('settings.otherDevicesHint')">
+        <button
+          ncButton
+          variant="danger"
+          size="sm"
+          #signOutButton
+          [disabled]="signOutOthers.isPending()"
+          (click)="signOutOthers.mutate()">
+          {{ t('settings.signOutOthers') }}
+        </button>
+      </nc-setting-row>
+    </nc-settings-group>
   }
   <nc-settings-group [title]="t('settings.groups.sessions')">
     @if (me.isError()) {
