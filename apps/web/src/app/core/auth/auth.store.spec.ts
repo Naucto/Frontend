@@ -4,6 +4,8 @@ import { uuidOf } from '@naucto/api-client/testing';
 import { QueryClient } from '@tanstack/angular-query-experimental';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { installMemoryStorage } from '../../testing/memory-storage';
+import { readJson, STORAGE_KEYS } from '../storage/local-storage';
 import { AuthStore } from './auth.store';
 
 const answered = new Map<string, (bearer: string | null) => Response>();
@@ -154,6 +156,17 @@ describe('AuthStore', () => {
 
     expect(logouts).toEqual([null, 'Bearer t2']);
     expect(store().status()).toBe('anonymous');
+  });
+
+  it('leaves no trace of a session once signed out', async () => {
+    installMemoryStorage();
+    await signIn();
+    expect(readJson(STORAGE_KEYS.hasSession, false)).toBe(true);
+    answered.set('/auth/logout', () => json(200, {}));
+
+    await store().logout();
+
+    expect(readJson(STORAGE_KEYS.hasSession, false)).toBe(false);
   });
 
   it("drops the previous account's cached server state when the session ends", async () => {

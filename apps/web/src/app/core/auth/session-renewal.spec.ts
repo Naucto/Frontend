@@ -20,15 +20,18 @@ let returns: number[];
 
 const never = Infinity;
 
-const server = async (): Promise<Response> => {
+const server = async (dropped: AbortSignal): Promise<Response> => {
   const sent = cookie;
   const delay = delays[Math.min(asked, delays.length - 1)] ?? 0;
   const back = returns[Math.min(asked, returns.length - 1)] ?? 0;
   asked += 1;
-  await new Promise<void>((resolve) => {
+  await new Promise<void>((resolve, reject) => {
     if (delay !== never) {
       setTimeout(resolve, delay);
     }
+    dropped.addEventListener('abort', () => {
+      reject(dropped.reason as Error);
+    });
   });
   const taken = sent === current;
   const next = `${sent}+`;
@@ -107,7 +110,7 @@ describe('renewSession', () => {
     delays = [20];
     returns = [0];
     client.setConfig({ baseUrl: 'https://api.test', throwOnError: false });
-    globalThis.fetch = () => server();
+    globalThis.fetch = (request) => server((request as Request).signal);
     vi.stubGlobal('navigator', { locks: locks() });
     // The real one keeps its own time, which fake timers do not move.
     vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
@@ -138,30 +141,40 @@ describe('renewSession', () => {
     expect(asked).toBe(3);
   });
 
-  it('lets those behind a tab that is never answered go on, one after the other', async () => {
-    delays = [never, 20];
+  it('keeps six tabs in at three seconds each, one after the other', async () => {
+    delays = [3000];
 
-    expect(await tabs(4, 11_000)).toEqual([undefined, 201, 201, 201]);
-    expect(asked).toBe(4);
+    expect(await tabs(6, 60_000)).toEqual([201, 201, 201, 201, 201, 201]);
+    expect(asked).toBe(6);
   });
 
-  it('keeps two tabs in when a renewal takes longer than a tab waits', async () => {
+  it('keeps three tabs in at twelve seconds each', async () => {
     delays = [12_000];
 
-    expect(await tabs(2, 60_000)).toEqual([201, 201]);
-  });
-
-  it('waits for a cookie that is still on its way to the tab ahead', async () => {
-    returns = [12_000, 0];
-
-    expect(await tabs(2, 60_000)).toEqual([201, 201]);
+    expect(await tabs(3, 60_000)).toEqual([201, 201, 201]);
     expect(asked).toBe(3);
   });
 
-  it('keeps in the tab ahead when the one behind overtakes it', async () => {
-    delays = [15_000, 20];
+  it('drops a request that is never answered, for the tabs behind it and for its own next try', async () => {
+    delays = [never, 20];
 
-    expect(await tabs(2, 60_000)).toEqual([201, 201]);
+    expect(await tabs(3, 19_000)).toEqual([undefined, undefined, undefined]);
+    // The rest of the twenty seconds, then the three of them.
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(asked).toBe(4);
+    expect(current).toBe('a+++');
+  });
+
+  it('goes without its turn after a minute, behind a tab that sleeps with the lock', async () => {
+    const queue = locks();
+    vi.stubGlobal('navigator', { locks: queue });
+    void queue.request('naucto.session-renewal', {}, () => new Promise(() => undefined));
+
+    expect(await tabs(1, 59_000)).toEqual([undefined]);
+    expect(asked).toBe(0);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(asked).toBe(1);
+    expect(current).toBe('a+');
   });
 
   it('believes a session ended after two requests, then after one', async () => {
