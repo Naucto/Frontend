@@ -166,7 +166,8 @@ export class SignInFormComponent {
     this.inboxReason.set(reason);
     this.sentTo.set(email);
     this.mode.set('inbox');
-    if (reason !== 'registered') {
+    // A sign-in refused for want of a confirmation mails nothing: there is no link to wait for.
+    if (reason !== 'unverified') {
       this.startResendCooldown();
     }
   }
