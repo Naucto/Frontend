@@ -35,4 +35,17 @@ describe('SettingRowComponent', () => {
     expect(row.querySelector('nc-icon')).not.toBeNull();
     expect(screen.getByText('Reduce motion').classList).not.toContain('truncate');
   });
+
+  it('breaks an address between its words, and leaves its text whole', async () => {
+    const address = 'lena.marie.martin@student.university.example';
+    await render(`<nc-setting-row title="Email" hint="${address}" />`, {
+      imports: [SettingRowComponent],
+    });
+
+    const hint = screen.getByText(address);
+    expect(hint.classList).toContain('wrap-anywhere');
+    expect(hint.innerHTML.replace(/<!--.*?-->/g, '')).toBe(
+      'lena.<wbr>marie.<wbr>martin<wbr>@student.<wbr>university.example<wbr>',
+    );
+  });
 });

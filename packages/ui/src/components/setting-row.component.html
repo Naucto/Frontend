@@ -8,7 +8,12 @@
     {{ title() }}
   </div>
   @if (hint()) {
-    <div class="text-meta text-ink-3">{{ hint() }}</div>
+    <div class="text-meta wrap-anywhere text-ink-3">
+      @for (piece of hintPieces(); track $index) {
+        <ng-container>{{ piece }}</ng-container>
+        <wbr />
+      }
+    </div>
   }
 </div>
 <div

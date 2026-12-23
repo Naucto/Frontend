@@ -9745,6 +9745,152 @@
         "tags": ["auth"]
       }
     },
+    "/auth/links": {
+      "get": {
+        "operationId": "LinkedAccountsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInMethodsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "What your account can sign in with",
+        "tags": ["auth"]
+      },
+      "post": {
+        "description": "Answers the link it already had when it was yours. A sign-in the provider refuses answers 403 with the code PROOF_REFUSED.",
+        "operationId": "LinkedAccountsController_link",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProviderSignInDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkedAccountDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Last authentication too old (code REAUTHENTICATION_REQUIRED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReauthenticationRequiredDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Linked to another Naucto account (code LINKED_ELSEWHERE)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkedElsewhereDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests"
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Link an outside account to yours, whatever its address",
+        "tags": ["auth"]
+      }
+    },
+    "/auth/links/{id}": {
+      "delete": {
+        "description": "From then on no address links an outside account to yours by itself, this one included.",
+        "operationId": "LinkedAccountsController_unlink",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Unlinked"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Last authentication too old (code REAUTHENTICATION_REQUIRED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReauthenticationRequiredDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such link on your account"
+          },
+          "409": {
+            "description": "The only way in the account has left (code LAST_SIGN_IN_METHOD)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LastSignInMethodDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests"
+          }
+        },
+        "security": [
+          {
+            "JWT-auth": []
+          }
+        ],
+        "summary": "Unlink an outside account, which stops signing in to yours",
+        "tags": ["auth"]
+      }
+    },
     "/users/profile": {
       "get": {
         "operationId": "UserController_getProfile",
@@ -19216,10 +19362,6 @@
       "ProofDto": {
         "type": "object",
         "properties": {
-          "password": {
-            "type": "string",
-            "description": "Current password of the account"
-          },
           "google": {
             "$ref": "#/components/schemas/GoogleCodeDto"
           },
@@ -19228,6 +19370,10 @@
           },
           "microsoft": {
             "$ref": "#/components/schemas/MicrosoftLoginDto"
+          },
+          "password": {
+            "type": "string",
+            "description": "Current password of the account"
           }
         }
       },
@@ -19330,6 +19476,103 @@
           }
         },
         "required": ["statusCode", "message", "code", "methods"]
+      },
+      "LinkedAccountDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "provider": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SignInProvider"
+              }
+            ]
+          },
+          "label": {
+            "type": "string",
+            "description": "Address or login of the outside account when it last signed in",
+            "example": "user@example.com"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string",
+            "description": "When it was linked"
+          }
+        },
+        "required": ["id", "provider", "label", "createdAt"]
+      },
+      "SignInMethodsDto": {
+        "type": "object",
+        "properties": {
+          "hasPassword": {
+            "type": "boolean"
+          },
+          "canUnlink": {
+            "type": "boolean",
+            "description": "False when the account has one way in left, which cannot be unlinked"
+          },
+          "links": {
+            "description": "Oldest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LinkedAccountDto"
+            }
+          }
+        },
+        "required": ["hasPassword", "canUnlink", "links"]
+      },
+      "ProviderSignInDto": {
+        "type": "object",
+        "properties": {
+          "google": {
+            "$ref": "#/components/schemas/GoogleCodeDto"
+          },
+          "github": {
+            "$ref": "#/components/schemas/GithubLoginDto"
+          },
+          "microsoft": {
+            "$ref": "#/components/schemas/MicrosoftLoginDto"
+          }
+        }
+      },
+      "LinkedElsewhereDto": {
+        "type": "object",
+        "properties": {
+          "statusCode": {
+            "type": "number",
+            "example": 409
+          },
+          "message": {
+            "type": "string",
+            "example": "This account is already linked to another Naucto account"
+          },
+          "code": {
+            "type": "string",
+            "enum": ["LINKED_ELSEWHERE"]
+          }
+        },
+        "required": ["statusCode", "message", "code"]
+      },
+      "LastSignInMethodDto": {
+        "type": "object",
+        "properties": {
+          "statusCode": {
+            "type": "number",
+            "example": 409
+          },
+          "message": {
+            "type": "string",
+            "example": "This is the only way to sign in to your account"
+          },
+          "code": {
+            "type": "string",
+            "enum": ["LAST_SIGN_IN_METHOD"]
+          }
+        },
+        "required": ["statusCode", "message", "code"]
       },
       "UserResponseDto": {
         "type": "object",
