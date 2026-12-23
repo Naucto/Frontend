@@ -986,6 +986,22 @@ describe('WorkSessionService', () => {
     });
   });
 
+  it('goes no further into a game that was opening once somebody else is signed in', async () => {
+    const content = routes[`GET /projects/${GAME}/content`]!;
+    routes[`GET /projects/${GAME}/content`] = (req) => {
+      userId.set(uuidOf(2));
+      return content(req);
+    };
+    const service = TestBed.inject(WorkSessionService);
+    await service.open(GAME);
+
+    expect(service.status()).toBe('loading');
+    expect(TestBed.inject(SessionPresenceService).awareness()).toBeNull();
+    await service.close();
+    expect(called(`PATCH /projects/${GAME}/content`)).toHaveLength(0);
+    expect(called(`POST /work-sessions/leave/${GAME}`)).toHaveLength(0);
+  });
+
   it('builds nothing once closed while the join is in flight', async () => {
     const join = routes[`POST /work-sessions/join/${GAME}`];
     let release: () => void = () => undefined;

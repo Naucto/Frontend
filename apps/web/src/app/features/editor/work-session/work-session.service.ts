@@ -178,7 +178,10 @@ export class WorkSessionService implements SavedSession {
     // A refusal here closes nothing: whether the session goes on is never this read's to say.
     const runs = this.people.runs();
     effect(() => {
-      if (this.people.runs() !== runs && untracked(this.isCollaborator)) {
+      if (
+        this.people.runs() !== runs &&
+        untracked(() => this.isCollaborator() && !this.foreign())
+      ) {
         untracked(() => this.saves.refreshProject()).catch(() => undefined);
       }
     });
@@ -197,9 +200,9 @@ export class WorkSessionService implements SavedSession {
     });
   }
 
-  /** Closed, or ended by the server: nothing may be opened or revived any more. */
+  /** Closed, ended by the server, or somebody else's now: nothing may be opened or revived any more. */
   private over(): boolean {
-    return this.closing || this.status() === 'error';
+    return this.closing || this.status() === 'error' || this.foreign();
   }
 
   /** Gives back the place in the session, unless it would be somebody else's that is given back. */
@@ -341,7 +344,7 @@ export class WorkSessionService implements SavedSession {
    * lets in: leaving the old one is how each of them stops hearing the one who was removed.
    */
   private async askForPlace(): Promise<void> {
-    if (this.over() || !this.provider || this.foreign()) {
+    if (this.over() || !this.provider) {
       return;
     }
     try {
@@ -616,7 +619,7 @@ export class WorkSessionService implements SavedSession {
     if (
       !sessionStorage.getItem(`${SEED_KEY}.${projectId}`) ||
       (await this.ownContent(projectId)) ||
-      this.closing
+      this.over()
     ) {
       return;
     }
@@ -642,7 +645,7 @@ export class WorkSessionService implements SavedSession {
     let details = pass?.project;
     if (!details) {
       const asked = await projectControllerFindOne({ path: { id: projectId } });
-      if (this.closing) {
+      if (this.over()) {
         return;
       }
       if (asked.response?.status === 403 && this.auth.isStaff()) {
@@ -670,7 +673,7 @@ export class WorkSessionService implements SavedSession {
       return;
     }
     const answer = await this.blocked.ask(details, () => !this.closing);
-    if (this.closing || answer === 'away') {
+    if (this.over() || answer === 'away') {
       return;
     }
     if (answer === 'back') {

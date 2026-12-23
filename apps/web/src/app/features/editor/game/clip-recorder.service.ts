@@ -133,7 +133,8 @@ export class ClipRecorder {
       }
       const kept = ended();
       this.phase.set('ready');
-      if (kept && !this.dropped) {
+      // It ends by itself, and may do so once somebody else is signed in.
+      if (kept && !this.dropped && !this.session.foreign()) {
         // The container alone: the API names the two it takes, and a codec suffix is neither.
         const container = type.split(';')[0];
         void this.save(new Blob(chunks, { type: container }));
