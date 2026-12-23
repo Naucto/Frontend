@@ -1566,6 +1566,16 @@
           "401": {
             "description": "Authentication required"
           },
+          "403": {
+            "description": "Last authentication too old (code REAUTHENTICATION_REQUIRED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReauthenticationRequiredDto"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Project not found"
           },
@@ -8508,6 +8518,16 @@
           },
           "401": {
             "description": "Authentication required"
+          },
+          "403": {
+            "description": "Last authentication too old (code REAUTHENTICATION_REQUIRED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReauthenticationRequiredDto"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -9944,6 +9964,16 @@
           },
           "401": {
             "description": "Authentication required\n\nUnauthorized"
+          },
+          "403": {
+            "description": "Another handle asked for, and the last authentication too old (code REAUTHENTICATION_REQUIRED)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReauthenticationRequiredDto"
+                }
+              }
+            }
           },
           "409": {
             "description": "The handle asked for belongs to someone else"
@@ -12160,6 +12190,37 @@
             "example": "john.doe@example.com"
           }
         }
+      },
+      "SignInMethod": {
+        "type": "string",
+        "enum": ["password", "google", "github", "microsoft"],
+        "description": "What this account can prove itself with, through POST /auth/reauthenticate"
+      },
+      "ReauthenticationRequiredDto": {
+        "type": "object",
+        "properties": {
+          "statusCode": {
+            "type": "number",
+            "example": 403
+          },
+          "message": {
+            "type": "string",
+            "example": "Confirm it is you to go on"
+          },
+          "code": {
+            "type": "string",
+            "enum": ["REAUTHENTICATION_REQUIRED"]
+          },
+          "methods": {
+            "type": "array",
+            "description": "What this account can prove itself with, through POST /auth/reauthenticate",
+            "example": ["password", "google"],
+            "items": {
+              "$ref": "#/components/schemas/SignInMethod"
+            }
+          }
+        },
+        "required": ["statusCode", "message", "code", "methods"]
       },
       "CoverShapeDto": {
         "type": "object",
@@ -19289,11 +19350,6 @@
         "enum": ["google", "github", "microsoft"],
         "description": "Provider of the outside account that waits to be linked"
       },
-      "SignInMethod": {
-        "type": "string",
-        "enum": ["password", "google", "github", "microsoft"],
-        "description": "What the Naucto account can be proven with"
-      },
       "AccountLinkRequiredDto": {
         "type": "object",
         "properties": {
@@ -19450,32 +19506,6 @@
           }
         },
         "required": ["access_token", "recent_for", "success"]
-      },
-      "ReauthenticationRequiredDto": {
-        "type": "object",
-        "properties": {
-          "statusCode": {
-            "type": "number",
-            "example": 403
-          },
-          "message": {
-            "type": "string",
-            "example": "Confirm it is you to go on"
-          },
-          "code": {
-            "type": "string",
-            "enum": ["REAUTHENTICATION_REQUIRED"]
-          },
-          "methods": {
-            "type": "array",
-            "description": "What this account can prove itself with, through POST /auth/reauthenticate",
-            "example": ["password", "google"],
-            "items": {
-              "$ref": "#/components/schemas/SignInMethod"
-            }
-          }
-        },
-        "required": ["statusCode", "message", "code", "methods"]
       },
       "LinkedAccountDto": {
         "type": "object",

@@ -278,6 +278,8 @@
     "snapHint": "Snap notes to the grid by default",
     "handle": "Handle",
     "handleHint": "Unique — people add you as a friend with it",
+    "handleNotSaved": "Not saved",
+    "save": "Save",
     "handleTaken": "That handle belongs to someone else.",
     "analytics": {
       "statsTitle": "What was counted for your account",

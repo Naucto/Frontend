@@ -305,5 +305,30 @@ export async function mockAccount(
     const body = route.request().postDataJSON() as { password?: string };
     return withPassword(route, body.password, 'account deleted', () => undefined);
   });
+  await page.route('**/users/profile', (route) => {
+    if (route.request().method() !== 'PATCH') {
+      return route.fallback();
+    }
+    const { username } = route.request().postDataJSON() as { username?: string };
+    const done = (): Promise<void> => {
+      state.took.push(`profile ${username ?? ''}`);
+      return route.fulfill({ json: {} });
+    };
+    return username === undefined ? done() : sensitive(route, done);
+  });
+  await page.route('**/ai/device/*/approve', (route) =>
+    sensitive(route, () => {
+      state.took.push('assistant connected');
+      return route.fulfill({ status: 204 });
+    }),
+  );
+  await page.route('**/projects/*', (route) =>
+    route.request().method() === 'DELETE'
+      ? sensitive(route, () => {
+          state.took.push('project deleted');
+          return route.fulfill({ status: 204 });
+        })
+      : route.fallback(),
+  );
   return state;
 }

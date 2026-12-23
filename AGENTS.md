@@ -114,6 +114,9 @@ in `.claude/skills/naucto-frontend-change/SKILL.md`.
     it: `AuthStore.isRecent()` says whether to draw the password at once, and the refusal
     (`methodsAsked`) draws it otherwise, so nobody goes through two dialogs in a row. An account with
     a password is asked for it, one without for an outside account (`nc-provider-proofs`).
+  - **Before what cannot be undone.** Deleting a game from the editor closes its session, so it asks
+    first: `deleteProject` (`publishing.component.ts`) closes only once the server would not ask.
+    A handle left at the question stays as typed, marked not saved.
   - **Popups.** A provider asked for a proof (`OAuthService.prove`) opens in a popup, so the page
     keeps what was typed, and must be asked on a press: a browser opens no window otherwise. Only
     the first sign-in with a `redirect` provider leaves the page. What a proof is good for is one
