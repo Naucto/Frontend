@@ -4,73 +4,79 @@ import { join } from 'node:path';
 import { client } from '@naucto/api-client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { renewSession } from './session-renewal';
+import { installMemoryStorage } from '../../testing/memory-storage';
+import { noteSession, renewSession } from './session-renewal';
 
 const realFetch = globalThis.fetch;
 
 /** The browser's one cookie and the server behind it: a token works once, then its successor does. */
-let cookie: string | null;
+let cookie: string;
 let current: string | null;
 let asked: number;
+/** How long each request takes to reach the server, in the order they leave; the last one for good. */
+let delays: number[];
+/** The same for the way back, which the new cookie travels with. */
+let returns: number[];
 
-const server = async (sent = cookie): Promise<Response> => {
+const never = Infinity;
+
+const server = async (): Promise<Response> => {
+  const sent = cookie;
+  const delay = delays[Math.min(asked, delays.length - 1)] ?? 0;
+  const back = returns[Math.min(asked, returns.length - 1)] ?? 0;
   asked += 1;
-  // Two requests under way have both left with the cookie of the moment.
-  await new Promise((resolve) => setTimeout(resolve, 20));
-  if (sent === null || sent !== current) {
-    return new Response('{}', { status: 401, headers: { 'content-type': 'application/json' } });
+  await new Promise<void>((resolve) => {
+    if (delay !== never) {
+      setTimeout(resolve, delay);
+    }
+  });
+  const taken = sent === current;
+  const next = `${sent}+`;
+  if (taken) {
+    current = next;
   }
-  current = `${sent}+`;
-  cookie = current;
-  return new Response(JSON.stringify({ access_token: current }), {
-    status: 201,
+  await new Promise((resolve) => setTimeout(resolve, back));
+  if (taken) {
+    cookie = next;
+  }
+  return new Response(JSON.stringify(taken ? { access_token: next } : {}), {
+    status: taken ? 201 : 401,
     headers: { 'content-type': 'application/json' },
   });
 };
 
-/** The browser's one lock: a queue whose head may be waited for so long, or taken from its holder. */
+/** The browser's locks: by name, one holder at a time, and a queue one may tire of. */
 const locks = (): Pick<LockManager, 'request'> => {
-  let holder: { reject: (reason: unknown) => void } | null = null;
-  const queue: (() => void)[] = [];
-  const hold = (
-    run: () => Promise<unknown>,
-    resolve: (value: unknown) => void,
-    reject: (reason: unknown) => void,
-  ): void => {
-    const mine = { reject };
-    holder = mine;
-    void run()
-      .then(resolve, reject)
-      .finally(() => {
-        if (holder === mine) {
-          holder = null;
-          queue.shift()?.();
-        }
-      });
-  };
+  const lines = new Map<string, (() => void)[]>();
   const request = (
-    _name: string,
-    { signal, steal }: LockOptions,
+    name: string,
+    { signal }: LockOptions,
     run: () => Promise<unknown>,
   ): Promise<unknown> =>
     new Promise((resolve, reject) => {
-      if (steal) {
-        holder?.reject(new DOMException('taken', 'AbortError'));
-        hold(run, resolve, reject);
-        return;
-      }
-      const start = (): void => {
-        hold(run, resolve, reject);
+      const waiting = lines.get(name);
+      const hold = (): void => {
+        void run()
+          .then(resolve, reject)
+          .finally(() => {
+            const next = lines.get(name)?.shift();
+            if (next) {
+              next();
+            } else {
+              lines.delete(name);
+            }
+          });
       };
-      if (!holder) {
-        start();
+      if (!waiting) {
+        lines.set(name, []);
+        hold();
         return;
       }
-      queue.push(start);
+      waiting.push(hold);
       signal?.addEventListener('abort', () => {
-        const place = queue.indexOf(start);
+        const place = waiting.indexOf(hold);
         if (place >= 0) {
-          queue.splice(place, 1);
+          waiting.splice(place, 1);
           reject(signal.reason as Error);
         }
       });
@@ -78,93 +84,108 @@ const locks = (): Pick<LockManager, 'request'> => {
   return { request: request as LockManager['request'] };
 };
 
-const withLocks = (value: unknown): void => {
-  vi.stubGlobal('navigator', value === undefined ? {} : { locks: value });
+/** Each tab's outcome once `ms` have passed: its status, or nothing while it still waits. */
+const tabs = async (count: number, ms: number): Promise<(number | undefined)[]> => {
+  const statuses = Array.from<number | undefined>({ length: count });
+  for (let tab = 0; tab < count; tab += 1) {
+    void renewSession().then((answer) => {
+      statuses[tab] = answer.response?.status;
+    });
+  }
+  await vi.advanceTimersByTimeAsync(ms);
+  return statuses;
 };
-
-const statuses = async (tabs: number): Promise<(number | undefined)[]> =>
-  (await Promise.all(Array.from({ length: tabs }, renewSession))).map(
-    (answer) => answer.response?.status,
-  );
 
 describe('renewSession', () => {
   beforeEach(() => {
+    vi.useFakeTimers();
+    installMemoryStorage();
+    noteSession();
     cookie = 'a';
     current = 'a';
     asked = 0;
+    delays = [20];
+    returns = [0];
     client.setConfig({ baseUrl: 'https://api.test', throwOnError: false });
     globalThis.fetch = () => server();
+    vi.stubGlobal('navigator', { locks: locks() });
+    // The real one keeps its own time, which fake timers do not move.
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+      const patience = new AbortController();
+      setTimeout(() => {
+        patience.abort(new DOMException('waited too long', 'TimeoutError'));
+      }, ms);
+      return patience.signal;
+    });
   });
 
   afterEach(() => {
     globalThis.fetch = realFetch;
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+    vi.useRealTimers();
   });
 
-  it('renews two tabs in turn, the second with the cookie the first was given', async () => {
-    withLocks(locks());
-
-    expect(await statuses(2)).toEqual([201, 201]);
-    expect(asked).toBe(2);
-    expect(cookie).toBe('a++');
-  });
-
-  it('asks once more where there is no lock, and both tabs stay in', async () => {
-    withLocks(undefined);
-
-    expect(await statuses(2)).toEqual([201, 201]);
+  it('renews the tabs in turn, each with the cookie the one before was given', async () => {
+    expect(await tabs(3, 1000)).toEqual([201, 201, 201]);
     expect(asked).toBe(3);
   });
 
-  it.each([
-    ['with a lock', true, 1],
-    ['without one', false, 2],
-  ])('takes a session that ended for one, %s', async (_name, lock, requests) => {
-    withLocks(lock ? locks() : undefined);
+  it('asks once more where there is no lock, and both tabs stay in', async () => {
+    vi.stubGlobal('navigator', {});
+
+    expect(await tabs(2, 1000)).toEqual([201, 201]);
+    expect(asked).toBe(3);
+  });
+
+  it('lets those behind a tab that is never answered go on, one after the other', async () => {
+    delays = [never, 20];
+
+    expect(await tabs(4, 11_000)).toEqual([undefined, 201, 201, 201]);
+    expect(asked).toBe(4);
+  });
+
+  it('keeps two tabs in when a renewal takes longer than a tab waits', async () => {
+    delays = [12_000];
+
+    expect(await tabs(2, 60_000)).toEqual([201, 201]);
+  });
+
+  it('waits for a cookie that is still on its way to the tab ahead', async () => {
+    returns = [12_000, 0];
+
+    expect(await tabs(2, 60_000)).toEqual([201, 201]);
+    expect(asked).toBe(3);
+  });
+
+  it('keeps in the tab ahead when the one behind overtakes it', async () => {
+    delays = [15_000, 20];
+
+    expect(await tabs(2, 60_000)).toEqual([201, 201]);
+  });
+
+  it('believes a session ended after two requests, then after one', async () => {
     current = null;
 
-    expect(await statuses(1)).toEqual([401]);
-    expect(asked).toBe(requests);
+    expect(await tabs(1, 1000)).toEqual([401]);
+    expect(asked).toBe(2);
+    expect(await tabs(1, 1000)).toEqual([401]);
+    expect(asked).toBe(3);
   });
 
-  /** The first tab's request takes `held` ms to reach a server the second tab stops waiting for. */
-  const overtake = async (held: number): Promise<(number | undefined)[]> => {
-    withLocks(locks());
-    const patience = new AbortController();
-    vi.spyOn(AbortSignal, 'timeout')
-      .mockReturnValueOnce(new AbortController().signal)
-      .mockReturnValueOnce(patience.signal)
-      .mockReturnValue(new AbortController().signal);
-    let first = true;
-    globalThis.fetch = async () => {
-      const sent = cookie;
-      if (first) {
-        first = false;
-        await new Promise((resolve) => setTimeout(resolve, held));
-      }
-      return server(sent);
-    };
-    setTimeout(() => {
-      patience.abort(new DOMException('waited too long', 'TimeoutError'));
-    }, 50);
-    return statuses(2);
-  };
+  it('asks once for a visitor who was never signed in', async () => {
+    installMemoryStorage();
+    current = null;
 
-  it('keeps both tabs in when the one that holds the turn is overtaken, and loses', async () => {
-    expect(await overtake(200)).toEqual([201, 201]);
-  });
-
-  it('keeps both tabs in when the one that holds the turn is overtaken, and wins', async () => {
-    expect(await overtake(45)).toEqual([201, 201]);
+    expect(await tabs(1, 1000)).toEqual([401]);
+    expect(asked).toBe(1);
   });
 
   it('asks nothing more of a network that does not answer', async () => {
-    withLocks(locks());
     const fetchFails = vi.fn(() => Promise.reject(new TypeError('Failed to fetch')));
     globalThis.fetch = fetchFails;
 
-    await renewSession().catch(() => undefined);
+    await Promise.all([renewSession().catch(() => undefined), vi.advanceTimersByTimeAsync(1000)]);
     expect(fetchFails).toHaveBeenCalledOnce();
   });
 });

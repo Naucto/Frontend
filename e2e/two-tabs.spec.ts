@@ -34,3 +34,41 @@ test('two tabs that renew at the same moment both stay signed in', async ({ page
   }
   expect(answers).toEqual([201, 201]);
 });
+
+test('tabs behind one that is never answered go on without it', async ({ page, context }) => {
+  test.slow();
+  let cookie = 1;
+  let current = 1;
+  let first = true;
+  const others = [await context.newPage(), await context.newPage()];
+  for (const tab of [page, ...others]) {
+    await mockSignedIn(tab);
+    await tab.route('**/auth/refresh', async (route) => {
+      if (first) {
+        first = false;
+        return;
+      }
+      const sent = cookie;
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      const taken = sent === current;
+      if (taken) {
+        current += 1;
+        cookie = current;
+      }
+      await answer(
+        taken ? 201 : 401,
+        taken ? { access_token: `tok${String(current)}` } : {},
+      )(route);
+    });
+  }
+
+  const held = page.waitForRequest('**/auth/refresh');
+  await page.goto('/settings/account', { waitUntil: 'commit' });
+  await held;
+  await Promise.all(others.map((tab) => tab.goto('/settings/account')));
+
+  for (const tab of others) {
+    await expect(tab.getByRole('heading', { name: 'Settings' })).toBeVisible({ timeout: 30_000 });
+    await expect(tab).toHaveURL(/\/settings\/account$/);
+  }
+});

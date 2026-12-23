@@ -15,7 +15,7 @@ import { patchState, signalStore, withComputed, withMethods, withState } from '@
 import { QueryClient } from '@tanstack/angular-query-experimental';
 
 import { unwrap } from '../api/api-errors';
-import { renewSession } from './session-renewal';
+import { noteSession, renewSession } from './session-renewal';
 
 export type AuthStatus = 'booting' | 'anonymous' | 'authenticated';
 
@@ -76,6 +76,7 @@ export const AuthStore = signalStore(
         clear();
         throw error;
       }
+      noteSession();
       startKeepAlive();
     };
 
