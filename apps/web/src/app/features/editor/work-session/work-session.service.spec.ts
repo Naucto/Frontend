@@ -823,6 +823,7 @@ describe('WorkSessionService', () => {
 
     afterEach(() => {
       vi.useRealTimers();
+      vi.restoreAllMocks();
     });
 
     it('sends no other from the timers, then one with everything written meanwhile', async () => {
@@ -883,6 +884,45 @@ describe('WorkSessionService', () => {
       answers[0]?.(json({}));
       await clicked;
       expect(called(SAVE)).toHaveLength(1);
+    });
+
+    it('makes a click send again what failed with nothing written since the game opened', async () => {
+      saves.dirty.set(false);
+      const clicked = saves.save({ force: true });
+      answers[0]?.(json({ message: 'cut' }, 502));
+      await settle();
+      expect(called(SAVE)).toHaveLength(2);
+      answers[1]?.(json({}));
+      await clicked;
+      expect(saves.saveFailed()).toBe(false);
+    });
+
+    it('gives up on one that is never answered, and sends the next', async () => {
+      const limit = new AbortController();
+      vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(limit.signal);
+      routes[SAVE] = (req) =>
+        new Promise<Response>((resolve, reject) => {
+          answers.push(resolve);
+          req.signal.addEventListener('abort', () => {
+            reject(new DOMException('timed out', 'TimeoutError'));
+          });
+        });
+      answers[0]?.(json({}));
+      edit('second');
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(called(SAVE)).toHaveLength(2);
+      edit('third');
+      await vi.advanceTimersByTimeAsync(4000);
+      expect(called(SAVE)).toHaveLength(2);
+
+      limit.abort();
+      await settle();
+      expect(saves.saveFailed()).toBe(true);
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(called(SAVE)).toHaveLength(3);
+      answers[2]?.(json({}));
+      await settle();
+      expect(saves.dirty()).toBe(false);
     });
 
     it('sends two clicks one after the other', async () => {

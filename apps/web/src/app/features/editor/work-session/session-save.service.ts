@@ -31,6 +31,11 @@ const AUTOSAVE_MS = 5 * 60 * 1000;
  * saves that follow each other closely, so a pause costs no extra history.
  */
 const QUIET_SAVE_MS = 3000;
+/**
+ * How long a save may go unanswered. The next ones wait for it, so a line that died in silence would
+ * hold them all; past the 60 seconds at which the proxy answers for the server.
+ */
+const SAVE_ANSWER_MS = 90_000;
 
 /** What `Y.applyUpdate` and the session's own seeding of the project's fields are written under. */
 export const LOAD_ORIGIN = 'remote-init';
@@ -149,6 +154,7 @@ export class SessionSaveService {
   /** Sends the document and any changed project metadata; true when the metadata had changed. */
   private async write(session: SavedSession, keepalive: boolean): Promise<boolean> {
     const edits = this.edits;
+    const until = keepalive ? { keepalive: true } : { signal: AbortSignal.timeout(SAVE_ANSWER_MS) };
     this.saving.set(true);
     try {
       // The generated client resolves a refused request as a value, not a throw; a save the server
@@ -157,7 +163,7 @@ export class SessionSaveService {
         await projectContentControllerSaveProjectContent({
           path: { id: session.id },
           body: { file: session.snapshot() },
-          ...(keepalive ? { keepalive: true } : {}),
+          ...until,
         }),
       );
       const details = session.project();
@@ -180,6 +186,7 @@ export class SessionSaveService {
               longDesc: meta.longDesc,
               tags: meta.tags,
             },
+            ...until,
           }),
         );
         session.project.set({ ...details, ...(updated as Partial<ProjectExResponseDto>) });
@@ -213,8 +220,8 @@ export class SessionSaveService {
       while (this.sending !== null) {
         await this.sending.catch(() => undefined);
       }
-      // What was being sent already carried the latest edit.
-      if (!this.dirty()) {
+      // What was being sent already carried the latest edit, and landed.
+      if (!this.dirty() && !this.saveFailed()) {
         return;
       }
     }
