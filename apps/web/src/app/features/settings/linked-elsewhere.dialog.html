@@ -1,0 +1,8 @@
+<nc-dialog-shell *transloco="let t" [title]="t('settings.signIn.elsewhereTitle')">
+  <p class="mt-[10px] max-w-[52ch] text-small leading-[1.6] text-ink-body">
+    {{ t('settings.signIn.elsewhere', { provider }) }}
+  </p>
+  <button footer ncButton variant="primary" size="lg" type="button" (click)="ref.close()">
+    {{ t('auth.ok') }}
+  </button>
+</nc-dialog-shell>

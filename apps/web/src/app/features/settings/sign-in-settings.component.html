@@ -1,0 +1,71 @@
+<nc-settings-group
+  *transloco="let t"
+  [title]="t('settings.groups.signIn')"
+  [hint]="onlyWayIn() ? t('settings.signIn.onlyWayIn', { provider: onlyWayIn() }) : undefined">
+  <nc-setting-row
+    lead
+    [title]="t('settings.password')"
+    [hint]="hasPassword() ? user()?.email : undefined">
+    <span lead class="flex w-[18px] justify-center text-ink-2">
+      <nc-icon name="lock" />
+    </span>
+    <button ncButton size="sm" type="button" (click)="changePassword()">
+      {{ t(hasPassword() ? 'settings.changePassword' : 'settings.setPassword') }}
+    </button>
+  </nc-setting-row>
+  @for (row of rows(); track row.link?.id ?? row.flow.id) {
+    <nc-setting-row lead [title]="row.flow.label" [hint]="row.link?.label">
+      <span lead class="flex w-[18px] justify-center text-ink-2">
+        <!-- Three screen pixels to a cell of the mark, as the kit draws everything else. -->
+        <nc-brand-mark class="shrink-0" [mark]="row.flow.mark" [size]="row.flow.mark.grid[1] * 3" />
+      </span>
+      @if (row.last) {
+        <button
+          ncButton
+          size="sm"
+          type="button"
+          [disabled]="linking() || !row.configured"
+          [attr.title]="row.configured ? null : t('auth.notConfigured')"
+          [attr.aria-label]="
+            t(row.link ? 'settings.signIn.linkAnotherOf' : 'settings.signIn.linkOne', {
+              provider: row.flow.label,
+            })
+          "
+          (click)="link(row.flow)">
+          {{ t(row.link ? 'settings.signIn.linkAnother' : 'settings.signIn.link') }}
+        </button>
+      }
+      @if (row.link; as link) {
+        <button
+          ncButton
+          variant="ghost"
+          size="sm"
+          type="button"
+          [disabled]="!links.data()?.canUnlink"
+          [attr.aria-label]="
+            t('settings.signIn.unlinkOne', { provider: row.flow.label, account: link.label })
+          "
+          (click)="unlink(row.flow, link)">
+          {{ t('settings.signIn.unlink') }}
+        </button>
+      }
+    </nc-setting-row>
+  }
+  @if (links.isPending()) {
+    @for (flow of providers; track flow.id) {
+      <nc-setting-row lead [title]="flow.label">
+        <span lead class="flex w-[18px] justify-center text-ink-2">
+          <nc-brand-mark class="shrink-0" [mark]="flow.mark" [size]="flow.mark.grid[1] * 3" />
+        </span>
+        <!-- As tall as the button it stands for, so nothing below moves when the rows come. -->
+        <nc-skeleton height="30px" width="60px" />
+      </nc-setting-row>
+    }
+  }
+  @if (links.isError()) {
+    <nc-error-state
+      [title]="t('settings.signIn.loadFailed')"
+      [retryLabel]="t('settings.signIn.retry')"
+      (retry)="links.refetch()" />
+  }
+</nc-settings-group>

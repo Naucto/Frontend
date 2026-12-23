@@ -19,6 +19,8 @@ export const qk = {
   friendship: (userId: string) => ['friendship', userId] as const,
   me: () => ['me'] as const,
   passwordPolicy: () => ['password-policy'] as const,
+  /** The outside accounts that sign in to this one. */
+  signInLinks: () => ['me', 'sign-in-links'] as const,
   myAnalytics: () => ['me', 'analytics'] as const,
   feedbackPrompt: () => ['me', 'feedback-prompt'] as const,
   /** The assistants connected to the account. */

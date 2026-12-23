@@ -29,6 +29,13 @@ import { IconComponent } from './icon.component';
 export class SettingRowComponent {
   readonly title = input.required<string>();
   readonly hint = input<string>();
+  /**
+   * The hint cut where an address may break: before its `@`, and after a dot that is not its last.
+   * A row too narrow for one then goes to the next line between two words, not inside one.
+   */
+  protected readonly hintPieces = computed(
+    () => this.hint()?.split(/(?=@)|(?<=\.)(?=[^\s.]+\.)/) ?? [],
+  );
   readonly danger = input(false);
   readonly icon = input<IconName>();
   readonly bare = input(false, { transform: booleanAttribute });

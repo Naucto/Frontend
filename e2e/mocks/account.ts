@@ -31,6 +31,8 @@ export interface MockAccount {
   standing: 'good' | 'unconfirmed' | 'suspended';
   /** The step was left open past the life of its token. */
   expired: boolean;
+  /** Outside accounts that open another Naucto account. */
+  elsewhere: string[];
   /** The provider's page waits for a press on its Continue instead of going straight back. */
   waits: boolean;
   /** Every change the server took, in order. */
@@ -132,6 +134,7 @@ export async function mockAccount(
     meets: 'account',
     standing: 'good',
     expired: false,
+    elsewhere: [],
     waits: false,
     ...start,
     links: (start.links ?? []).map(([provider, label], index) => ({
@@ -254,6 +257,36 @@ export async function mockAccount(
     state.recent = true;
     return route.fulfill({ status: 201, json: session() });
   });
+  await page.route('**/auth/links', (route) => {
+    if (route.request().method() === 'GET') {
+      const ways = state.links.length + (state.password === null ? 0 : 1);
+      return route.fulfill({
+        json: { hasPassword: state.password !== null, canUnlink: ways > 1, links: state.links },
+      });
+    }
+    const outside = outsideOf(route.request().postDataJSON() as Proof);
+    return sensitive(route, async () => {
+      if (!outside || state.elsewhere.includes(outside.label)) {
+        return answer(409, { code: 'LINKED_ELSEWHERE' })(route);
+      }
+      const link = {
+        id: uuidOf(300 + state.links.length),
+        ...outside,
+        createdAt: '2026-12-23T00:00:00.000Z',
+      };
+      state.links.push(link);
+      state.took.push(`linked ${outside.label}`);
+      return route.fulfill({ status: 201, json: link });
+    });
+  });
+  await page.route('**/auth/links/*', (route) =>
+    sensitive(route, () => {
+      const id = new URL(route.request().url()).pathname.split('/').pop();
+      state.took.push(`unlinked ${state.links.find((link) => link.id === id)?.label ?? ''}`);
+      state.links = state.links.filter((link) => link.id !== id);
+      return route.fulfill({ status: 204 });
+    }),
+  );
   await page.route('**/auth/password', (route) => {
     const body = route.request().postDataJSON() as {
       currentPassword?: string;

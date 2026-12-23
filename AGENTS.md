@@ -130,6 +130,10 @@ in `.claude/skills/naucto-frontend-change/SKILL.md`.
     to the sign-in just made and from nothing else: memory only (`OAuthService.takeRefusal`),
     never an address or a storage, and a popup's message counts only with the `state` of the
     attempt. A password reset from the step does not link anything.
+  - **Linked accounts.** Settings › Account has a row per way in (`nc-sign-in-settings`), and an
+    account may link several of one provider. Linking opens the provider's window first and lets the
+    server ask who this is after: the other way round, answering would use up the press a browser
+    opens a window on. The server says whether anything may be unlinked (`canUnlink`).
   - A new route under `/auth/` that needs a session goes in `NEEDS_SESSION`
     (`core/api/api-client.provider.ts`), or an expired token is read as a refusal.
 - **Ids**: every id the backend answers (an account, a game, a comment, a report, a notification,
