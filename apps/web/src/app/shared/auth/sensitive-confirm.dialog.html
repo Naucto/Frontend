@@ -1,13 +1,14 @@
 <nc-dialog-shell
   *transloco="let t"
   [title]="data.title"
+  [held]="question.acting()"
   [tone]="data.danger ? 'danger' : 'default'">
   <div class="mt-[10px] grid max-w-[52ch] gap-[10px] text-small leading-[1.6] text-ink-body">
     @for (paragraph of data.message; track $index) {
       <p class="wrap-anywhere">{{ paragraph }}</p>
     }
   </div>
-  @if (asksPassword()) {
+  @if (question.asksPassword()) {
     <form (submit)="$event.preventDefault(); submit()" novalidate>
       <nc-field
         class="mt-2 block"
@@ -28,20 +29,30 @@
       <button type="submit" hidden></button>
     </form>
   }
-  @if (outside().length > 0) {
-    <nc-provider-proofs class="mt-2" [methods]="outside()" (accepted)="submit()" />
+  @if (question.outside().length > 0) {
+    <nc-provider-proofs
+      class="mt-2"
+      [methods]="question.outside()"
+      (accepted)="question.answered(); submit()" />
   }
   <ng-container footer>
-    <button ncButton variant="ghost" size="lg" type="button" (click)="ref.close(false)">
+    <button
+      ncButton
+      variant="ghost"
+      size="lg"
+      type="button"
+      [disabled]="question.acting()"
+      (click)="ref.close(false)">
       {{ t('net.cancel') }}
     </button>
-    @if (outside().length === 0) {
+    @if (question.outside().length === 0) {
       <button
         ncButton
+        #confirm
         size="lg"
         type="button"
         [variant]="data.danger ? 'run' : 'primary'"
-        [disabled]="busy() || (asksPassword() && !password())"
+        [disabled]="busy() || (question.asksPassword() && !password())"
         (click)="submit()">
         {{ data.confirmLabel }}
       </button>

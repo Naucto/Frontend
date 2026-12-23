@@ -4,15 +4,18 @@ import { render, screen } from '@testing-library/angular';
 import userEvent from '@testing-library/user-event';
 
 import { AuthStore } from '../../core/auth/auth.store';
+import { OAuthService } from '../../core/auth/oauth/oauth.service';
 import { testProviders } from '../../testing/providers';
 import { DeleteAccountDialog } from './delete-account.dialog';
 
 const realFetch = globalThis.fetch;
 let sent: unknown[];
+const reauthenticate = vi.fn(() => Promise.resolve());
 
 const mount = async (
   recent: boolean,
   answers: { status: number; body?: unknown }[],
+  signedIn = true,
 ): Promise<ReturnType<typeof vi.fn>> => {
   globalThis.fetch = (async (request: Request) => {
     sent.push(await request.json());
@@ -26,7 +29,23 @@ const mount = async (
   await render(DeleteAccountDialog, {
     providers: [
       ...testProviders(),
-      { provide: AuthStore, useValue: { isAuthenticated: () => true, isRecent: () => recent } },
+      {
+        provide: AuthStore,
+        useValue: {
+          isAuthenticated: () => signedIn,
+          isRecent: () => recent,
+          reauthenticate,
+        },
+      },
+      {
+        provide: OAuthService,
+        useValue: {
+          providers: () => [
+            { id: 'google', label: 'Elsewhere', mark: { grid: [1, 1], rects: [] } },
+          ],
+          prove: () => Promise.resolve({ google: { code: 'c', codeVerifier: 'v' } }),
+        },
+      },
       { provide: DialogRef, useValue: { close } },
       { provide: DIALOG_DATA, useValue: { hasPassword: true } },
     ],
@@ -39,6 +58,7 @@ const DELETE = { confirmation: 'DELETE', removePublishedGames: false };
 describe('DeleteAccountDialog', () => {
   beforeEach(() => {
     sent = [];
+    reauthenticate.mockClear();
     client.setConfig({ baseUrl: 'https://api.test', throwOnError: false });
   });
   afterEach(() => {
@@ -78,8 +98,59 @@ describe('DeleteAccountDialog', () => {
     expect(screen.queryByLabelText('Password')).toBeNull();
     await userEvent.click(await screen.findByRole('button', { name: 'Delete' }));
 
-    expect(await screen.findByLabelText('Password')).toBeInTheDocument();
+    // The question comes late, so the focus goes to it.
+    expect(await screen.findByLabelText('Password')).toHaveFocus();
     expect(sent).toEqual([DELETE]);
     expect(close).not.toHaveBeenCalled();
+  });
+
+  it('proves an outside account once, however many tries the deletion takes', async () => {
+    const close = await mount(true, [
+      { status: 403, body: { code: 'REAUTHENTICATION_REQUIRED', methods: ['google'] } },
+      { status: 502, body: {} },
+      { status: 204 },
+    ]);
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+    const outside = await screen.findByRole('button', { name: 'Continue with Elsewhere' });
+    expect(outside).toHaveFocus();
+    await userEvent.click(outside);
+
+    const again = await screen.findByRole('button', { name: 'Delete' });
+    expect(screen.queryByRole('button', { name: 'Continue with Elsewhere' })).toBeNull();
+    await userEvent.click(again);
+    await vi.waitFor(() => {
+      expect(close).toHaveBeenCalledWith(true);
+    });
+    expect(reauthenticate).toHaveBeenCalledOnce();
+  });
+
+  it('steps aside when the session ended meanwhile', async () => {
+    const close = await mount(false, [{ status: 401, body: {} }], false);
+    await userEvent.type(await screen.findByLabelText('Password'), 'hunter2');
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+
+    await vi.waitFor(() => {
+      expect(close).toHaveBeenCalledWith();
+    });
+    expect(screen.queryByText('Wrong password.')).toBeNull();
+  });
+
+  it('cannot be left once the deletion is on its way', async () => {
+    const close = await mount(true, []);
+    let answer: () => void = () => undefined;
+    globalThis.fetch = () =>
+      new Promise((resolve) => {
+        answer = () => {
+          resolve(new Response(null, { status: 204 }));
+        };
+      });
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Close' })).toBeDisabled();
+    answer();
+    await vi.waitFor(() => {
+      expect(close).toHaveBeenCalledWith(true);
+    });
   });
 });

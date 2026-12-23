@@ -16,9 +16,11 @@ const reauthenticate = vi.fn();
 const prove = vi.fn();
 const show = vi.fn();
 
+let leave: () => void;
+
 const mount = async (methods: SignInMethod[]): Promise<ReturnType<typeof vi.fn>> => {
   const close = vi.fn();
-  await render(ConfirmYouDialog, {
+  const { fixture } = await render(ConfirmYouDialog, {
     providers: [
       ...testProviders(),
       { provide: AuthStore, useValue: { reauthenticate } },
@@ -37,6 +39,9 @@ const mount = async (methods: SignInMethod[]): Promise<ReturnType<typeof vi.fn>>
       { provide: DIALOG_DATA, useValue: { methods } },
     ],
   });
+  leave = () => {
+    fixture.destroy();
+  };
   return close;
 };
 
@@ -100,5 +105,25 @@ describe('ConfirmYouDialog', () => {
     expect(button).toBeEnabled();
     expect(show).not.toHaveBeenCalled();
     expect(close).not.toHaveBeenCalled();
+  });
+
+  it('proves nothing for somebody who left while the window was open', async () => {
+    let answer: (proof: unknown) => void = () => undefined;
+    prove.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    await mount(['google']);
+    await userEvent.click(await screen.findByRole('button', { name: 'Continue with Elsewhere' }));
+    const [, signal] = prove.mock.lastCall as [string, AbortSignal];
+    expect(signal.aborted).toBe(false);
+
+    leave();
+    expect(signal.aborted).toBe(true);
+    // Even an answer that was already on its way.
+    answer({ google: { code: 'c', codeVerifier: 'v' } });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(reauthenticate).not.toHaveBeenCalled();
   });
 });

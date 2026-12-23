@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import {
   type LinkedAccountDto,
@@ -14,6 +22,7 @@ import {
   IconComponent,
   SettingRowComponent,
   SettingsGroupComponent,
+  SkeletonComponent,
   ToastService,
 } from '@naucto/ui';
 import { injectQuery, QueryClient } from '@tanstack/angular-query-experimental';
@@ -36,6 +45,8 @@ import { LinkedElsewhereDialog, type LinkedElsewhereDialogData } from './linked-
 /** An account linked with a provider, or the provider with none yet. */
 interface ProviderRow {
   flow: OAuthProviderFlow;
+  /** Whether this server can send anybody to the provider. */
+  configured: boolean;
   link: LinkedAccountDto | null;
   /** The last row of its provider, which carries what links one more. */
   last: boolean;
@@ -52,6 +63,7 @@ interface ProviderRow {
     IconComponent,
     SettingRowComponent,
     SettingsGroupComponent,
+    SkeletonComponent,
   ],
   templateUrl: './sign-in-settings.component.html',
   host: { class: 'block min-w-0' },
@@ -75,6 +87,9 @@ export class SignInSettingsComponent {
     retry: false,
   }));
   protected readonly linking = signal(false);
+  protected readonly providers = this.oauth.providers();
+  /** Aborted once these settings are left, with the provider's window that would link for nobody. */
+  private readonly left = new AbortController();
   protected readonly rows = computed<ProviderRow[]>(() => {
     const held = this.links.data()?.links;
     return held
@@ -82,6 +97,7 @@ export class SignInSettingsComponent {
           const links = held.filter((link) => link.provider === flow.id);
           return (links.length > 0 ? links : [null]).map((link, index, all) => ({
             flow,
+            configured: this.oauth.isConfigured(flow.id),
             link,
             last: index === all.length - 1,
           }));
@@ -94,6 +110,12 @@ export class SignInSettingsComponent {
     const only = data?.links.length === 1 && !data.canUnlink ? data.links[0] : undefined;
     return only ? this.oauth.provider(only.provider).label : null;
   });
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => {
+      this.left.abort();
+    });
+  }
 
   private reload(): void {
     void this.qc.invalidateQueries({ queryKey: qk.signInLinks() });
@@ -137,7 +159,7 @@ export class SignInSettingsComponent {
     const provider = flow.label;
     this.linking.set(true);
     try {
-      const proof = await this.oauth.prove(flow.id);
+      const proof = await this.oauth.prove(flow.id, this.left.signal);
       const linked = await this.confirmYou.send(async () => {
         unwrap(await linkedAccountsControllerLink({ body: proof }));
       });
@@ -181,7 +203,7 @@ export class SignInSettingsComponent {
           confirmLabel: this.i18n.translate('settings.signIn.unlink'),
           failed: this.i18n.translate('settings.signIn.unlinkFailed', { provider }),
           hasPassword: this.hasPassword(),
-          change: () => this.removeLink(link.id),
+          change: () => this.removeLink(flow, link),
         },
         ariaLabel: title,
       })
@@ -197,14 +219,24 @@ export class SignInSettingsComponent {
       });
   }
 
-  private async removeLink(id: string): Promise<void> {
+  /** Resolves false when it turned out to be the last way in, which trying again does not change. */
+  private async removeLink(flow: OAuthProviderFlow, link: LinkedAccountDto): Promise<boolean> {
     try {
-      unwrap(await linkedAccountsControllerUnlink({ path: { id } }));
+      unwrap(await linkedAccountsControllerUnlink({ path: { id: link.id } }));
+      return true;
     } catch (error) {
-      // Unlinked from another tab meanwhile, which is what was asked for.
-      if (!(error instanceof ApiError && error.status === 404)) {
-        throw error;
+      if (error instanceof ApiError && error.code === 'LAST_SIGN_IN_METHOD') {
+        this.toasts.show(
+          this.i18n.translate('settings.signIn.onlyWayIn', { provider: flow.label }),
+          'warning',
+        );
+        return false;
       }
+      // Unlinked from another tab meanwhile, which is what was asked for.
+      if (error instanceof ApiError && error.status === 404) {
+        return true;
+      }
+      throw error;
     }
   }
 

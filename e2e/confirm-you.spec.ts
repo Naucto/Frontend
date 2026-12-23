@@ -200,3 +200,27 @@ for (const [name, start] of [
     expect(account.took).toEqual(['session closed', 'project deleted']);
   });
 }
+
+test('leaving the question closes the window of the provider, and nothing is proven', async ({
+  page,
+}) => {
+  const account = await mockAccount(page, {
+    links: [['google', 'lena@gmail.com']],
+    picks: 'lena@gmail.com',
+    waits: true,
+  });
+  await page.goto('/settings/account');
+  await button(page, 'Delete').click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+  const opened = page.waitForEvent('popup');
+  await button(page, 'Continue with Google').click();
+  const provider = await opened;
+  await expect(provider.getByRole('link', { name: 'Continue' })).toBeVisible();
+
+  const closed = provider.waitForEvent('close');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await closed;
+  expect(account.recent).toBe(false);
+  expect(account.took).toEqual([]);
+});

@@ -1,14 +1,18 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
+  type ElementRef,
   inject,
+  Injector,
   input,
   model,
   type OnInit,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
@@ -79,6 +83,8 @@ export class SignInFormComponent implements OnInit {
   private readonly oauthService = inject(OAuthService);
   private readonly i18n = inject(TranslocoService);
   private readonly toasts = inject(ToastService);
+  private readonly injector = inject(Injector);
+  private readonly emailInput = viewChild<ElementRef<HTMLInputElement>>('emailInput');
 
   constructor() {
     inject(DestroyRef).onDestroy(() => {
@@ -198,18 +204,25 @@ export class SignInFormComponent implements OnInit {
     }
   }
 
+  /** What was pressed went with what it stood in: the form is taken up from its address. */
+  private focusEmail(): void {
+    afterNextRender(() => this.emailInput()?.nativeElement.focus(), { injector: this.injector });
+  }
+
   /** From the step, the address is known; the link it asked for is not carried over. */
   protected choosePassword(): void {
     const link = this.link();
     this.email = link?.email ?? '';
     this.mode.set(link?.methods.includes('password') ? 'forgot' : 'setPassword');
     this.link.set(null);
+    this.focusEmail();
   }
 
   protected backToSignIn(): void {
     this.password = '';
     this.link.set(null);
     this.mode.set('login');
+    this.focusEmail();
   }
 
   private awaitLink(reason: InboxReason, email: string): void {

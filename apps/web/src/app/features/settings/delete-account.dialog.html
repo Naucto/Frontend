@@ -1,11 +1,14 @@
-<nc-dialog-shell *transloco="let t" [title]="t('settings.deleteConfirmTitle')">
+<nc-dialog-shell
+  *transloco="let t"
+  [title]="t('settings.deleteConfirmTitle')"
+  [held]="question.acting()">
   <form class="contents" (submit)="$event.preventDefault(); submit()">
     <div class="max-w-[52ch] space-y-1 text-body leading-[1.65] text-ink-body">
       @for (paragraph of t('settings.deleteConfirmHint').split('\n\n'); track $index) {
         <p>{{ paragraph }}</p>
       }
     </div>
-    @if (asksPassword()) {
+    @if (question.asksPassword()) {
       <nc-field
         class="mt-1.5 block"
         [label]="t('auth.password')"
@@ -24,18 +27,22 @@
       </nc-field>
     }
   </form>
-  @if (outside().length > 0) {
-    <nc-provider-proofs class="mt-2" [methods]="outside()" (accepted)="submit()" />
+  @if (question.outside().length > 0) {
+    <nc-provider-proofs
+      class="mt-2"
+      [methods]="question.outside()"
+      (accepted)="question.answered(); submit()" />
   }
   <ng-container footer>
-    <button ncButton variant="ghost" (click)="ref.close()">
+    <button ncButton variant="ghost" [disabled]="question.acting()" (click)="ref.close()">
       {{ t('net.cancel') }}
     </button>
-    @if (outside().length === 0) {
+    @if (question.outside().length === 0) {
       <button
         ncButton
+        #confirm
         variant="danger"
-        [disabled]="busy() || (asksPassword() && !password())"
+        [disabled]="busy() || (question.asksPassword() && !password())"
         (click)="submit()">
         {{ t('settings.delete') }}
       </button>

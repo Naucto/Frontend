@@ -2,13 +2,13 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import {
   ChangeDetectionStrategy,
   Component,
-  type ElementRef,
+  ElementRef,
   inject,
   signal,
   viewChild,
 } from '@angular/core';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
-import { type SignInMethod, userControllerDeleteMe } from '@naucto/api-client';
+import { userControllerDeleteMe } from '@naucto/api-client';
 import {
   ButtonDirective,
   DialogShellComponent,
@@ -19,8 +19,8 @@ import {
 
 import { ApiError, unwrap } from '../../core/api/api-errors';
 import { AuthStore } from '../../core/auth/auth.store';
-import { methodsAsked } from '../../core/auth/reauthentication';
 import { ProviderProofsComponent } from '../../shared/auth/provider-proofs.component';
+import { SensitiveQuestion } from '../../shared/auth/sensitive-question';
 
 export interface DeleteAccountDialogData {
   hasPassword: boolean;
@@ -41,6 +41,7 @@ export interface DeleteAccountDialogData {
     ProviderProofsComponent,
   ],
   templateUrl: './delete-account.dialog.html',
+  providers: [SensitiveQuestion],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DeleteAccountDialog {
@@ -49,33 +50,38 @@ export class DeleteAccountDialog {
   private readonly toasts = inject(ToastService);
   protected readonly ref = inject<DialogRef<boolean>>(DialogRef);
   private readonly field = viewChild<ElementRef<HTMLInputElement>>('field');
+  private readonly confirm = viewChild<unknown, ElementRef<HTMLElement>>('confirm', {
+    read: ElementRef,
+  });
 
   protected readonly password = signal('');
   protected readonly wrong = signal(false);
   protected readonly busy = signal(false);
-  protected readonly asksPassword = signal(
-    inject<DeleteAccountDialogData>(DIALOG_DATA).hasPassword && !this.auth.isRecent(),
-  );
-  /** The outside accounts to prove it with, once the server asked and there is no password. */
-  protected readonly outside = signal<readonly SignInMethod[]>([]);
+  protected readonly question = inject(SensitiveQuestion);
+
+  constructor() {
+    this.question.begin(inject<DeleteAccountDialogData>(DIALOG_DATA).hasPassword);
+  }
 
   protected async submit(): Promise<void> {
-    if (this.busy() || (this.asksPassword() && !this.password())) {
+    if (this.busy() || (this.question.asksPassword() && !this.password())) {
       return;
     }
     this.busy.set(true);
     this.wrong.set(false);
     try {
-      unwrap(
-        await userControllerDeleteMe({
-          body: {
-            confirmation: 'DELETE',
-            removePublishedGames: false,
-            ...(this.asksPassword() ? { password: this.password() } : {}),
-          },
-        }),
-      );
-      this.ref.close(true);
+      await this.question.act(async () => {
+        unwrap(
+          await userControllerDeleteMe({
+            body: {
+              confirmation: 'DELETE',
+              removePublishedGames: false,
+              ...(this.question.asksPassword() ? { password: this.password() } : {}),
+            },
+          }),
+        );
+        this.ref.close(true);
+      });
     } catch (error) {
       this.explain(error);
     } finally {
@@ -84,10 +90,7 @@ export class DeleteAccountDialog {
   }
 
   private explain(error: unknown): void {
-    const methods = methodsAsked(error);
-    if (methods) {
-      this.asksPassword.set(methods.includes('password'));
-      this.outside.set(this.asksPassword() ? [] : methods);
+    if (this.question.raisedBy(error, this.field)) {
       return;
     }
     if (error instanceof ApiError && error.status === 401) {
@@ -101,5 +104,6 @@ export class DeleteAccountDialog {
       return;
     }
     this.toasts.show(this.i18n.translate('settings.deleteFailed'), 'error');
+    this.question.keepFocus(this.confirm);
   }
 }

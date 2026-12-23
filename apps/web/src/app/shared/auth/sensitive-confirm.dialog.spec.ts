@@ -13,13 +13,17 @@ const tooOld = new ApiError(403, 'no', 'REAUTHENTICATION_REQUIRED', { methods: [
 const reauthenticate = vi.fn();
 const change = vi.fn();
 const show = vi.fn();
+let signedIn: boolean;
 
 const mount = async (hasPassword: boolean, recent = false): Promise<ReturnType<typeof vi.fn>> => {
   const close = vi.fn();
-  await render(SensitiveConfirmDialog, {
+  const { fixture } = await render(SensitiveConfirmDialog, {
     providers: [
       ...testProviders(),
-      { provide: AuthStore, useValue: { reauthenticate, isRecent: () => recent } },
+      {
+        provide: AuthStore,
+        useValue: { reauthenticate, isRecent: () => recent, isAuthenticated: () => signedIn },
+      },
       {
         provide: OAuthService,
         useValue: {
@@ -44,14 +48,19 @@ const mount = async (hasPassword: boolean, recent = false): Promise<ReturnType<t
       },
     ],
   });
+  // Closed, the dialog is gone at once, as the real one is.
+  close.mockImplementation(() => {
+    fixture.destroy();
+  });
   return close;
 };
 
 describe('SensitiveConfirmDialog', () => {
   beforeEach(() => {
-    for (const mock of [reauthenticate, change, show]) {
-      mock.mockReset().mockResolvedValue(undefined);
-    }
+    reauthenticate.mockReset().mockResolvedValue(undefined);
+    change.mockReset().mockResolvedValue(true);
+    show.mockReset();
+    signedIn = true;
   });
 
   it('changes nothing until the password is the right one', async () => {
@@ -74,6 +83,8 @@ describe('SensitiveConfirmDialog', () => {
     await userEvent.type(await screen.findByLabelText('Password'), 'right{Enter}');
     expect(show).toHaveBeenCalledWith('Could not remove it.', 'error');
     expect(screen.queryByLabelText('Password')).toBeNull();
+    // The field it was typed in is gone, and the focus with it.
+    expect(screen.getByRole('button', { name: 'Remove' })).toHaveFocus();
 
     await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
     expect(reauthenticate).toHaveBeenCalledOnce();
@@ -98,5 +109,63 @@ describe('SensitiveConfirmDialog', () => {
 
     expect(reauthenticate).not.toHaveBeenCalled();
     expect(change).toHaveBeenCalledOnce();
+  });
+
+  it('proves an outside account once, however many tries the change takes', async () => {
+    change.mockRejectedValueOnce(tooOld).mockRejectedValueOnce(new ApiError(502, 'down'));
+    const close = await mount(false);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Continue with Elsewhere' }));
+    expect(show).toHaveBeenCalledWith('Could not remove it.', 'error');
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove' }));
+
+    expect(reauthenticate).toHaveBeenCalledOnce();
+    expect(close).toHaveBeenCalledWith(true);
+  });
+
+  it('steps aside when the session ended meanwhile', async () => {
+    signedIn = false;
+    change.mockRejectedValueOnce(new ApiError(401, 'over'));
+    const close = await mount(true, true);
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove' }));
+
+    expect(close).toHaveBeenCalledWith(false);
+    expect(show).not.toHaveBeenCalled();
+  });
+
+  it('changes nothing when it was left while the password was checked', async () => {
+    let checked: () => void = () => undefined;
+    reauthenticate.mockReturnValue(
+      new Promise<void>((resolve) => {
+        checked = resolve;
+      }),
+    );
+    const close = await mount(true);
+    await userEvent.type(await screen.findByLabelText('Password'), 'right{Enter}');
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(close).toHaveBeenCalledWith(false);
+
+    checked();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(change).not.toHaveBeenCalled();
+  });
+
+  it('cannot be left once the change is on its way', async () => {
+    let done: (value: boolean) => void = () => undefined;
+    change.mockReturnValue(
+      new Promise<boolean>((resolve) => {
+        done = resolve;
+      }),
+    );
+    const close = await mount(true, true);
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove' }));
+
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Close' })).toBeDisabled();
+    done(true);
+    await vi.waitFor(() => {
+      expect(close).toHaveBeenCalledWith(true);
+    });
   });
 });

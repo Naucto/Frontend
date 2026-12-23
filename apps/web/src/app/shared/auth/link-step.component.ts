@@ -102,7 +102,9 @@ export class LinkStepComponent {
     afterNextRender(() => this.start()?.nativeElement.focus(), { injector: this.injector });
   }
 
+  /** One proof at a time, and no way out meanwhile: once it is sent, the link may be made. */
   private async complete(proof: ProofDto): Promise<void> {
+    this.busy.set(true);
     try {
       await this.auth.completePendingLink(this.request().pendingLink, proof);
     } catch (error) {
@@ -123,6 +125,8 @@ export class LinkStepComponent {
         default:
           throw error;
       }
+    } finally {
+      this.busy.set(false);
     }
     this.linked.emit();
     this.focusStart();
@@ -138,7 +142,6 @@ export class LinkStepComponent {
       this.field()?.nativeElement.focus();
       return;
     }
-    this.busy.set(true);
     this.refusal.set(null);
     try {
       await this.complete({ password: this.password() });
@@ -149,8 +152,6 @@ export class LinkStepComponent {
       } else {
         this.toasts.show(this.i18n.translate('auth.proof.failed'), 'error');
       }
-    } finally {
-      this.busy.set(false);
     }
   }
 }
