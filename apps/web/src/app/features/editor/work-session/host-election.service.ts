@@ -29,7 +29,8 @@ export class HostElectionService {
    */
   readonly isHost = signal(false);
 
-  async kick(userId: string): Promise<void> {
+  /** Tells the server that an account is no longer in the room. It keeps its access to the game. */
+  private async kick(userId: string): Promise<void> {
     await workSessionControllerKick({ path: { id: this.projectId }, body: { userId } });
   }
 

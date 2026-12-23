@@ -88,16 +88,6 @@
               @if (collaborator.isSelf) {
                 <nc-chip>{{ t('editor.game.you') }}</nc-chip>
               }
-              <span class="flex-1"></span>
-              @if (!collaborator.isSelf && election.isHost()) {
-                <button
-                  ncButton
-                  variant="ghost"
-                  size="sm"
-                  (click)="election.kick(collaborator.userId)">
-                  {{ t('editor.game.kick') }}
-                </button>
-              }
             </li>
           }
         </ul>
