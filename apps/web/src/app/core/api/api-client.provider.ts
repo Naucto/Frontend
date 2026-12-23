@@ -83,12 +83,14 @@ export function provideApiClient(): EnvironmentProviders {
         }
         // Fetch has spent the request's body by the time a response exists, so the retry is built
         // from the resolved options, which still carry the bytes, and cannot be a copy of the
-        // request — that constructor refuses one it has already used.
+        // request — that constructor refuses one it has already used. The headers come from there
+        // too: the request's own name the boundary its form was cut with, and a form sent again is
+        // cut anew, so the server would find no file in it.
         const retry = new Request(request.url, {
           method: request.method,
           credentials: request.credentials,
-          headers: new Headers(request.headers),
-          body: options.serializedBody,
+          headers: new Headers(options.headers),
+          body: options.serializedBody ?? (options.body as BodyInit | undefined),
           signal: request.signal,
         });
         retry.headers.set('Authorization', `Bearer ${token}`);
