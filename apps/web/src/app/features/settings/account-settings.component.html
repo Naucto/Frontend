@@ -9,27 +9,45 @@
       <span class="block w-[224px] max-w-full">
         <input
           ncInput
+          #nicknameInput
           [value]="nickname()"
           maxlength="32"
           [attr.aria-label]="t('settings.displayName')"
           [disabled]="saving()"
-          (change)="save($event)" />
+          (change)="save(nicknameInput)" />
       </span>
     </nc-setting-row>
-    <nc-setting-row icon="label" [title]="t('settings.handle')" [hint]="t('settings.handleHint')">
+    <nc-setting-row
+      icon="label"
+      [title]="t('settings.handle')"
+      [hint]="t(handleUnsaved() ? 'settings.handleNotSaved' : 'settings.handleHint')"
+      hintId="handle-hint">
       <span class="flex w-[224px] max-w-full items-center gap-1">
         <span class="font-mono text-ui text-ink-4">&#64;</span>
         <input
           ncInput
+          #handleInput
           class="font-mono"
           [value]="handle()"
           maxlength="24"
           spellcheck="false"
           autocomplete="off"
           [attr.aria-label]="t('settings.handle')"
+          aria-describedby="handle-hint"
           [disabled]="saving()"
-          (change)="saveHandle($event)" />
+          (change)="saveHandle(handleInput)" />
       </span>
+      @if (handleUnsaved()) {
+        <button
+          ncButton
+          variant="primary"
+          size="sm"
+          type="button"
+          [disabled]="saving()"
+          (click)="saveHandle(handleInput)">
+          {{ t('settings.save') }}
+        </button>
+      }
     </nc-setting-row>
   </nc-settings-group>
   @if (me.data(); as account) {

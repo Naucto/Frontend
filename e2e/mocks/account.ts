@@ -35,6 +35,8 @@ export interface MockAccount {
   elsewhere: string[];
   /** The provider's page waits for a press on its Continue instead of going straight back. */
   waits: boolean;
+  /** What the server answers a deletion of the project it would otherwise take. */
+  deletion: number;
   /** Every change the server took, in order. */
   took: string[];
 }
@@ -135,6 +137,7 @@ export async function mockAccount(
     standing: 'good',
     expired: false,
     elsewhere: [],
+    deletion: 204,
     waits: false,
     ...start,
     links: (start.links ?? []).map(([provider, label], index) => ({
@@ -312,5 +315,32 @@ export async function mockAccount(
     const body = route.request().postDataJSON() as { password?: string };
     return withPassword(route, body.password, 'account deleted', () => undefined);
   });
+  await page.route('**/users/profile', (route) => {
+    if (route.request().method() !== 'PATCH') {
+      return route.fallback();
+    }
+    const { username } = route.request().postDataJSON() as { username?: string };
+    const done = (): Promise<void> => {
+      state.took.push(`profile ${username ?? ''}`);
+      return route.fulfill({ json: {} });
+    };
+    return username === undefined ? done() : sensitive(route, done);
+  });
+  await page.route('**/ai/device/*/approve', (route) =>
+    sensitive(route, () => {
+      state.took.push('assistant connected');
+      return route.fulfill({ status: 204 });
+    }),
+  );
+  await page.route('**/projects/*', (route) =>
+    route.request().method() === 'DELETE'
+      ? sensitive(route, () => {
+          if (state.deletion === 204) {
+            state.took.push('project deleted');
+          }
+          return route.fulfill({ status: state.deletion });
+        })
+      : route.fallback(),
+  );
   return state;
 }

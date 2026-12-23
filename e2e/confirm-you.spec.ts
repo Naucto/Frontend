@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 
+import { editorUrl, mockEditor } from './editor-mocks';
 import { expect as expectSoon, test } from './fixtures';
 import { mockAccount } from './mocks/account';
 
@@ -106,6 +107,132 @@ test('deletes an account that has only GitHub in the one dialog, once GitHub sai
   await button(page, 'Continue with GitHub').click();
   await expect(page).toHaveURL(/\/hub/);
   expect(account.took).toEqual(['account deleted']);
+});
+
+test('keeps the handle as typed when the question is left, and saves it from there', async ({
+  page,
+}) => {
+  const account = await mockAccount(page, { password: 'hunter2hunter' });
+  await page.goto('/settings/account');
+  const handle = page.getByLabel('Handle');
+  await handle.fill('lena.makes');
+  await handle.press('Enter');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('heading', { name: "Confirm it's you" })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+
+  await expect(page.getByText('Not saved')).toBeVisible();
+  await expect(handle).toHaveValue('lena.makes');
+  await expect(handle).toBeFocused();
+  await expect(handle).toHaveAccessibleDescription('Not saved');
+  expect(account.took).toEqual([]);
+
+  await button(page, 'Save').click();
+  await dialog.getByLabel('Password').fill('hunter2hunter');
+  await button(page, 'Continue').click();
+  await expect(page.getByText('Not saved')).toHaveCount(0);
+  await expect(handle).toHaveValue('lena.makes');
+  expect(account.took).toEqual(['profile lena.makes']);
+});
+
+test('does not ask before the display name', async ({ page }) => {
+  const account = await mockAccount(page, { password: 'hunter2hunter' });
+  await page.goto('/settings/account');
+  await page.getByLabel('Display name').fill('Lena M.');
+  await page.getByLabel('Display name').press('Enter');
+
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  expect(account.took).toEqual(['profile ']);
+});
+
+test('keeps the code of an assistant while it asks who this is', async ({ page }) => {
+  const account = await mockAccount(page, { password: 'hunter2hunter' });
+  await page.route('**/ai/device/ACDE-FGHJ', (route) =>
+    route.fulfill({
+      json: { clientName: 'Codex', expiresAt: '2026-12-28T10:00:00.000Z', returnUrl: null },
+    }),
+  );
+  await page.goto('/assistant/connect?code=ACDE-FGHJ');
+  await button(page, 'Connect').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByText('Codex asks to work on your games.')).toBeVisible();
+  await expect(button(page, 'Connect')).toBeFocused();
+  expect(account.took).toEqual([]);
+
+  await button(page, 'Connect').click();
+  await page.getByRole('dialog').getByLabel('Password').fill('hunter2hunter');
+  await button(page, 'Continue').click();
+  await expect(page.getByText('Connected: you can go back to your assistant.')).toBeVisible();
+  expect(account.took).toEqual(['assistant connected']);
+});
+
+for (const [name, start] of [
+  ['the password', { password: 'hunter2hunter' }],
+  ['Google', { links: [['google', 'lena@gmail.com']], picks: 'lena@gmail.com' }],
+] as [string, Parameters<typeof mockAccount>[1]][]) {
+  test(`leaves the session open until ${name} said who deletes the game`, async ({ page }) => {
+    await mockEditor(page);
+    const account = await mockAccount(page, start);
+    page.on('request', (request) => {
+      if (request.url().includes('/work-sessions/leave/')) {
+        account.took.push('session closed');
+      }
+    });
+    await page.goto(editorUrl('game'));
+    const open = page.getByRole('button', { name: 'Delete', exact: true });
+    const dialog = page.getByRole('dialog');
+
+    // Left at the question, the editor is as it was.
+    await open.click();
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(account.took).toEqual([]);
+
+    await open.click();
+    if (start?.password) {
+      await dialog.getByLabel('Password').fill(start.password);
+      await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+    } else {
+      await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+      await expect(button(page, 'Continue with Google')).toBeVisible();
+      expect(account.took).toEqual([]);
+      await button(page, 'Continue with Google').click();
+    }
+
+    await expect(page).toHaveURL(/\/games$/);
+    expect(account.took).toEqual(['project deleted', 'session closed']);
+  });
+}
+
+test('a deletion the server refuses leaves the editor and its session as they were', async ({
+  page,
+}) => {
+  await mockEditor(page);
+  const account = await mockAccount(page, {
+    password: 'hunter2hunter',
+    recent: true,
+    deletion: 500,
+  });
+  let left = 0;
+  page.on('request', (request) => {
+    left += request.url().includes('/work-sessions/leave/') ? 1 : 0;
+  });
+  await page.goto(editorUrl('game'));
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(page.getByText('Could not delete the game.')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+
+  await expect(page.getByRole('button', { name: 'Delete', exact: true })).toBeEnabled();
+  await expect(page).toHaveURL(/\/edit\//);
+  expect(left).toBe(0);
+
+  // Deleted from elsewhere meanwhile: done, then.
+  account.deletion = 404;
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(page).toHaveURL(/\/games$/);
 });
 
 test('leaving the question closes the window of the provider, and nothing is proven', async ({

@@ -1,7 +1,9 @@
 import { type TranslocoService } from '@jsverse/transloco';
 import {
   authControllerGetPasswordPolicy,
+  type MeDto,
   type PasswordPolicyDto,
+  userControllerGetMe,
   userPublicControllerGetPublicProfile,
 } from '@naucto/api-client';
 import { type CreateQueryResult, injectQuery } from '@tanstack/angular-query-experimental';
@@ -22,6 +24,15 @@ export function injectUserAvatar(id: () => string | null): CreateQueryResult<str
       const res = unwrap(await userPublicControllerGetPublicProfile({ path: { id: current } }));
       return res.data.profileImageUrl ?? null;
     },
+  }));
+}
+
+/** The account's own settings, whether it has a password among them. */
+export function injectMe(): CreateQueryResult<MeDto> {
+  return injectQuery(() => ({
+    queryKey: qk.me(),
+    queryFn: async () => unwrap(await userControllerGetMe()),
+    retry: false,
   }));
 }
 

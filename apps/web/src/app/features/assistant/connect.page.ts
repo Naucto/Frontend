@@ -1,13 +1,18 @@
 import { DOCUMENT } from '@angular/common';
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
+  ElementRef,
   inject,
+  Injector,
   input,
   linkedSignal,
   type OnInit,
   signal,
+  viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslocoDirective } from '@jsverse/transloco';
@@ -20,6 +25,7 @@ import { ButtonDirective, FieldComponent, InputDirective, NoticeComponent } from
 import { injectMutation, injectQuery } from '@tanstack/angular-query-experimental';
 
 import { ApiError, unwrap } from '../../core/api/api-errors';
+import { ConfirmYou } from '../../shared/auth/confirm-you.service';
 import { qk } from '../../shared/queries/query-keys';
 
 type Step = 'enter' | 'confirm' | 'connected' | 'refused' | 'returning';
@@ -83,6 +89,11 @@ const returnOf = (raw: string | null | undefined): URL | null => {
 })
 export default class AssistantConnectPage implements OnInit {
   private readonly window = inject(DOCUMENT).defaultView;
+  private readonly confirmYou = inject(ConfirmYou);
+  private readonly injector = inject(Injector);
+  private readonly connectButton = viewChild<unknown, ElementRef<HTMLElement>>('connectButton', {
+    read: ElementRef,
+  });
   /** The code from the address an assistant gave, `?code=ACDE-FGHJ`. */
   readonly code = input<string>();
   protected readonly typed = linkedSignal(() => normalise(this.code() ?? ''));
@@ -99,17 +110,23 @@ export default class AssistantConnectPage implements OnInit {
     // Said once: a retry is the person's to ask for, and a 404 would only say it again.
     retry: false,
   }));
+  /** Resolves with what was answered, or null when the person backed out: the code still waits. */
   protected readonly answer = injectMutation(() => ({
     mutationFn: async (approve: boolean) => {
       const path = { code: this.looked() ?? '' };
-      unwrap(
-        approve
-          ? await aiGrantsControllerApprove({ path })
-          : await aiGrantsControllerDeny({ path }),
-      );
-      return approve;
+      if (!approve) {
+        unwrap(await aiGrantsControllerDeny({ path }));
+        return false;
+      }
+      const connected = await this.confirmYou.send(async () => {
+        unwrap(await aiGrantsControllerApprove({ path }));
+      });
+      return connected ? true : null;
     },
-    onSuccess: () => {
+    onSuccess: (answered) => {
+      if (answered === null) {
+        return;
+      }
       const back = returnOf(this.describe.data()?.returnUrl);
       if (back && this.window) {
         this.returning.set(true);
@@ -122,8 +139,9 @@ export default class AssistantConnectPage implements OnInit {
     if (this.returning()) {
       return 'returning';
     }
-    if (this.answer.isSuccess()) {
-      return this.answer.data() ? 'connected' : 'refused';
+    const answered = this.answer.data() ?? null;
+    if (answered !== null) {
+      return answered ? 'connected' : 'refused';
     }
     return this.looked() !== null && this.describe.isSuccess() ? 'confirm' : 'enter';
   });
@@ -133,6 +151,17 @@ export default class AssistantConnectPage implements OnInit {
   protected readonly asking = computed(() => this.describe.data() ?? null);
   /** The host the browser goes back to after the answer, when the assistant named one. */
   protected readonly returnHost = computed(() => returnOf(this.asking()?.returnUrl)?.host ?? null);
+
+  constructor() {
+    // Down while the question was open, the button could not take the focus back by itself.
+    effect(() => {
+      if (this.answer.isSuccess() && this.answer.data() === null) {
+        afterNextRender(() => this.connectButton()?.nativeElement.focus(), {
+          injector: this.injector,
+        });
+      }
+    });
+  }
 
   ngOnInit(): void {
     if (this.complete()) {

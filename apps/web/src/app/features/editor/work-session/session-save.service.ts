@@ -76,6 +76,8 @@ export class SessionSaveService {
    * the line until none gets through, and an older one can land last, over a newer one.
    */
   private sending: Promise<boolean> | null = null;
+  /** No save starts: see `withoutSaving`. */
+  private held = false;
 
   readonly dirty = signal(false);
   readonly lastSavedAt = signal<Date | null>(null);
@@ -216,6 +218,10 @@ export class SessionSaveService {
    * going away, which has no time to wait for its turn.
    */
   async save(opts: { keepalive?: boolean; force?: boolean } = {}): Promise<void> {
+    // A page going away saves all the same: its work would go with it if the project stays.
+    if (this.held && !opts.keepalive) {
+      return;
+    }
     if (this.sending !== null && !opts.keepalive) {
       while (this.sending !== null) {
         await this.sending.catch(() => undefined);
@@ -278,6 +284,28 @@ export class SessionSaveService {
         void this.save().catch(() => undefined);
       }
     }, AUTOSAVE_MS);
+  }
+
+  /**
+   * Runs what may take the project away, with no save across it. The server looks for the project
+   * before it stores what it is sent, so a save on its way meanwhile could leave the document of a
+   * deleted game in the store. The one being sent is waited for, and the ones that fell due are
+   * made up for when `run` fails. Once it went through there is nothing to save to any more.
+   */
+  async withoutSaving(run: () => Promise<void>): Promise<void> {
+    this.held = true;
+    try {
+      while (this.sending !== null) {
+        await this.sending.catch(() => undefined);
+      }
+      await run();
+    } catch (error) {
+      this.held = false;
+      if (this.dirty()) {
+        this.saveWhenQuiet();
+      }
+      throw error;
+    }
   }
 
   /** Stops every timed save and the edit count; an explicit `save` still goes through. */

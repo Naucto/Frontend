@@ -35,12 +35,17 @@ import {
 } from '@naucto/ui';
 import { QueryClient } from '@tanstack/angular-query-experimental';
 
-import { unwrap } from '../../../core/api/api-errors';
+import { ApiError, unwrap } from '../../../core/api/api-errors';
 import { FeaturesService } from '../../../core/config/features.service';
+import {
+  SensitiveConfirmDialog,
+  type SensitiveConfirmDialogData,
+} from '../../../shared/auth/sensitive-confirm.dialog';
 import { PersonSearchComponent } from '../../../shared/person-search.component';
 import { qk } from '../../../shared/queries/query-keys';
 import { injectRelease } from '../../../shared/queries/releases.queries';
 import type { PersonHit } from '../../../shared/queries/search.queries';
+import { injectMe } from '../../../shared/queries/user.queries';
 import { UserAvatarComponent } from '../../../shared/user-avatar.component';
 import { EditorRuntimeService } from '../state/editor-runtime.service';
 import { PANEL_WIDTH } from '../state/editor-ui.store';
@@ -104,6 +109,7 @@ export class PublishingComponent {
   private readonly dialogs = inject(DialogService);
   private readonly transloco = inject(TranslocoService);
   private readonly router = inject(Router);
+  private readonly me = injectMe();
   private readonly screenSlot = viewChild<ElementRef<HTMLElement>>('screenSlot');
 
   /** Nobody already on the project is worth offering: the endpoint answers them with a 400. */
@@ -219,27 +225,47 @@ export class PublishingComponent {
     }
   }
 
-  protected async confirmDelete(): Promise<void> {
-    const confirmed = await this.dialogs.confirmDanger({
-      title: this.transloco.translate('editor.game.deleteConfirmTitle'),
-      message: this.transloco.translate('editor.game.deleteConfirmHint'),
-      confirmLabel: this.transloco.translate('editor.game.delete'),
+  protected confirmDelete(): void {
+    const title = this.transloco.translate('editor.game.deleteConfirmTitle');
+    this.dialogs
+      .open<SensitiveConfirmDialog, SensitiveConfirmDialogData, boolean>(SensitiveConfirmDialog, {
+        data: {
+          title,
+          message: this.transloco.translate('editor.game.deleteConfirmHint').split('\n\n'),
+          confirmLabel: this.transloco.translate('editor.game.delete'),
+          failed: this.transloco.translate('editor.game.deleteFailed'),
+          danger: true,
+          hasPassword: this.me.data()?.hasPassword ?? false,
+          change: () => this.deleteProject(),
+        },
+        ariaLabel: title,
+      })
+      .closed.subscribe((deleted) => {
+        if (deleted) {
+          void this.qc
+            .invalidateQueries({ queryKey: qk.projectsAll() })
+            .then(() => this.router.navigate(['/games']));
+        }
+      });
+  }
+
+  /**
+   * The deletion first, and the session closed only once the server took it: refused, unanswered
+   * or cut off, the editor is still there with what was not saved. No save crosses it meanwhile.
+   */
+  private async deleteProject(): Promise<boolean> {
+    await this.saves.withoutSaving(async () => {
+      try {
+        unwrap(await projectControllerRemove({ path: { id: this.session.id } }));
+      } catch (error) {
+        // Deleted from elsewhere already, which is what was asked for.
+        if (!(error instanceof ApiError && error.status === 404)) {
+          throw error;
+        }
+      }
+      await this.session.close();
     });
-    if (!confirmed) {
-      return;
-    }
-    // Before the request, not after: the autosave interval is still running against a project that
-    // is about to stop existing, and a save landing after the delete is a 404 in the console at
-    // best.
-    await this.session.close();
-    try {
-      unwrap(await projectControllerRemove({ path: { id: this.session.id } }));
-    } catch {
-      this.toasts.show(this.transloco.translate('editor.game.deleteFailed'), 'error');
-      return;
-    }
-    await this.qc.invalidateQueries({ queryKey: qk.projectsAll() });
-    await this.router.navigate(['/games']);
+    return true;
   }
 
   /**

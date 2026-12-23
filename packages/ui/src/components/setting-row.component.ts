@@ -36,6 +36,8 @@ export class SettingRowComponent {
   protected readonly hintPieces = computed(
     () => this.hint()?.split(/(?=@)|(?<=\.)(?=[^\s.]+\.)/) ?? [],
   );
+  /** For the control the hint describes, whose `aria-describedby` names it. */
+  readonly hintId = input<string>();
   readonly danger = input(false);
   readonly icon = input<IconName>();
   readonly bare = input(false, { transform: booleanAttribute });

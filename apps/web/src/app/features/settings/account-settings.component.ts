@@ -11,7 +11,6 @@ import { Router } from '@angular/router';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import {
   type SessionJoinPolicy,
-  userControllerGetMe,
   userControllerUpdateMe,
   userControllerUpdateMyProfile,
 } from '@naucto/api-client';
@@ -25,12 +24,14 @@ import {
   ToastService,
   ToggleComponent,
 } from '@naucto/ui';
-import { injectMutation, injectQuery, QueryClient } from '@tanstack/angular-query-experimental';
+import { injectMutation, QueryClient } from '@tanstack/angular-query-experimental';
 
 import { ApiError, unwrap } from '../../core/api/api-errors';
 import { AuthStore } from '../../core/auth/auth.store';
 import { ThemeService } from '../../core/theme/theme.service';
+import { ConfirmYou } from '../../shared/auth/confirm-you.service';
 import { qk } from '../../shared/queries/query-keys';
+import { injectMe } from '../../shared/queries/user.queries';
 import { DeleteAccountDialog, type DeleteAccountDialogData } from './delete-account.dialog';
 import { SignInSettingsComponent } from './sign-in-settings.component';
 
@@ -62,6 +63,7 @@ export class AccountSettingsComponent {
   private readonly router = inject(Router);
   protected readonly theme = inject(ThemeService);
   private readonly transloco = inject(TranslocoService);
+  private readonly confirmYou = inject(ConfirmYou);
   /**
    * Linked, not a plain signal: the profile arrives after the silent refresh at boot. Falls back to
    * the username, as every other surface does when no nickname is set.
@@ -70,6 +72,8 @@ export class AccountSettingsComponent {
     () => this.auth.user()?.nickname ?? this.auth.user()?.username ?? '',
   );
   protected readonly handle = linkedSignal(() => this.auth.user()?.username ?? '');
+  /** The handle stands as typed and is not saved: the person backed out of saying who they are. */
+  protected readonly handleUnsaved = signal(false);
   protected readonly saving = signal(false);
   protected readonly themes = computed(() =>
     (['dark', 'light', 'system'] as const).map((value) => ({
@@ -77,11 +81,7 @@ export class AccountSettingsComponent {
       label: this.transloco.translate(`settings.themes.${value}`),
     })),
   );
-  protected readonly me = injectQuery(() => ({
-    queryKey: qk.me(),
-    queryFn: async () => unwrap(await userControllerGetMe()),
-    retry: false,
-  }));
+  protected readonly me = injectMe();
   protected readonly policies = computed(() =>
     POLICIES.map((value) => ({
       value,
@@ -139,45 +139,61 @@ export class AccountSettingsComponent {
   /**
    * Rolled back on refusal rather than left as typed: a name on screen that answers to nobody —
    * or belongs to someone else, for the handle — is worse than the one that was there before.
+   * Resolves whether the field is settled, which it is not when the person backed out of saying
+   * who they are: what they typed then stays, to be saved later.
    */
   private async saveField(
-    event: Event,
+    input: HTMLInputElement,
     field: 'nickname' | 'username',
     current: WritableSignal<string>,
-  ): Promise<void> {
-    const value = (event.target as HTMLInputElement).value.trim();
-    if (!value || value === current()) {
-      return;
+  ): Promise<boolean> {
+    const value = input.value.trim();
+    if (!value || value === current() || this.saving()) {
+      return true;
     }
-    this.saving.set(true);
-    const previous = current();
     try {
-      unwrap(
-        await userControllerUpdateMyProfile({
-          body: field === 'nickname' ? { nickname: value } : { username: value },
-        }),
-      );
+      const saved = await this.confirmYou.send(async () => {
+        this.saving.set(true);
+        try {
+          unwrap(
+            await userControllerUpdateMyProfile({
+              body: field === 'nickname' ? { nickname: value } : { username: value },
+            }),
+          );
+        } finally {
+          this.saving.set(false);
+        }
+      });
+      if (!saved) {
+        return false;
+      }
       await this.auth.refreshProfile();
       current.set(value);
       this.toasts.show(this.transloco.translate('settings.saved'), 'success');
     } catch (error) {
-      (event.target as HTMLInputElement).value = previous;
+      input.value = current();
       this.toasts.show(
         field === 'username' && error instanceof ApiError && error.status === 409
           ? this.transloco.translate('settings.handleTaken')
           : this.transloco.translate('settings.saveFailed'),
         'error',
       );
-    } finally {
-      this.saving.set(false);
     }
+    return true;
   }
 
-  protected save(event: Event): Promise<void> {
-    return this.saveField(event, 'nickname', this.nickname);
+  protected save(input: HTMLInputElement): void {
+    void this.saveField(input, 'nickname', this.nickname);
   }
 
-  protected saveHandle(event: Event): Promise<void> {
-    return this.saveField(event, 'username', this.handle);
+  protected async saveHandle(input: HTMLInputElement): Promise<void> {
+    if (this.saving()) {
+      return;
+    }
+    this.handleUnsaved.set(!(await this.saveField(input, 'username', this.handle)));
+    if (this.handleUnsaved()) {
+      // The field was down while its first try was out, so the question had nowhere to return to.
+      input.focus();
+    }
   }
 }
