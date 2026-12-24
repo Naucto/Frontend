@@ -23,6 +23,9 @@ describe('HostElectionService', () => {
   let asked: number;
   let reader: string | null;
   let peers: number;
+  /** In the room and signed in, and in the room signed out. */
+  let here: string[];
+  let out: string[];
   let election: HostElectionService;
   const promoted = vi.fn();
 
@@ -32,6 +35,8 @@ describe('HostElectionService', () => {
     asked = 0;
     reader = ME;
     peers = 3;
+    here = [];
+    out = [];
     promoted.mockClear();
     client.setConfig({ baseUrl: 'https://api.test', throwOnError: false });
     globalThis.fetch = async (input: RequestInfo | URL): Promise<Response> => {
@@ -64,7 +69,11 @@ describe('HostElectionService', () => {
         { provide: AuthStore, useValue: { userId: () => reader } },
         {
           provide: SessionPresenceService,
-          useValue: { peerCount: () => peers, isPresent: () => false },
+          useValue: {
+            peerCount: () => peers,
+            isPresent: (user: string) => here.includes(user),
+            isSignedOut: (user: string) => out.includes(user),
+          },
         },
       ],
     });
@@ -141,7 +150,133 @@ describe('HostElectionService', () => {
     expect(promoted).toHaveBeenCalledTimes(1);
   });
 
-  it('has one host when two guests come back to a session whose host is gone', async () => {
+  describe('while the host is in the room, signed out', () => {
+    const settle = (ms = 0): Promise<unknown> => vi.advanceTimersByTimeAsync(ms);
+    beforeEach(() => {
+      vi.useFakeTimers();
+      here = [ME, OTHER];
+      out = [HOST];
+      election.start(GAME, HOST, promoted);
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('takes over at once, by the election of a host that left', async () => {
+      election.checkHost();
+      await settle();
+
+      expect(new Set(kicked)).toEqual(new Set([HOST]));
+      expect(election.isHost()).toBe(true);
+      expect(promoted).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves alone a host that is signed in', async () => {
+      here = [ME, HOST];
+      out = [];
+      election.checkHost();
+      await settle(20_000);
+      expect(asked).toBe(0);
+    });
+
+    it('asks again when the server did not answer, and not at every move in the room', async () => {
+      const server = globalThis.fetch;
+      let tried = 0;
+      globalThis.fetch = () => {
+        tried += 1;
+        return Promise.resolve(Response.json({ message: 'Bad gateway' }, { status: 502 }));
+      };
+      election.checkHost();
+      await settle();
+      const once = tried;
+      for (let move = 0; move < 50; move += 1) {
+        election.checkHost();
+      }
+      await settle();
+      expect(tried).toBe(once);
+
+      globalThis.fetch = server;
+      await settle(5000);
+      expect(election.isHost()).toBe(true);
+    });
+
+    it('takes over again from the same host, put out a second time', async () => {
+      server.elect = () => HOST;
+      election.checkHost();
+      await settle();
+      const once = asked;
+      here = [ME, OTHER, HOST];
+      out = [];
+      election.checkHost();
+      expect(asked).toBe(once);
+
+      out = [HOST];
+      here = [ME, OTHER];
+      server.elect = () => ME;
+      election.checkHost();
+      await settle();
+      expect(election.isHost()).toBe(true);
+    });
+
+    it('takes over from the next host too, put out before anything else moved', async () => {
+      server.elect = (users) => (users.includes(OTHER) ? OTHER : ME);
+      election.checkHost();
+      await settle(6000);
+      expect(election.isHost()).toBe(false);
+
+      here = [ME];
+      out = [HOST, OTHER];
+      election.checkHost();
+      await settle();
+      expect(election.isHost()).toBe(true);
+    });
+
+    it('goes past whoever the server names next, when signed out or gone as well', async () => {
+      server.elect = (users) => (users.includes(OTHER) ? OTHER : ME);
+      here = [ME];
+      out = [HOST, OTHER];
+      election.checkHost();
+      await settle();
+      expect(election.isHost()).toBe(false);
+
+      await settle(5000);
+      expect(kicked).toContain(OTHER);
+      expect(election.isHost()).toBe(true);
+    });
+
+    it('takes over for a guest that arrives later', async () => {
+      election.watchForAbsentHost();
+      await settle(5000);
+      expect(election.isHost()).toBe(true);
+    });
+
+    it('says nothing more once the session is closed', async () => {
+      server.elect = () => HOST;
+      election.checkHost();
+      await settle();
+      election.stop();
+      peers = 0;
+      asked = 0;
+      election.watchForAbsentHost();
+      await settle(20_000);
+      expect(asked).toBe(0);
+    });
+  });
+
+  it.each([
+    [
+      'come back to a session whose host is gone',
+      (guest: HostElectionService) => {
+        guest.follow(HOST);
+      },
+    ],
+    [
+      'see its host signed out at once',
+      (guest: HostElectionService) => {
+        guest.checkHost();
+      },
+    ],
+  ])('has one host when two guests %s', async (_name, act) => {
     vi.useFakeTimers();
     const guests = [ME, OTHER].map((id) => {
       const guest = Injector.create({
@@ -150,7 +285,11 @@ describe('HostElectionService', () => {
           { provide: AuthStore, useValue: { userId: () => id } },
           {
             provide: SessionPresenceService,
-            useValue: { peerCount: () => 2, isPresent: (user: string) => user !== HOST },
+            useValue: {
+              peerCount: () => 3,
+              isPresent: (user: string) => user !== HOST,
+              isSignedOut: (user: string) => user === HOST,
+            },
           },
         ],
       }).get(HostElectionService);
@@ -159,7 +298,7 @@ describe('HostElectionService', () => {
     });
 
     for (const guest of guests) {
-      guest.follow(HOST);
+      act(guest);
     }
     await vi.advanceTimersByTimeAsync(20_000);
 

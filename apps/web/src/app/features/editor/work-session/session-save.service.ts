@@ -87,6 +87,8 @@ export class SessionSaveService {
   private ownEdits = 0;
   /** Where `ownEdits` stood when the person was last told that their session is over. */
   private toldAt = 0;
+  /** A peer's document held something this one had not loaded from the server. */
+  heardUnsaved = false;
   private stopped = false;
   /**
    * The save on its way to the server. Each carries the whole game: sent side by side they share
@@ -316,6 +318,7 @@ export class SessionSaveService {
     }
     this.edits++;
     this.ownEdits += transaction.local ? 1 : 0;
+    this.heardUnsaved ||= !transaction.local;
     this.dirty.set(true);
     this.saveWhenQuiet();
   };

@@ -631,6 +631,96 @@ describe('WorkSessionService', () => {
       },
     );
 
+    describe('one of the two signed out', () => {
+      const HOST = uuidOf(2);
+      const PATCH = `PATCH /projects/${GAME}/content`;
+      /** The peer says so, as any change of its state reaches this client. */
+      const peerSays = (state: object): void => {
+        const awareness = TestBed.inject(SessionPresenceService).awareness()!;
+        const peer = new Awareness(Object.assign(new Y.Doc(), { clientID: PEER }));
+        peer.meta.set(PEER, { clock: (awareness.meta.get(PEER)?.clock ?? 0) + 1, lastUpdated: 0 });
+        peer.setLocalState({ userId: HOST, name: 'louis', ...state });
+        applyAwarenessUpdate(awareness, encodeAwarenessUpdate(peer, [PEER]), 'a peer');
+        peer.destroy();
+      };
+
+      it('takes over from a host that says it is, and stores what nobody could', async () => {
+        let hostId = HOST;
+        answerJoinWith(() => placeIn(room, hostId));
+        routes[`POST /work-sessions/kick/${GAME}`] = () => {
+          hostId = ME;
+          return json({});
+        };
+        routes[`GET /work-sessions/info/${GAME}`] = () => json({ hostId, users: [ME] });
+        const service = await openWithPeer();
+        service.game.entryFile?.text.insert(0, '-- nobody saved this\n');
+        expect(called(PATCH)).toHaveLength(0);
+
+        peerSays({ signedOut: true });
+        await vi.waitFor(() => {
+          expect(called(PATCH)).toHaveLength(1);
+        });
+        expect(TestBed.inject(HostElectionService).isHost()).toBe(true);
+        await vi.waitFor(() => {
+          expect(TestBed.inject(SessionSaveService).dirty()).toBe(false);
+        });
+        // Still in the room, and still heard.
+        expect(TestBed.inject(SessionPresenceService).collaborators()).toHaveLength(2);
+      });
+
+      it('says so of itself while it is, stays in the room, and takes it back once in again', async () => {
+        const service = await openWithPeer();
+        const presence = TestBed.inject(SessionPresenceService);
+        const mine = (): object | null => presence.awareness()!.getLocalState();
+        userId.set(null);
+        TestBed.tick();
+        expect(mine()).toMatchObject({ userId: ME, signedOut: true });
+        expect(presence.collaborators()).toHaveLength(2);
+        expect(service.status()).toBe('ready');
+
+        answerJoinWith(() => placeIn(room, HOST));
+        userId.set(ME);
+        TestBed.tick();
+        expect(mine()).not.toMatchObject({ signedOut: true });
+        await vi.waitFor(() => {
+          expect(TestBed.inject(HostElectionService).isHost()).toBe(false);
+        });
+      });
+
+      it('still says so when it is somebody else who signs in', async () => {
+        await openWithPeer();
+        userId.set(null);
+        TestBed.tick();
+        userId.set(uuidOf(9));
+        TestBed.tick();
+        const awareness = TestBed.inject(SessionPresenceService).awareness()!;
+        expect(awareness.getLocalState()).toMatchObject({ signedOut: true });
+      });
+
+      it.each([
+        ['has what a peer had not stored to save', true],
+        ['has nothing to save when the peer had no more than the server', false],
+      ])('as a guest that arrives, %s', async (_name, more) => {
+        answerJoinWith(() => placeIn(room, HOST));
+        const service = TestBed.inject(WorkSessionService);
+        const seed = service.game.seedDefaults.bind(service.game);
+        // The room answers while the session opens.
+        vi.spyOn(service.game, 'seedDefaults').mockImplementationOnce(() => {
+          const theirs = new Y.Doc();
+          Y.applyUpdate(theirs, Y.encodeStateAsUpdate(service.doc));
+          if (more) {
+            new EditableGame(theirs).entryFile?.text.insert(0, '-- theirs\n');
+          }
+          Y.applyUpdate(service.doc, Y.encodeStateAsUpdate(theirs), 'a peer');
+          seed();
+        });
+        await service.open(GAME);
+
+        expect(service.status()).toBe('ready');
+        expect(TestBed.inject(SessionSaveService).dirty()).toBe(more);
+      });
+    });
+
     // `patches/y-webrtc`: two peers entering one room at once must not both offer.
     it('leaves the offer to a peer whose id sorts after its own', async () => {
       await openWithPeer();

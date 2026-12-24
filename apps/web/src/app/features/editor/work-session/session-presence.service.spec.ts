@@ -62,6 +62,40 @@ describe('SessionPresenceService', () => {
     expect(asFirst.presence.myColour()).toBe('sky');
   });
 
+  it('counts an account that says it is signed out as absent, unless it is here from elsewhere too', () => {
+    const out = client(FIRST, [
+      [11, { userId: SECOND, signedOut: true }],
+      [12, { userId: THIRD }],
+    ]).presence;
+    expect([out.isPresent(SECOND), out.isSignedOut(SECOND)]).toEqual([false, true]);
+    expect([out.isPresent(THIRD), out.isSignedOut(THIRD)]).toEqual([true, false]);
+    // Still in the room, and shown there.
+    expect(out.collaborators().map(({ userId }) => userId)).toContain(SECOND);
+
+    const twice = client(FIRST, [
+      [11, { userId: SECOND, signedOut: true }],
+      [12, { userId: SECOND }],
+    ]).presence;
+    expect([twice.isPresent(SECOND), twice.isSignedOut(SECOND)]).toEqual([true, false]);
+    expect(twice.isSignedOut(THIRD)).toBe(false);
+  });
+
+  it('tells the room once that it is signed out, and once that it is back', () => {
+    const { presence, awareness } = client(FIRST, []);
+    let told = 0;
+    awareness.on('change', () => {
+      told += 1;
+    });
+    presence.setSignedOut(false);
+    expect(told).toBe(0);
+    presence.setSignedOut(true);
+    presence.setSignedOut(true);
+    expect(awareness.getLocalState()).toMatchObject({ userId: FIRST, signedOut: true });
+    presence.setSignedOut(false);
+    expect(awareness.getLocalState()).not.toMatchObject({ signedOut: true });
+    expect(told).toBe(2);
+  });
+
   it('tells this client apart by its connection, and names the others as they named themselves', () => {
     const { presence, awareness } = client(SECOND, [[11, { userId: FIRST, name: 'louis' }]]);
 

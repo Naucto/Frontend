@@ -23,6 +23,8 @@ export class HostElectionService {
   private joinedAs: string | null = null;
   private hostCheck: ReturnType<typeof setTimeout> | null = null;
   private kicking = false;
+  /** The recorded host was already seen signed out: the watch asks again, not each move in the room. */
+  private toldSignedOut = false;
   private promoted: () => void = () => undefined;
 
   /**
@@ -38,8 +40,15 @@ export class HostElectionService {
     }
   }
 
+  private record(hostId: string | null): void {
+    if (hostId !== this.hostId) {
+      this.hostId = hostId;
+      this.toldSignedOut = false;
+    }
+  }
+
   private becomeHost(): void {
-    this.hostId = this.auth.userId();
+    this.record(this.auth.userId());
     this.isHost.set(true);
     this.promoted();
   }
@@ -63,7 +72,7 @@ export class HostElectionService {
         await this.kick(host);
       }
       const info = unwrap(await workSessionControllerGetInfo({ path: { id: this.projectId } }));
-      this.hostId = info.hostId;
+      this.record(info.hostId);
       if (info.hostId === me && !this.isHost()) {
         this.becomeHost();
       }
@@ -88,7 +97,27 @@ export class HostElectionService {
       /* transient */
     } finally {
       this.kicking = false;
+      // Whoever was named may be gone too, or signed out, and an answer that never came names nobody.
+      if (!this.isHost()) {
+        this.watchForAbsentHost();
+      }
     }
+  }
+
+  /**
+   * To be called as the room changes. A host that says it is signed out is still in the room, but
+   * nothing it saves is stored any more: for the election, it has left.
+   */
+  checkHost(): void {
+    const host = this.hostId;
+    if (host === null || this.isHost()) {
+      return;
+    }
+    const signedOut = this.presence.isSignedOut(host);
+    if (signedOut && !this.toldSignedOut) {
+      void this.onPeersLeft([{ userId: host }]);
+    }
+    this.toldSignedOut = signedOut;
   }
 
   /**
@@ -120,7 +149,12 @@ export class HostElectionService {
     this.hostCheck = setTimeout(() => {
       this.hostCheck = null;
       const host = this.hostId;
-      if (host === null || this.isHost() || this.presence.isPresent(host)) {
+      if (
+        host === null ||
+        this.isHost() ||
+        this.presence.peerCount() === 0 ||
+        this.presence.isPresent(host)
+      ) {
         return;
       }
       void this.onPeersLeft([{ userId: host }]);
@@ -135,7 +169,7 @@ export class HostElectionService {
       }
       return;
     }
-    this.hostId = hostId;
+    this.record(hostId);
     this.isHost.set(false);
     this.watchForAbsentHost();
   }

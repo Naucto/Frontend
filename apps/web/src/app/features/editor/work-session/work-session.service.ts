@@ -208,6 +208,12 @@ export class WorkSessionService implements SavedSession {
         });
       }
     });
+    // Not for somebody else who signs in: the page is on its way out of the session.
+    effect(() => {
+      if (!this.foreign()) {
+        this.presence.setSignedOut(this.auth.userId() === null);
+      }
+    });
     inject(DestroyRef).onDestroy(() => {
       void this.close();
     });
@@ -257,6 +263,8 @@ export class WorkSessionService implements SavedSession {
     const gone = this.presence.refresh(changes.removed);
     if (gone.length) {
       void this.election.onPeersLeft(gone);
+    } else {
+      this.election.checkHost();
     }
   };
 
@@ -570,7 +578,8 @@ export class WorkSessionService implements SavedSession {
         this.seedMeta(details);
       },
       async () => {
-        this.saves.dirty.set(false);
+        // What a peer had that the server had not is still to be stored, whoever ends up hosting.
+        this.saves.dirty.set(this.saves.heardUnsaved);
         this.status.set('ready');
         if (this.election.isHost()) {
           await this.saves.save();
