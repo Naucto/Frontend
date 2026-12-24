@@ -204,7 +204,7 @@ export class WorkSessionService implements SavedSession {
       } else if (away && !this.foreign()) {
         away = false;
         untracked(() => {
-          this.confirmPlace(true);
+          this.confirmPlace();
         });
       }
     });
@@ -364,7 +364,7 @@ export class WorkSessionService implements SavedSession {
    * project it closes the signaling of everybody instead, and names a new room to those it still
    * lets in: leaving the old one is how each of them stops hearing the one who was removed.
    */
-  private async askForPlace(stayed: boolean): Promise<void> {
+  private async askForPlace(): Promise<void> {
     if (this.over() || !this.provider) {
       return;
     }
@@ -375,7 +375,7 @@ export class WorkSessionService implements SavedSession {
         await this.leave().catch(() => undefined);
         return;
       }
-      this.election.follow(session.hostId, stayed);
+      this.election.follow(session.hostId);
       if (session.roomId !== this.provider.roomName) {
         await this.changeRoom(session.roomId, session.webrtcOffer);
       }
@@ -389,21 +389,18 @@ export class WorkSessionService implements SavedSession {
       }
       // Neither yes nor no: the server is restarting, out of reach, or the session has expired.
       this.confirmRetry = setTimeout(() => {
-        this.confirmPlace(stayed);
+        this.confirmPlace();
       }, CONFIRM_RETRY_MS);
     }
   }
 
-  /**
-   * One question at a time, so an older answer never moves the session back. `stayed`: asked by a
-   * client that never left the room, and not by one that was cut off from it.
-   */
-  private confirmPlace(stayed = false): void {
+  /** One question at a time, so an older answer never moves the session back. */
+  private confirmPlace(): void {
     if (this.confirmRetry) {
       clearTimeout(this.confirmRetry);
       this.confirmRetry = null;
     }
-    this.confirming = this.confirming.then(() => this.askForPlace(stayed));
+    this.confirming = this.confirming.then(() => this.askForPlace());
   }
 
   /** Joins the room's peers and starts telling them who this client is. */
@@ -534,7 +531,7 @@ export class WorkSessionService implements SavedSession {
       await this.leave().catch(() => undefined);
       return;
     }
-    const promoted = (): void => {
+    this.election.start(projectId, session.hostId, () => {
       if (needsMigration(this.doc)) {
         this.migrationWarnings.set(migrateGame(this.doc).warnings);
       }
@@ -543,9 +540,6 @@ export class WorkSessionService implements SavedSession {
       if (this.saves.dirty()) {
         void this.saves.save().catch(() => undefined);
       }
-    };
-    this.election.start(projectId, session.hostId, promoted, () => {
-      this.confirmPlace();
     });
 
     let bytes: Uint8Array | null = null;

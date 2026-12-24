@@ -201,7 +201,8 @@ export class SessionSaveService {
 
   /**
    * Whether saving is this client's: as the host, or to put right a save of its own that was
-   * overtaken. That ends with the first one nothing overtakes, whoever hosts by then.
+   * overtaken. That ends with the first one that is stored and that nothing overtakes, whoever hosts
+   * by then.
    */
   mustSave(): boolean {
     return this.election.isHost() || this.overtaken;
@@ -210,6 +211,7 @@ export class SessionSaveService {
   /** Sends the document and any changed project metadata; true when the metadata had changed. */
   private async write(session: SavedSession, keepalive: boolean): Promise<boolean> {
     const edits = this.edits;
+    const owed = this.overtaken;
     this.overtaken = false;
     const until = keepalive ? { keepalive: true } : { signal: AbortSignal.timeout(SAVE_ANSWER_MS) };
     this.saving.set(true);
@@ -256,6 +258,7 @@ export class SessionSaveService {
       this.lastSavedAt.set(new Date());
       return changed;
     } catch (error) {
+      this.overtaken ||= owed;
       this.saveFailed.set(true);
       if (error instanceof ApiError && error.status === 401) {
         this.repeatSignedOut();

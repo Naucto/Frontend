@@ -263,89 +263,55 @@ describe('HostElectionService', () => {
     });
   });
 
-  describe('back in a session it was hosting, and never left', () => {
-    const settle = (ms = 0): Promise<unknown> => vi.advanceTimersByTimeAsync(ms);
-    beforeEach(() => {
-      vi.useFakeTimers();
-      election.start(GAME, ME, promoted);
-      server.hostId = OTHER;
-      server.users = [ME, OTHER];
-      server.elect = (users) => [...users].sort()[0];
-    });
-    afterEach(() => {
-      vi.useRealTimers();
-    });
-
-    it.each([
-      ['signed out', [OTHER]],
-      ['gone', []],
-    ])('goes on hosting when whoever the server names is %s', async (_name, signedOut) => {
-      out = signedOut;
-      election.follow(OTHER, true);
-      // Not for a moment without anybody to save.
-      expect(election.isHost()).toBe(true);
-      await settle();
-      expect(kicked).toContain(OTHER);
-      await settle(20_000);
-      expect(election.isHost()).toBe(true);
-    });
-
-    it('steps down for a host that is there, or that the server names instead', async () => {
-      here = [OTHER];
-      election.follow(OTHER, true);
-      expect(election.isHost()).toBe(false);
-
-      election.start(GAME, ME, promoted);
-      here = [HOST];
-      server.hostId = OTHER;
-      server.users = [ME, OTHER, HOST];
-      server.elect = () => HOST;
-      election.follow(OTHER, true);
-      await settle();
-      expect(election.isHost()).toBe(false);
-    });
-
-    it('steps down at once after being cut off, when it may just not see them yet', async () => {
-      election.follow(OTHER);
-      expect(election.isHost()).toBe(false);
-      await settle();
-      expect(kicked).toEqual([]);
-    });
-  });
-
-  it('asks for its place again when the server has it out of the session', async () => {
-    const unlisted = vi.fn();
-    election.start(GAME, HOST, promoted, unlisted);
-    server.users = [HOST, ME];
-    server.elect = () => OTHER;
-    await election.onPeersLeft([{ userId: HOST }]);
-    expect(unlisted).not.toHaveBeenCalled();
-
-    election.start(GAME, HOST, promoted, unlisted);
-    server.hostId = HOST;
-    server.users = [HOST];
-    await election.onPeersLeft([{ userId: HOST }]);
-    expect(unlisted).toHaveBeenCalledOnce();
-  });
-
-  it('spaces its tries out while nobody can be elected, and starts over once told again', async () => {
-    vi.useFakeTimers();
-    server.elect = () => HOST;
-    election.start(GAME, HOST, promoted);
-    election.watchForAbsentHost();
+  describe('while nobody can be elected', () => {
+    /** How many times it told the server the host is gone in that time. */
     const tries = async (ms: number): Promise<number> => {
       const before = kicked.length;
       await vi.advanceTimersByTimeAsync(ms);
       return kicked.length - before;
     };
-    expect(await tries(5000)).toBe(1);
-    expect(await tries(9000)).toBe(0);
-    expect(await tries(1000)).toBe(1);
-    expect(await tries(10 * 60_000)).toBeLessThan(13);
+    beforeEach(() => {
+      vi.useFakeTimers();
+      server.elect = () => HOST;
+      election.start(GAME, HOST, promoted);
+      election.watchForAbsentHost();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
 
-    election.follow(HOST);
-    expect(await tries(5000)).toBe(1);
-    vi.useRealTimers();
+    it('tries each time twice as late, up to a minute', async () => {
+      for (const wait of [5000, 10_000, 20_000, 40_000, 60_000, 60_000, 60_000]) {
+        expect(await tries(wait - 1)).toBe(0);
+        expect(await tries(1)).toBe(1);
+      }
+    });
+
+    const askedAnew = (): Promise<unknown> => {
+      election.follow(HOST);
+      return Promise.resolve();
+    };
+    const hostWasBack = async (): Promise<unknown> => {
+      here = [HOST];
+      await tries(40_000);
+      here = [];
+      election.watchForAbsentHost();
+      return undefined;
+    };
+    const anotherIsNamed = (): Promise<unknown> => {
+      server.elect = () => OTHER;
+      return tries(40_000);
+    };
+    it.each([
+      ['the server is asked anew', askedAnew],
+      ['the host was back meanwhile', hostWasBack],
+      ['the server names somebody else', anotherIsNamed],
+    ])('starts over once %s', async (_name, change) => {
+      expect(await tries(5000 + 10_000 + 20_000)).toBe(3);
+      await change();
+      expect(await tries(4999)).toBe(0);
+      expect(await tries(1)).toBe(1);
+    });
   });
 
   it.each([

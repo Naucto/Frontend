@@ -30,7 +30,6 @@ export class HostElectionService {
   /** The tries since the recorded host changed or was last seen. */
   private tries = 0;
   private promoted: () => void = () => undefined;
-  private unlisted: () => void = () => undefined;
 
   /**
    * Whether the server elected this client host: the one peer that writes the document out on the
@@ -79,9 +78,6 @@ export class HostElectionService {
       }
       const info = unwrap(await workSessionControllerGetInfo({ path: { id: this.projectId } }));
       this.record(info.hostId);
-      if (me !== null && !info.users.includes(me)) {
-        this.unlisted();
-      }
       if (info.hostId === me && !this.isHost()) {
         this.becomeHost();
       }
@@ -131,21 +127,14 @@ export class HostElectionService {
 
   /**
    * Records the host the server named at join. `onPromoted` runs when this client takes over
-   * later, after `isHost` has turned true. `onUnlisted` runs when the server has this account out of
-   * the session, which another of its tabs does by closing: nobody can be elected who is not in it.
+   * later, after `isHost` has turned true.
    */
-  start(
-    projectId: string,
-    hostId: string,
-    onPromoted: () => void,
-    onUnlisted: () => void = () => undefined,
-  ): void {
+  start(projectId: string, hostId: string, onPromoted: () => void): void {
     this.projectId = projectId;
     this.hostId = hostId;
     this.joinedAs = this.auth.userId();
     this.isHost.set(hostId === this.joinedAs);
     this.promoted = onPromoted;
-    this.unlisted = onUnlisted;
   }
 
   stop(): void {
@@ -182,17 +171,8 @@ export class HostElectionService {
     );
   }
 
-  private stepDown(): void {
-    this.isHost.set(false);
-    this.watchForAbsentHost();
-  }
-
-  /**
-   * Takes the server's word, given again since the join, on who hosts the session now. `stayed` says
-   * that this client was in the room all along, and so that whoever it does not see there is gone: a
-   * host then keeps saving until the server has named somebody else, rather than leave it to nobody.
-   */
-  follow(hostId: string, stayed = false): void {
+  /** Takes the server's word, given again since the join, on who hosts the session now. */
+  follow(hostId: string): void {
     if (hostId === this.auth.userId()) {
       if (!this.isHost()) {
         this.becomeHost();
@@ -201,14 +181,7 @@ export class HostElectionService {
     }
     this.record(hostId);
     this.tries = 0;
-    if (stayed && this.isHost() && !this.presence.isPresent(hostId)) {
-      void this.onPeersLeft([{ userId: hostId }]).then(() => {
-        if (this.auth.userId() === this.joinedAs && this.hostId !== this.joinedAs) {
-          this.stepDown();
-        }
-      });
-      return;
-    }
-    this.stepDown();
+    this.isHost.set(false);
+    this.watchForAbsentHost();
   }
 }
