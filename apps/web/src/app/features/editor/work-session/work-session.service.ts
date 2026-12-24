@@ -204,7 +204,7 @@ export class WorkSessionService implements SavedSession {
       } else if (away && !this.foreign()) {
         away = false;
         untracked(() => {
-          this.confirmPlace();
+          this.confirmPlace(true);
         });
       }
     });
@@ -364,7 +364,7 @@ export class WorkSessionService implements SavedSession {
    * project it closes the signaling of everybody instead, and names a new room to those it still
    * lets in: leaving the old one is how each of them stops hearing the one who was removed.
    */
-  private async askForPlace(): Promise<void> {
+  private async askForPlace(stayed: boolean): Promise<void> {
     if (this.over() || !this.provider) {
       return;
     }
@@ -375,7 +375,7 @@ export class WorkSessionService implements SavedSession {
         await this.leave().catch(() => undefined);
         return;
       }
-      this.election.follow(session.hostId);
+      this.election.follow(session.hostId, stayed);
       if (session.roomId !== this.provider.roomName) {
         await this.changeRoom(session.roomId, session.webrtcOffer);
       }
@@ -389,18 +389,21 @@ export class WorkSessionService implements SavedSession {
       }
       // Neither yes nor no: the server is restarting, out of reach, or the session has expired.
       this.confirmRetry = setTimeout(() => {
-        this.confirmPlace();
+        this.confirmPlace(stayed);
       }, CONFIRM_RETRY_MS);
     }
   }
 
-  /** One question at a time, so an older answer never moves the session back. */
-  private confirmPlace(): void {
+  /**
+   * One question at a time, so an older answer never moves the session back. `stayed`: asked by a
+   * client that never left the room, and not by one that was cut off from it.
+   */
+  private confirmPlace(stayed = false): void {
     if (this.confirmRetry) {
       clearTimeout(this.confirmRetry);
       this.confirmRetry = null;
     }
-    this.confirming = this.confirming.then(() => this.askForPlace());
+    this.confirming = this.confirming.then(() => this.askForPlace(stayed));
   }
 
   /** Joins the room's peers and starts telling them who this client is. */
@@ -484,7 +487,7 @@ export class WorkSessionService implements SavedSession {
 
   /** Asks the browser to confirm leaving while the host holds edits the server has not seen. */
   onBeforeUnload(event: BeforeUnloadEvent): void {
-    if (!this.preview() && this.election.isHost() && this.saves.dirty()) {
+    if (!this.preview() && this.saves.mustSave() && this.saves.dirty()) {
       event.preventDefault();
     }
   }
@@ -496,7 +499,7 @@ export class WorkSessionService implements SavedSession {
     if (this.joined) {
       this.blocked.pause();
     }
-    if (this.election.isHost() && this.saves.dirty()) {
+    if (this.saves.mustSave() && this.saves.dirty()) {
       void this.saves.save({ keepalive: true });
     }
     // A tab that is gone for good must stop being the recorded host, or no one else is elected.
@@ -531,7 +534,7 @@ export class WorkSessionService implements SavedSession {
       await this.leave().catch(() => undefined);
       return;
     }
-    this.election.start(projectId, session.hostId, () => {
+    const promoted = (): void => {
       if (needsMigration(this.doc)) {
         this.migrationWarnings.set(migrateGame(this.doc).warnings);
       }
@@ -540,6 +543,9 @@ export class WorkSessionService implements SavedSession {
       if (this.saves.dirty()) {
         void this.saves.save().catch(() => undefined);
       }
+    };
+    this.election.start(projectId, session.hostId, promoted, () => {
+      this.confirmPlace();
     });
 
     let bytes: Uint8Array | null = null;
@@ -760,7 +766,7 @@ export class WorkSessionService implements SavedSession {
     this.presence.disconnect();
     this.leaveRoom();
     try {
-      if (!gone && this.election.isHost() && this.saves.dirty()) {
+      if (!gone && this.saves.mustSave() && this.saves.dirty()) {
         await this.saves.save();
       }
     } catch {

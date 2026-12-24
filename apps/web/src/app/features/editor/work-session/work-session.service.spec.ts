@@ -687,6 +687,120 @@ describe('WorkSessionService', () => {
         });
       });
 
+      it('comes back to a host signed out as well without a moment when nobody saves', async () => {
+        const service = await openWithPeer();
+        const election = TestBed.inject(HostElectionService);
+        peerSays({ signedOut: true });
+        userId.set(null);
+        TestBed.tick();
+        let hostId = HOST;
+        answerJoinWith(() => placeIn(room, hostId));
+        routes[`POST /work-sessions/kick/${GAME}`] = () => {
+          hostId = ME;
+          return json({});
+        };
+        routes[`GET /work-sessions/info/${GAME}`] = () => json({ hostId, users: [ME] });
+        const hosted: boolean[] = [];
+        const saves = TestBed.inject(SessionSaveService);
+        userId.set(ME);
+        TestBed.tick();
+        service.game.entryFile?.text.insert(0, '-- once back\n');
+        await vi.waitFor(() => {
+          hosted.push(election.isHost());
+          expect(called(`POST /work-sessions/kick/${GAME}`).length).toBeGreaterThan(0);
+        });
+        hosted.push(election.isHost());
+        expect(hosted).not.toContain(false);
+        // The page closes on it.
+        service.onPageHide(new Event('pagehide') as PageTransitionEvent);
+        await vi.waitFor(() => {
+          expect(called(PATCH)).toHaveLength(1);
+        });
+        expect(saves.mustSave()).toBe(true);
+      });
+
+      describe('its save overtaken while it handed the hosting over', () => {
+        let land: () => void;
+        const handOver = async (): Promise<WorkSessionService> => {
+          const service = await openWithPeer();
+          routes[PATCH] = () =>
+            new Promise((resolve) => {
+              land = () => {
+                resolve(json({}));
+              };
+            });
+          service.game.entryFile?.text.insert(0, '-- mine\n');
+          void TestBed.inject(SessionSaveService).save();
+          await vi.waitFor(() => {
+            expect(called(PATCH)).toHaveLength(1);
+          });
+          TestBed.inject(HostElectionService).follow(HOST);
+          return service;
+        };
+        const heard = (service: WorkSessionService): void => {
+          const theirs = new Y.Doc();
+          Y.applyUpdate(theirs, Y.encodeStateAsUpdate(service.doc));
+          new EditableGame(theirs).entryFile?.text.insert(0, '-- theirs\n');
+          Y.applyUpdate(service.doc, Y.encodeStateAsUpdate(theirs), 'a peer');
+        };
+
+        it.each(['by itself after a pause', 'as the page closes'])(
+          'saves once more %s, and no more after that',
+          async (when) => {
+            vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+            try {
+              const service = await handOver();
+              const saves = TestBed.inject(SessionSaveService);
+              heard(service);
+              land();
+              await vi.advanceTimersByTimeAsync(1);
+              expect(saves.mustSave()).toBe(true);
+              routes[PATCH] = () => json({});
+              if (when === 'as the page closes') {
+                service.onPageHide(new Event('pagehide') as PageTransitionEvent);
+                await vi.advanceTimersByTimeAsync(1);
+                expect(called(PATCH)).toHaveLength(2);
+              }
+              await vi.advanceTimersByTimeAsync(3001);
+              expect(called(PATCH)).toHaveLength(2);
+              expect(saves.mustSave()).toBe(false);
+
+              // The host's from here on.
+              heard(service);
+              await vi.advanceTimersByTimeAsync(20_000);
+              expect(called(PATCH)).toHaveLength(2);
+            } finally {
+              vi.useRealTimers();
+            }
+          },
+        );
+
+        it('leaves it there when nothing overtook it', async () => {
+          const service = await handOver();
+          land();
+          await vi.waitFor(() => {
+            expect(TestBed.inject(SessionSaveService).saving()).toBe(false);
+          });
+          heard(service);
+          expect(TestBed.inject(SessionSaveService).mustSave()).toBe(false);
+        });
+      });
+
+      it('asks for its place again when another of its tabs gave it back', async () => {
+        const service = await openWithPeer();
+        answerJoinWith(() => placeIn(room, HOST));
+        TestBed.inject(HostElectionService).follow(HOST);
+        routes[`GET /work-sessions/info/${GAME}`] = () => json({ hostId: HOST, users: [] });
+        const joins = called(`POST /work-sessions/join/${GAME}`).length;
+        answerJoinWith(() => placeIn(room));
+        peerSays({ signedOut: true });
+        await vi.waitFor(() => {
+          expect(TestBed.inject(HostElectionService).isHost()).toBe(true);
+        });
+        expect(called(`POST /work-sessions/join/${GAME}`)).toHaveLength(joins + 1);
+        expect(service.status()).toBe('ready');
+      });
+
       it('still says so when it is somebody else who signs in', async () => {
         await openWithPeer();
         userId.set(null);
@@ -698,8 +812,9 @@ describe('WorkSessionService', () => {
       });
 
       it.each([
-        ['has what a peer had not stored to save', true],
-        ['has nothing to save when the peer had no more than the server', false],
+        ['has what a peer had not stored to save', 'theirs'],
+        ['has nothing to save when the peer had no more than the server', 'nothing'],
+        ['has nothing to save of what opening the game writes itself', 'its own'],
       ])('as a guest that arrives, %s', async (_name, more) => {
         answerJoinWith(() => placeIn(room, HOST));
         const service = TestBed.inject(WorkSessionService);
@@ -708,7 +823,10 @@ describe('WorkSessionService', () => {
         vi.spyOn(service.game, 'seedDefaults').mockImplementationOnce(() => {
           const theirs = new Y.Doc();
           Y.applyUpdate(theirs, Y.encodeStateAsUpdate(service.doc));
-          if (more) {
+          if (more === 'its own') {
+            service.doc.getMap('game.meta').set('seeded', true);
+          }
+          if (more === 'theirs') {
             new EditableGame(theirs).entryFile?.text.insert(0, '-- theirs\n');
           }
           Y.applyUpdate(service.doc, Y.encodeStateAsUpdate(theirs), 'a peer');
@@ -717,7 +835,7 @@ describe('WorkSessionService', () => {
         await service.open(GAME);
 
         expect(service.status()).toBe('ready');
-        expect(TestBed.inject(SessionSaveService).dirty()).toBe(more);
+        expect(TestBed.inject(SessionSaveService).dirty()).toBe(more === 'theirs');
       });
     });
 

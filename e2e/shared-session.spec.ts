@@ -183,6 +183,8 @@ async function together(page: Page): Promise<{ server: Server; host: Editor; gue
 test('a guest saves for a host signed out from elsewhere, who still works with them', async ({
   page,
 }) => {
+  // Two editors load, and each step waits for a pause to be saved.
+  test.slow();
   const { server, host, guest } = await together(page);
   await host.signOut();
   await expect.poll(() => server.hostId, SOON).toBe(LOUIS.id);
