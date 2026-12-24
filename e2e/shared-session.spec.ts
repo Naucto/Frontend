@@ -151,6 +151,14 @@ class Editor {
         return answer(200, { id: PROJECT_ID })(route);
       }),
     );
+    await page.route(
+      projectRoute('versions'),
+      this.guarded((route) =>
+        answer(200, { versions: [{ name: '1', date: `save ${String(server.saves.length)}` }] })(
+          route,
+        ),
+      ),
+    );
     await page.goto(editorUrl('game'));
     await expect(this.summary()).toBeVisible();
     return this;

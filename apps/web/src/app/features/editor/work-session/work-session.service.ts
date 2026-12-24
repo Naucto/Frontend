@@ -14,6 +14,7 @@ import { TranslocoService } from '@jsverse/transloco';
 import {
   type JoinWorkSessionDto,
   projectContentControllerFetchProjectContent,
+  projectContentControllerGetVersions,
   projectContentControllerSaveCheckpoint,
   projectContentControllerSaveProjectContent,
   projectControllerFindOne,
@@ -142,6 +143,8 @@ export class WorkSessionService implements SavedSession {
   private dropping: Promise<void> = Promise.resolve();
   /** What the document held when this client last left the session. */
   private leftWith: Uint8Array | null = null;
+  /** The server's list of saves when the document last held the newest; null when it is not known. */
+  private savesHeld: Promise<string | null> = Promise.resolve(null);
   private confirmRetry: ReturnType<typeof setTimeout> | null = null;
   /** Set while a guest waits for the host's upgrade; settles that wait without it. */
   private stopWaitingForSchema: (() => void) | null = null;
@@ -625,7 +628,27 @@ export class WorkSessionService implements SavedSession {
     return blob && blob.size > 0 ? new Uint8Array(await blob.arrayBuffer()) : null;
   }
 
+  /**
+   * What the server has stored of the game and when, in a few bytes: the same twice, nobody stored
+   * anything in between. Null when it cannot say, and the game itself is read.
+   */
+  private async listSaves(signal = AbortSignal.timeout(ANSWER_MS)): Promise<string | null> {
+    const { data } = await projectContentControllerGetVersions({
+      path: { id: this.projectId },
+      signal,
+    });
+    return data ? JSON.stringify(data) : null;
+  }
+
+  noteStored(): void {
+    this.savesHeld = this.listSaves();
+  }
+
   async mergeStored(limit: AbortSignal): Promise<void> {
+    const saves = await this.listSaves(limit);
+    if (saves !== null && saves === (await this.savesHeld)) {
+      return;
+    }
     const stored = await this.ownContent(this.projectId, limit);
     if (!stored || this.status() === 'closed') {
       return;
@@ -640,6 +663,8 @@ export class WorkSessionService implements SavedSession {
       throw new NewerGame(this.i18n.translate('editor.tooNew'));
     }
     Y.applyUpdate(this.doc, stored, LOAD_ORIGIN);
+    // Listed before it was read, so that a save made in between is seen the next time.
+    this.savesHeld = Promise.resolve(saves);
   }
 
   keepHere(): void {
@@ -701,6 +726,8 @@ export class WorkSessionService implements SavedSession {
     const steps: (() => unknown)[] = [
       async () => {
         this.status.set('loading');
+        this.savesHeld = this.listSaves();
+        await this.savesHeld;
         bytes = await this.ownContent(projectId);
       },
       () => {

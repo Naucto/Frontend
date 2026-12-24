@@ -32,6 +32,7 @@ describe('SessionSaveService, around a deletion', () => {
       mergeStored: () => Promise.resolve(),
       keepAside: () => Promise.resolve(),
       keepHere: () => undefined,
+      noteStored: () => undefined,
       snapshot: () => new Blob(['doc']),
     });
     return saves;
@@ -200,6 +201,7 @@ describe('SessionSaveService, once signed out', () => {
       mergeStored: () => Promise.resolve(),
       keepAside: () => Promise.resolve(),
       keepHere: () => undefined,
+      noteStored: () => undefined,
       snapshot: () => new Blob(['doc']),
     });
     saves.startAutosave();
@@ -323,6 +325,7 @@ describe('SessionSaveService, two hosting at once', () => {
         away: signal(false),
         keepAside: () => Promise.resolve(),
         keepHere: () => undefined,
+        noteStored: () => undefined,
         mergeStored: () => {
           if (stored.length) {
             Y.applyUpdate(doc, stored, LOAD_ORIGIN);

@@ -102,6 +102,8 @@ export interface SavedSession {
   readonly away: Signal<boolean>;
   /** Merges the game the server holds into the document, or throws one of the errors above. */
   mergeStored(limit: AbortSignal): Promise<void>;
+  /** The document was just stored: until somebody stores another, there is nothing to merge. */
+  noteStored(): void;
   /** Keeps what the server holds, which could not be read, as a named version. */
   keepAside(bytes: Uint8Array): Promise<void>;
   /** Keeps what was written since this client left the session in this browser. */
@@ -426,6 +428,7 @@ export class SessionSaveService {
           ...until,
         }),
       );
+      session.noteStored();
       this.heldElsewhere = own;
       if (behind === this.behind) {
         this.levelAt = Date.now();
@@ -647,6 +650,7 @@ export class SessionSaveService {
         body: { file: session.snapshot() },
       }),
     );
+    session.noteStored();
     // Under the one cap, the new version may have let an autosave or an older named one go.
     await Promise.all([
       invalidateProjectHistory(this.queries, session.id, 'checkpoints'),

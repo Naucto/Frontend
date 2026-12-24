@@ -121,7 +121,8 @@ in `.claude/skills/naucto-frontend-change/SKILL.md`.
   person, it comes back with what the server holds.
 - **A save replaces the whole stored game**, so it first reads it and merges it in whenever somebody
   else may have saved since: on becoming host, once cut off, or after a minute without a save or a
-  read (`SessionSaveService.catchUp`). A read that fails is tried again, then the save goes on: work
+  read (`SessionSaveService.catchUp`); the list of saves says in a few bytes when there is nothing
+  to read. A read that fails is tried again, then the save goes on: work
   is never held back for want of knowing whether some other is there. A page going away waits for
   no read at all.
 - **A request that replaces the session** it is asked from (`reauthenticate`, a change of password)

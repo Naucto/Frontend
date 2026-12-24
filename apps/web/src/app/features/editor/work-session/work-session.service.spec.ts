@@ -742,6 +742,86 @@ describe('WorkSessionService', () => {
         expect(codes).toHaveLength(1);
       });
 
+      describe('told by the server when the game was last stored', () => {
+        const LIST = `GET /projects/${GAME}/versions`;
+        let savedAt: number;
+
+        beforeEach(() => {
+          savedAt = 1;
+          routes[LIST] = () => json({ versions: [{ name: '1', date: String(savedAt) }] });
+        });
+        /** Every save is a new date, its own included. */
+        const recordDated = (service: WorkSessionService): string[] => {
+          const codes = recordSaves(service);
+          const save = routes[PATCH]!;
+          routes[PATCH] = (req) => {
+            savedAt += 1;
+            return save(req);
+          };
+          return codes;
+        };
+
+        it('does not read a game nobody else stored, however slow the line', async () => {
+          const service = await openWithPeer();
+          const codes = recordDated(service);
+          write(service, 'first');
+          await vi.advanceTimersByTimeAsync(3000);
+          routes[READ] = () => new Promise<Response>(() => undefined);
+          past(61_000);
+          write(service, 'second');
+          await vi.advanceTimersByTimeAsync(3000);
+
+          expect(codes).toHaveLength(2);
+          expect(called(READ)).toHaveLength(0);
+        });
+
+        it('reads it when somebody did', async () => {
+          const service = await openWithPeer();
+          const codes = recordDated(service);
+          write(service, 'first');
+          await vi.advanceTimersByTimeAsync(3000);
+          savedAt += 1;
+          serve(editedElsewhere(Y.encodeStateAsUpdate(service.doc)));
+          past(61_000);
+          write(service, 'second');
+          await vi.advanceTimersByTimeAsync(3000);
+
+          expect(called(READ)).toHaveLength(1);
+          expect(codes[1]).toContain('-- theirs');
+        });
+
+        it('sees a save made while it read the game', async () => {
+          const service = await openWithPeer();
+          const codes = recordDated(service);
+          savedAt += 1;
+          const theirs = editedElsewhere(Y.encodeStateAsUpdate(service.doc));
+          routes[READ] = () => {
+            savedAt += 1;
+            const answer = new Response(Y.encodeStateAsUpdate(service.doc) as BlobPart);
+            serve(theirs);
+            return answer;
+          };
+          past(61_000);
+          service.onReturn();
+          await readAsked();
+          past(61_000);
+          write(service, 'mine');
+          await vi.advanceTimersByTimeAsync(3000);
+
+          expect(called(READ)).toHaveLength(2);
+          expect(codes[0]).toContain('-- theirs');
+        });
+
+        it('opens a game with one read, and stores it with none', async () => {
+          const service = TestBed.inject(WorkSessionService);
+          const codes = recordDated(service);
+          await service.open(GAME);
+
+          expect(codes).toHaveLength(1);
+          expect(called(READ)).toHaveLength(1);
+        });
+      });
+
       it('waits for a slow read as long as for a save', async () => {
         const limits = vi.spyOn(AbortSignal, 'timeout');
         const service = await openWithPeer();
@@ -1706,7 +1786,6 @@ describe('WorkSessionService', () => {
 
     it('gives up on one that is never answered, and sends the next', async () => {
       const limit = new AbortController();
-      vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(limit.signal);
       routes[SAVE] = (req) =>
         new Promise<Response>((resolve, reject) => {
           answers.push(resolve);
@@ -1715,6 +1794,9 @@ describe('WorkSessionService', () => {
           });
         });
       answers[0]?.(json({}));
+      await settle();
+      // The next one asked for is the save's.
+      vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(limit.signal);
       edit('second');
       await vi.advanceTimersByTimeAsync(3000);
       expect(called(SAVE)).toHaveLength(2);
