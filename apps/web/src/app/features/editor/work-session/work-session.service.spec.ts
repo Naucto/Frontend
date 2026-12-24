@@ -631,6 +631,256 @@ describe('WorkSessionService', () => {
       },
     );
 
+    describe('one of the two signed out', () => {
+      const HOST = uuidOf(2);
+      const PATCH = `PATCH /projects/${GAME}/content`;
+      /** The peer says so, as any change of its state reaches this client. */
+      const peerSays = (state: object): void => {
+        const awareness = TestBed.inject(SessionPresenceService).awareness()!;
+        const peer = new Awareness(Object.assign(new Y.Doc(), { clientID: PEER }));
+        peer.meta.set(PEER, { clock: (awareness.meta.get(PEER)?.clock ?? 0) + 1, lastUpdated: 0 });
+        peer.setLocalState({ userId: HOST, name: 'louis', ...state });
+        applyAwarenessUpdate(awareness, encodeAwarenessUpdate(peer, [PEER]), 'a peer');
+        peer.destroy();
+      };
+
+      it('takes over from a host that says it is, and stores what nobody could', async () => {
+        let hostId = HOST;
+        answerJoinWith(() => placeIn(room, hostId));
+        routes[`POST /work-sessions/kick/${GAME}`] = () => {
+          hostId = ME;
+          return json({});
+        };
+        routes[`GET /work-sessions/info/${GAME}`] = () => json({ hostId, users: [ME] });
+        const service = await openWithPeer();
+        service.game.entryFile?.text.insert(0, '-- nobody saved this\n');
+        expect(called(PATCH)).toHaveLength(0);
+
+        peerSays({ signedOut: true });
+        await vi.waitFor(() => {
+          expect(called(PATCH)).toHaveLength(1);
+        });
+        expect(TestBed.inject(HostElectionService).isHost()).toBe(true);
+        await vi.waitFor(() => {
+          expect(TestBed.inject(SessionSaveService).dirty()).toBe(false);
+        });
+        // Still in the room, and still heard.
+        expect(TestBed.inject(SessionPresenceService).collaborators()).toHaveLength(2);
+      });
+
+      it('says so of itself while it is, stays in the room, and takes it back once in again', async () => {
+        const service = await openWithPeer();
+        const presence = TestBed.inject(SessionPresenceService);
+        const mine = (): object | null => presence.awareness()!.getLocalState();
+        userId.set(null);
+        TestBed.tick();
+        expect(mine()).toMatchObject({ userId: ME, signedOut: true });
+        expect(presence.collaborators()).toHaveLength(2);
+        expect(service.status()).toBe('ready');
+
+        answerJoinWith(() => placeIn(room, HOST));
+        userId.set(ME);
+        TestBed.tick();
+        expect(mine()).not.toMatchObject({ signedOut: true });
+        await vi.waitFor(() => {
+          expect(TestBed.inject(HostElectionService).isHost()).toBe(false);
+        });
+      });
+
+      describe('its save overtaken while it handed the hosting over', () => {
+        let land: () => void;
+        const handOver = async (): Promise<WorkSessionService> => {
+          const service = await openWithPeer();
+          routes[PATCH] = () =>
+            new Promise((resolve) => {
+              land = () => {
+                resolve(json({}));
+              };
+            });
+          service.game.entryFile?.text.insert(0, '-- mine\n');
+          void TestBed.inject(SessionSaveService).save();
+          await vi.waitFor(() => {
+            expect(called(PATCH)).toHaveLength(1);
+          });
+          TestBed.inject(HostElectionService).follow(HOST);
+          return service;
+        };
+        const heard = (service: WorkSessionService): void => {
+          const theirs = new Y.Doc();
+          Y.applyUpdate(theirs, Y.encodeStateAsUpdate(service.doc));
+          new EditableGame(theirs).entryFile?.text.insert(0, '-- theirs\n');
+          Y.applyUpdate(service.doc, Y.encodeStateAsUpdate(theirs), 'a peer');
+        };
+
+        it.each(['by itself after a pause', 'as the page closes'])(
+          'saves once more %s, and no more after that',
+          async (when) => {
+            vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+            try {
+              const service = await handOver();
+              const saves = TestBed.inject(SessionSaveService);
+              heard(service);
+              land();
+              await vi.advanceTimersByTimeAsync(1);
+              expect(saves.mustSave()).toBe(true);
+              routes[PATCH] = () => json({});
+              if (when === 'as the page closes') {
+                service.onPageHide(new Event('pagehide') as PageTransitionEvent);
+                await vi.advanceTimersByTimeAsync(1);
+                expect(called(PATCH)).toHaveLength(2);
+              }
+              await vi.advanceTimersByTimeAsync(3001);
+              expect(called(PATCH)).toHaveLength(2);
+              expect(saves.mustSave()).toBe(false);
+
+              // The host's from here on.
+              heard(service);
+              await vi.advanceTimersByTimeAsync(20_000);
+              expect(called(PATCH)).toHaveLength(2);
+            } finally {
+              vi.useRealTimers();
+            }
+          },
+        );
+
+        it('asks before the page closes on it', async () => {
+          const service = await handOver();
+          const asks = (): boolean => {
+            const event = new Event('beforeunload', { cancelable: true });
+            service.onBeforeUnload(event);
+            return event.defaultPrevented;
+          };
+          expect(asks()).toBe(false);
+          heard(service);
+          expect(asks()).toBe(true);
+        });
+
+        it('saves once more as the editor is left', async () => {
+          const service = await handOver();
+          heard(service);
+          land();
+          await vi.waitFor(() => {
+            expect(TestBed.inject(SessionSaveService).saving()).toBe(false);
+          });
+          routes[PATCH] = () => json({});
+          await service.close();
+          expect(called(PATCH)).toHaveLength(2);
+        });
+
+        it('still owes it when refused, tries again at the next change, and does not insist', async () => {
+          vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+          try {
+            const service = await handOver();
+            const saves = TestBed.inject(SessionSaveService);
+            heard(service);
+            land();
+            await vi.advanceTimersByTimeAsync(1);
+            routes[PATCH] = () => json({ message: 'Bad gateway' }, 502);
+            await vi.advanceTimersByTimeAsync(60_000);
+            expect(called(PATCH)).toHaveLength(2);
+            expect(saves.mustSave()).toBe(true);
+
+            routes[PATCH] = () => json({});
+            heard(service);
+            await vi.advanceTimersByTimeAsync(3001);
+            expect(called(PATCH)).toHaveLength(3);
+            expect(saves.mustSave()).toBe(false);
+          } finally {
+            vi.useRealTimers();
+          }
+        });
+
+        it('leaves it, and asks nothing, once the host is out of sight', async () => {
+          vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+          try {
+            const service = await handOver();
+            const awareness = TestBed.inject(SessionPresenceService).awareness()!;
+            heard(service);
+            land();
+            removeAwarenessStates(awareness, [PEER], 'gone');
+            await vi.advanceTimersByTimeAsync(4000);
+            const event = new Event('beforeunload', { cancelable: true });
+            service.onBeforeUnload(event);
+            service.onPageHide(new Event('pagehide') as PageTransitionEvent);
+            await service.close();
+
+            expect(event.defaultPrevented).toBe(false);
+            expect(called(PATCH)).toHaveLength(1);
+          } finally {
+            vi.useRealTimers();
+          }
+        });
+
+        it('sends it once the host is seen again, though signed out', async () => {
+          vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+          try {
+            const service = await handOver();
+            const awareness = TestBed.inject(SessionPresenceService).awareness()!;
+            heard(service);
+            land();
+            removeAwarenessStates(awareness, [PEER], 'gone');
+            await vi.advanceTimersByTimeAsync(4000);
+            expect(called(PATCH)).toHaveLength(1);
+
+            routes[PATCH] = () => json({});
+            peerSays({ signedOut: true });
+            heard(service);
+            await vi.advanceTimersByTimeAsync(3001);
+            expect(called(PATCH)).toHaveLength(2);
+          } finally {
+            vi.useRealTimers();
+          }
+        });
+
+        it('leaves it there when nothing overtook it', async () => {
+          const service = await handOver();
+          land();
+          await vi.waitFor(() => {
+            expect(TestBed.inject(SessionSaveService).saving()).toBe(false);
+          });
+          heard(service);
+          expect(TestBed.inject(SessionSaveService).mustSave()).toBe(false);
+        });
+      });
+
+      it('still says so when it is somebody else who signs in', async () => {
+        await openWithPeer();
+        userId.set(null);
+        TestBed.tick();
+        userId.set(uuidOf(9));
+        TestBed.tick();
+        const awareness = TestBed.inject(SessionPresenceService).awareness()!;
+        expect(awareness.getLocalState()).toMatchObject({ signedOut: true });
+      });
+
+      it.each([
+        ['has what a peer had not stored to save', 'theirs'],
+        ['has nothing to save when the peer had no more than the server', 'nothing'],
+        ['has nothing to save of what opening the game writes itself', 'its own'],
+      ])('as a guest that arrives, %s', async (_name, more) => {
+        answerJoinWith(() => placeIn(room, HOST));
+        const service = TestBed.inject(WorkSessionService);
+        const seed = service.game.seedDefaults.bind(service.game);
+        // The room answers while the session opens.
+        vi.spyOn(service.game, 'seedDefaults').mockImplementationOnce(() => {
+          const theirs = new Y.Doc();
+          Y.applyUpdate(theirs, Y.encodeStateAsUpdate(service.doc));
+          if (more === 'its own') {
+            service.doc.getMap('game.meta').set('seeded', true);
+          }
+          if (more === 'theirs') {
+            new EditableGame(theirs).entryFile?.text.insert(0, '-- theirs\n');
+          }
+          Y.applyUpdate(service.doc, Y.encodeStateAsUpdate(theirs), 'a peer');
+          seed();
+        });
+        await service.open(GAME);
+
+        expect(service.status()).toBe('ready');
+        expect(TestBed.inject(SessionSaveService).dirty()).toBe(more === 'theirs');
+      });
+    });
+
     // `patches/y-webrtc`: two peers entering one room at once must not both offer.
     it('leaves the offer to a peer whose id sorts after its own', async () => {
       await openWithPeer();

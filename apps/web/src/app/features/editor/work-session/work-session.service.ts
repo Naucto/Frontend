@@ -208,6 +208,12 @@ export class WorkSessionService implements SavedSession {
         });
       }
     });
+    // Not for somebody else who signs in: the page is on its way out of the session.
+    effect(() => {
+      if (!this.foreign()) {
+        this.presence.setSignedOut(this.auth.userId() === null);
+      }
+    });
     inject(DestroyRef).onDestroy(() => {
       void this.close();
     });
@@ -257,6 +263,8 @@ export class WorkSessionService implements SavedSession {
     const gone = this.presence.refresh(changes.removed);
     if (gone.length) {
       void this.election.onPeersLeft(gone);
+    } else {
+      this.election.checkHost();
     }
   };
 
@@ -476,7 +484,7 @@ export class WorkSessionService implements SavedSession {
 
   /** Asks the browser to confirm leaving while the host holds edits the server has not seen. */
   onBeforeUnload(event: BeforeUnloadEvent): void {
-    if (!this.preview() && this.election.isHost() && this.saves.dirty()) {
+    if (!this.preview() && this.saves.mustSave() && this.saves.dirty()) {
       event.preventDefault();
     }
   }
@@ -488,7 +496,7 @@ export class WorkSessionService implements SavedSession {
     if (this.joined) {
       this.blocked.pause();
     }
-    if (this.election.isHost() && this.saves.dirty()) {
+    if (this.saves.mustSave() && this.saves.dirty()) {
       void this.saves.save({ keepalive: true });
     }
     // A tab that is gone for good must stop being the recorded host, or no one else is elected.
@@ -570,7 +578,8 @@ export class WorkSessionService implements SavedSession {
         this.seedMeta(details);
       },
       async () => {
-        this.saves.dirty.set(false);
+        // What a peer had that the server had not is still to be stored, whoever ends up hosting.
+        this.saves.dirty.set(this.saves.heardUnsaved);
         this.status.set('ready');
         if (this.election.isHost()) {
           await this.saves.save();
@@ -746,13 +755,15 @@ export class WorkSessionService implements SavedSession {
     if (this.confirmRetry) {
       clearTimeout(this.confirmRetry);
     }
+    // Asked while the room can still be seen.
+    const mustSave = !gone && this.saves.mustSave() && this.saves.dirty();
     // y-webrtc allows one provider per room name per process, and the next shell on this project
     // opens that room while the save and leave below are still in flight.
     this.presence.disconnect();
     this.leaveRoom();
     try {
-      if (!gone && this.election.isHost() && this.saves.dirty()) {
-        await this.saves.save();
+      if (mustSave) {
+        await this.saves.save({ force: true });
       }
     } catch {
       /* best effort */

@@ -87,6 +87,13 @@ export class SessionSaveService {
   private ownEdits = 0;
   /** Where `ownEdits` stood when the person was last told that their session is over. */
   private toldAt = 0;
+  /** A peer's document held something this one had not loaded from the server. */
+  heardUnsaved = false;
+  /**
+   * The document changed while the last save was on its way: landing late, it may lie over a newer
+   * one, which only this client can tell.
+   */
+  private overtaken = false;
   private stopped = false;
   /**
    * The save on its way to the server. Each carries the whole game: sent side by side they share
@@ -192,9 +199,20 @@ export class SessionSaveService {
     }
   }
 
+  /**
+   * Whether saving is this client's: as the host, or to put right a save of its own that was
+   * overtaken. That ends with the first one that is stored and that nothing overtakes, whoever hosts
+   * by then. Only while it sees the host: out of their reach, its copy may lack all they did since.
+   */
+  mustSave(): boolean {
+    return this.election.isHost() || (this.overtaken && this.election.seesHost());
+  }
+
   /** Sends the document and any changed project metadata; true when the metadata had changed. */
   private async write(session: SavedSession, keepalive: boolean): Promise<boolean> {
     const edits = this.edits;
+    const owed = this.overtaken;
+    this.overtaken = false;
     const until = keepalive ? { keepalive: true } : { signal: AbortSignal.timeout(SAVE_ANSWER_MS) };
     this.saving.set(true);
     try {
@@ -240,6 +258,7 @@ export class SessionSaveService {
       this.lastSavedAt.set(new Date());
       return changed;
     } catch (error) {
+      this.overtaken ||= owed;
       this.saveFailed.set(true);
       if (error instanceof ApiError && error.status === 401) {
         this.repeatSignedOut();
@@ -282,7 +301,7 @@ export class SessionSaveService {
     if (!session.ready()) {
       return;
     }
-    if (!this.election.isHost() && !opts.force) {
+    if (!this.mustSave() && !opts.force) {
       this.repeatSignedOut();
       return;
     }
@@ -316,6 +335,8 @@ export class SessionSaveService {
     }
     this.edits++;
     this.ownEdits += transaction.local ? 1 : 0;
+    this.heardUnsaved ||= !transaction.local;
+    this.overtaken ||= this.sending !== null;
     this.dirty.set(true);
     this.saveWhenQuiet();
   };

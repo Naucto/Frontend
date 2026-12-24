@@ -26,6 +26,11 @@ export interface AwarenessState {
   cursor?: CanvasCursor;
   view?: SessionView;
   selection?: SessionSelection;
+  /**
+   * Set while this client is signed out: it still hears the room and is heard, and the server refuses
+   * all it saves. A page from before this says nothing, and passes for signed in.
+   */
+  signedOut?: true;
 }
 
 /**
@@ -115,9 +120,25 @@ export class SessionPresenceService {
     return this.connected()?.getStates().size ?? 0;
   }
 
+  /** Whether an account is in the room from a client that can save, for one that hosts. */
   isPresent(userId: string): boolean {
     const states = (this.connected()?.getStates() ?? new Map()) as Map<number, AwarenessState>;
-    return [...states.values()].some((state) => state.userId === userId);
+    return [...states.values()].some((state) => state.userId === userId && !state.signedOut);
+  }
+
+  /** Whether an account is in the room, and signed out on every client it has there. */
+  isSignedOut(userId: string): boolean {
+    const states = (this.connected()?.getStates() ?? new Map()) as Map<number, AwarenessState>;
+    return !this.isPresent(userId) && [...states.values()].some((state) => state.userId === userId);
+  }
+
+  /** Tells the room that this client was signed out, or that it is signed in again. */
+  setSignedOut(signedOut: boolean): void {
+    const awareness = this.connected();
+    const told = (awareness?.getLocalState() as AwarenessState | null)?.signedOut === true;
+    if (awareness && told !== signedOut) {
+      awareness.setLocalStateField('signedOut', signedOut || undefined);
+    }
   }
 
   /** Shares the number this client plays under at the game table, or that it left the table. */
