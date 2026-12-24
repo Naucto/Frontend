@@ -755,13 +755,15 @@ export class WorkSessionService implements SavedSession {
     if (this.confirmRetry) {
       clearTimeout(this.confirmRetry);
     }
+    // Asked while the room can still be seen.
+    const mustSave = !gone && this.saves.mustSave() && this.saves.dirty();
     // y-webrtc allows one provider per room name per process, and the next shell on this project
     // opens that room while the save and leave below are still in flight.
     this.presence.disconnect();
     this.leaveRoom();
     try {
-      if (!gone && this.saves.mustSave() && this.saves.dirty()) {
-        await this.saves.save();
+      if (mustSave) {
+        await this.saves.save({ force: true });
       }
     } catch {
       /* best effort */

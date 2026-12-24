@@ -790,6 +790,48 @@ describe('WorkSessionService', () => {
           }
         });
 
+        it('leaves it, and asks nothing, once the host is out of sight', async () => {
+          vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+          try {
+            const service = await handOver();
+            const awareness = TestBed.inject(SessionPresenceService).awareness()!;
+            heard(service);
+            land();
+            removeAwarenessStates(awareness, [PEER], 'gone');
+            await vi.advanceTimersByTimeAsync(4000);
+            const event = new Event('beforeunload', { cancelable: true });
+            service.onBeforeUnload(event);
+            service.onPageHide(new Event('pagehide') as PageTransitionEvent);
+            await service.close();
+
+            expect(event.defaultPrevented).toBe(false);
+            expect(called(PATCH)).toHaveLength(1);
+          } finally {
+            vi.useRealTimers();
+          }
+        });
+
+        it('sends it once the host is seen again, though signed out', async () => {
+          vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+          try {
+            const service = await handOver();
+            const awareness = TestBed.inject(SessionPresenceService).awareness()!;
+            heard(service);
+            land();
+            removeAwarenessStates(awareness, [PEER], 'gone');
+            await vi.advanceTimersByTimeAsync(4000);
+            expect(called(PATCH)).toHaveLength(1);
+
+            routes[PATCH] = () => json({});
+            peerSays({ signedOut: true });
+            heard(service);
+            await vi.advanceTimersByTimeAsync(3001);
+            expect(called(PATCH)).toHaveLength(2);
+          } finally {
+            vi.useRealTimers();
+          }
+        });
+
         it('leaves it there when nothing overtook it', async () => {
           const service = await handOver();
           land();

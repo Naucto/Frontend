@@ -109,6 +109,12 @@ export class HostElectionService {
     }
   }
 
+  /** Whether the recorded host is in the room, signed out or not: this client hears what they write. */
+  seesHost(): boolean {
+    const host = this.hostId;
+    return host !== null && (this.presence.isPresent(host) || this.presence.isSignedOut(host));
+  }
+
   /**
    * To be called as the room changes. A host that says it is signed out is still in the room, but
    * nothing it saves is stored any more: for the election, it has left.

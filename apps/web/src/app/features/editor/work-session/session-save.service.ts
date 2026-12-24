@@ -202,10 +202,10 @@ export class SessionSaveService {
   /**
    * Whether saving is this client's: as the host, or to put right a save of its own that was
    * overtaken. That ends with the first one that is stored and that nothing overtakes, whoever hosts
-   * by then.
+   * by then. Only while it sees the host: out of their reach, its copy may lack all they did since.
    */
   mustSave(): boolean {
-    return this.election.isHost() || this.overtaken;
+    return this.election.isHost() || (this.overtaken && this.election.seesHost());
   }
 
   /** Sends the document and any changed project metadata; true when the metadata had changed. */
