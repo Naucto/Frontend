@@ -48,7 +48,7 @@ export const routes: Routes = [
     canMatch: [gameAddressGuard],
     canActivate: [authGuard, blockedInsideGuard],
     loadChildren: () => import('./features/editor/editor.routes'),
-    title: 'Editor — Naucto',
+    title: 'Editor',
   },
   // Kept so that a link to one of the two staff addresses still leads to the game: the editor's
   // own address opens it for a staff member to look at.
@@ -68,14 +68,14 @@ export const routes: Routes = [
         pathMatch: 'full',
         canMatch: [signedOutMatch],
         loadComponent: () => import('./features/landing/landing.page'),
-        title: 'Naucto — Make and play retro games in your browser',
+        title: 'Naucto: make and play retro games in your browser',
         data: { description: SITE_DESCRIPTION },
       },
       { path: '', redirectTo: 'hub', pathMatch: 'full' },
       {
         path: 'hub',
         loadComponent: () => import('./features/hub/hub.page'),
-        title: 'Naucto — Make and play retro games in your browser',
+        title: 'Naucto: make and play retro games in your browser',
         data: { description: SITE_DESCRIPTION },
       },
       { path: 'hub/all/:row', redirectTo: ({ params }) => `/hub?shelf=${String(params.row)}` },
@@ -83,7 +83,7 @@ export const routes: Routes = [
         path: 'play/:id',
         canMatch: [gameAddressGuard],
         loadComponent: () => import('./features/game/game.page'),
-        title: 'Play — Naucto',
+        title: 'Play',
         data: {
           description:
             'A game made on Naucto, the fantasy console in your browser: play it, then open it to see how it is made.',
@@ -93,24 +93,24 @@ export const routes: Routes = [
         path: 'games',
         loadComponent: () => import('./features/games/my-games.page'),
         canActivate: [authGuard],
-        title: 'My games — Naucto',
+        title: 'My games',
       },
       {
         path: 'games/new',
         loadComponent: () => import('./features/games/new-game.page'),
         canActivate: [authGuard],
-        title: 'New game — Naucto',
+        title: 'New game',
       },
       {
         path: 'games/import',
         loadComponent: () => import('./features/games/import-game.page'),
         canActivate: [authGuard],
-        title: 'Import a game — Naucto',
+        title: 'Import a game',
       },
       {
         path: 'collections',
         loadComponent: () => import('./features/collections/collections.page'),
-        title: 'Collections — Naucto',
+        title: 'Collections',
         data: {
           description:
             'Collections of games made on Naucto, the fantasy console in your browser, gathered by its players.',
@@ -119,7 +119,7 @@ export const routes: Routes = [
       {
         path: 'collections/:id',
         loadComponent: () => import('./features/collections/collection.page'),
-        title: 'Collection — Naucto',
+        title: 'Collection',
         data: {
           description: 'A collection of games made on Naucto, the fantasy console in your browser.',
         },
@@ -127,31 +127,31 @@ export const routes: Routes = [
       {
         path: 'learn',
         loadComponent: () => import('./features/learn/learn.page'),
-        title: 'Learn — Naucto',
+        title: 'Learn',
         data: { description: LEARN_DESCRIPTION },
       },
       {
         path: 'learn/:path',
         loadComponent: () => import('./features/learn/learn.page'),
-        title: 'Learn — Naucto',
+        title: 'Learn',
         data: { description: LEARN_DESCRIPTION },
       },
       {
         path: 'learn/:a/:b',
         loadComponent: () => import('./features/learn/learn-nested.page'),
-        title: 'Learn — Naucto',
+        title: 'Learn',
         data: { description: LEARN_DESCRIPTION },
       },
       {
         path: 'friends',
         loadComponent: () => import('./features/friends/friends.page'),
         canActivate: [authGuard],
-        title: 'Friends — Naucto',
+        title: 'Friends',
       },
       {
         path: 'u/:username',
         loadComponent: () => import('./features/profile/profile.page'),
-        title: 'Profile — Naucto',
+        title: 'Profile',
         data: {
           description:
             'A Naucto player: the games they made on the fantasy console in your browser.',
@@ -161,18 +161,18 @@ export const routes: Routes = [
         path: 'sign-in',
         loadComponent: () => import('./features/auth/sign-in.page'),
         canActivate: [guestGuard],
-        title: 'Sign in — Naucto',
+        title: 'Sign in',
       },
       {
         path: 'assistant/connect',
         loadComponent: () => import('./features/assistant/connect.page'),
         canActivate: [authGuard],
-        title: 'Connect an assistant — Naucto',
+        title: 'Connect an assistant',
       },
       {
         path: 'verify-email',
         loadComponent: () => import('./features/auth/verify-email.page'),
-        title: 'Confirm your email — Naucto',
+        title: 'Confirm your email',
       },
       {
         path: 'reset-password',
@@ -180,19 +180,19 @@ export const routes: Routes = [
         // Opened while signed in, a link someone else sent would set a password on the account
         // whose token it carries and sign this browser into it.
         canActivate: [guestGuard],
-        title: 'Reset your password — Naucto',
+        title: 'Reset your password',
       },
       {
         path: 'settings',
         loadComponent: () => import('./features/settings/settings.page'),
         canActivate: [authGuard],
-        title: 'Settings — Naucto',
+        title: 'Settings',
       },
       {
         path: 'settings/:tab',
         loadComponent: () => import('./features/settings/settings.page'),
         canActivate: [authGuard],
-        title: 'Settings — Naucto',
+        title: 'Settings',
       },
       // The kit's showcase is a development surface. The condition is one the bundler folds, so a
       // production build holds neither the route nor the page's chunk.
@@ -201,7 +201,7 @@ export const routes: Routes = [
             {
               path: 'ui-kit',
               loadComponent: () => import('./features/ui-kit/ui-kit.page'),
-              title: 'Naucto — UI kit',
+              title: 'UI kit',
             },
           ]
         : []),
@@ -214,7 +214,7 @@ export const routes: Routes = [
       {
         path: '**',
         loadComponent: () => import('./features/not-found/not-found.page'),
-        title: 'Not found — Naucto',
+        title: 'Not found',
       },
     ],
   },

@@ -38,7 +38,7 @@ test.describe('landing', () => {
     await page.goto('/');
 
     await expect(page).toHaveURL(/\/$/);
-    await expect(page).toHaveTitle('Naucto — Make and play retro games in your browser');
+    await expect(page).toHaveTitle('Naucto: make and play retro games in your browser');
     await expect(
       page.getByRole('heading', { level: 1, name: 'Build and play in one click.' }),
     ).toBeVisible();

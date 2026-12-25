@@ -55,7 +55,7 @@ test.describe('a collection page', () => {
     await page.goto('/collections/couch');
 
     await expect(page.getByRole('heading', { level: 1, name: 'Couch co-op' })).toBeVisible();
-    await expect(page).toHaveTitle('Couch co-op — Naucto');
+    await expect(page).toHaveTitle('Couch co-op');
     await expect(page.getByText('Two pads, one sofa.')).toBeVisible();
     await expect(page.locator('nc-visibility-chip')).toHaveText('Public');
     await expect(page.getByRole('link', { name: /by alexis$/ })).toHaveAttribute(

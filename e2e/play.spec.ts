@@ -54,7 +54,7 @@ test.describe('play page', () => {
 
   test('cancelling the sign-in leaves the page where it was', async ({ page }) => {
     await page.goto(PLAY);
-    await expect(page).toHaveTitle(`${release.name} — Naucto`);
+    await expect(page).toHaveTitle(release.name);
     await page.getByRole('button', { name: 'Remix' }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
