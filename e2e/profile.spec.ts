@@ -94,9 +94,11 @@ test.describe('a profile', () => {
 
   test('is titled by its absence when nobody has that name', async ({ page }) => {
     await page.route('**/auth/refresh', answer(401, {}));
+    await page.route('**/users/**', answer(404, { statusCode: 404 }));
     await page.goto('/u/nobody');
 
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('No such person.');
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
   });
 
   test('shows each kind of game on a shelf of its own, and no shelf for an empty one', async ({

@@ -38,6 +38,7 @@ import { AuthStore } from '../../core/auth/auth.store';
 import { FeaturesService } from '../../core/config/features.service';
 import type { SessionInvite } from '../../core/net/net-bridge.service';
 import { PresenceStore } from '../../core/presence/presence.store';
+import { injectPageAbsence } from '../../core/seo/page-absence';
 import { injectPageDescription } from '../../core/seo/page-description';
 import { injectPageTitle } from '../../core/seo/page-title';
 import { GameDiskComponent } from '../../shared/game-card/game-disk.component';
@@ -333,6 +334,7 @@ export default class GamePage {
       const release = this.release.data();
       return release?.longDesc?.trim() ? release.longDesc : release?.shortDesc;
     });
+    injectPageAbsence(() => this.failureTitle() !== null);
     effect((onCleanup) => {
       const id = this.id();
       if (!this.auth.isAuthenticated()) {

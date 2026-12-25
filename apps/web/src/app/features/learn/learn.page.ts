@@ -24,6 +24,7 @@ import {
   SearchComponent,
 } from '@naucto/ui';
 
+import { injectPageAbsence } from '../../core/seo/page-absence';
 import { injectPageDescription } from '../../core/seo/page-description';
 import { injectPageTitle } from '../../core/seo/page-title';
 import { DocAnchorComponent } from '../../shared/docs/doc-anchor.component';
@@ -92,6 +93,7 @@ export default class LearnPage {
       return page?.slug === 'index' ? null : page?.title;
     });
     injectPageDescription(() => this.page()?.description);
+    injectPageAbsence(() => this.docs.ready() && !this.page());
     effect(() => {
       if (!this.page()) {
         return;

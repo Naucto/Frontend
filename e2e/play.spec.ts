@@ -17,6 +17,22 @@ test.describe('play page', () => {
     await page.route(`**/projects/releases/${release.id}`, answer(200, release));
   });
 
+  /** The server answers any address with the app: only the page can say there is no such game. */
+  test('a game that is gone is kept out of search results, one that failed is not', async ({
+    page,
+  }) => {
+    const robots = page.locator('meta[name="robots"]');
+    await page.route(`**/projects/releases/${release.id}`, answer(404, { statusCode: 404 }));
+    await page.goto(PLAY);
+    await expect(page.getByRole('heading', { level: 1, name: 'Nothing here' })).toBeVisible();
+    await expect(robots).toHaveAttribute('content', 'noindex');
+
+    await page.route(`**/projects/releases/${release.id}`, answer(500, { statusCode: 500 }));
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+    await expect(robots).toHaveCount(0);
+  });
+
   /** REMIX asks a signed-out reader to sign in over the page, then forks. */
   test('remix asks a signed-out reader to sign in, then forks', async ({ page }) => {
     await page.route('**/auth/login', answer(200, { access_token: 'token' }));
