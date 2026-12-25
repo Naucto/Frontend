@@ -45,11 +45,12 @@ import {
 } from '@naucto/ui';
 import { injectMutation, injectQuery, QueryClient } from '@tanstack/angular-query-experimental';
 
-import { unwrap } from '../../core/api/api-errors';
+import { ApiError, unwrap } from '../../core/api/api-errors';
 import { AuthStore } from '../../core/auth/auth.store';
 import { FeaturesService } from '../../core/config/features.service';
 import { PresenceStore } from '../../core/presence/presence.store';
 import { presenceLine } from '../../core/presence/presence-line';
+import { injectPageAbsence } from '../../core/seo/page-absence';
 import { injectPageTitle } from '../../core/seo/page-title';
 import { FriendRemoval } from '../../shared/friends/friend-removal.service';
 import type { NamedPerson } from '../../shared/friends/named-person';
@@ -125,6 +126,10 @@ export default class ProfilePage {
     injectPageTitle(() => {
       const profile = this.profile.data();
       return profile?.nickname?.length ? profile.nickname : profile?.username;
+    });
+    injectPageAbsence(() => {
+      const error = this.profile.error();
+      return error instanceof ApiError && error.status === 404;
     });
     afterRenderEffect(() => {
       if (!this.editing()) {

@@ -116,6 +116,7 @@ test.describe('a collection page', () => {
 
     await page.goto('/collections/no-such-one');
     await expect(page.getByRole('heading', { level: 1, name: 'Nothing here' })).toBeVisible();
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
 
     await asAlexis(page, api);
     await page.goto('/collections/secret');

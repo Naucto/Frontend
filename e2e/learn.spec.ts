@@ -197,6 +197,7 @@ test.describe('learn', () => {
   test('is titled by the absence of the article, or of the whole docs', async ({ page }) => {
     await page.goto('/learn/no-such-page');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('No such page');
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
 
     await page.route('**/docs/index.json', (route) => route.fulfill({ status: 500, body: '' }));
     await page.reload();

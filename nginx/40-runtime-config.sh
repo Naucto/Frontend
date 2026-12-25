@@ -20,7 +20,9 @@ echo "runtime config: apiUrl=${APP_API_URL:-<empty>}"
 
 # nginx reaches the API for the pages crawlers of link previews get, and for the games' sitemap.
 # A name in a variable is resolved when a request needs it, by the resolver the container uses.
+# The site's address goes into the canonical address sent with every page.
 API="${APP_API_URL%/}"
+SITE="${APP_SITE_URL%/}"
 RESOLVER=$(awk '/^nameserver/ { print $2; exit }' /etc/resolv.conf)
 case "$RESOLVER" in
   *:*) RESOLVER="[$RESOLVER]" ;;
@@ -28,12 +30,12 @@ esac
 {
   printf 'resolver %s valid=300s ipv6=off;\n' "${RESOLVER:-127.0.0.11}"
   printf 'set $naucto_api "%s";\n' "$API"
+  printf 'set $naucto_site "%s";\n' "$SITE"
 } > /etc/nginx/snippets/runtime.conf
 
 # robots.txt and the sitemaps name the public address, which only the deployment knows. Without
 # APP_SITE_URL the site is crawled as it is found and no sitemap is served.
 HTML=/usr/share/nginx/html
-SITE="${APP_SITE_URL%/}"
 {
   printf 'User-agent: *\nDisallow: /oauth/\nDisallow: /edit/\n'
   if [ -n "$SITE" ]; then

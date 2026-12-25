@@ -37,6 +37,7 @@ import {
 import { ApiError } from '../../core/api/api-errors';
 import { AuthStore } from '../../core/auth/auth.store';
 import { FeaturesService } from '../../core/config/features.service';
+import { injectPageAbsence } from '../../core/seo/page-absence';
 import { injectPageTitle } from '../../core/seo/page-title';
 import {
   CollectionDialogComponent,
@@ -333,6 +334,7 @@ export default class CollectionPage {
 
   constructor() {
     injectPageTitle(() => this.query.data()?.title);
+    injectPageAbsence(() => this.missing());
     afterRenderEffect(() => {
       const follow = this.following();
       if (!follow || this.games()[follow.to]?.id !== follow.game) {
