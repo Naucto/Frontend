@@ -208,7 +208,7 @@ export const routes: Routes = [
       {
         path: 'privacy',
         loadComponent: () => import('./features/privacy/privacy.page'),
-        title: 'Privacy | Naucto',
+        title: 'Privacy',
         data: { description: 'How Naucto handles your data, and the choices you have over it.' },
       },
       {
