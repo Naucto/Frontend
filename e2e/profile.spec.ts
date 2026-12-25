@@ -73,7 +73,7 @@ test.describe('a profile', () => {
     await mockAda(page, true);
     await page.goto('/u/ada');
     await expect(page.getByRole('heading', { level: 1, name: 'ada' })).toBeVisible();
-    await expect(page).toHaveTitle('ada — Naucto');
+    await expect(page).toHaveTitle('ada');
     await expect.poll(() => coloursOf(page, 'nc-dither-banner', 'top')).toBeGreaterThan(4);
     // The banner stands in the page, so it scrolls with it rather than being drawn after it.
     expect(await bannerOffset(page)).toBe(0);

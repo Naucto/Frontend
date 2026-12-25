@@ -3,10 +3,11 @@ import { Title } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 
 /**
- * Names the document after what the page shows (`<name> — Naucto`) once the page knows it, over
- * the route's own title, which stays until then. The router writes the route's title back at the
- * end of every navigation, one that only changes the query or the fragment too, so the name is
- * written again after each.
+ * Names the document after what the page shows once the page knows it, over the route's own title,
+ * which stays until then. The site's name is left out: a search result shows it above the title,
+ * and a tab has the icon. The router writes the route's title back at the end of every
+ * navigation, one that only changes the query or the fragment too, so the name is written again
+ * after each.
  */
 export function injectPageTitle(name: () => string | null | undefined): void {
   const title = inject(Title);
@@ -15,7 +16,7 @@ export function injectPageTitle(name: () => string | null | undefined): void {
     router.lastSuccessfulNavigation();
     const named = name()?.trim();
     if (named) {
-      title.setTitle(`${named} — Naucto`);
+      title.setTitle(named);
     }
   });
 }

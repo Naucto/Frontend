@@ -19,7 +19,7 @@ test.describe('learn', () => {
   test('shows API cards and resolves references', async ({ page }) => {
     await page.goto('/learn/api/gfx');
     await expect(page.locator('#gfx\\.draw_sprite')).toBeVisible();
-    await expect(page).toHaveTitle('Rendering — Naucto');
+    await expect(page).toHaveTitle('Rendering');
     await expect(
       page.locator('#gfx\\.draw_sprite').getByRole('button', { name: 'gfx.draw_region' }),
     ).toBeVisible();
@@ -37,7 +37,7 @@ test.describe('learn', () => {
     await clear.click();
     await expect(page).toHaveURL(/#gfx\.clear$/);
     // A navigation that only moves the fragment puts the route's title back: the page names it again.
-    await expect(page).toHaveTitle('Rendering — Naucto');
+    await expect(page).toHaveTitle('Rendering');
     await expect(clear).toHaveAttribute('aria-current', 'location');
     await expect(page.locator('#gfx\\.clear')).toBeInViewport();
     // Another page folds this one back up and unfolds its own sections.
